@@ -6,6 +6,7 @@ import { revealRealm } from './realms/reveal/revealRealm';
 import { nexus2dRealm, nexus3dRealm } from './realms/nexus/nexus2d';
 import { skywardRealm } from './realms/skyward/skyward';
 import { grottoRealm, pickDream, type SleptSummary } from './realms/grotto/grotto';
+import { irontideRealm } from './realms/irontide/irontide';
 import { tick as grottoTick, offlineEarnings, earn, checkAchievements, grottoLight } from './systems/grotto';
 import { LAMPS } from './systems/light';
 import { applyEffects } from './story/dialogue';
@@ -19,6 +20,7 @@ game.register(nexus2dRealm);
 game.register(nexus3dRealm);
 game.register(skywardRealm);
 game.register(grottoRealm);
+game.register(irontideRealm);
 
 // The disguise breaks: the Leviathan's ending cracks into the login.
 game.on('reveal', () => game.travel('reveal'));

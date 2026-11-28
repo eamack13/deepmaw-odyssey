@@ -7,7 +7,7 @@ export interface CharDef {
   title: string;
   color: string; // name colour in dialogue, and the colour they add to the Portrait's history
   romanceable: boolean;
-  look: { kind: 'wren' | 'cassius' | 'painter' | 'brine' | 'keeper' | 'echo' | 'penguin' | 'turtle'; h: number; coat: string; skin: string; hair: string; accent: string };
+  look: { kind: 'wren' | 'cassius' | 'painter' | 'brine' | 'keeper' | 'echo' | 'penguin' | 'turtle' | 'crab'; h: number; coat: string; skin: string; hair: string; accent: string };
 }
 
 export const CHARS: Record<string, CharDef> = {
@@ -20,6 +20,7 @@ export const CHARS: Record<string, CharDef> = {
   bramble: { id: 'bramble', name: 'Bramble Featherstone', title: 'Pip’s wife, Skyward', color: '#f4a0c8', romanceable: false, look: { kind: 'penguin', h: 0.82, coat: '#3a4568', skin: '#fff4dc', hair: '#3a4568', accent: '#f4d0e0' } },
   fennimore: { id: 'fennimore', name: 'Fennimore', title: 'the fish restaurant, Skyward', color: '#9fd8ff', romanceable: false, look: { kind: 'penguin', h: 0.85, coat: '#34405e', skin: '#fff4dc', hair: '#34405e', accent: '#ffffff' } },
   gardener: { id: 'gardener', name: 'The Gardener', title: 'keeper of the Still Grotto', color: '#9fe0c0', romanceable: false, look: { kind: 'turtle', h: 1, coat: '#5a6a4a', skin: '#a8b89a', hair: '#e8f0e0', accent: '#9ff8e8' } },
+  gallow: { id: 'gallow', name: 'Sergeant Gallow', title: 'the Kelpford Crab Column, Iron Tide', color: '#ff9a6a', romanceable: false, look: { kind: 'crab', h: 1, coat: '#9a2a1a', skin: '#d8582a', hair: '#5a5a4a', accent: '#c8c0a0' } },
   echo: { id: 'echo', name: 'D.', title: 'the Diver Who Came Before', color: '#ff8aa0', romanceable: false, look: { kind: 'echo', h: 1.0, coat: '#0a0a10', skin: '#ffffff', hair: '#000000', accent: '#ff8aa0' } },
 };
 

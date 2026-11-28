@@ -127,6 +127,11 @@ export function drawPerson(D: DeepAPI, c: CharDef, x: number, y: number, o: { fa
       drawPenguin(D, c.id as PenguinKind, 0, 0, { t, scale: 1.35, talk: o.talk, walk: o.walk });
       break;
     }
+    case 'crab': { // an elderly crab in a dented helmet, standing very straight
+      ctx.save(); ctx.translate(0, -30); ctx.scale(2.2, 2.2); D.ui.ART.crab({ r: 10, t, tele: 0, state: 'idle', vx: 0, flash: 0 }); ctx.restore();
+      ctx.fillStyle = '#5a5a4a'; ctx.beginPath(); ctx.ellipse(0, -52, 14, 7, 0, Math.PI, Math.PI * 2); ctx.fill();
+      break;
+    }
     case 'turtle': {
       drawTurtle(D, 0, 0, { t, scale: 1.2, gardener: true, talk: o.talk });
       break;

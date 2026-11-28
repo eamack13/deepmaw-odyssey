@@ -110,3 +110,21 @@ Every judgment call made without asking, and why. Newest at the bottom of each m
     (Pip and Bramble, the tank, Ilse's ship, the flower, the fourteenth lamp, meeting your echo).
 50. **The Grotto returns you to the 3D city** (spec 2.5). If you hadn't yet seen the Fold, it happens on the way up.
 51. **Save version 3** adds the `grotto` block and the Gardener; the migration is a no-op (defaults fill the block).
+
+## M6: Iron Tide
+
+52. **Iron Tide is a 3D realm sharing the one WebGL canvas** (`engine/gl.ts`) with the 3D Nexus. The HUD, dialogue and
+    the war map are drawn on the 2D layer on top.
+53. **The battle simulation is pure logic** (`systems/irontide.ts`) on an x/z plane, with a bot pilot; balance is
+    unit-tested and the e2e playthrough can fast-forward a whole battle without drawing every frame.
+54. **Armour angles are simplified to three plates** (front within 65° of the nose, rear past 130°) with a ricochet
+    window at 52–72°: the "angle your armour" lesson of War Thunder, readable on a trackpad.
+55. **Controls:** W/S drive, A/D turn, pointer aims the turret (raycast onto the ground), click fires, 1/2/3 abilities,
+    Q the paper plane (pointer steers, click bombs, Q returns). All abilities are also on-screen buttons.
+56. **Battles end on tickets** (kills cost 25, holding more points drains the other side), with reinforcement columns
+    every 26 s, so a battle lasts 3–5 minutes for a person.
+57. **Allies are Minnow tankettes** (small teal fish-crewed tanks) so the lanes feel alive; they respawn.
+58. **No insignia, anywhere.** The Maus is rusted with every marking painted out (and the lore says so).
+59. **Sergeant Gallow is battle one's boss.** When his crab is knocked out you choose to spare him or leave; the
+    choice is remembered (Wren mentions it at Lamp V), ready for Chapter VII, Mercy.
+60. **Save version 4** adds the `iron` block and Gallow.

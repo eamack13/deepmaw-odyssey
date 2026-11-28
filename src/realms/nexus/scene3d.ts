@@ -11,6 +11,7 @@ import { drawLandmark, litFraction, type Scene2D } from './draw';
 import { drawDiver, drawPerson } from './people';
 import { CHARS } from '../../story/characters';
 import { mulberry32 } from '../../engine/rng';
+import { getGL, showGL, sizeGL } from '../../engine/gl';
 
 export const RING_R = 46; // street radius
 const SPAN = 0.9; // the promenade covers 90% of the circle; the gap opens onto the sea
@@ -53,19 +54,14 @@ export class Nexus3D {
 
   constructor(D: DeepAPI) {
     this.D = D;
-    this.canvas = document.createElement('canvas');
-    this.canvas.id = 'gl';
-    this.canvas.style.cssText = 'display:none;position:fixed;inset:0;width:100vw;height:100vh;';
-    document.body.insertBefore(this.canvas, document.body.firstChild);
-    this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
-    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.05;
+    const gl = getGL();
+    this.canvas = gl.canvas;
+    this.renderer = gl.renderer;
     this.scene.fog = new THREE.FogExp2(0x1a1428, 0.012);
     this.scene.background = new THREE.Color(0x120e1e);
   }
 
-  show(on: boolean) { this.canvas.style.display = on ? 'block' : 'none'; }
+  show(on: boolean) { showGL(on); }
 
   /** Build (or rebuild, when lamps change what's open) the city. */
   build(s: GameState) {
@@ -255,11 +251,8 @@ export class Nexus3D {
   /** Draw the city. `px` = the Diver's position along the promenade; `focusLH` (0..1) turns the camera to the Lighthouse. */
   render(s: GameState, o: { px: number; face: number; walk: number; moving: boolean; t: number; lit: number; focusLH: number; hot: string | null; npcFace?: Record<string, number> }) {
     const V = this.D.V;
-    const pr = this.quality === 'low' ? 0.6 : this.quality === 'high' ? Math.min(2, devicePixelRatio || 1) : Math.min(1.25, devicePixelRatio || 1);
-    if (this.renderer.getPixelRatio() !== pr) this.renderer.setPixelRatio(pr);
-    const w = innerWidth, h = innerHeight;
-    const size = this.renderer.getSize(new THREE.Vector2());
-    if (size.x !== w || size.y !== h) { this.renderer.setSize(w, h, false); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); }
+    const aspect = sizeGL(this.quality);
+    if (this.camera.aspect !== aspect) { this.camera.aspect = aspect; this.camera.updateProjectionMatrix(); }
     void V;
     this.build(s);
     // npcs follow the story (positions change between chapters)

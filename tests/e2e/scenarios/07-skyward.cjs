@@ -20,7 +20,7 @@ module.exports.run = async (g) => {
   const R = (expr) => g.eval(new Function('const r = window.__odyssey.current; const S = window.__odyssey.state; ' + (expr.includes(';') ? expr : 'return ' + expr + ';')));
   await g.advance(0.5);
   assert(await g.realm() === 'nexus2d', 'boots into the Nexus');
-  assert(await R('S.v') === 3 && await R('!!S.sky && S.sky.best.length === 6'), 'v1 save migrated (to v3) with a Skyward block');
+  assert(await R('S.v') >= 3 && await R('!!S.sky && S.sky.best.length === 6'), 'v1 save migrated (to v3) with a Skyward block');
   // climb the Sky Stair
   await R('r.debug.interactLandmark("skystair")');
   assert(await runDialogue(g), 'the stair narration plays');

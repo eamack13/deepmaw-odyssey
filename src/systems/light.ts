@@ -3,6 +3,7 @@
 import type { GameState, WorldId } from '../state/gamestate';
 import { skyLight } from './skyward';
 import { grottoLight } from './grotto';
+import { ironLight } from './irontide';
 
 export interface LampDef { n: number; world: WorldId | 'refraction' | 'none'; need: number; chapter: string; opens: string }
 
@@ -33,6 +34,7 @@ export function worldLight(s: GameState, w: WorldId): number {
     case 'deep': return s.deep.cleared + totalRelics(s) * 0.5 + totalStars(s) * 0.25 + ((s.odyssey.flags.deepLightBonus as number) || 0);
     case 'skyward': return skyLight(s.sky);
     case 'grotto': return grottoLight(s.grotto);
+    case 'irontide': return ironLight(s.iron);
     default: return (s.odyssey.flags[`light_${w}`] as number) || 0;
   }
 }

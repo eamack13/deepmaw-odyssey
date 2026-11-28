@@ -26,6 +26,8 @@ export const MIGRATIONS: Record<number, (s: any) => any> = {
   1: (s) => ({ ...s }),
   // v2 → v3: the Still Grotto arrives (the `grotto` block; defaults fill it).
   2: (s) => ({ ...s }),
+  // v3 → v4: Iron Tide (the `iron` block).
+  3: (s) => ({ ...s }),
 };
 
 export function isLegacyDeep(raw: any): boolean {

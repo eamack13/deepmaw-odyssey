@@ -52,5 +52,8 @@ export const ODYSSEY_MOODS: Record<string, MusicCfg> = {
   skyDefense: { id: 'skyDefense', root: 64, scale: 'major', bpm: 132, prog: [0, 5, 3, 4], arp: [0, 2, 4, 0, 7, 4, 2, 4], pad: 'triangle', lead: 'square', bassBusy: true, vol: 0.75 },
   // the Grotto: slow lydian, soft sine pads, long gaps between notes; the leitmotif's first two notes, like breathing
   grotto: { id: 'grotto', root: 57, scale: 'lydian', bpm: 52, prog: [0, 3, 4, 3], arp: [0, null, null, 2, null, null, 4, null, null, null, null, null], pad: 'sine', lead: 'sine', vol: 0.7 },
+  // Iron Tide: a low, grinding minor march; the leitmotif in the bass like an engine turning over
+  iron: { id: 'iron', root: 41, scale: 'minor', bpm: 80, prog: [0, 5, 3, 4], arp: [0, null, null, 0, null, 3, null, null], pad: 'sawtooth', lead: 'triangle', vol: 0.6 },
+  ironBattle: { id: 'ironBattle', root: 43, scale: 'phryg', bpm: 112, prog: [0, 1, 0, 5], arp: [0, 0, 3, 0, 5, 0, 3, 1], pad: 'sawtooth', lead: 'square', bassBusy: true, boss: true, vol: 0.55 },
   login: { id: 'login', root: 33, scale: 'phryg', bpm: 40, prog: [0, 1], arp: [null, null, null, null, null, null, null, null], pad: 'sine', vol: 0.6 },
 };

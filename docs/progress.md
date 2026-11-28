@@ -208,13 +208,57 @@ the code, open the new build, paste it into Import.
 1. Walk to the Grotto Well (far end of the city) and go down. Click the pearl bed a lot. Buy a Glowworm.
 2. Close the game and come back later.
 
+## M6 — Iron Tide ✅ (first campaign)
+- **Through the Iron Gate** (from the 3D city, after the Fold). The world hardens into 3D mud, rust and smoke.
+- **The Maus:** you're a fish in the flooded cockpit of the biggest tank ever built. It's rusted and waterlogged, with
+  every marking painted out. (No insignia of any kind, anywhere.) You can see yourself in its glass dome.
+- **Controls:**
+  - W / S drive, A / D turn
+  - point to aim the turret; click to fire a water blast (it takes a moment to arrive, so lead your target)
+  - 1 pearl shell (arcing, lands where you point), 2 bilge pump (repair), 3 steam burst
+  - **Q: the paper plane** lifts off and crosses into 3D. Point to steer it, click to drop bombs, Q to come back.
+  - every ability is also an on-screen button
+- **War Thunder-lite:** front, side and rear armour. Angle your hull and shells ricochet. Tracks and turrets can be
+  knocked out. Artillery shells arc and land late.
+- **League-flavoured lanes:** three capture points (A, B, C). Hold them to drain the enemy's tickets. Allied Minnow
+  tankettes fight alongside you, and enemy reinforcements keep coming.
+- **The enemy crews:** crab light tanks, eel tank-destroyers (no turret: flank them), octopus artillery, pufferfish flak
+  (dangerous to your plane) and squid smoke tanks.
+- **The campaign:** five battles along a front line, from the Mud at Kelpford to Smoke over Rustwater.
+- **The Workshop:** spend scrap on armour, reload and engine.
+- **Sergeant Gallow,** an elderly crab commander, is Kelpford's boss. When his tank goes down, you choose: spare him,
+  or leave without a word. People remember.
+- **Chapter V:** Iron Tide's light relights **Lamp V**. The Rush starts stringing its bunting (it opens in M7).
+- New lore: the painted-out tank, Gallow's service record, a new hymn verse.
+
+### Testing (M6)
+- New browser playthrough (`10-irontide`):
+  - through the Gate, and Gallow on the radio
+  - clicking the first battle on the map
+  - driving with W/D, aiming with the pointer and clicking to fire
+  - the paper plane: launch, steer, bomb, return
+  - a whole battle played to victory by a bot pilot
+  - Gallow's choice, and Lamp V with Wren
+- Unit tests (9 new):
+  - armour plates and ricochets
+  - shell travel time
+  - the bot winning battles, and the Workshop mattering
+  - the paper plane
+  - determinism, rewards and Light, and the save migration
+
+### What to try (M6)
+1. In the 3D city, walk to the Iron Gate and press E.
+2. Fight at Kelpford. Try angling the Maus toward a crab and watch its shells bounce off. Press Q mid-battle.
+
 ## Known issues
 - The Iron Gate opens after Lamp III, but Iron Tide is milestone M6. The gate tells you so.
 - Pip's glider for two (his and Bramble's flight to their island) is set up in the story but pays off in a later chapter.
-- Skyward is 2D only. The paper plane crossing into 3D arrives with Iron Tide (M6).
+- Skyward itself is 2D; the paper plane crosses into 3D in Iron Tide.
 - In the 3D city, people and facades are flat paintings standing in 3D (on purpose). Walk-cycle frames for the Diver are few.
 - The 3D city was checked in a software renderer only; real-GPU frame rates on the MacBook are still to be measured.
   If it stutters, set Quality to Low in the menu.
+- Iron Tide's research tree (more tanks and crews) isn't built yet; the Workshop is its first step. Lamp VII needs it.
+- In Iron Tide, driving needs the keyboard (W A S D), as the design says; everything else works with the trackpad.
 - The lamps were re-ordered so the Grotto (built now) comes before Iron Tide (next): Lamp IV is the Grotto's, Lamp V Iron Tide's.
 - The Lamp Room's kindling cinematic in 3D swings the camera toward the Lighthouse, but lamps IV+ belong to worlds not
   built yet, so it can't be triggered in 3D in normal play yet.
@@ -223,6 +267,8 @@ the code, open the new build, paste it into Import.
 - Sound: the new realms reuse the original synth; music for the Nexus is generative, not yet a full score.
 
 ## Next
-M6: **Iron Tide**. The 3D tank war: the waterlogged Maus with no insignia, the enemy crews (crab, eel, octopus, pufferfish,
-squid), War Thunder-lite armour, the lanes, and Q to switch to the paper plane for dive strikes. Sergeant Gallow.
-Lamps V and VII, and tank victories unlocking Grotto generators.
+M7: **the Rush** (the minigame arena: tank bumper battles as the Maus, Bridge Duels, pearl-dive races, paper-plane
+dogfights, pufferfish hot-potato, Lighthouse king-of-the-hill, portrait-painting duels) plus **Account Level** (1–100,
+a reward every level), the eight **Skills**, and daily/weekly challenges.
+Iron Tide follow-ups for later: the research tree of tanks and crews, Chapter VII (Mercy), Heroic battles, and tank
+victories unlocking Grotto generators.
