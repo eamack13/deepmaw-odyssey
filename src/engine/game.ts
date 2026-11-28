@@ -26,6 +26,9 @@ export class Game {
   errors: string[] = [];
   /** tests switch this off and drive frame() themselves */
   autoLoop = true;
+  /** tests only: draw one frame in N (3D in a software-rendered test browser is slow). Input is consumed only on drawn frames. */
+  renderEvery = 1;
+  private fc = 0;
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
@@ -62,6 +65,7 @@ export class Game {
 
   /** Move to another realm. With a seam style, the crossing is a crafted transition, not a cut. */
   travel(to: RealmId, data?: Record<string, unknown>, style: SeamStyle | null = null) {
+    if (to === 'nexus2d') to = 'nexus3d'; // the Nexus is always 3D now; old routes land in the 3D city
     const next = this.realms.get(to);
     if (!next) throw new Error('Unknown realm ' + to);
     const from = this.current;
@@ -161,13 +165,14 @@ export class Game {
     if (!r.ownsInputFrame && !r.capturesText && D.hit('mute')) D.audio.setMuted(!D.SAVE.muted);
     this.emit('frame', dt);
     r.update(dt);
-    r.render();
+    const draw = this.renderEvery <= 1 || r.ownsInputFrame || ++this.fc % this.renderEvery === 0;
+    if (draw) r.render();
     if (this.seam) { if (this.seam.draw(dt)) this.seam = null; }
     if (!r.ownsInputFrame) {
       D.setView();
       D.ui.drawUIParts(dt);
       D.ui.drawToasts(dt);
-      D.endInputFrame();
+      if (draw) D.endInputFrame();
     }
     this.saveT += dt;
     if (this.saveT > 8) { this.saveT = 0; this.markDirty(); this.save(); }

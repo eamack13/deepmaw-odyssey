@@ -114,7 +114,7 @@ export function revealRealm(game: Game): Realm & { capturesText: boolean; debug:
         }
       } else if (phase === 'drip') {
         for (const d of drops) { d.v += 900 * dt * Math.random(); d.y += d.v * dt; }
-        if (pt > 2.2) game.travel('nexus2d', undefined, { kind: 'ink', fromCol: '#000000', toCol: '#2a1a3a', world: 'nexus', dur: 2.6 });
+        if (pt > 2.2) game.travel('nexus3d', undefined, { kind: 'fold', fromCol: '#0a3a4a', toCol: '#2a1a3a', world: 'nexus', dur: 3.2 });
       }
     },
     render() {

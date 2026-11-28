@@ -3,7 +3,8 @@ import './fonts';
 import { Game } from './engine/game';
 import { deepRealm } from './realms/deep/deepRealm';
 import { revealRealm } from './realms/reveal/revealRealm';
-import { nexus2dRealm, nexus3dRealm } from './realms/nexus/nexus2d';
+import { nexus2dRealm } from './realms/nexus/nexus2d';
+import { nexusPlazaRealm } from './realms/nexus/nexusPlaza';
 import { skywardRealm } from './realms/skyward/skyward';
 import { grottoRealm, pickDream, type SleptSummary } from './realms/grotto/grotto';
 import { irontideRealm } from './realms/irontide/irontide';
@@ -17,7 +18,7 @@ const game = new Game(canvas);
 game.register(deepRealm);
 game.register(revealRealm);
 game.register(nexus2dRealm);
-game.register(nexus3dRealm);
+game.register(nexusPlazaRealm); // the Nexus is always 3D (owner's direction)
 game.register(skywardRealm);
 game.register(grottoRealm);
 game.register(irontideRealm);
@@ -25,7 +26,7 @@ game.register(irontideRealm);
 // The disguise breaks: the Leviathan's ending cracks into the login.
 game.on('reveal', () => game.travel('reveal'));
 // After the Reveal, the Deep's map has a way back up.
-game.on('toNexus', () => game.travel('nexus2d', undefined, { kind: 'rise', fromCol: '#0a3a4a', toCol: '#2a1a3a', world: 'nexus', label: 'The Nexus' }));
+game.on('toNexus', () => game.travel('nexus3d', undefined, { kind: 'fold', fromCol: '#0a3a4a', toCol: '#2a1a3a', world: 'nexus', label: 'The Nexus' }));
 // Every boss beaten after the Reveal feeds the Lighthouse.
 game.on('stageClear', () => {
   if (!game.state.odyssey.revealed) return;
@@ -67,7 +68,7 @@ let slept: SleptSummary | null = null;
 
 // Returning players resume where the story is: the Grotto if they slept, else the Nexus.
 if (slept) game.start('grotto', { slept });
-else game.start(game.state.odyssey.revealed ? (game.state.odyssey.lastRealm === 'nexus3d' && game.state.odyssey.flags.folded ? 'nexus3d' : 'nexus2d') : 'deep');
+else game.start(game.state.odyssey.revealed ? 'nexus3d' : 'deep');
 
 // test hook (harmless in normal play)
 (window as unknown as { __odyssey: Game }).__odyssey = game;

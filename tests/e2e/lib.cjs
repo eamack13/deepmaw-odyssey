@@ -57,7 +57,7 @@ async function openGame(browser, opts = {}) {
       await page.mouse.click(p.x, p.y);
     },
     async shot(name) {
-      await page.evaluate(() => window.__odyssey.frame(1 / 60));
+      await page.evaluate(() => { const g = window.__odyssey, n = g.renderEvery; g.renderEvery = 1; g.frame(1 / 60); g.renderEvery = n; });
       await page.screenshot({ path: path.join(OUT, name + '.png') });
     },
     async realm() { return page.evaluate(() => window.__odyssey.current.id); },

@@ -1,0 +1,323 @@
+// The Nexus, always in 3D (owner's direction, 2026-11-28): the Lighthouse Plaza of Vey.
+// Third-person and trackpad-friendly: WASD/arrows or click-to-walk, automatic follow camera,
+// click or E to interact. No dragging, no right-click.
+import * as THREE from 'three';
+import type { Game } from '../../engine/game';
+import type { Realm, RealmResult } from '../../engine/realm';
+import type { CharId, GameState } from '../../state/gamestate';
+import { TRAIT_KEYS } from '../../state/gamestate';
+import { Plaza, groundY, GROUND_Y, type Spot } from './plaza';
+import { SCENES } from './nexus2d';
+import { DialogueRunner, applyEffects, questName } from '../../story/dialogue';
+import { drawDialogue } from '../../story/dialogueView';
+import { CHARS, relName } from '../../story/characters';
+import { canKindle, nextLamp, worldLight, LAMPS } from '../../systems/light';
+import { LORE, LORE_BY_ID, relicLoreId } from '../../lore/entries';
+import { portraitCanvas, exportPortraitPNG } from '../../portrait/portrait';
+import { portraitSpec, describePortrait } from '../../portrait/spec';
+import { ODYSSEY_MOODS } from '../../engine/music';
+import { gothicPanel, titleCard, typeText, FONT_G, FONT_M } from './ui';
+import { ROMAN } from './draw';
+
+type Panel = null | 'lamp' | 'studio' | 'archive' | 'menu';
+const QUEST_SPOT: Record<string, string> = { q_wren: 'wren', q_painter: 'studio', q_lamp: 'wren', q_sky: 'skystair', q_fly: 'skystair', q_lamp2: 'wren', q_lamp3: 'wren' };
+const AFTER_LAMP = ['', 'wren_after_lamp', 'wren_after_lamp2', 'wren_after_lamp3', 'wren_after_lamp4', 'wren_after_lamp5'];
+const BRASS = '#c9a24a', PARCH = '#f1e6d0', CANDLE = '#ffb35a';
+
+export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
+  const D = game.deep;
+  let s: GameState = game.state;
+  let plaza: Plaza | null = null;
+  const P = { x: 0, z: 12.6, heading: Math.PI, walk: 0, moving: false, target: null as THREE.Vector3 | null, pending: null as string | null };
+  let t = 0, dlg: DialogueRunner | null = null, reported = 0, panel: Panel = null, afterDlg: string[] = [];
+  let cine: { kind: 'wake' | 'kindle'; t: number } | null = null, card: { title: string; sub: string; t: number; dur: number } | null = null;
+  let litShown = 0, kindled = 1, showPortrait = 0, archiveSel: string | null = null;
+  const sky = { next: 7, flash: 0 };
+  const P3 = () => plaza ??= new Plaza(D);
+  const say = (text: string, col = '#fff4d6') => D.ui.showToast(text, col);
+
+  function startScene(id: string) { if (!SCENES[id]) return; dlg = new DialogueRunner(s, SCENES, id); reported = 0; P.target = null; P.pending = null; }
+  function flush() { if (!dlg) return; const m = dlg.report.messages; for (; reported < m.length; reported++) say(m[reported].text, m[reported].col); if (dlg.report.events.includes('showPortrait')) showPortrait = Math.max(showPortrait, 0.001); }
+  function endDialogue() {
+    flush(); const ev = [...dlg!.report.events, ...afterDlg]; dlg = null; afterDlg = []; showPortrait = 0; game.markDirty(); game.save();
+    for (const e of ev) { if (e === 'kindle') startKindle(); if (e === '__dive') dive(); if (e === '__sky') climb(); }
+  }
+
+  // ---------------- story routing (same rules as the 2D Nexus had) ----------------
+  function sceneForNpc(id: CharId): string {
+    const f = s.odyssey.flags, q = s.odyssey.quests, L = s.odyssey.lampsLit;
+    if (id === 'cassius') return f.metCassius ? 'cassius_idle' : 'cassius_meet';
+    if (id === 'painter') return 'painter_idle';
+    if (!f.metWren) return 'wren_meet';
+    if (q.q_lamp === 'active') return canKindle(s) ? 'wren_lamp' : 'wren_lamp_short';
+    for (const n of [1, 2, 3, 4]) if (L === n && canKindle(s) && SCENES['wren_lamp' + (n + 1)]) return 'wren_lamp' + (n + 1);
+    if (q.q_painter === 'active') return 'wren_remind';
+    return 'wren_idle';
+  }
+  function interact(id: string) {
+    const f = s.odyssey.flags, q = s.odyssey.quests;
+    if (id === 'wren' || id === 'cassius' || id === 'painter') { faceTo(id); startScene(sceneForNpc(id as CharId)); return; }
+    switch (id) {
+      case 'note': startScene('note_d'); return;
+      case 'tidegate': if (!f.sawTideGate) { startScene('tidegate_first'); afterDlg.push('__dive'); } else dive(); return;
+      case 'lighthouse': if (!f.metWren) { startScene('wren_meet'); return; } panel = 'lamp'; return;
+      case 'studio':
+        if (f.metPainter) { panel = 'studio'; D.audio.musicSet(ODYSSEY_MOODS.studio); return; }
+        if (q.q_painter === 'active') { startScene('painter_meet'); return; }
+        startScene('studio_locked'); return;
+      case 'skystair':
+        if (s.odyssey.lampsLit < 1) { startScene('skystair_dead'); return; }
+        if (!f.sawSkyStair && SCENES.skystair_wind) { startScene('skystair_wind'); afterDlg.push('__sky'); return; }
+        climb(); return;
+    }
+  }
+  function faceTo(id: string) { const sp = P3().spots.find((x) => x.id === id); if (sp) P.heading = Math.atan2(sp.pos.x - P.x, sp.pos.z - P.z); }
+  function dive() { game.travel('deep', undefined, { kind: 'ink', fromCol: '#2a1a3a', toCol: '#0a3a4a', world: 'deep', label: 'The Deep' }); }
+  function climb() {
+    if (s.odyssey.quests.q_sky === 'active') applyEffects(s, { quests: { q_sky: 'done' } });
+    game.travel('skyward', undefined, { kind: 'rise', fromCol: '#2a1a3a', toCol: '#bfe6ff', world: 'skyward', label: 'Skyward', dur: 2.6 });
+  }
+  function startKindle() {
+    const storyOk = s.odyssey.lampsLit > 0 || s.odyssey.quests.q_lamp === 'active';
+    if (!canKindle(s) || !storyOk) return;
+    s.odyssey.lampsLit += 1; kindled = s.odyssey.lampsLit; s.odyssey.chapter = Math.max(s.odyssey.chapter, kindled);
+    applyEffects(s, { lore: [['', 'LOG-0003', 'HYMN-2:1', 'HYMN-2:2', 'HYMN-4:1', 'HYMN-5:1'][kindled]].filter((x) => x && LORE_BY_ID[x]) });
+    game.markDirty(); game.save(true);
+    cine = { kind: 'kindle', t: 0 }; panel = null; D.audio.musicSet(null);
+  }
+
+  // ---------------- realm ----------------
+  const realm: Realm & { debug: unknown } = {
+    id: 'nexus3d', dim: '3d', world: 'nexus',
+    enter(state, from) {
+      s = state; t = 0; dlg = null; panel = null; card = null; showPortrait = 0; afterDlg = [];
+      const pz = P3(); pz.quality = s.settings.quality; pz.build(s); pz.show(true); pz.snapCamera();
+      litShown = s.odyssey.lampsLit; document.title = 'Deepmaw: Odyssey';
+      D.data.STAGES.forEach((st: { id: string }, si: number) => (s.deep.relics[st.id] || []).forEach((on: boolean, k: number) => { if (on) { const id = relicLoreId(si, k); if (LORE_BY_ID[id] && !s.lore.found.includes(id)) s.lore.found.push(id); } }));
+      if (from === 'deep') { P.x = 0; P.z = 15.5; P.heading = Math.PI; }
+      else if (from === 'skyward') { P.x = 9.2; P.z = -7; P.heading = -2.4; }
+      else { P.x = 0; P.z = 6; P.heading = Math.PI; }
+      P.target = null; P.pending = null;
+      D.audio.musicSet(s.odyssey.lampsLit >= 1 ? ODYSSEY_MOODS.nexusLit : ODYSSEY_MOODS.nexus);
+      if (!s.odyssey.flags.arrived) { cine = { kind: 'wake', t: 0 }; P.x = 0.6; P.z = 13.4; P.heading = Math.PI; }
+      else if (from === null) card = { title: `Welcome back, ${s.odyssey.name || 'Diver'}`, sub: `session ${String(s.odyssey.session).padStart(4, '0')}`, t: 0, dur: 3.2 };
+      if (s.odyssey.lampsLit >= 1 && canKindle(s)) say(`Lamp ${ROMAN[s.odyssey.lampsLit + 1]} can be kindled. Find Wren at the Lighthouse.`, '#fff1c8');
+    },
+    update(dt) {
+      t += dt;
+      sky.next -= dt; sky.flash = Math.max(0, sky.flash - dt * 3);
+      if (sky.next <= 0) { sky.next = 8 + Math.random() * 12; sky.flash = 1; D.audio.noise(1.8, 0.12, 160, 0.6, 'lowpass', 0.4 + Math.random() * 0.6); }
+      if (card) { card.t += dt; if (card.t > card.dur) card = null; }
+      if (showPortrait > 0) showPortrait = Math.min(1, showPortrait + dt * 1.5);
+      if (dlg) { dlg.tick(dt); flush(); }
+      if (cine) {
+        cine.t += dt; const k = cine.t;
+        if (cine.kind === 'wake') {
+          if (k < 0.1 && !card) card = { title: 'THE NEXUS', sub: 'Vey — a drowned city at the edge of sea and sky', t: 0, dur: 4.4 };
+          if (k > 8.2) { cine = null; startScene('arrive'); }
+        } else {
+          if (k > 1.4) litShown = kindled - 1 + Math.min(1, (k - 1.4) / 2.6);
+          if (k > 1.4 && k - dt <= 1.4) D.audio.SFX.rumble();
+          if (k > 4 && k - dt <= 4) { D.audio.SFX.victory(); [0, 0.6, 1.2].forEach((d) => D.audio.tone(D.audio.midi(62), 2.2, 'sine', 0.12, 1, d)); card = { title: `LAMP ${ROMAN[kindled]} — RELIT`, sub: LAMPS[kindled - 1]?.opens ? `${LAMPS[kindled - 1].opens} stirs` : '', t: 0, dur: 3.6 }; }
+          if (k > 7.8) { cine = null; litShown = kindled; D.audio.musicSet(ODYSSEY_MOODS.nexusLit); startScene(AFTER_LAMP[kindled] || 'wren_idle'); }
+        }
+        return;
+      }
+      litShown = D.util.damp(litShown, s.odyssey.lampsLit, 3, dt);
+      if (dlg || panel) { P.moving = false; return; }
+      // walking: keys move relative to the camera (which looks north), clicks set a target
+      let mx = 0, mz = 0;
+      if (D.held('left')) mx -= 1; if (D.held('right')) mx += 1; if (D.held('up')) mz -= 1; if (D.held('down')) mz += 1;
+      if (mx || mz) { P.target = null; P.pending = null; }
+      else if (P.target) { const dx = P.target.x - P.x, dz = P.target.z - P.z, d = Math.hypot(dx, dz); if (d < 0.25) P.target = null; else { mx = dx / d; mz = dz / d; } }
+      const len = Math.hypot(mx, mz);
+      P.moving = len > 0;
+      if (len) {
+        mx /= len; mz /= len; const sp = 4.2 * dt, pz = P3();
+        const nx = P.x + mx * sp, nz = P.z + mz * sp;
+        if (pz.walkable(nx, nz)) { P.x = nx; P.z = nz; } else if (pz.walkable(nx, P.z)) P.x = nx; else if (pz.walkable(P.x, nz)) P.z = nz; else { P.target = null; P.moving = false; }
+        const want = Math.atan2(mx, mz); let dh = want - P.heading; while (dh > Math.PI) dh -= Math.PI * 2; while (dh < -Math.PI) dh += Math.PI * 2; P.heading += dh * Math.min(1, dt * 10);
+        P.walk += dt * 8;
+      }
+      if (P.pending) { const sp = P3().spots.find((x) => x.id === P.pending); if (sp && Math.hypot(sp.pos.x - P.x, sp.pos.z - P.z) < sp.r + 0.4) { const id = P.pending; P.pending = null; P.target = null; interact(id); } }
+      // Cassius is waiting at the top of the Salt Steps
+      if (s.odyssey.flags.arrived && !s.odyssey.flags.metCassius && Math.hypot(P.x + 2.6, P.z - 9.8) < 3.4) startScene('cassius_meet');
+    },
+    render() {
+      const ctx = D.ctx, V = D.V, pz = P3();
+      pz.quality = s.settings.quality;
+      const f = s.odyssey.flags;
+      // the camera: the arrival cranes down from high over the lagoon; the kindling looks up at the lamp room
+      let camHigh = 0, look: THREE.Vector3 | null = null;
+      if (cine?.kind === 'wake') { const k = Math.min(1, cine.t / 7.2); camHigh = 1 - D.util.easeInOut(k); }
+      let camMode: 'talk' | 'kindle' | undefined;
+      if (cine?.kind === 'kindle') { look = new THREE.Vector3(0, 28, -19.5); camMode = 'kindle'; }
+      if (dlg) { const who = dlg.scene.who ?? (dlg.line && dlg.line.s); const sp = who && pz.spots.find((x) => x.id === who); if (sp) { look = new THREE.Vector3((sp.pos.x + P.x) / 2, 1.5, (sp.pos.z + P.z) / 2); camMode = 'talk'; } }
+      const npcs = { wren: true, cassius: !f.chapter1Done || true, painter: !!f.metPainter };
+      // waking: the Diver lies on the Salt Steps, then stands
+      pz.render({ camMode, t, dt: 1 / 60, lit: litShown, px: P.x, pz: P.z, heading: P.heading, walk: P.walk, moving: P.moving, look, camHigh, flash: sky.flash, stage: s.sky?.morphSeen ?? 0, noteRead: !!f.readNoteD, npcs });
+      if (cine?.kind === 'wake') { const k = Math.max(0, Math.min(1, (cine.t - 6.2) / 1.4)); pz.diver.group.rotation.x = -(1 - D.util.easeOut(k)) * 1.45; pz.diver.group.position.y = groundY(P.x, P.z) + (1 - k) * 0.25; } else pz.diver.group.rotation.x = 0;
+      // the 2D canvas is a transparent layer for labels, HUD, dialogue and panels
+      ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, D.cv.width, D.cv.height); ctx.restore();
+      D.setView();
+      if (sky.flash > 0.4) { ctx.fillStyle = `rgba(220,220,255,${(sky.flash - 0.4) * 0.15})`; ctx.fillRect(0, 0, V.w, V.h); }
+      const hot = !dlg && !panel && !cine ? nearest() : null;
+      if (hot) label(hot);
+      if (!cine) hud();
+      if (showPortrait > 0 && dlg) { const h = Math.min(V.h - 250, 420), w = h * (440 / 560); ctx.globalAlpha = Math.min(1, showPortrait * 1.5); D.ui.glow(V.w / 2, 40 + h / 2, h * 0.8, '#ffc890', 0.3); ctx.drawImage(portraitCanvas(s), V.w / 2 - w / 2, 40, w, h); ctx.globalAlpha = 1; }
+      if (card) titleCard(D, card.title, card.sub, card.t / card.dur);
+      if (cine) { D.ui.txt('click to skip', V.w - 20, V.h - 18, 12, 'rgba(255,241,200,0.45)', 'right', FONT_G, 500); if (cine.kind === 'wake' && D.Input.clicks.length) { cine.t = 8.3; card = null; D.Input.clicks.length = 0; } return; }
+      if (dlg) { if (drawDialogue(D, s, dlg, t) === 'done') endDialogue(); else flush(); return; }
+      if (panel) { drawPanel(); return; }
+      worldInput();
+    },
+    exit(): RealmResult { dlg = null; panel = null; cine = null; P3().show(false); return {}; },
+    debug: null,
+  };
+
+  // ---------------- interaction ----------------
+  function visibleSpots(): Spot[] {
+    const f = s.odyssey.flags;
+    return P3().spots.filter((sp) => (sp.id === 'painter' ? !!f.metPainter : sp.id === 'note' ? true : true));
+  }
+  function nearest(): Spot | null { let best: Spot | null = null, bd = 1e9; for (const sp of visibleSpots()) { const d = Math.hypot(sp.pos.x - P.x, sp.pos.z - P.z) - sp.r; if (d < 1.3 && d < bd) { bd = d; best = sp; } } return best; }
+  function worldInput() {
+    if (D.hit('pause')) { panel = 'menu'; return; }
+    if (D.Input.pressed['KeyE'] || D.Input.pressed['Enter']) { const n = nearest(); if (n) interact(n.id); return; }
+    for (const ck of D.Input.clicks.splice(0)) {
+      const cx = ck.x * D.V.sc / D.V.dpr, cy = ck.y * D.V.sc / D.V.dpr;
+      const h = P3().pick(cx, cy);
+      if (!h) continue;
+      if ((h.kind === 'npc' || h.kind === 'lm') && h.id) {
+        const id = h.kind === 'lm' && h.id === 'lighthouse' && !s.odyssey.flags.metWren ? 'wren' : h.id;
+        const sp = P3().spots.find((x) => x.id === id); if (!sp) continue;
+        if (Math.hypot(sp.pos.x - P.x, sp.pos.z - P.z) < sp.r + 0.4) interact(id);
+        else { P.pending = id; const dx = P.x - sp.pos.x, dz = P.z - sp.pos.z, d = Math.hypot(dx, dz) || 1; P.target = new THREE.Vector3(sp.pos.x + (dx / d) * sp.r * 0.8, 0, sp.pos.z + (dz / d) * sp.r * 0.8); }
+      } else if (h.point) { P.target = new THREE.Vector3(h.point.x, 0, h.point.z); P.pending = null; }
+    }
+  }
+
+  // ---------------- 2D overlay: labels, HUD, panels (the gothic UI kit) ----------------
+  function plaque(x: number, y: number, text: string, sub?: string) {
+    const ctx = D.ctx; ctx.font = `600 16px ${FONT_G}`; const w = Math.max(ctx.measureText(text).width + 56, 120);
+    gothicPanel(D, x - w / 2, y - 18, w, sub ? 50 : 36, 0.88);
+    D.ui.txt(text, x - 8, y, 16, PARCH, 'center', FONT_G, 700);
+    D.ui.txt('E', x + w / 2 - 16, y, 12, BRASS, 'center', FONT_M, 600);
+    if (sub) D.ui.txt(sub, x, y + 20, 11, 'rgba(241,230,208,0.6)', 'center', FONT_M, 400);
+  }
+  function label(sp: Spot) {
+    const p = P3().project(new THREE.Vector3(sp.pos.x, GROUND_Y + (sp.kind === 'npc' ? 2.4 : 3.2), sp.pos.z));
+    if (!p.vis) return;
+    plaque(p.x, p.y, sp.id === 'note' ? 'A note under a stone' : sp.label);
+  }
+  function hud() {
+    const ctx = D.ctx, V = D.V;
+    // name plate
+    gothicPanel(D, 16, 14, 220, 64, 0.82);
+    D.ui.txt(s.odyssey.name || 'Diver', 34, 38, 22, PARCH, 'left', FONT_G, 700);
+    D.ui.txt(`SESSION ${String(s.odyssey.session).padStart(4, '0')}`, 34, 62, 11, 'rgba(201,162,74,0.85)', 'left', FONT_M, 600);
+    // the fourteen lamps: the progress HUD is the Lighthouse itself
+    const cx = V.w / 2, cy = 30;
+    gothicPanel(D, cx - 190, 10, 380, 50, 0.7);
+    for (let i = 0; i < 14; i++) {
+      const x = cx - 160 + i * (320 / 13), on = i < s.odyssey.lampsLit;
+      if (on) D.ui.glow(x, cy, 16, '#fff1c8', 0.85);
+      ctx.fillStyle = on ? '#fff6d8' : i === 13 ? 'rgba(255,90,110,0.45)' : 'rgba(241,230,208,0.16)';
+      ctx.beginPath(); ctx.moveTo(x, cy - 7); ctx.lineTo(x + 4, cy); ctx.lineTo(x, cy + 7); ctx.lineTo(x - 4, cy); ctx.fill();
+    }
+    D.ui.txt('THE LIGHTHOUSE OF VEY', cx, 50, 9.5, 'rgba(201,162,74,0.8)', 'center', FONT_M, 600);
+    // quests, with which way to go
+    let y = 92;
+    for (const q of Object.entries(s.odyssey.quests).filter(([, v]) => v === 'active').map(([k]) => k).slice(0, 3)) {
+      const sp = QUEST_SPOT[q] ? P3().spots.find((x) => x.id === QUEST_SPOT[q]) : null;
+      let arrow = '';
+      if (sp) { const p = P3().project(sp.pos); arrow = !p.vis ? '↓' : p.x < V.w * 0.3 ? '←' : p.x > V.w * 0.7 ? '→' : '↑'; }
+      D.ui.txt(`${questName(q)}  ${arrow}`, V.w - 24, y, 15, '#ffe28a', 'right', FONT_G, 700); y += 24;
+    }
+    if (D.ui.button(V.w - 64, 14, 46, 40, '☰', { size: 18 })) panel = 'menu';
+    if (s.time.total < 600 && !Object.values(s.odyssey.quests).includes('done')) D.ui.txt('Click where you want to walk  ·  WASD / arrows  ·  E or click to talk', V.w / 2, V.h - 22, 13, 'rgba(241,230,208,0.55)', 'center', FONT_G, 500);
+  }
+  function closeBtn(x: number, y: number) { if (D.ui.button(x, y, 110, 40, 'Close', { size: 15 }) || D.hit('pause')) { panel = null; D.audio.musicSet(s.odyssey.lampsLit >= 1 ? ODYSSEY_MOODS.nexusLit : ODYSSEY_MOODS.nexus); } }
+  function drawPanel() {
+    const ctx = D.ctx, V = D.V;
+    ctx.fillStyle = 'rgba(4,2,10,0.6)'; ctx.fillRect(0, 0, V.w, V.h);
+    const w = Math.min(1000, V.w - 60), h = Math.min(620, V.h - 60), x = V.w / 2 - w / 2, y = V.h / 2 - h / 2;
+    gothicPanel(D, x, y, w, h);
+    if (panel === 'lamp') lampPanel(x, y, w, h); else if (panel === 'studio') studioPanel(x, y, w, h); else if (panel === 'archive') archivePanel(x, y, w, h); else menuPanel(x, y, w, h);
+  }
+  function lampPanel(x: number, y: number, w: number, h: number) {
+    const ctx = D.ctx;
+    D.ui.txt('The Lamp Room', x + 30, y + 42, 32, PARCH, 'left', FONT_G, 700);
+    D.ui.txt('Fourteen lamps. Twelve are lit with what you gather; one with what you lose; one by someone else.', x + 30, y + 74, 14, 'rgba(241,230,208,0.7)', 'left', FONT_G, 500);
+    const cx = x + 220, cy = y + h / 2 + 30, R = 150;
+    D.ui.glow(cx, cy, R * 1.4, '#fff1c8', 0.08 + s.odyssey.lampsLit * 0.03);
+    LAMPS.forEach((_, i) => { const a = -Math.PI / 2 + (i / 14) * Math.PI * 2, lx = cx + Math.cos(a) * R, ly = cy + Math.sin(a) * R, on = i < s.odyssey.lampsLit; if (on) D.ui.glow(lx, ly, 34, '#fff1c8', 0.9); ctx.fillStyle = on ? '#fff6d8' : i === 13 ? 'rgba(255,120,140,0.4)' : 'rgba(255,241,200,0.16)'; ctx.beginPath(); ctx.arc(lx, ly, on ? 11 : 9, 0, Math.PI * 2); ctx.fill(); D.ui.txt(ROMAN[i + 1], cx + Math.cos(a) * (R + 30), cy + Math.sin(a) * (R + 30), 13, on ? '#fff1c8' : 'rgba(255,241,200,0.4)', 'center', FONT_G, 700); });
+    D.ui.txt(`${s.odyssey.lampsLit} / 14`, cx, cy, 30, PARCH, 'center', FONT_G, 700);
+    const L = nextLamp(s), rx = x + 440, rw = w - 470;
+    if (L && L.world !== 'none' && L.world !== 'refraction') {
+      const names: Record<string, string> = { deep: 'the Deep', skyward: 'Skyward', irontide: 'Iron Tide', grotto: 'the Grotto', armada: 'the Grey Armada', smallworld: 'the Small World' };
+      const have = worldLight(s, L.world as never), built = L.world === 'deep' || L.world === 'skyward';
+      D.ui.txt(`Lamp ${ROMAN[L.n]}`, rx, y + 130, 24, PARCH, 'left', FONT_G, 700);
+      D.ui.txt(`Chapter ${L.chapter}`, rx, y + 160, 15, 'rgba(241,230,208,0.75)', 'left', FONT_G, 500);
+      D.ui.txt(`Needs ${L.need} Light from ${names[L.world]}`, rx, y + 196, 16, '#f4eef8');
+      D.ui.rr(rx, y + 216, rw, 12, 6); ctx.fillStyle = 'rgba(255,255,255,0.1)'; ctx.fill(); D.ui.rr(rx, y + 216, rw * Math.min(1, have / L.need), 12, 6); ctx.fillStyle = '#fff1c8'; ctx.fill();
+      D.ui.txt(`${Math.floor(have * 10) / 10} / ${L.need}`, rx + rw, y + 246, 13, 'rgba(255,241,200,0.7)', 'right');
+      const storyOk = L.n !== 1 || s.odyssey.quests.q_lamp === 'active', ready = canKindle(s) && storyOk;
+      const why = !built ? 'This lamp waits for a part of the world that is not open yet — a door you can see but not pass.' : L.n === 1 && !storyOk ? 'Wren won’t let you near the lamps until the Painter has looked at you.' : !ready ? `Bring more Light back from ${names[L.world]}.` : 'The lamp will take it. Kindle it.';
+      D.ui.wrap(why, rx, y + 290, rw, 14.5, ready ? '#9fe0c0' : 'rgba(241,230,208,0.7)');
+      if (D.ui.button(rx, y + h - 80, 220, 50, ready ? 'Kindle the lamp' : 'Not yet', { primary: ready, disabled: !ready, size: 17 })) startKindle();
+    }
+    closeBtn(x + w - 140, y + h - 70);
+  }
+  function studioPanel(x: number, y: number, w: number, h: number) {
+    const ph = h - 60, pw = ph * (440 / 560);
+    D.ui.glow(x + 30 + pw / 2, y + 30 + ph / 2, ph * 0.7, '#ffc890', 0.2);
+    D.ctx.drawImage(portraitCanvas(s), x + 30, y + 30, pw, ph);
+    const rx = x + 60 + pw, rw = w - pw - 90, spec = portraitSpec(s);
+    D.ui.txt('Your Portrait', rx, y + 50, 30, PARCH, 'left', FONT_G, 700);
+    let yy = D.ui.wrap(`Today you are ${describePortrait(spec)}.`, rx, y + 92, rw, 16, '#f4eef8', 1.45, 'left', 500) + 12;
+    D.ui.txt('What the paint remembers', rx, yy, 12, 'rgba(201,162,74,0.85)', 'left', FONT_M, 600); yy += 24;
+    const lab: Record<string, [string, string]> = { warmth: ['cold', 'warm'], guard: ['open', 'guarded'], mirth: ['solemn', 'playful'], sorrow: ['light', 'grieving'], courage: ['careful', 'bold'], wonder: ['jaded', 'curious'] };
+    for (const k of TRAIT_KEYS) { const v = s.traits[k] / 10; D.ui.txt(lab[k][0], rx, yy, 12, 'rgba(241,230,208,0.6)'); D.ui.txt(lab[k][1], rx + rw, yy, 12, 'rgba(241,230,208,0.6)', 'right'); const bx = rx + 70, bw = rw - 140; D.ctx.fillStyle = 'rgba(255,255,255,0.12)'; D.ctx.fillRect(bx, yy - 1, bw, 3); D.ctx.fillStyle = '#e8a0c8'; D.ctx.beginPath(); D.ctx.arc(bx + bw / 2 + v * bw / 2, yy, 6, 0, Math.PI * 2); D.ctx.fill(); yy += 24; }
+    if (D.ui.button(rx, y + h - 80, 200, 46, 'Save as image', { primary: true, size: 15 })) { exportPortraitPNG(s); say('Portrait saved to your Downloads', '#e8a0c8'); }
+    closeBtn(x + w - 140, y + h - 74);
+  }
+  function archivePanel(x: number, y: number, w: number, h: number) {
+    const found = LORE.filter((e) => s.lore.found.includes(e.id));
+    D.ui.txt('The Archive', x + 30, y + 42, 30, '#c8b8ff', 'left', FONT_G, 700);
+    D.ui.txt(`${found.length} of ${LORE.length} fragments in this Facet`, x + 30, y + 72, 12, 'rgba(241,230,208,0.6)', 'left', FONT_M, 600);
+    const lw = 300, rowH = 26, maxRows = Math.floor((h - 170) / rowH);
+    if (!archiveSel && found.length) archiveSel = found[0].id;
+    found.slice(0, maxRows).forEach((e, i) => { const yy = y + 100 + i * rowH; if (e.id === archiveSel) { D.ctx.fillStyle = 'rgba(200,184,255,0.15)'; D.ctx.fillRect(x + 24, yy - 11, lw, 24); } D.ui.txt(e.id, x + 34, yy, 11, '#c8b8ff', 'left', FONT_M, 600); D.ui.txt(e.title, x + 130, yy, 14, 'rgba(241,230,208,0.9)', 'left', FONT_G, 700); if (D.clickIn(x + 24, yy - 12, lw, rowH)) archiveSel = e.id; });
+    const e = archiveSel ? LORE_BY_ID[archiveSel] : null, rx = x + lw + 60, rw = w - lw - 90;
+    if (e) { if (!s.lore.read.includes(e.id)) s.lore.read.push(e.id); D.ui.txt(e.title, rx, y + 120, 26, PARCH, 'left', FONT_G, 700); D.ui.txt(`${e.id}  ·  ${e.src}`, rx, y + 150, 11, 'rgba(200,184,255,0.8)', 'left', FONT_M, 400); typeText(D, e.text, rx, y + 186, rw, 18, '#ece4f4', Infinity, FONT_G, 500, 1.5); }
+    closeBtn(x + w - 140, y + h - 70);
+  }
+  function menuPanel(x: number, y: number, w: number, h: number) {
+    D.ui.txt('The Nexus', x + 30, y + 42, 30, PARCH, 'left', FONT_G, 700);
+    let by = y + 80; const bx = x + 30, bw = 280;
+    const row = (label: string, fn: () => void, o: { primary?: boolean; disabled?: boolean } = {}) => { if (D.ui.button(bx, by, bw, 44, label, { size: 15, ...o })) fn(); by += 54; };
+    row('Resume', () => { panel = null; }, { primary: true });
+    row('Your Portrait', () => { panel = 'studio'; }, { disabled: !s.odyssey.flags.metPainter });
+    row('The Archive (lore)', () => { panel = 'archive'; });
+    row('The Lamp Room', () => { panel = 'lamp'; }, { disabled: !s.odyssey.flags.metWren });
+    row('Dive into the Deep', () => { panel = null; dive(); });
+    row('Save codes (export / import)', () => game.openSaveCodes());
+    row(D.SAVE.muted ? 'Sound: off' : 'Sound: on', () => D.audio.setMuted(!D.SAVE.muted));
+    row(`Quality: ${s.settings.quality}`, () => { const q = ['low', 'medium', 'high'] as const; s.settings.quality = q[(q.indexOf(s.settings.quality) + 1) % 3]; game.markDirty(); });
+    const rx = x + 360; let yy = y + 96;
+    D.ui.txt('Controls', rx, yy, 12, 'rgba(201,162,74,0.85)', 'left', FONT_M, 600); yy += 24;
+    for (const l of ['Click or tap the ground: walk there', 'Click a person or a door: go and talk / open', 'WASD or arrows: walk', 'E or Enter: interact with what’s nearest', '1 2 3: choose an answer  ·  Esc: this menu  ·  M: mute']) { D.ui.txt(l, rx, yy, 14, '#f4eef8'); yy += 22; }
+    yy += 16; D.ui.txt('People', rx, yy, 12, 'rgba(201,162,74,0.85)', 'left', FONT_M, 600); yy += 24;
+    for (const id of ['wren', 'cassius', 'painter'] as CharId[]) if (s.rel[id]?.met) { D.ui.txt(`${CHARS[id].name} — ${relName(s, id)}`, rx, yy, 14, CHARS[id].color, 'left', FONT_G, 700); yy += 22; }
+    closeBtn(x + w - 140, y + h - 70);
+  }
+
+  realm.debug = {
+    get P() { return P; }, get dlg() { return dlg; }, get panel() { return panel; }, set panel(p: Panel) { panel = p; }, get cine() { return cine; },
+    get plaza() { return plaza; }, startScene, interact, sceneForNpc, startKindle,
+    walkTo(x: number, z: number) { P.target = new THREE.Vector3(x, 0, z); },
+  };
+  void CANDLE;
+  return realm;
+}
