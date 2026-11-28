@@ -263,3 +263,38 @@ These apply to **every 3D area**: the Nexus now, and each future 3D world. The s
 - **The Sky Stair**'s first turns can be climbed.
 - **Collectibles:** seven **Returned Keys** (all seven: a lore fragment and 7 Tide Marks) and five hidden **notes**
   (LANE-1, ROOF-1, NICHE-1, WICK-1, SKETCH-1), plus the note signed *D.* on the Salt Steps.
+
+## 13. Landmarks (signature showpieces)
+
+Every world gets at least one truly unique, hand-designed showpiece: something you'd describe to a friend, visible
+from far away, that makes the place memorable. Landmarks are always bespoke (our own geometry and art), even where
+the surrounding streets are kit-bashed from CC0 pieces. Built ones are marked ✅.
+
+| World | Landmark | What makes it memorable |
+|---|---|---|
+| **The Nexus** | ✅ **The Golden Fountain** (Lighthouse Plaza) | A gilded long-necked dinosaur rears out of an octagonal basin, water arcing from its mouth toward the Lighthouse and pouring from its raised forefoot; four gilded fish spout from the rim. The plaque honours "the first mayor of Vey, a large and gentle animal". You can jump onto the rim. |
+| The Nexus | ✅ **The Lighthouse of Vey** | Fourteen lamps, a sweeping double beam, visible from everywhere; it changes as each lamp is lit. |
+| The Nexus | ✅ **The Bell Without a Rope** (Lantern Lane arch) | A bronze bell no one can reach; it tolls before every Seam crossing. |
+| The Nexus | **The Glass Orrery** (future district) | A drowned observatory whose brass planets still turn under water, one per Facet. |
+| The Deep | **The Leviathan's ribcage** | A cathedral of bone on the trench floor, lit by the relics inside it. |
+| Skyward | **The Six Launches / the Albatross Spire** | A cliff of nests and paper-plane launch rails above the cloud sea. |
+| Iron Tide | **The sunken Maus** | The rusted giant tank half-buried in the mud, weeds trailing from its tracks: your cockpit, seen from outside. |
+| The Grotto | **The Lantern Turtle** | An ancient turtle carrying a lit garden on its shell across the still pool. |
+| The Grey Armada | **The Mourning Flagship** | A grey battleship hung with red mourning banners, its searchlight sweeping the fog. |
+| The Small World | **The One Flower** | A single enormous red flower on a tiny planet under a starry sky. |
+| The Refraction | **The Fourteenfold Window** | A rose window of fourteen panes, each a different Facet of the same street. |
+
+Rules: a landmark gets its own silhouette (readable as a black shape), its own light, a little motion (water, a
+beam, a swing), and a lore line. Never reuse a landmark's geometry elsewhere.
+
+## 14. Art sources and packaging (owner's guidance, 2026-11-28)
+
+- **Reuse a small library smartly:** tiling textures, shared modular pieces, and procedural variation (grime, moss,
+  cracks, colour shifts) rather than thousands of unique textures. Polish and cleanliness beat size: no obviously
+  repeated-looking areas. Up to ~1 GB total is acceptable, but aim far lower.
+- **Mix sources:** the best CC0 assets plus our own procedural and generated art. Warp, recolour, recombine and
+  kit-bash until nothing looks stock (rules and log: `docs/assets.md`).
+- **Delivery:** `play/DeepmawOdyssey.zip` → unzip → double-click `DeepmawOdyssey.html`. No server, install or terminal.
+  Every asset is embedded in the HTML (data: URLs), because browsers block loading separate files from `file://`.
+  `npm run build` makes the zip; `npm run zipcheck` unzips it and opens it exactly as a double-click would, failing on
+  any error, any non-embedded request or any asset that didn't load.

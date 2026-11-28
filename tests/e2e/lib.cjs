@@ -6,7 +6,7 @@ try { playwright = require('playwright'); } catch { playwright = require('/opt/n
 
 const ROOT = path.resolve(__dirname, '../..');
 const OUT = path.join(__dirname, 'out');
-const BUILD = 'file://' + path.join(ROOT, 'play/DeepmawOdyssey.html');
+const BUILD = 'file://' + (process.env.DMO_BUILD || path.join(ROOT, 'play/DeepmawOdyssey.html'));
 
 class Fail extends Error {}
 function assert(cond, msg) { if (!cond) throw new Fail(msg); }

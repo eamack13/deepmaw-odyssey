@@ -139,6 +139,8 @@ export const LORE: LoreEntry[] = [
     text: 'Seven keys, all to the same door, all cut by different hands, all returned. On each bow the same tag: \u201cRETURNED \u2014 NO LONGER NEEDED.\u201d The door they open is not in this Facet. When you hold all seven at once the Lighthouse beam pauses over you, as if to count.' },
   { id: 'LATE-1', title: 'On Being Late', src: 'a conversation with Wren', where: 'asking Wren why everyone acts as if you are late', cites: ['ROOF-1', 'LOG-0003'],
     text: 'Wren says everyone in Vey has been waiting for you so long they have stopped saying it. She says it was the first time she told you. She heard herself say it. So did you. The Lighthouse has been counting something since before she was born.' },
+  { id: 'FOUNTAIN-1', title: 'The Golden Fountain', src: 'the plaque on the fountain', where: 'the Golden Fountain in the Lighthouse Plaza', cites: ['TAB-I-2', 'LATE-1'],
+    text: 'TO THE FIRST MAYOR OF VEY, A LARGE AND GENTLE ANIMAL. RE-ELECTED FOURTEEN TIMES. Nobody remembers the elections. Everybody remembers voting. The gold is real, the water comes from nowhere anyone can find, and the mayor\u2019s head is turned, very slightly, to watch the Lighthouse door.' },
 ];
 
 export const LORE_BY_ID: Record<string, LoreEntry> = Object.fromEntries(LORE.map((e) => [e.id, e]));

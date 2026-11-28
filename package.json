@@ -5,7 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build && vite build --mode single",
+    "build": "tsc --noEmit && vite build && vite build --mode single && node scripts/package.cjs",
+    "package": "node scripts/package.cjs",
+    "zipcheck": "node tests/e2e/zip-check.cjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "e2e": "node tests/e2e/run.cjs"

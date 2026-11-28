@@ -104,6 +104,7 @@ module.exports.run = async (g) => {
   await R('S.sky.goal = [true, true, true, true, true, true]; S.sky.far = [true, true, true, true, false, false]; S.sky.td.stars = [3, 3, 2, 1]');
   await R('r.debug.checkStory()');
   for (let i = 0; i < 4; i++) { await g.advance(2.4); if (await R('!!r.debug.dlg')) await runDialogue(g); }
+  await g.eval(() => { window.__odyssey.renderEvery = 6; }); // the 3D Nexus is slow in the software renderer
   await g.eval(() => window.__odyssey.travel('nexus3d', undefined, { kind: 'ink', fromCol: '#bfe6ff', toCol: '#2a1a3a', world: 'nexus', label: 'The Nexus' }));
   await g.advance(1.0); await g.shot('m3-18-seam-home');
   await g.advance(2.0);

@@ -58,6 +58,11 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
   const say = (text: string, col = '#fff4d6') => D.ui.showToast(text, col);
 
   const EXTRA: Record<string, Scene> = {
+    fountain: { id: 'fountain', lines: [
+      { s: 'narr', t: 'The Golden Fountain: a gilded long-necked dinosaur rearing out of the basin, water arcing from its mouth toward the Lighthouse.' },
+      { s: 'narr', t: 'The plaque reads: TO THE FIRST MAYOR OF VEY, A LARGE AND GENTLE ANIMAL. Below, smaller: RE-ELECTED FOURTEEN TIMES. Below that, scratched: STILL WAITING.' },
+      { s: 'narr', t: 'The basin is full of coins from cities you have never heard of, and one Tide Mark that looks exactly like yours.' },
+    ], fx: { lore: ['FOUNTAIN-1'], flags: { sawFountain: true } } },
     bell: { id: 'bell', lines: [
       { s: 'narr', t: 'A bronze bell hangs in the arch over Lantern Lane. There is no rope, and no way anyone could reach it.' },
       { s: 'narr', t: 'It moves a little when you look at it, the way a held breath moves. People in Vey say it rings before the world changes.' },
@@ -104,6 +109,7 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
     if (id.startsWith('note:')) { readNote(id); return; }
     switch (id) {
       case 'note': startScene('note_d'); return;
+      case 'fountain': startScene('fountain'); return;
       case 'bell': P3().ringBell(); D.audio.tone(D.audio.midi(45), 1.2, 'sine', 0.05, 0, 0); startScene('bell'); return;
       case 'tidegate': if (!f.sawTideGate) { startScene('tidegate_first'); afterDlg.push('__dive'); } else dive(); return;
       case 'lighthouse': if (!f.metWren) { startScene('wren_meet'); return; } panel = 'lamp'; return;

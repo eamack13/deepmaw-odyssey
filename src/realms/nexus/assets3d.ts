@@ -23,14 +23,41 @@ function tex(url: string, srgb: boolean) {
   return t;
 }
 
+/**
+ * Procedural weathering in world space, so tiled textures never look repeated: low-frequency colour drift,
+ * darker grime patches, wetter (glossier) patches, and a little moss in the low spots. Costs a few ALU ops.
+ */
+export function weather(m: THREE.MeshStandardMaterial, o: { grime?: number; moss?: number; wet?: number; scale?: number } = {}) {
+  const grime = o.grime ?? 0.35, moss = o.moss ?? 0.25, wet = o.wet ?? 0.5, sc = o.scale ?? 1;
+  m.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWPos;')
+      .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+varying vec3 vWPos;
+float wHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float wNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(wHash(i), wHash(i + vec2(1, 0)), f.x), mix(wHash(i + vec2(0, 1)), wHash(i + vec2(1, 1)), f.x), f.y); }`)
+      .replace('#include <map_fragment>', `#include <map_fragment>
+vec2 wp = (vWPos.xz + vWPos.y * 0.37) * ${(0.09 * sc).toFixed(3)};
+float n1 = wNoise(wp) * 0.6 + wNoise(wp * 3.1) * 0.3 + wNoise(wp * 9.7) * 0.1;
+float n2 = wNoise(wp * 1.7 + 17.0);
+diffuseColor.rgb *= mix(1.0 - ${grime.toFixed(2)}, 1.0 + ${(grime * 0.4).toFixed(2)}, n1);
+diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.07, 0.10, 0.08), smoothstep(0.62, 0.85, n2) * ${moss.toFixed(2)});`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+roughnessFactor *= mix(1.0 - ${wet.toFixed(2)}, 1.15, smoothstep(0.3, 0.7, n1));`);
+  };
+  m.customProgramCacheKey = () => `weather-${grime}-${moss}-${wet}-${sc}`;
+  return m;
+}
+
 /** Materials built from the processed ambientCG textures. Each call returns a fresh material sharing textures. */
 export const A = {
   /** the main plaza: Paving Stones 046, wet (low roughness, a little metal so puddle light reads) */
-  plazaCobble: () => new THREE.MeshStandardMaterial({ map: tex(plazaC, true), normalMap: tex(plazaN, false), normalScale: new THREE.Vector2(1.1, 1.1), roughnessMap: tex(plazaR, false), roughness: 0.62, metalness: 0.16, color: 0xd8d0e8 }),
+  plazaCobble: () => weather(new THREE.MeshStandardMaterial({ map: tex(plazaC, true), normalMap: tex(plazaN, false), normalScale: new THREE.Vector2(1.1, 1.1), roughnessMap: tex(plazaR, false), roughness: 0.62, metalness: 0.16, color: 0xd8d0e8 }), { grime: 0.4, moss: 0.2, wet: 0.55 }),
   /** alleys, the niche and Lantern Court: Paving Stones 151 */
-  alleyCobble: () => new THREE.MeshStandardMaterial({ map: tex(alleyC, true), normalMap: tex(alleyN, false), roughness: 0.5, metalness: 0.14, color: 0xd0c8e0 }),
+  alleyCobble: () => weather(new THREE.MeshStandardMaterial({ map: tex(alleyC, true), normalMap: tex(alleyN, false), roughness: 0.5, metalness: 0.14, color: 0xd0c8e0 }), { grime: 0.45, moss: 0.4, wet: 0.5, scale: 1.6 }),
   /** piers, walkways, the plank bridge: Planks 037 A */
-  planks: () => new THREE.MeshStandardMaterial({ map: tex(plankC, true), normalMap: tex(plankN, false), roughness: 0.6, metalness: 0.05, color: 0xe0d8e0 }),
+  planks: () => weather(new THREE.MeshStandardMaterial({ map: tex(plankC, true), normalMap: tex(plankN, false), roughness: 0.6, metalness: 0.05, color: 0xe0d8e0 }), { grime: 0.35, moss: 0.3, wet: 0.4, scale: 2 }),
   /** verdigris railings and gates: Metal 063 */
   patina: () => new THREE.MeshStandardMaterial({ map: tex(metalC, true), normalMap: tex(metalN, false), roughness: 0.45, metalness: 0.7, color: 0x9aa8a8 }),
 };
@@ -38,7 +65,7 @@ export const A = {
 // ---------------------------------------------------------------- Kenney Castle Kit (geometry only, recoloured)
 let kitMat: THREE.MeshStandardMaterial | null = null;
 function castleMat() {
-  if (!kitMat) { const t = tex(castleMap, true); t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.magFilter = THREE.NearestFilter; t.flipY = false; kitMat = new THREE.MeshStandardMaterial({ map: t, roughness: 0.58, metalness: 0.12, flatShading: false }); }
+  if (!kitMat) { const t = tex(castleMap, true); t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.magFilter = THREE.NearestFilter; t.flipY = false; kitMat = weather(new THREE.MeshStandardMaterial({ map: t, roughness: 0.58, metalness: 0.12, flatShading: false }), { grime: 0.45, moss: 0.35, wet: 0.45, scale: 2.2 }); }
   return kitMat;
 }
 const glbCache = new Map<string, Promise<THREE.Object3D>>();

@@ -12,6 +12,7 @@ import { mulberry32 } from '../../engine/rng';
 import { World, type Block } from '../../engine/thirdPerson';
 import * as K from './kit3d';
 import { A, placeCastle } from './assets3d';
+import { goldenDinoFountain, animateFountain, type Fountain } from './landmarks';
 
 export const GROUND_Y = 0.6;
 const ISLAND: [number, number][] = [[-14, -9], [-9, -14], [-5, -12.5], [5, -12.5], [9, -14], [15, -9], [16, 2], [12, 9], [3.6, 11], [3.6, 17.8], [-3.6, 17.8], [-3.6, 11], [-12, 9], [-14.2, 2], [-14.2, -9]];
@@ -73,6 +74,7 @@ export class Plaza {
   private puddles: THREE.Mesh[] = [];
   private lampPosts: THREE.Group[] = [];
   private beamPool!: THREE.Mesh;
+  fountain!: Fountain;
   private skyStairOpen = false; private skyStair: THREE.Group | null = null;
   private lampsShown = -1;
   private dust: { s: THREE.Sprite; v: THREE.Vector3; t: number }[] = [];
@@ -134,6 +136,13 @@ export class Plaza {
       const p = new THREE.Mesh(new THREE.CircleGeometry(1, 10), pudMat); p.scale.set(sx, sz, 1); p.rotation.x = -Math.PI / 2; p.position.set(x, GROUND_Y + 0.02, z); S.add(p); this.puddles.push(p);
     }
     for (let i = 0; i < 18; i++) { const [x, z] = ISLAND[i % ISLAND.length]; const w = K.seaweed(6, i); w.position.set(x * 0.98, GROUND_Y - 0.2, z * 0.98); S.add(w); this.seaweeds.push(w); }
+
+    // ---------- the Golden Fountain: the plaza's signature landmark (docs/design.md, Landmarks)
+    this.fountain = goldenDinoFountain(); this.fountain.group.position.set(0.5, GROUND_Y, -2.8); S.add(this.fountain.group);
+    for (const [cx, cz, w, d] of [[0.5, -0.2, 5.4, 0.5], [0.5, -5.4, 5.4, 0.5], [-2.1, -2.8, 0.5, 5.4], [3.1, -2.8, 0.5, 5.4]] as [number, number, number, number][]) this.world.box(cx, cz, w, d, 0, GROUND_Y + 0.72, 'rim');
+    this.world.box(0.5, -2.8, 2.0, 2.0, 0, GROUND_Y + 1.14); this.world.box(0.5, -2.75, 1.4, 3.4, GROUND_Y + 1.14, GROUND_Y + 3.6);
+    this.fountain.group.traverse((o: THREE.Object3D) => { if ((o as THREE.Mesh).isMesh) { Object.assign(o.userData, { kind: 'lm', id: 'fountain' }); this.pickables.push(o); } });
+    this.spots.push({ id: 'fountain', kind: 'lm', pos: new THREE.Vector3(0.5, GROUND_Y, 0.2), r: 1.6, label: 'The Golden Fountain', obj: this.fountain.group });
 
     // ---------- the Lighthouse of Vey
     this.lh = K.lighthouse(); this.lh.group.position.set(0, GROUND_Y - 2.1, -19.5); S.add(this.lh.group);
@@ -426,6 +435,7 @@ export class Plaza {
     (this.scene.getObjectByName('water') as THREE.Mesh).position.y = -0.2 + Math.sin(t * 0.6) * 0.05;
     const ng = this.scene.getObjectByName('note')!.getObjectByName('glow') as THREE.Sprite; ng.visible = !o.noteRead; (ng.material as THREE.SpriteMaterial).opacity = 0.35 + 0.25 * Math.sin(t * 3);
     for (const n of NOTES) { const g = this.scene.getObjectByName(n.id)?.getObjectByName('glow'); if (g) g.visible = !o.readNotes.has(n.id); }
+    animateFountain(this.fountain, t);
     const bell = this.scene.getObjectByName('bell'); if (bell) { this.bellSwing = Math.max(0, this.bellSwing - dt * 0.25); bell.rotation.z = Math.sin(t * 5.5) * 0.5 * this.bellSwing + Math.sin(t * 0.7) * 0.02; }
     for (const p of this.pickups) if (p.obj.visible) { p.obj.rotation.y = t * 1.6; p.obj.position.y = p.pos.y + 0.9 + Math.sin(t * 2 + p.pos.x) * 0.08; }
     const m4 = new THREE.Matrix4();

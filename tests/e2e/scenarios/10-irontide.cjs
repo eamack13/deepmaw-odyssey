@@ -19,6 +19,7 @@ module.exports.options = { storage: { 'deepmaw.odyssey': JSON.stringify(seed()) 
 
 module.exports.run = async (g) => {
   const R = (expr) => g.eval(new Function('const r = window.__odyssey.current; const S = window.__odyssey.state; ' + (expr.includes(';') ? expr : 'return ' + expr + ';')));
+  await g.eval(() => { window.__odyssey.renderEvery = 6; });
   await g.advance(0.5);
   assert(await g.realm() === 'nexus3d', 'boots into the 3D city');
   await R('r.debug.interactLandmark("irongate")');

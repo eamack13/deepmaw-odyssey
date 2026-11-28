@@ -18,6 +18,7 @@ module.exports.options = { storage: { 'deepmaw.odyssey': JSON.stringify(seed()) 
 
 module.exports.run = async (g) => {
   const R = (expr) => g.eval(new Function('const r = window.__odyssey.current; const S = window.__odyssey.state; ' + (expr.includes(';') ? expr : 'return ' + expr + ';')));
+  await g.eval(() => { window.__odyssey.renderEvery = 6; });
   await g.advance(0.5);
   await R('r.debug.interactLandmark("well")');
   assert(await R('r.debug.dlg && r.debug.dlg.scene.id') === 'well_first', 'the Grotto Well speaks');
