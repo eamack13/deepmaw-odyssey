@@ -432,6 +432,7 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
     row(`The Mystery (${cluesFound(s).length}/${CLUES.length})`, () => { panel = 'mystery'; }, { disabled: !s.odyssey.flags.arrived });
     row('The Lamp Room', () => { panel = 'lamp'; }, { disabled: !s.odyssey.flags.metWren });
     row('Dive into the Deep', () => { panel = null; dive(); });
+    row('Iron Tide (preview)', () => { panel = null; s.iron.arrived = true; toll(); game.travel('irontide', undefined, { kind: 'rivet', fromCol: '#3a2a4a', toCol: '#5a4a36', world: 'irontide', label: 'Iron Tide (preview)', dur: 3.2, forms: ['diver', 'tank'], rim: '#ff8a4a' }); });
     row('Save codes (export / import)', () => game.openSaveCodes());
     row(D.SAVE.muted ? 'Sound: off' : 'Sound: on', () => D.audio.setMuted(!D.SAVE.muted));
     row(`Quality: ${s.settings.quality}`, () => { const q = ['low', 'medium', 'high'] as const; s.settings.quality = q[(q.indexOf(s.settings.quality) + 1) % 3]; game.markDirty(); });

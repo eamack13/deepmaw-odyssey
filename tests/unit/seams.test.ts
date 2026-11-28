@@ -22,8 +22,11 @@ describe('seams', () => {
       expect(c.style, `${c.file} → ${c.to}: the player must visibly cross over`).toMatch(/forms: \['/);
     }
   });
-  it('the crossings out of the Nexus are each distinct', () => {
-    const out = calls.filter((c) => c.file === 'nexusPlaza.ts').map((c) => /kind: '([a-z]+)'/.exec(c.style)?.[1]);
-    expect(new Set(out).size).toBe(out.length);
+  it('the crossings out of the Nexus are each distinct (one transition per destination)', () => {
+    const byDest = new Map<string, Set<string>>();
+    for (const c of calls.filter((x) => x.file === 'nexusPlaza.ts')) { const k = /kind: '([a-z]+)'/.exec(c.style)?.[1] ?? ''; if (!byDest.has(c.to)) byDest.set(c.to, new Set()); byDest.get(c.to)!.add(k); }
+    for (const [to, kinds] of byDest) expect(kinds.size, `${to} has one transition`).toBe(1);
+    const all = [...byDest.values()].map((k) => [...k][0]);
+    expect(new Set(all).size).toBe(all.length);
   });
 });

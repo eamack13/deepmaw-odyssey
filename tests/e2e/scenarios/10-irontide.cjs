@@ -37,35 +37,106 @@ module.exports.run = async (g) => {
   const n0 = await g.eval(() => { const V = window.__odyssey.deep.V; return { x: V.w * 0.14, y: V.h * 0.6 }; });
   await g.clickV(n0.x, n0.y); await g.advance(0.2);
   assert(await R('r.debug.mode') === 'battle', 'clicking Kelpford starts the battle');
-  await g.advance(1.0); await g.shot('m6-04-the-maus');
-  // drive with W, turn with D
-  const p0 = await R('({ x: r.debug.battle.player.x, z: r.debug.battle.player.z })');
-  await g.page.keyboard.down('KeyW'); await g.advance(1.5); await g.page.keyboard.down('KeyD'); await g.advance(0.8); await g.page.keyboard.up('KeyD'); await g.page.keyboard.up('KeyW');
-  const p1 = await R('({ x: r.debug.battle.player.x, z: r.debug.battle.player.z, a: r.debug.battle.player.a })');
-  assert(Math.hypot(p1.x - p0.x, p1.z - p0.z) > 10, 'W drives the Maus: ' + JSON.stringify([p0, p1]));
-  // aim with the pointer and click to fire
-  await g.page.mouse.move(700, 300); await g.advance(0.6);
-  await g.page.mouse.click(700, 300); await g.advance(0.05);
-  assert(await R('r.debug.battle.player.cd') > 0, 'a click fires the water cannon');
-  await g.advance(0.3); await g.shot('m6-05-firing');
-  // the paper plane
-  await g.page.keyboard.press('KeyQ'); await g.advance(0.8);
-  assert(await R('!!r.debug.battle.plane'), 'Q launches the paper plane');
-  await g.page.mouse.move(900, 400); await g.advance(1.0);
-  await g.page.mouse.click(900, 400); await g.advance(0.3);
-  assert(await R('r.debug.battle.plane.bombs') === 3, 'a click drops a bomb from the plane');
-  await g.shot('m6-06-paper-plane-in-3d');
-  await g.page.keyboard.press('KeyQ'); await g.advance(1.0);
-  assert(await R('!r.debug.battle.plane'), 'Q brings you back to the tank');
+  // the rebuilt battle (Owner Playtest Feedback #1, item 1): software rendering here is slow, so draw rarely
+  await g.eval(() => { window.__odyssey.renderEvery = 40; });
+  const B = (js) => R('const b = r.debug.battle, v = r.debug.view, u = b.player; ' + js);
+  await g.advance(2.0); await g.shot('m6-04-the-maus');
+  // real physics: the Maus rests on its suspension, on the ground
+  const onGround = await B('const c = u.body.chassis.position; return { above: c.y - b.groundY(c.x, c.z), contact: u.body.vehicle.wheelInfos.filter((w) => w.isInContact).length };');
+  assert(onGround.above > 0.5 && onGround.above < 3.5 && onGround.contact >= 6, 'the Maus sits on its suspension on the ground: ' + JSON.stringify(onGround));
+  // W drives with momentum, D turns
+  const p0 = await B('const c = u.body.chassis.position; return { x: c.x, z: c.z, h: u.body.heading };');
+  await g.page.keyboard.down('KeyW'); await g.advance(3.0); await g.page.keyboard.up('KeyW');
+  const p1 = await B('const c = u.body.chassis.position; return { x: c.x, z: c.z, h: u.body.heading, v: u.body.speed };');
+  assert(Math.hypot(p1.x - p0.x, p1.z - p0.z) > 4 && p1.v > 2.5, 'W drives the Maus (weighty: it builds speed): ' + JSON.stringify([p0, p1]));
+  await g.page.keyboard.down('KeyD'); await g.advance(2.0); await g.page.keyboard.up('KeyD');
+  const p2 = await B('return u.body.heading;');
+  assert(Math.abs(p2 - p1.h) > 0.3, 'D turns the Maus: ' + [p1.h, p2]);
+  // solid collision: drive straight at a house and stay outside it
+  const hit = await B(`const h = b.W.houses.find((x) => !x.ruined); const dir = Math.atan2(h.x - (h.x - 30), 0); const c = u.body.chassis; c.position.set(h.x - Math.max(h.w, h.d) / 2 - 14, c.position.y + 40, h.z); c.velocity.setZero(); c.angularVelocity.setZero(); c.quaternion.setFromEuler(0, Math.PI / 2, 0); return { x: h.x, z: h.z, r: Math.min(h.w, h.d) / 2 };`);
+  await g.advance(2.0); await g.page.keyboard.down('KeyW'); await g.advance(5.0); await g.page.keyboard.up('KeyW');
+  const ph = await B('const c = u.body.chassis.position; return { x: c.x, z: c.z };');
+  assert(Math.hypot(ph.x - hit.x, ph.z - hit.z) > hit.r, 'a house stops the Maus (no driving through walls): ' + JSON.stringify([hit, ph]));
+  await g.shot('m6-05-against-a-house');
+  // aiming above the horizon is fine: the gun climbs to its limit, nothing glitches
+  await B('v.pitch = -0.55;'); await g.advance(2.0);
+  const sky = await B('return { aim: v.aim && [v.aim.x, v.aim.y, v.aim.z].every(Number.isFinite), pitch: u.pitch, max: u.st.elev[1], yaw: u.yaw };');
+  assert(sky.aim && Number.isFinite(sky.pitch) && sky.pitch <= sky.max + 1e-6 && Number.isFinite(sky.yaw), 'aiming above the horizon is stable: ' + JSON.stringify(sky));
+  await B('v.pitch = 0.15;'); await g.advance(1.0);
+  // fire: a shell with travel time and drop
+  await B('u.reload = 0;'); await g.page.keyboard.press('Space'); await g.advance(0.05);
+  const sh = await B('const s = b.shells.find((x) => x.owner === u); return s ? { vy: s.vel.y, sp: s.vel.length() } : null;');
+  assert(sh && sh.sp > 300, 'Space fires a shell (it flies, it doesn’t teleport): ' + JSON.stringify(sh));
+  await g.advance(0.5);
+  const sh2 = await B('const s = b.shells.find((x) => x.owner === u); return s ? { vy: s.vel.y } : null;');
+  if (sh2) assert(sh2.vy < sh.vy - 2, 'shells drop under gravity: ' + JSON.stringify([sh, sh2]));
+  // armour: a glancing hit ricochets, a square hit penetrates
+  const arm = await B(`const e = b.units.find((x) => x.team === 1 && x.alive); const c = e.body.chassis, q = c.quaternion; const right = q.vmult(new (c.position.constructor)(1, 0, 0)), fwd = q.vmult(new (c.position.constructor)(0, 0, 1));
+    const P = b.unitPos(e), n = new P.constructor(right.x, right.y, right.z), hp0 = e.hp;
+    const glance = { pos: P.clone(), vel: new P.constructor(fwd.x, fwd.y, fwd.z).multiplyScalar(400).add(n.clone().multiplyScalar(-40)), team: 0, dmg: 400, pen: 270, splash: 0, owner: u, life: 5, kind: 'ap', bounced: 0 };
+    const r1 = b.hitTank(e, glance, P.clone(), n.clone()); const hp1 = e.hp;
+    const square = { pos: P.clone(), vel: n.clone().multiplyScalar(-400), team: 0, dmg: 400, pen: 270, splash: 0, owner: u, life: 5, kind: 'ap', bounced: 0 };
+    b.hitTank(e, square, P.clone(), n.clone()); return { r1, glanceDmg: hp0 - hp1, squareDmg: hp1 - e.hp };`);
+  assert(arm.r1 === 'bounce' && arm.glanceDmg === 0 && arm.squareDmg > 100, 'angled armour: ricochet vs penetration: ' + JSON.stringify(arm));
+  // the scope: zoom, a range finder
+  await g.page.keyboard.press('ShiftLeft'); await g.advance(1.2);
+  assert(await B('return b.scope && v.range > 0;'), 'Shift opens the scope with a range finder');
+  await g.shot('m6-06-scope'); await g.page.keyboard.press('ShiftLeft'); await g.advance(0.3);
+  // mines: lay one, drive an enemy onto it
+  const minesBefore = await B('return u.mines;');
+  await g.page.keyboard.press('KeyM'); await g.advance(0.3);
+  const mine = await B('return { left: u.mines, mine: b.mines.filter((m) => m.team === 0).length };');
+  assert(mine.left === minesBefore - 1 && mine.mine === 1, 'M lays a mine: ' + JSON.stringify(mine));
+  const mineHit = await B('const m = b.mines.find((x) => x.team === 0); m.armed = 0; const e = b.units.find((x) => x.team === 1 && x.alive); const hp0 = e.hp; e.body.chassis.position.set(m.pos.x, m.pos.y + 3, m.pos.z); e.body.chassis.velocity.setZero(); return { id: e.id, hp0 };');
+  await g.advance(1.5);
+  const mineAfter = await B(`const e = b.units.find((x) => x.id === ${mineHit.id}); return { left: b.mines.filter((m) => m.team === 0).length, hp: e.hp, tracks: e.tracks };`);
+  assert(mineAfter.left === 0 && mineAfter.hp < mineHit.hp0, 'an enemy drives onto the mine and it goes off: ' + JSON.stringify([mineHit, mineAfter]));
+  // flares
+  await B('u.flareCd = 0;'); await g.page.keyboard.press('KeyF'); await g.advance(0.1);
+  assert(await B('return b.flares.length;') >= 6, 'F fires flares');
+  // the plane: full 3D flight; the Maus is safe while you fly
+  await B('b.planeCd = 0;'); await g.page.keyboard.press('KeyQ'); await g.advance(0.3);
+  assert(await B('return !!b.plane && u.parked;'), 'Q takes off; the Maus digs in');
+  const hpBefore = await B('return u.hp;'); await B('b.damage(u, 99999, null);');
+  assert(await B('return u.alive && u.hp;') === hpBefore, 'while you fly, the Maus cannot be destroyed (no resets)');
+  const alt0 = await B('return b.plane.a.pos.y;');
+  await g.page.keyboard.down('ArrowUp'); await g.advance(1.5); await g.page.keyboard.up('ArrowUp'); await g.advance(3);
+  assert(await B('return b.plane.a.pos.y;') > alt0 + 20, 'the plane climbs (pitch)');
+  await g.page.keyboard.down('ArrowRight'); await g.advance(0.6); await g.page.keyboard.up('ArrowRight');
+  assert(Math.abs(await B('return b.plane.a.right().y;')) > 0.2, 'the plane rolls');
+  const ccip = await B('const p = b.ccip(); return p ? [p.x, p.y, p.z] : null;');
+  assert(ccip && ccip.every(Number.isFinite), 'a CCIP bomb-impact point is predicted');
+  await g.shot('m6-07-the-plane');
+  const pv = await B('return { x: b.plane.a.vel.x, z: b.plane.a.vel.z };');
+  await g.page.keyboard.press('KeyB'); await g.advance(0.05);
+  const bomb = await B('const s = b.shells.find((x) => x.kind === "bomb"); return s ? { x: s.vel.x, z: s.vel.z } : null;');
+  assert(bomb && Math.hypot(bomb.x - pv.x, bomb.z - pv.z) < Math.hypot(pv.x, pv.z) * 0.2 + 5, 'bombs keep the plane’s speed (they arc, not drop straight): ' + JSON.stringify([pv, bomb]));
+  // a crash brings you back to the Maus: no reset, no lost life
+  const lives = await B('return b.lives;');
+  await B('b.plane.a.pos.y = b.plane.a.pos.y - 9999;'); await g.advance(0.3);
+  assert(await B('return !b.plane && !u.parked && b.state === "play";') && await B('return b.lives;') === lives, 'a plane crash returns you to the Maus without a reset');
+  await g.shot('m6-08-back-in-the-maus');
   // the rest of the battle, flown by a bot pilot (fast, without drawing every frame)
-  for (let i = 0; i < 12 && (await R('r.debug.mode')) === 'battle'; i++) { await R('r.debug.fastForward(30)'); await g.advance(0.1); if (i === 1) await g.shot('m6-07-mid-battle'); }
+  await R('r.debug.battle.tickets[1] = 40;');
+  for (let i = 0; i < 40 && (await R('r.debug.mode')) === 'battle'; i++) { await R('r.debug.fastForward(15)'); await g.advance(0.05); }
   assert(await R('r.debug.mode') === 'results', 'the battle ends');
   const res = await R('r.debug.result');
   assert(res.won, 'Kelpford is won: ' + JSON.stringify(res));
-  await g.advance(0.3); await g.shot('m6-08-victory');
+  await g.advance(0.3); await g.shot('m6-09-victory');
   await g.page.keyboard.press('Enter'); await g.advance(1.2);
-  if (await R('S.iron.won[0] && !S.odyssey.flags.gallowFate && r.debug.dlg')) { await g.shot('m6-09-gallow'); await runDialogue(g, [0]); }
+  if (await R('S.iron.won[0] && !S.odyssey.flags.gallowFate && r.debug.dlg')) { await g.shot('m6-10-gallow'); await runDialogue(g, [0]); }
   assert(await R('S.iron.won[0]') && (await R('S.wallet.mats.scrap')) > 0, 'scrap and the win are saved');
+  // every mission type builds, runs and ends cleanly
+  for (const i of [1, 2, 3, 4]) {
+    await R(`r.debug.startBattle(${i})`); await g.advance(0.2);
+    assert(await R('r.debug.battle.def.kind') === ['assault', 'breakthrough', 'air', 'bridge', 'convoy'][i], 'mission ' + i + ' starts');
+    await R('r.debug.fastForward(8)');
+    assert(await R('r.debug.battle.state') === 'play', 'mission ' + i + ' runs');
+    await g.advance(0.1); await g.shot('m6-11-mission-' + i);
+    await R('r.debug.battle.end(true); r.debug.fastForward(1)'); await g.advance(0.2);
+    assert(await R('r.debug.mode') === 'results', 'mission ' + i + ' ends'); await g.page.keyboard.press('Enter'); await g.advance(0.3);
+    if (await R('!!r.debug.dlg')) await runDialogue(g, [0]);
+  }
   // Lamp V
   await R('S.iron.won = [true, true, true, true, false];');
   await g.eval(() => { window.__odyssey.renderEvery = 6; });

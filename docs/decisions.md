@@ -177,3 +177,23 @@ Every judgment call made without asking, and why. Newest at the bottom of each m
 76. **Delivery is a zip** (`play/DeepmawOdyssey.zip`, made by `npm run build`): one folder, one HTML file with every
     asset embedded as data: URLs, plus a short "How to play". `npm run zipcheck` unzips it and opens it via file://,
     exactly like a double-click, and fails on any error, any non-embedded request, or any asset that didn't load.
+
+## Owner Playtest Feedback #1 (2026-11-28)
+
+77. **The Nexus capsule is measured, not guessed** (0.88 × 2.1 m from the model's bounds), and the controller
+    stands on the highest floor under its whole footprint. Landing that overlaps anything nudges the body free; in the
+    air nothing above the feet lets you through. A sweep bot (BFS over the district with the real controller) is the
+    acceptance test: 0 stuck spots, 0 pockets.
+78. **Invisible barriers above roofs are tagged 'barrier'** so they stop the player but not the camera.
+79. **Every crossing transforms the Diver** (`engine/forms.ts`): the silhouette is drawn offscreen and composited with
+    a rim light, so it reads over any world; a unit test forbids a crossing without one.
+80. **Iron Tide uses cannon-es** (pure JS, embeds in the single file, has a raycast vehicle). Its raycast wheels
+    enforce zero side-slip, which a 10 m hull can't break, so tank yaw is applied to the hull's orientation with
+    inertia while suspension, slopes, collisions and tipping stay physical.
+81. **A grade-compensating engine and a parking brake:** without them the Maus slid back down an 18° slope.
+82. **One-shot keys are consumed when handled** (a Proxy over the pressed map), so a press acts once regardless of
+    frame timing (it had laid three mines from one press).
+83. **The plane rule:** while you fly, the Maus is dug in and invulnerable; a crash returns you to it. No resets.
+84. **Realistic trees are our own** (`war/trees.ts`): bark from ambientCG, painted leaf/needle cards, instanced per
+    600 m chunk; the Kenney trees looked like toys next to the photo terrain.
+85. **Iron Tide (preview)** in the Nexus menu lets the owner play it while the story keeps the Iron Gate locked.

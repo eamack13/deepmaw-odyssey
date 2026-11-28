@@ -313,7 +313,7 @@ export function hitResult(a: number, vx: number, vz: number): { plate: 0 | 1 | 2
 // ---------------------------------------------------------------- results and Light
 /** Light: 2 per battle won, ½ per ace (won without losing a life). Max 12.5 for the first campaign. */
 export function ironLight(s: IronState): number { let L = 0; for (let i = 0; i < BATTLES.length; i++) { if (s.won[i]) L += 2; if (s.ace[i]) L += 0.5; } return L; }
-export function recordBattle(gs: GameState, i: number, b: Battle): { scrap: number; pearls: number; first: boolean } {
+export function recordBattle(gs: GameState, i: number, b: { state: string; livesLost: number; kills: number }): { scrap: number; pearls: number; first: boolean } {
   const s = gs.iron, won = b.state === 'won';
   s.battles++;
   const first = won && !s.won[i];

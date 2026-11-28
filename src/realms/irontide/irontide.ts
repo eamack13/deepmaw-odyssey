@@ -13,8 +13,10 @@ import { ODYSSEY_MOODS } from '../../engine/music';
 import { LAMPS } from '../../systems/light';
 import { morphStage } from '../../systems/skyward';
 import { showGL, clear2D } from '../../engine/gl';
-import { Battle, BATTLES, WORKSHOP, POINTS, FIELD, PLANE_CD, workshopCost, recordBattle, ironLight, botPilot } from '../../systems/irontide';
-import { BattleView } from './battleView';
+import { WORKSHOP, workshopCost, recordBattle, ironLight } from '../../systems/irontide';
+import { Battle3D, MISSIONS } from './war/battle';
+import { BattleView3D } from './war/view';
+const BATTLES = MISSIONS;
 
 type Mode = 'camp' | 'battle' | 'results';
 const INK = '#2a2418', PAPER = '#d8ccb0';
@@ -23,8 +25,7 @@ export function irontideRealm(game: Game): Realm {
   const D = game.deep;
   let s: GameState = game.state;
   let mode: Mode = 'camp', t = 0;
-  let battle: Battle | null = null, view: BattleView | null = null, bi = 0;
-  let aim: { x: number; z: number } | null = null;
+  let battle: Battle3D | null = null, view: BattleView3D | null = null, bi = 0, briefT = 0, quitT = 0, lastDraw = 0;
   let dlg: DialogueRunner | null = null, reported = 0;
   const queue: string[] = [];
   let result: { won: boolean; scrap: number; pearls: number; first: boolean; kills: number; ace: boolean } | null = null;
@@ -35,10 +36,10 @@ export function irontideRealm(game: Game): Realm {
   function flush() { if (!dlg) return; const m = dlg.report.messages; for (; reported < m.length; reported++) say(m[reported].text, m[reported].col); }
 
   function startBattle(i: number) {
-    bi = i; battle = new Battle(i, s.iron.up, (s.portrait.seed + s.iron.battles * 31) | 0);
-    view?.dispose(); view = new BattleView(D, i, morphStage(s.sky));
-    view.quality = s.settings.quality;
-    mode = 'battle'; showGL(true);
+    bi = i; view?.dispose(); battle?.dispose();
+    battle = new Battle3D(MISSIONS[i], s.iron.up, s.settings.quality);
+    view = new BattleView3D(D, battle); view.quality = s.settings.quality; briefT = 6; quitT = 0;
+    mode = 'battle'; showGL(true); void morphStage;
     D.audio.musicSet(ODYSSEY_MOODS.ironBattle);
   }
   function endBattle() {
@@ -100,76 +101,25 @@ export function irontideRealm(game: Game): Realm {
     if (D.hit('pause') && !dlg) goHome();
   }
 
-  // ---------------- the battle ----------------
+  // ---------------- the battle (war/battle.ts, war/view.ts) ----------------
   function battleFrame(dt: number) {
-    const b = battle!, I = D.Input, V = D.V;
-    // aim: the ground under the pointer
-    const css = { x: (I.mx * V.sc) / V.dpr, y: (I.my * V.sc) / V.dpr };
-    aim = view!.groundAt(css.x, css.y);
-    if (bot) { botPilot(b, dt); }
-    else if (b.plane) {
-      b.steerPlane(aim, dt);
-      if (D.Input.pressed['KeyQ']) { b.plane.t = 0; }
-    } else {
-      const drive = (D.held('up') ? 1 : 0) - (D.held('down') ? 1 : 0), steer = (D.held('right') ? 1 : 0) - (D.held('left') ? 1 : 0);
-      b.control(drive, steer, aim, dt);
-      if (I.pressed['Digit1'] && aim) b.pearlShell(aim);
-      if (I.pressed['Digit2']) b.pump();
-      if (I.pressed['Digit3']) b.steam();
-      if (I.pressed['KeyQ']) { if (b.launchPlane()) say('The paper plane crosses into the sky', '#fffdf6'); }
-    }
-    b.step(dt);
+    const b = battle!, v = view!;
+    briefT = Math.max(0, briefT - dt); quitT = Math.max(0, quitT - dt);
+    const input = bot ? b.botInput() : v.input(dt);
+    b.step(Math.min(dt, 1 / 20), input);
+    if (D.hit('pause')) { if (quitT > 0) { b.state = 'lost'; } else { quitT = 2.5; say('Press Esc again to withdraw from the battle', '#ffd8a0'); } }
     if (b.state !== 'play') endBattle();
   }
-  function battleHud() {
-    const b = battle!, V = D.V, ctx = D.ctx, p = b.player;
-    clear2D(ctx); D.setView();
-    // popups from events
-    for (const e of b.events) { if (!e.text || e.t > 1.2) continue; const pr = view!.project(e.x, 6 + e.t * 6, e.z); if (pr.vis) D.ui.txt(e.text, pr.x, pr.y, e.kind === 'ricochet' ? 18 : 14, e.kind === 'ricochet' ? '#fff0a0' : e.kind === 'module' ? '#ff9a6a' : e.kind === 'cap' ? '#9ff8e8' : '#ffd8a0', 'center', D.util.FONT_U, 800, 1 - e.t / 1.2); }
-    // health bars over enemies
-    for (const tk of b.tanks) { if (!tk.alive || tk.player) continue; const pr = view!.project(tk.x, 6, tk.z); if (!pr.vis) continue; const w = 40, k = tk.hp / tk.maxHp; ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fillRect(pr.x - w / 2, pr.y, w, 5); ctx.fillStyle = tk.team === 0 ? '#5ae8d0' : '#ff8a4a'; ctx.fillRect(pr.x - w / 2, pr.y, w * k, 5); }
-    // crosshair at the aim point
-    if (aim && !b.plane) { const pr = view!.project(aim.x, 0.5, aim.z); ctx.strokeStyle = p.cd > 0 ? 'rgba(255,255,255,0.4)' : '#ffffff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(pr.x, pr.y, 12, 0, Math.PI * 2); ctx.moveTo(pr.x - 18, pr.y); ctx.lineTo(pr.x - 6, pr.y); ctx.moveTo(pr.x + 6, pr.y); ctx.lineTo(pr.x + 18, pr.y); ctx.stroke(); if (p.cd > 0) { ctx.strokeStyle = '#9fe8ff'; ctx.beginPath(); ctx.arc(pr.x, pr.y, 16, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (1 - p.cd / (p.def.reload * b.mods.reload))); ctx.stroke(); } }
-    // top: tickets and capture points
-    const bw = Math.min(520, V.w * 0.45), bx = V.w / 2 - bw / 2;
-    ctx.fillStyle = 'rgba(20,16,10,0.7)'; D.ui.rr(bx - 10, 10, bw + 20, 58, 10); ctx.fill();
-    const k0 = Math.max(0, b.tickets[0] / b.def.tickets), k1 = Math.max(0, b.tickets[1] / b.def.tickets);
-    ctx.fillStyle = '#5ae8d0'; ctx.fillRect(bx, 20, (bw / 2 - 40) * k0, 10);
-    ctx.fillStyle = '#ff8a4a'; ctx.fillRect(bx + bw - (bw / 2 - 40) * k1, 20, (bw / 2 - 40) * k1, 10);
-    D.ui.txt(`${Math.ceil(b.tickets[0])}`, bx, 44, 13, '#5ae8d0', 'left', D.util.FONT_U, 800);
-    D.ui.txt(`${Math.ceil(b.tickets[1])}`, bx + bw, 44, 13, '#ff8a4a', 'right', D.util.FONT_U, 800);
-    b.caps.forEach((c, i) => { const x = V.w / 2 - 30 + i * 30; ctx.fillStyle = c <= -0.99 ? '#5ae8d0' : c >= 0.99 ? '#ff8a4a' : '#d8d0c0'; ctx.beginPath(); ctx.arc(x, 36, 11, 0, Math.PI * 2); ctx.fill(); D.ui.txt('ABC'[i], x, 37, 11, '#1a1410', 'center', D.util.FONT_U, 800); });
-    D.ui.txt(b.def.name, V.w / 2, 60, 11, 'rgba(232,220,192,0.7)', 'center', D.util.FONT_U, 600);
-    // bottom-left: the Maus
-    ctx.fillStyle = 'rgba(20,16,10,0.7)'; D.ui.rr(14, V.h - 96, 300, 82, 12); ctx.fill();
-    D.ui.txt('THE MAUS', 30, V.h - 78, 12, '#e8dcc0', 'left', D.util.FONT_U, 800);
-    ctx.fillStyle = 'rgba(255,255,255,0.15)'; ctx.fillRect(30, V.h - 66, 268, 10); ctx.fillStyle = p.hp / p.maxHp > 0.35 ? '#9fe8a0' : '#ff6a5a'; ctx.fillRect(30, V.h - 66, 268 * (p.hp / p.maxHp), 10);
-    D.ui.txt(`lives ${b.lives}   kills ${b.kills}${p.tracks > 0 ? '   TRACKS!' : ''}${p.jam > 0 ? '   TURRET!' : ''}`, 30, V.h - 40, 12, '#e8dcc0', 'left', D.util.FONT_U, 700);
-    if (!p.alive && p.respawn > 0) D.ui.txt(`Bailing water… back in ${Math.ceil(p.respawn)}`, V.w / 2, V.h / 2, 24, '#ffd8a0', 'center', D.util.FONT_T, 800);
-    // abilities (clickable)
-    const ab: [string, string, number, number, () => void][] = [
-      ['1', 'Pearl shell', b.pearlCd, 9, () => { if (aim) b.pearlShell(aim); }],
-      ['2', 'Bilge pump', b.pumpCd, 30, () => b.pump()],
-      ['3', 'Steam', b.steamCd, 18, () => b.steam()],
-      ['Q', b.plane ? 'Plane: back' : 'Paper plane', b.plane ? 0 : b.planeCd, PLANE_CD, () => { if (b.plane) b.plane.t = 0; else b.launchPlane(); }],
-    ];
-    ab.forEach(([key, name, cd, max, fn], i) => {
-      const x = V.w - 4 * 112 - 10 + i * 112, y = V.h - 80;
-      if (D.ui.button(x, y, 104, 62, `${name}`, { size: 12.5, disabled: cd > 0 })) fn();
-      D.ui.txt(cd > 0 ? `${Math.ceil(cd)}s` : key, x + 52, y + 50, 11, '#e8dcc0', 'center', D.util.FONT_U, 700, 0.8);
-      if (cd > 0) { ctx.fillStyle = 'rgba(0,0,0,0.35)'; D.ui.rr(x, y, 104 * (cd / max), 62, 10); ctx.fill(); }
-    });
-    if (b.plane) { D.ui.txt(`PAPER PLANE  ·  ${Math.ceil(b.plane.t)}s  ·  bombs ${b.plane.bombs}  ·  ${'♥'.repeat(Math.max(0, b.plane.hp))}`, V.w / 2, 96, 16, '#fffdf6', 'center', D.util.FONT_U, 800); D.ui.txt('point to steer · click to drop a bomb · Q to come back', V.w / 2, 118, 12, 'rgba(255,253,246,0.75)', 'center', D.util.FONT_U, 600); }
-    // minimap
-    const mm = 120, mx0 = V.w - mm - 16, my0 = 80;
-    ctx.fillStyle = 'rgba(20,16,10,0.6)'; ctx.fillRect(mx0, my0, mm, mm);
-    const toM = (x: number, z: number) => ({ x: mx0 + ((x + FIELD) / (FIELD * 2)) * mm, y: my0 + mm - ((z + FIELD) / (FIELD * 2)) * mm });
-    POINTS.forEach(([x, z], i) => { const q = toM(x, z); ctx.strokeStyle = b.caps[i] <= -0.99 ? '#5ae8d0' : b.caps[i] >= 0.99 ? '#ff8a4a' : '#d8d0c0'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(q.x, q.y, 6, 0, Math.PI * 2); ctx.stroke(); });
-    for (const tk of b.tanks) { if (!tk.alive) continue; const q = toM(tk.x, tk.z); ctx.fillStyle = tk.player ? '#ffffff' : tk.team === 0 ? '#5ae8d0' : '#ff8a4a'; ctx.fillRect(q.x - (tk.player ? 3 : 2), q.y - (tk.player ? 3 : 2), tk.player ? 6 : 4, tk.player ? 6 : 4); }
-    if (b.plane) { const q = toM(b.plane.x, b.plane.z); ctx.fillStyle = '#fffdf6'; ctx.beginPath(); ctx.arc(q.x, q.y, 3, 0, Math.PI * 2); ctx.fill(); }
-    // fire on click (anywhere that isn't a button)
-    for (const c of D.Input.clicks.splice(0)) { void c; if (b.plane) b.bomb(); else b.fire(); }
-    if (D.hit('pause')) { b.state = 'lost'; endBattle(); }
+  function battleHud(dt: number) {
+    const b = battle!, v = view!, V = D.V, ctx = D.ctx;
+    v.render(dt); v.hud();
+    if (briefT > 0) {
+      const a = Math.min(1, briefT / 0.8), w = Math.min(620, V.w - 60), x = V.w / 2 - w / 2, y = V.h * 0.22;
+      ctx.globalAlpha = a; ctx.fillStyle = 'rgba(20,16,10,0.85)'; D.ui.rr(x, y, w, 150, 10); ctx.fill(); ctx.strokeStyle = '#8a7a5a'; ctx.lineWidth = 2; ctx.stroke();
+      D.ui.txt(b.def.name.toUpperCase(), V.w / 2, y + 36, 26, '#e8dcc0', 'center', D.util.FONT_T, 800);
+      D.ui.wrap(b.def.brief, x + 30, y + 70, w - 60, 15, '#e8dcc0', 1.4, 'left', 600);
+      ctx.globalAlpha = 1;
+    }
   }
 
   function resultsCard() {
@@ -225,18 +175,18 @@ export function irontideRealm(game: Game): Realm {
       if (!dlg && mode === 'camp' && queue.length && t > 0.8) startScene(queue.shift()!);
     },
     render() {
-      if (mode === 'battle' && battle && view) { view.render(battle, t, aim); battleHud(); return; }
+      if (mode === 'battle' && battle && view) { const dtR = Math.min(0.25, Math.max(1 / 240, t - lastDraw)); lastDraw = t; battleHud(dtR); return; }
       if (mode === 'results' && result) resultsCard(); else camp();
       if (dlg) dialogueBox();
     },
-    exit(): RealmResult { showGL(false); battle = null; view?.dispose(); view = null; dlg = null; return { data: { light: ironLight(s.iron) } }; },
+    exit(): RealmResult { showGL(false); view?.dispose(); battle?.dispose(); battle = null; view = null; dlg = null; return { data: { light: ironLight(s.iron) } }; },
     debug: null,
   };
   realm.debug = {
     get mode() { return mode; }, get battle() { return battle; }, get dlg() { return dlg; }, get result() { return result; }, get view() { return view; },
     startBattle, goHome, set bot(v: boolean) { bot = v; }, get queue() { return queue; },
     /** run the battle with the bot pilot, without drawing (for tests) */
-    fastForward(sec: number) { const b = battle; if (!b) return; for (let k = 0; k < sec * 30 && b.state === 'play'; k++) { botPilot(b, 1 / 30); b.step(1 / 30); } if (b.state !== 'play') endBattle(); },
+    fastForward(sec: number) { const b = battle; if (!b) return; for (let k = 0; k < sec * 30 && b.state === 'play'; k++) b.step(1 / 30, b.botInput()); if (b.state !== 'play') endBattle(); },
   };
   return realm;
 }

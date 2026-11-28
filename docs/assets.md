@@ -45,6 +45,40 @@ and lilacs → violet slate; greens → verdigris; yellows → candle amber), 64
 **Budget:** 515 KB of asset files (≈ 690 KB once inlined into the single-file build), well under the 3 MB limit for the
 first area.
 
+## Iron Tide and the asset pass (2026-11-28)
+
+Licences checked on the live pages the same day (ambientCG: CC0 for every asset; Kenney: "CC0 licensed!" on each
+kit page, and `License.txt` in each zip). Processed by `tools/assets/process.py` (committed; every rule is in it).
+
+### Textures (`src/assets/textures/iron/`), ambientCG, CC0 1.0: graded (not recoloured) toward the Iron Tide palette
+| Shipped | Source | Use |
+|---|---|---|
+| `grass_*` | https://ambientcg.com/view?id=Grass004 | battlefield grass (1024 colour, 512 normal) |
+| `dirt_*` | https://ambientcg.com/view?id=Ground037 | dirt patches, village ground |
+| `mud_*` | https://ambientcg.com/view?id=Ground054 | river banks |
+| `rock_*` | https://ambientcg.com/view?id=Rock030 | cliffs and mountains (triplanar) |
+| `gravel_*` | https://ambientcg.com/view?id=Gravel022 | roads |
+| `rust_*` | https://ambientcg.com/view?id=Rust004 | tank armour (under the paint colour) |
+| `bark_*` | https://ambientcg.com/view?id=Bark014 | tree trunks |
+| `bricks_*` | https://ambientcg.com/view?id=Bricks105 | houses, chimneys |
+| `plaster_*` | https://ambientcg.com/view?id=PaintedPlaster017 | houses |
+| `roof_*` | https://ambientcg.com/view?id=RoofingTiles013A | roofs |
+| `siding_*` | https://ambientcg.com/view?id=WoodSiding008 | timber houses |
+| `concrete_*` | https://ambientcg.com/view?id=Concrete034 | bridges |
+
+### Models (`src/assets/models/<pack>/`), Kenney, CC0 1.0: geometry unchanged, colours remapped per world
+| Pack (source page) | Models | Recolour | Used for |
+|---|---|---|---|
+| Nature Kit — https://kenney.nl/assets/nature-kit | 72 (rocks, cliffs, stumps, logs, bushes, grass, flowers, statues, fences, …) | material colours mapped per world in `engine/kit.ts` | Iron Tide rocks; the Nexus asset pass |
+| Fantasy Town Kit — https://kenney.nl/assets/fantasy-town-kit | 33 (windmill, watermill, carts, stalls, fences, lantern, banners, …) | swatch map → `kenney/town-nexus.png`, `town-iron.png` | villages; the Nexus |
+| Survival Kit — https://kenney.nl/assets/survival-kit | 21 (barrels, crates, tents, workbenches, …) | `survival-*.png` | villages; the Nexus |
+| Graveyard Kit — https://kenney.nl/assets/graveyard-kit | 34 (iron fences, lanterns, crypts, gravestones, pines, hay, …) | `graveyard-*.png` | the Nexus; villages |
+| Pirate Kit — https://kenney.nl/assets/pirate-kit | 20 (boats, docks, crates, wrecks, rocks, …) | `pirate-*.png` | the Nexus harbour |
+| Furniture Kit — https://kenney.nl/assets/furniture-kit | downloaded, not used yet | — | interiors (later) |
+
+Our own (not third-party): the tanks, aircraft, houses, bridges and the realistic trees are authored in code.
+Total shipped assets: about 6.7 MB (play/DeepmawOdyssey.zip is 4.2 MB).
+
 ## Considered, not used
 
 | Host | Status (2026-11-28) | Notes |

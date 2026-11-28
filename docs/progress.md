@@ -474,19 +474,19 @@ tested AND visible in a checked screenshot.
 - [x] Every transition documented in `docs/atmospheres.md`
 
 **3. Iron Tide: rebuild properly**
-- [ ] A real physics library (Rapier or cannon-es): solid collision (tanks vs walls, buildings, rocks, each other; shells hit, explode or ricochet)
-- [ ] Gravity and ballistics (shell drop and travel time); tanks with mass and suspension that climb, slide and can tip
-- [ ] Mines (player and enemies); flares to decoy planes and missiles
-- [ ] Aiming works everywhere including above the horizon (no glitching)
-- [ ] Sniper/scope mode (Shift, optional right-click, an on-screen button) with a range finder and drop markings
-- [ ] Free camera rotation (arrows and/or drag) that never clips through terrain
-- [ ] Weighty, controllable driving (W/S throttle, A/D steer, momentum, braking, turning)
-- [ ] Full 3D plane: pitch, roll, yaw; climb miles up and dive; free look; guns, missiles and bombs; bombs inherit speed and arc; a CCIP impact marker
-- [ ] AI enemy planes and real dogfights, with lead indicators
-- [ ] No soft resets: the tank is parked safely while flying, or a clear, fair rule if it's destroyed; the plane can still fly and land
-- [ ] Enormous maps (kilometres): hills, mountains, valleys, rivers, forests, villages, roads, ruins
-- [ ] Realistic CC0 textures and models; terrain blending, normal maps, lighting, shadows, fog, haze, dust, smoke, muzzle flash, explosions, debris; no ray tracing; LOD, instancing, quality settings
-- [ ] A full mode: objectives, varied missions, enemy tactics, progression
+- [x] A real physics library (Rapier or cannon-es): solid collision (tanks vs walls, buildings, rocks, each other; shells hit, explode or ricochet)
+- [x] Gravity and ballistics (shell drop and travel time); tanks with mass and suspension that climb, slide and can tip
+- [x] Mines (player and enemies); flares to decoy planes and missiles
+- [x] Aiming works everywhere including above the horizon (no glitching)
+- [x] Sniper/scope mode (Shift, optional right-click, an on-screen button) with a range finder and drop markings
+- [x] Free camera rotation (arrows and/or drag) that never clips through terrain
+- [x] Weighty, controllable driving (W/S throttle, A/D steer, momentum, braking, turning)
+- [x] Full 3D plane: pitch, roll, yaw; climb miles up and dive; free look; guns, missiles and bombs; bombs inherit speed and arc; a CCIP impact marker
+- [x] AI enemy planes and real dogfights, with lead indicators
+- [x] No soft resets: the tank is parked safely while flying, or a clear, fair rule if it's destroyed; the plane can still fly and land
+- [x] Enormous maps (kilometres): hills, mountains, valleys, rivers, forests, villages, roads, ruins
+- [~] Realistic CC0 textures and models; terrain blending, normal maps, lighting, shadows, fog, haze, dust, smoke, muzzle flash, explosions, debris; no ray tracing; LOD, instancing, quality settings (done; the tank models still need more detail, see below)
+- [x] A full mode: objectives, varied missions, enemy tactics, progression
 
 **4. Skyward: full visual overhaul**
 - [ ] Depth: parallax, real lighting and shading, shadows, clouds, water with reflections and foam, atmosphere (consider 2.5D)
@@ -540,3 +540,48 @@ the transformation, the leitmotif and the Portrait's flicker. The full table is 
 - Grotto → Nexus: **the Bloom** (light rises out of the Well and opens the city; shell → Diver)
 Checked in screenshots at three moments of each crossing. A unit test fails if any crossing is ever added as a plain
 cut or without a transformation, or if two crossings out of the Nexus share a transition.
+
+### 3. Iron Tide, rebuilt (2026-11-28): first full version
+Iron Tide is a new game now (code in `src/realms/irontide/war/`). What you get:
+- **Real physics (cannon-es):** the terrain is a heightfield; houses, rocks, bridges and tanks are solid. Tanks are
+  raycast vehicles with mass and suspension on every road wheel: they climb (an engine that finds extra force on a
+  grade, up to about 35°), slide on steeper slopes and can tip (after a few seconds upside down the crew rights it).
+  A parking brake holds you on a hillside. Steering builds and runs down with inertia.
+- **Ballistics:** shells fly with travel time and drop (430 m/s for the Maus: a 1 km shot takes 2.3 s). They raycast
+  against everything: they hit houses, explode on the ground, and **ricochet** off armour struck at a glancing angle
+  (a shell's penetration against the plate's thickness over the cosine of the angle). Side hits can break tracks,
+  front hits can jam the turret. HE shells (2) splash; AP (1) penetrates.
+- **Aiming anywhere:** the crosshair is the camera's ray, so looking above the horizon is just a long shot; the gun
+  solves the arc. A ring shows where the gun really points while the turret catches up.
+- **Scope (Shift, right-click or the button):** zoom ×4/×8/×12 (scroll), a range finder, and gravity-drop marks in
+  hundreds of metres: in the scope the gun fires where you look, so you hold over using the marks.
+- **Camera:** arrows or drag orbit freely, scroll zooms, it never goes under the ground or through houses, and stops
+  short of tree crowns.
+- **Mines (M), flares (F), repair (R):** mines arm after two seconds and blow tracks; crab crews lay them on the road
+  too. Flares decoy missiles.
+- **The plane (Q):** a full 3D flight model (pitch ↑↓, roll ←→, rudder A/D, throttle W/S) that can climb above 8 km
+  and dive back. Guns (Space), missiles that lock (R), bombs (B) that keep the plane's speed and arc, with a CCIP
+  pipper showing where they'll land, lead circles on enemy fighters, flares. **The rule:** while you fly, the crew
+  digs the Maus in and it cannot be hurt; if your plane goes down you're simply back in the Maus (no reset, no life
+  lost).
+- **AI:** enemy tanks pick targets they can see, lead them, close in or hold at range (tank destroyers), and back out
+  when stuck; artillery lobs from the hills; flak tracks planes; fighters dogfight with lead, break when you're on
+  their tail, and fire missiles.
+- **Battlefields:** generated valleys 2.4 km across: mountains on every side, hills and ridges, a river with
+  bridges, a road through four villages (plastered, brick and timber houses with tiled roofs, some already ruins,
+  windmills, a watermill, carts and stalls), forests of realistic trees (bark-textured trunks, leaf and needle
+  canopies; tanks knock them down), rocks. Photo textures (grass, dirt, mud, rock, gravel) blended by slope, height,
+  river and road; haze, sun shadows, ambient light; dust, smoke, fire, muzzle flash, explosions with debris, craters.
+- **Five missions:** Kelpford (capture three villages; Gallow appears), Octopus Ridge (destroy four artillery
+  batteries), the Flak Orchard (destroy flak and shoot down fighters), Eel Crossing (hold the bridge five minutes),
+  the Grey Shore (escort four carriers). The Workshop upgrades armour, reload and engine.
+- **To try it now:** Nexus menu → **Iron Tide (preview)**. (In the story it stays a locked door for the first release.)
+- **Tested** (`tests/e2e/scenarios/10-irontide.cjs`): the Maus rests on its suspension; W drives with momentum; D
+  turns; a house stops it; aiming at the sky stays valid; shells fly and drop; a glancing hit ricochets and a square
+  one penetrates; the scope has a range; mines trigger; flares launch; the plane climbs and rolls; CCIP is predicted;
+  bombs keep the plane's speed; the Maus can't be destroyed while you fly; a crash returns you without a reset; all
+  five missions build, run and end.
+- **Honest gaps:** the tank models are better lit and textured but still blocky (they need bevels, more parts and a
+  proper Maus silhouette); performance on a real MacBook isn't measured here (about 600 draw calls and 1M triangles
+  per frame, which a Mac GPU should handle; the Quality setting thins trees and drops shadows); the AI drives
+  straight at goals rather than along roads.
