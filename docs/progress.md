@@ -131,14 +131,54 @@ the code, open the new build, paste it into Import.
 3. Reach the first buoy, then press **Defend** and save the eggs.
 4. Keep going until you have a beak. Then go home and show Wren.
 
+## M4 — The Nexus in 3D, and the Seams ✅
+- **The Fold.** After Lamp III, lean on the Iron Gate. The street under you creases like a page, then folds, and the
+  Nexus becomes a 3D city: a ring of gothic streets around the Lighthouse's island, in the rain, with a sweeping beam.
+- **The same city, both ways.** The shops, the Archive, the Studio, the gates and the people in 3D are the same paintings
+  as in 2D, standing in a 3D city. Everything works in 3D: talking, choices, the Lamp Room, the Market, the Portrait,
+  the Archive and the menu.
+- **Controls in 3D:**
+  - click the street to walk there; click someone or a door to walk over and use it
+  - A / D or ← → to walk; W / S to walk the way you're facing
+  - E to interact; Esc for the menu
+  - the camera follows on its own (no dragging, no mouse-look)
+- **Which view, when.** Coming back from the Deep or Skyward always brings you to the 2D city (that's the rule). After
+  the Fold, the menu has **See the city in 3D / 2D** to switch whenever you like. The game remembers which one you were in.
+- **The Seams.** Crossing between 2D and 3D uses a new Fold transition: the old view tips back like a page, with a line of
+  light along the hinge, the leitmotif, and the Portrait flickering. Every other crossing (into the Deep, up to Skyward,
+  home again) still has its own ink, rise or crack transition, and now also works out of the 3D city.
+- **Quality setting** (menu): Low / Medium / High change the resolution, the rain and the number of lights.
+- The Painter has something to say about it. There's a new note in the Archive (GALLERY-3).
+
+### Testing (M4)
+- New browser playthrough (`08-nexus3d`):
+  - the Fold from the Iron Gate
+  - walking by keyboard, and by clicking the street
+  - clicking Wren in 3D to talk
+  - panels over the 3D city, and every quality level
+  - switching back to 2D and to 3D again
+  - the Sky Stair from 3D, and coming home to 2D
+  - reloading while in 3D
+- All earlier playthroughs re-run (Deep regression, the Reveal, Skyward).
+
+### What to try (M4)
+1. Light Lamp III (or load a save that has), then walk to the Iron Gate at the far end of the city and press E.
+2. Walk around the ring to the Lighthouse. Click Wren. Open the menu and switch views back and forth.
+
 ## Known issues
 - The Iron Gate opens after Lamp III, but Iron Tide is milestone M6. The gate tells you so.
 - Pip's glider for two (his and Bramble's flight to their island) is set up in the story but pays off in a later chapter.
 - Skyward is 2D only. The paper plane crossing into 3D arrives with Iron Tide (M6).
+- In the 3D city, people and facades are flat paintings standing in 3D (on purpose). Walk-cycle frames for the Diver are few.
+- The 3D city was checked in a software renderer only; real-GPU frame rates on the MacBook are still to be measured.
+  If it stutters, set Quality to Low in the menu.
+- The Lamp Room's kindling cinematic in 3D swings the camera toward the Lighthouse, but lamps IV+ belong to worlds not
+  built yet, so it can't be triggered in 3D in normal play yet.
 - The defense map scales to fit the window. On very wide screens there's empty sky at the sides.
 - The Archive list doesn't scroll yet (it shows what fits; fine for now, needed once lore grows).
 - Sound: the new realms reuse the original synth; music for the Nexus is generative, not yet a full score.
 
 ## Next
-M4: **the Nexus in 3D** (Three.js; the same city bent into a ring around the Lighthouse) and **the Seams** (2D↔3D folds,
-palette bleeds, the shared leitmotif in each world's arrangement). After that: M5, the Still Grotto (idle and offline).
+M5: **the Still Grotto** — the idle clicker with offline earnings ("While you slept…"), the Gardener, prestige and the
+Mope.io-style evolution, entered through the Grotto Well (Lamp IV opens it; the Grotto returns you to the 3D city).
+Then M6, Iron Tide (the tank war, with the paper plane crossing into 3D).

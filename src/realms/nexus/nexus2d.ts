@@ -20,6 +20,7 @@ import { LORE, LORE_BY_ID, relicLoreId } from '../../lore/entries';
 import { portraitCanvas, exportPortraitPNG } from '../../portrait/portrait';
 import { portraitSpec, describePortrait } from '../../portrait/spec';
 import { ODYSSEY_MOODS } from '../../engine/music';
+import { Nexus3D } from './scene3d';
 
 type Panel = null | 'lamp' | 'studio' | 'market' | 'archive' | 'menu' | 'people';
 interface Target { kind: 'npc' | 'lm'; id: string; x: number }
@@ -28,7 +29,17 @@ export const SCENES: Record<string, Scene> = { ...CHAPTER1, ...MISC, ...CHAPTER2
 
 const QUEST_TARGET: Record<string, string> = { q_wren: 'lighthouse', q_painter: 'studio', q_lamp: 'lighthouse', q_sky: 'skystair', q_brine: 'market', q_lamp2: 'lighthouse', q_lamp3: 'lighthouse', q_fly: 'skystair', q_defend: 'skystair', q_race: 'skystair' };
 
-export function nexus2dRealm(game: Game): Realm {
+export function nexus2dRealm(game: Game): Realm { return nexusRealm(game, '2d'); }
+/** The same city, folded into 3D (M4): returning from the 3D worlds, or after The Fold. */
+export function nexus3dRealm(game: Game): Realm { return nexusRealm(game, '3d'); }
+
+/** One Nexus, two renderings. All the story, people, panels and saving are shared; only drawing and picking differ. */
+function sharedScene(game: Game): Nexus3D {
+  const g = game as unknown as { __nexus3d?: Nexus3D };
+  return (g.__nexus3d ??= new Nexus3D(game.deep));
+}
+
+function nexusRealm(game: Game, view: '2d' | '3d'): Realm {
   const D = game.deep;
   let s: GameState = game.state;
   const P = { x: 520, tx: null as number | null, face: 1, walk: 0, moving: false };
@@ -76,6 +87,7 @@ export function nexus2dRealm(game: Game): Realm {
     if (e === 'openMarket') panel = 'market';
     if (e === '__dive') dive();
     if (e === '__sky') climb();
+    if (e === '__fold') fold();
   }
 
   // ---------------- story routing: which scene a person or place plays now ----------------
@@ -117,13 +129,21 @@ export function nexus2dRealm(game: Game): Realm {
         if (!f.sawSkyStair) { startScene('skystair_wind'); afterDialogue.push('__sky'); return; }
         climb(); return;
       case 'irongate':
-        if (isOpen(s, l)) { startScene('irongate_soon'); return; }
+        if (isOpen(s, l)) {
+          if (view === '2d') { startScene(f.folded ? 'irongate_fold_again' : 'irongate_fold'); afterDialogue.push('__fold'); return; }
+          startScene('irongate_soon'); return;
+        }
         break;
     }
     {
         s.odyssey.flags.__closedText = isOpen(s, l) ? `${l.name}. ${l.sub ?? ''} (This place opens in a later chapter.)` : `${l.name} — dark. ${l.sub ?? ''} It wakes when lamp ${ROMAN[l.needLamp ?? 0]} is lit.`;
         startScene('closed');
     }
+  }
+  function fold() {
+    s.odyssey.nexusX = P.x;
+    if (view === '2d') game.travel('nexus3d', undefined, { kind: 'fold', fromCol: '#2a1a3a', toCol: '#3a2a4a', world: 'nexus', label: 'The Fold' });
+    else game.travel('nexus2d', undefined, { kind: 'fold', fromCol: '#3a2a4a', toCol: '#2a1a3a', world: 'nexus' });
   }
   function climb() {
     s.odyssey.nexusX = P.x;
@@ -148,9 +168,10 @@ export function nexus2dRealm(game: Game): Realm {
 
   // ---------------- realm ----------------
   const realm: Realm & { debug: unknown } = {
-    id: 'nexus2d', dim: '2d', world: 'nexus',
+    id: view === '2d' ? 'nexus2d' : 'nexus3d', dim: view, world: 'nexus',
     enter(state, from) {
       s = state; t = 0; dlg = null; panel = null; pending = null; card = null; showPortrait = 0;
+      if (view === '3d') { const sc = sharedScene(game); sc.show(true); sc.snapCamera(); focusLH = 0; }
       litShown = s.odyssey.lampsLit;
       document.title = 'Deepmaw: Odyssey';
       // the Deep's relics carry tablets: file them in the Archive
@@ -160,6 +181,7 @@ export function nexus2dRealm(game: Game): Realm {
       if (from === 'deep') { P.x = LM.tidegate.x + 110; P.face = 1; }
       else if (from === 'skyward') { P.x = LM.skystair.x - 90; P.face = -1; }
       else P.x = s.odyssey.nexusX || 520;
+      if (view === '3d' && from === 'nexus2d' && !s.odyssey.flags.folded) { s.odyssey.flags.folded = true; afterArrive = 'the_fold'; }
       P.tx = null;
       camX = clampCam(P.x - D.V.w * 0.45); lift = 0;
       D.audio.musicSet(s.odyssey.lampsLit >= 1 ? ODYSSEY_MOODS.nexusLit : ODYSSEY_MOODS.nexus);
@@ -168,10 +190,12 @@ export function nexus2dRealm(game: Game): Realm {
       if (gained > 0 && s.odyssey.flags.arrived) say(`${gained} new tablet${gained > 1 ? 's' : ''} filed in the Archive`, '#c8b8ff');
       if (from === 'deep' && canKindle(s) && s.odyssey.quests.q_lamp === 'active') say('The Lighthouse can take your light. Find Wren.', '#fff1c8');
       if (from === 'skyward' && canKindle(s) && s.odyssey.lampsLit >= 1) say('The Lighthouse can take Skyward’s light. Find Wren.', '#fff1c8');
+      if (afterArrive) { const sc0 = afterArrive; afterArrive = null; setTimeout0(() => startScene(sc0)); }
     },
     update(dt) {
       t += dt;
       const V = D.V;
+      focusLH = D.util.damp(focusLH, cine?.kind === 'kindle' ? 1 : 0, 2.2, dt);
       // weather
       sky.next -= dt; sky.flash = Math.max(0, sky.flash - dt * 2.5);
       if (sky.bolt) { sky.bolt.a -= dt * 3; if (sky.bolt.a <= 0) sky.bolt = null; }
@@ -197,12 +221,14 @@ export function nexus2dRealm(game: Game): Realm {
         }
         return;
       }
+      if (pendingStart) { const f0 = pendingStart; pendingStart = null; f0(); }
       litShown = D.util.damp(litShown, s.odyssey.lampsLit, 3, dt);
       if (dlg || panel) { P.moving = false; lift = D.util.damp(lift, 0, 4, dt); return; }
       // walking
       let dir = 0;
       if (D.held('left')) dir -= 1;
       if (D.held('right')) dir += 1;
+      if (view === '3d' && !dir) { if (D.held('up')) dir = P.face; else if (D.held('down')) dir = -P.face; }
       if (dir) { P.tx = null; pending = null; }
       else if (P.tx !== null) { const d = P.tx - P.x; if (Math.abs(d) < 6) P.tx = null; else dir = Math.sign(d); }
       P.moving = dir !== 0;
@@ -220,6 +246,7 @@ export function nexus2dRealm(game: Game): Realm {
     },
     render() {
       const V = D.V, ctx = D.ctx;
+      if (view === '3d') { render3d(); return; }
       D.setView();
       const c: Scene2D = { D, s, t, camX, lift, gy: gy(), lit: litShown, flash: sky.flash, quality: s.settings.quality === 'low' ? 0 : s.settings.quality === 'high' ? 2 : 1 };
       drawSky(c); drawLightning(c, sky.bolt); drawSkyline(c);
@@ -264,9 +291,59 @@ export function nexus2dRealm(game: Game): Realm {
       else if (panel) drawPanel();
       else if (!cine) worldInput();
     },
-    exit(): RealmResult { s.odyssey.nexusX = P.x; dlg = null; panel = null; cine = null; return {}; },
+    exit(): RealmResult { s.odyssey.nexusX = P.x; dlg = null; panel = null; cine = null; if (view === '3d') sharedScene(game).show(false); return {}; },
     debug: null,
   };
+
+  // ---------------- the 3D rendering ----------------
+  let focusLH = 0;
+  let afterArrive: string | null = null;
+  let pendingStart: (() => void) | null = null;
+  function setTimeout0(f: () => void) { pendingStart = f; }
+  function render3d() {
+    const V = D.V, ctx = D.ctx, sc = sharedScene(game);
+    sc.quality = s.settings.quality;
+    const hot = nearest();
+    sc.render(s, { px: P.x, face: P.face, walk: P.walk, moving: P.moving, t, lit: litShown, focusLH, hot: hot && !dlg && !panel ? hot.id : null });
+    // the 2D canvas becomes a transparent layer for the HUD, labels, dialogue and panels
+    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, D.cv.width, D.cv.height); ctx.restore();
+    D.setView();
+    // a soft vignette and a little lightning, so the 3D city sits in the same weather as the 2D one
+    const vg = ctx.createRadialGradient(V.w / 2, V.h / 2, V.h * 0.4, V.w / 2, V.h / 2, V.w * 0.75);
+    vg.addColorStop(0, 'rgba(10,6,20,0)'); vg.addColorStop(1, 'rgba(10,6,20,0.55)'); ctx.fillStyle = vg; ctx.fillRect(0, 0, V.w, V.h);
+    if (sky.flash > 0) { ctx.fillStyle = `rgba(200,200,255,${sky.flash * 0.25})`; ctx.fillRect(0, 0, V.w, V.h); }
+    if (hot && !dlg && !panel && !cine) {
+      const label = hot.kind === 'npc' ? `${CHARS[hot.id].name}` : LM[hot.id].name;
+      const pr = sc.project(hot.x, hot.kind === 'npc' ? 150 : Math.min(LM[hot.id].h, 300) + 30, hot.kind);
+      if (pr.vis) {
+        ctx.font = `600 15px ${D.util.FONT_U}`; const w = ctx.measureText(label).width + 70;
+        const x = D.util.clamp(pr.x, w / 2 + 10, V.w - w / 2 - 10), y = D.util.clamp(pr.y, 80, V.h - 200);
+        D.ui.panel(x - w / 2, y - 16, w, 32, 'rgba(14,10,22,0.85)', 'rgba(201,162,74,0.6)', 16);
+        D.ui.txt(label, x - 14, y, 15, '#fff1c8', 'center', D.util.FONT_U, 600);
+        D.ui.txt('E', x + w / 2 - 20, y, 12, '#c9a24a', 'center', FONT_M, 600);
+      }
+    }
+    if (!cine) hud();
+    if (showPortrait > 0 && dlg) drawPortraitReveal(showPortrait);
+    if (card) titleCard(D, card.title, card.sub, card.t / card.dur);
+    if (dlg) dialogueBox();
+    else if (panel) drawPanel();
+    else if (!cine) worldInput3d();
+  }
+  function worldInput3d() {
+    const V = D.V, sc = sharedScene(game);
+    if (D.hit('pause')) { panel = 'menu'; return; }
+    if (D.Input.pressed['KeyE'] || D.Input.pressed['Enter']) { const n = nearest(); if (n) interact(n); return; }
+    // W / S walk the way you're facing / turn back (the camera follows on its own)
+    for (const ck of D.Input.clicks.splice(0)) {
+      const hit = sc.pick((ck.x * V.sc) / V.dpr, (ck.y * V.sc) / V.dpr);
+      if (!hit) continue;
+      if (hit.kind === 'ground') { P.tx = hit.x; pending = null; continue; }
+      const tg: Target = { kind: hit.kind, id: hit.id!, x: hit.x };
+      pending = tg; P.tx = tg.x + (P.x < tg.x ? -64 : 64);
+      if (Math.abs(P.x - tg.x) < 70) { pending = null; P.tx = null; interact(tg); }
+    }
+  }
 
   // ---------------- interaction targets ----------------
   function targets(): Target[] {
@@ -529,6 +606,7 @@ export function nexus2dRealm(game: Game): Realm {
     row('People', () => { panel = 'people'; });
     row('Dive into the Deep', () => { panel = null; dive(); });
     if (isOpen(s, LM.skystair)) row('Climb to Skyward', () => { panel = null; climb(); });
+    if (s.odyssey.flags.folded) row(view === '2d' ? 'See the city in 3D' : 'See the city in 2D', () => { panel = null; fold(); });
     row('Save codes (export / import)', () => game.openSaveCodes());
     row(D.SAVE.muted ? 'Sound: off' : 'Sound: on', () => D.audio.setMuted(!D.SAVE.muted));
     row(`Quality: ${s.settings.quality}`, () => { const q = ['low', 'medium', 'high'] as const; s.settings.quality = q[(q.indexOf(s.settings.quality) + 1) % 3]; game.markDirty(); });
@@ -563,6 +641,7 @@ export function nexus2dRealm(game: Game): Realm {
   }
 
   realm.debug = {
+    get view() { return view; }, fold, get scene3d() { return view === '3d' ? sharedScene(game) : null; },
     get P() { return P; }, get dlg() { return dlg; }, get panel() { return panel; }, set panel(p: Panel) { panel = p; }, get cine() { return cine; },
     startScene, interactLandmark: (id: string) => interactLandmark(LM[id]), talk: (id: CharId) => startScene(sceneForNpc(id)), sceneForNpc,
     walkTo(x: number) { P.tx = x; }, get camX() { return camX; }, get lift() { return lift; },

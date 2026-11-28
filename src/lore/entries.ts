@@ -86,6 +86,8 @@ export const LORE: LoreEntry[] = [
     text: 'The second lamp is lit with joy, / which burns the brightest and the least. / Keep a little back, keeper. / You will want it for the feast.' },
   { id: 'HYMN-2:2', title: 'Lamplighters’ Hymn, verse 4', src: 'carved on the third lamp', where: 'lighting the third lamp', cites: ['HYMN-2:1', 'LOG-0003'],
     text: 'The third lamp asks you what you are. / Say fins, say wings, say neither, say: / the one who climbed. The lamp won’t care. / It only wants you there.' },
+  { id: 'GALLERY-3', title: 'Painter’s Notebook: on Depth', src: 'the Studio, a note pinned to an easel', where: 'the Fold', cites: ['GALLERY-1', 'HYMN-2:2', 'PAGE-1'],
+    text: 'A flat thing has one face. A round thing has as many as you can walk around. The city was always round; we painted it flat because a flat city is easier to love from one place. The Diver is round now. Everyone who climbs the stairs comes back round. Note to self: buy more blue.' },
   { id: 'BUOY-I', title: 'Buoy over the Shallows', src: 'stamped on a red buoy', where: 'the first buoy', cites: ['TAB-I-1', 'BUOY-II'],
     text: 'PROPERTY OF THE NEXUS HARBOUR BOARD. IF FOUND FLOATING OVER THE SHALLOWS, YOU HAVE COME FURTHER THAN MOST. (A crab has scratched under it: “not that far.”)' },
   { id: 'BUOY-II', title: 'Buoy over the Coral Kingdom', src: 'stamped on a striped buoy', where: 'the second buoy', cites: ['TAB-II-3', 'BUOY-III'],

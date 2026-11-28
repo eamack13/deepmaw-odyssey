@@ -307,6 +307,29 @@ export const CHAPTER2: Record<string, Scene> = {
     { s: 'wren', t: 'That is a terrible answer. That is the worst answer anyone has ever given me.' },
     { s: 'wren', t: 'I’d recognise either. Obviously. Go away. Go and do something enormous.' },
   ] },
+  // ---------------- The Fold (M4): the city learns a new direction ----------------
+  irongate_fold: {
+    id: 'irongate_fold',
+    lines: [
+      { s: 'narr', t: 'You put your hand on the Iron Gate. It is warm, and it is vibrating, the way a held breath vibrates.' },
+      { s: 'narr', t: 'Something on the other side is very large, and very solid, and has more directions than you are used to.' },
+      { s: 'narr', t: 'The street under your boots creases like a page. Then it folds.' },
+    ],
+  },
+  irongate_fold_again: {
+    id: 'irongate_fold_again',
+    lines: [{ s: 'narr', t: 'You lean on the Iron Gate, and the city folds again, as easily as turning a page.' }],
+  },
+  the_fold: {
+    id: 'the_fold',
+    lines: [
+      { s: 'narr', t: 'The Nexus has depth now. The promenade curves away from you in both directions and meets itself around the Lighthouse, which is enormous, and was always enormous, and you were only ever seeing one side of it.' },
+      { s: 'narr', t: 'The rain falls past you, not just down the screen of the world. It is colder like this. It is also more beautiful. Both are true.' },
+      { s: 'painter', t: '(from somewhere behind you, delighted) Oh, you’ve gone round. Everyone goes round eventually. It’s much harder to paint you from all sides, darling. I shall have to charge more.' },
+      { s: 'sys', t: 'The Nexus in 3D: click the street to walk there, click people and doors, or use A / D (W / S walks the way you’re facing). The camera follows on its own. Esc opens the menu, where you can switch the view back to 2D at any time.' },
+    ],
+    fx: { lore: ['GALLERY-3'], traits: { wonder: 2 }, history: ['#3a2a4a'] },
+  },
   irongate_soon: {
     id: 'irongate_soon',
     lines: [

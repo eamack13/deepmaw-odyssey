@@ -63,3 +63,28 @@ Every judgment call made without asking, and why. Newest at the bottom of each m
     colony waving a little too long, a faceless grey penguin at the cliff edge that isn't there when you look again, and
     grey ones among the enemies on the Last Nest. Never explained.
 34. **The Iron Gate opens at Lamp III but says honestly that Iron Tide is a later milestone**, as the Sky Stair did in M2.
+
+## M4: the Nexus in 3D and the Seams
+
+35. **One Nexus realm, two renderings.** `nexus2d` and `nexus3d` are the same code (`nexusRealm(game, view)`): story,
+    people, panels, quests and saving are shared; only drawing and picking differ. The Diver's place in the city is one
+    number (`nexusX`), which is a position along the promenade in 2D and an angle on the ring in 3D.
+36. **The 3D city is the promenade bent into a ring** around the Lighthouse's island (90% of the circle; the gap opens
+    onto the sea). Facades stand on the outer edge of the street; the lagoon and the Lighthouse fill the middle.
+37. **The facades and the people in 3D are the 2D paintings themselves,** captured once into textures and stood up in a
+    low-poly, rain-soaked city (an "HD-2D" look). *Why:* the spec says the landmarks and NPCs must be the same in both
+    views, and this makes that literally true; it also keeps the art style continuous across the Fold.
+38. **When the city is 3D.** The spec ties it to returning from Iron Tide, the Grotto, the Armada and the Small World.
+    None of those exist yet, so the story introduces it early: after Lamp III the Iron Gate wakes, and leaning on it
+    *folds* the city into 3D (Chapter IV is called "The Fold"). After that, the menu can switch views at any time.
+    Coming home from the Deep or Skyward always brings you back to the 2D city, as specified.
+39. **Camera:** third-person, trailing the Diver along the curving street, so the facades rise on one side and the
+    Lighthouse on the other. It follows on its own; there is no mouse-look and nothing needs dragging. Click the street
+    to walk, click people and doors to go and talk; A/D walk along the ring, W/S walk the way you're facing.
+40. **Performance budget:** the skyline and spires are instanced (2 draw calls), rain is one shader-animated line mesh,
+    at most four lamp-post point lights, fog hides the far side. Quality Low lowers the resolution, the rain and the
+    lights; High uses the full Retina resolution.
+41. **The Fold Seam:** the old view tips back like a page hinged at the bottom, in perspective, over the new one, with a
+    line of light along the hinge, the leitmotif and the Portrait's flicker. The same Seam runs in both directions.
+    Every Seam now also captures the WebGL layer, so a crossing out of 3D shows the 3D frame dissolving.
+42. **Three.js is bundled into the single file** (the build grows to about 1.7 MB). No network is needed.
