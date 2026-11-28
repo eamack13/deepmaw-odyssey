@@ -124,6 +124,21 @@ export const LORE: LoreEntry[] = [
     text: 'The only honest light over the Hollow. The lamp is dated in Lighthouse hours: XIV. There is no fourteenth hour. Someone lit this anyway.' },
   { id: 'BUOY-VI', title: 'The Last Buoy', src: 'a buoy with a brass plate', where: 'the last buoy', cites: ['TAB-VI-2', 'PAGE-1', 'SKY-3'],
     text: 'Beyond this buoy, an island. On the island, a nest, very old, very empty, kept very clean. On the brass plate: “P + B.” Under the island something vast turns over in its sleep, and the whole sea tilts a degree, and settles.' },
+  // ---- the Nexus district: notes hidden for those who wander, climb and jump (docs/design.md §12) ----
+  { id: 'LANE-1', title: 'A Card at the Lantern Shrine', src: 'Lantern Court', where: 'the shrine in Lantern Court', cites: ['LOG-0003', 'NICHE-1'],
+    text: 'Pinned under the shrine lamp, in a careful hand: \u201cFor E. Every lamp in this court is lit for you, every night, by me. If you come back by the lane, the third lamp is the one that never goes out. I have stopped asking which version of you will walk in. \u2014 A.\u201d The third lamp is out.' },
+  { id: 'ROOF-1', title: 'Chalk on a Roof Garden', src: 'a rooftop above Lantern Court', where: 'the roof garden', cites: ['LANE-1', 'KEY-ALL'],
+    text: 'Someone has chalked fourteen small circles on the leads, and crossed out thirteen. Beside them: \u201cIf you got up here you can jump. Good. You\u2019ll need to, later. They all act like you\u2019re late because you are. You always are. It isn\u2019t your fault; it\u2019s the stairs.\u201d' },
+  { id: 'NICHE-1', title: 'Wax in the Niche', src: 'a hidden niche off Lantern Lane', where: 'the niche behind the iron gate', cites: ['LANE-1', 'WICK-1'],
+    text: 'Forty candle stubs, pressed into each other until they are one candle. Scratched into the wax with a fingernail: a circle divided into fourteen, and in one segment the word LATE, and in another the word AGAIN. Whoever kept vigil here kept it for a long time, and sat facing the Lighthouse.' },
+  { id: 'WICK-1', title: 'Through the Wick Hall Window', src: 'the walkway behind the Lighthouse', where: 'under the Wick Hall window', cites: ['LOG-0003', 'ROOF-1'],
+    text: 'Through the salt-blind glass: a long table set for two, two cups, one never used. A coat on a hook that is too small for the Keeper and too old for Wren. On the wall, a calendar with every day crossed out, and then the crossing-out crossed out, and then the whole page turned to the wall.' },
+  { id: 'SKETCH-1', title: 'A Sketch on the Studio Porch', src: 'the Painter\u2019s porch roof', where: 'weighted under a stone on the porch roof', cites: ['GALLERY-1', 'NICHE-1'],
+    text: 'A charcoal study of you, from above, as you would look from the porch roof: standing in the plaza in the rain, looking up. It is dated tomorrow. In the margin, in the Painter\u2019s hand: \u201cGot the posture right. The face keeps moving. Come up sometime and let me see it from here.\u201d' },
+  { id: 'KEY-ALL', title: 'Seven Returned Keys', src: 'the keys scattered across the district', where: 'finding all seven Returned Keys', cites: ['ROOF-1', 'LANE-1'],
+    text: 'Seven keys, all to the same door, all cut by different hands, all returned. On each bow the same tag: \u201cRETURNED \u2014 NO LONGER NEEDED.\u201d The door they open is not in this Facet. When you hold all seven at once the Lighthouse beam pauses over you, as if to count.' },
+  { id: 'LATE-1', title: 'On Being Late', src: 'a conversation with Wren', where: 'asking Wren why everyone acts as if you are late', cites: ['ROOF-1', 'LOG-0003'],
+    text: 'Wren says everyone in Vey has been waiting for you so long they have stopped saying it. She says it was the first time she told you. She heard herself say it. So did you. The Lighthouse has been counting something since before she was born.' },
 ];
 
 export const LORE_BY_ID: Record<string, LoreEntry> = Object.fromEntries(LORE.map((e) => [e.id, e]));

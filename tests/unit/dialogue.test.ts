@@ -5,11 +5,13 @@ import { CHAPTER2 } from '../../src/story/chapter2';
 import { CHAPTER4 } from '../../src/story/chapter4';
 import { CHAPTER5 } from '../../src/story/chapter5';
 import { MISC } from '../../src/story/misc';
+import { MYSTERY } from '../../src/story/mystery';
+import { CLUES, cluesFound, canAskWren } from '../../src/systems/mystery';
 import { freshState } from '../../src/state/gamestate';
 import { canKindle, worldLight, LAMPS } from '../../src/systems/light';
 import { LORE, LORE_BY_ID } from '../../src/lore/entries';
 
-const SC = { ...CHAPTER1, ...MISC, ...CHAPTER2, ...CHAPTER4, ...CHAPTER5 };
+const SC = { ...CHAPTER1, ...MISC, ...CHAPTER2, ...CHAPTER4, ...CHAPTER5, ...MYSTERY };
 function play(s: ReturnType<typeof freshState>, id: string, choices: number[] = []) {
   const d = new DialogueRunner(s, SC, id);
   let ci = 0, guard = 0;
@@ -75,4 +77,20 @@ describe('lore', () => {
   it('every lore id granted by a scene exists', () => {
     for (const sc of Object.values(SC)) for (const id of sc.fx?.lore || []) expect(LORE_BY_ID[id], `${sc.id} grants ${id}`).toBeTruthy();
   });
+});
+
+describe('the opening mystery', () => {
+  it('gathers clues from what you have seen, and lets you ask Wren at five', () => {
+    const s = freshState();
+    expect(cluesFound(s).length).toBe(0);
+    s.lore.found.push('LOG-0002'); s.odyssey.flags.readNoteD = true; s.odyssey.flags.metWren = true; s.odyssey.flags.metPainter = true;
+    expect(canAskWren(s)).toBe(false);
+    s.lore.found.push('NICHE-1');
+    expect(cluesFound(s).length).toBe(5); expect(canAskWren(s)).toBe(true);
+    const d = play(s, 'wren_late', [1]);
+    expect(d.done).toBe(true);
+    expect(s.odyssey.flags.askedLate).toBe(true); expect(s.lore.found).toContain('LATE-1'); expect(s.odyssey.quests.q_late).toBe('done');
+    expect(canAskWren(s)).toBe(false);
+  });
+  it('every clue names where it is found', () => { for (const c of CLUES) expect(c.where.length).toBeGreaterThan(5); });
 });

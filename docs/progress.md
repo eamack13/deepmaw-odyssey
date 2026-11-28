@@ -316,3 +316,98 @@ canonical one). Session `…thxCe2D2rhMNnJ6re` built `main`'s M3–M6. Only one 
 avoid conflicting rewrites of the same files.
 
 **Next step:** implement item 1 (the always-3D Nexus arrival), then item 2, following `docs/art-direction.md`.
+
+## The 3D Nexus vertical slice — the Lighthouse Plaza (2026-11-28)
+
+**The Nexus is now always 3D.** After the Leviathan:
+1. the glass cracks
+2. the music dies
+3. `WELCOME BACK, DIVER. SESSION 0001 RESTORED.`
+4. you type your name
+5. the screen folds into the 3D city
+6. the camera cranes down out of the rain onto the Salt Steps, where the Diver gets up
+
+Every route back to the Nexus (from the Deep, Skyward, the Grotto, Iron Tide) now lands in the 3D plaza. The old 2D
+Nexus is no longer used.
+
+What you'll see, each item checked in a screenshot of the running game (`tests/e2e/out/m4b-*.png`, `v-*.png`):
+- **The Lighthouse of Vey:**
+  - a tapering stone tower with string courses
+  - stained-glass windows spiralling up it
+  - a brass-banded arched door
+  - a brass gallery, and a glass lantern room holding fourteen lamps
+  - a verdigris dome with a fish weather vane
+  - a double beam that sweeps the city (it stutters before Lamp I)
+- **A wet cobblestone plaza:**
+  - painted cobbles with a sheen
+  - mirror puddles with rain ripples, and a pool of light where the beam passes
+  - fog, drifting mist, seaweed at the waterline
+  - the Salt Steps running down into the lagoon
+- **The Painter's Studio:** a crooked, leaning house with a red door, a hanging palette-and-brush sign, a candle-lit
+  north window (canvases turned to the wall, a sheet over one easel), and a skylight.
+- **Wren:** a long black coat with a short cape, a blunt black bob with a fringe, and a lantern held low that lights the cobbles. She turns to look at you.
+- **The Painter:** a wide flat-brimmed hat, a long robe, a pink smear where the face should be, a brush. **Cassius:** a lean
+  silver-black suit, a long red scarf, his helmet under one arm.
+- **The Diver in 3D:** a canvas-and-brass suit, an air tank, and a glass helmet full of water with a fish swimming inside.
+- **Ambient animation:** rain, the beam, drifting mist, swinging signs, flickering candles and lanterns, rippling
+  puddles, swaying seaweed, the lagoon's swell, lightning with distant thunder.
+- **The gothic UI:** black lacquer and brass frames for the name plate, the fourteen-lamp ring, labels, menus, the
+  Lamp Room, the Portrait and the Archive.
+
+**Controls (updated, see below):** WASD walks relative to the camera, arrow keys turn the camera, Space jumps, click
+the ground to walk there, click a person or door to go and talk or open it. E interacts, Esc opens the menu.
+
+**Known gaps (honest list):**
+- Cassius's hair reads as a block from behind.
+- The camera can pass close to lamp posts near the plaza's south-east corner.
+- Mother Brine and her Market are not in the 3D plaza yet (scope: Wren, the Painter, the Portrait first).
+- Skyward, the Grotto and Iron Tide still open from here only where the story already opened them.
+- In the headless test browser, 3D renders through a slow software renderer, so the 3D playthrough takes about 5
+  minutes. On a real Mac it runs at normal speed.
+
+## Your playtest feedback, done: fog, camera, jumping, exploration, and real CC0 assets (2026-11-28)
+
+**What changed, in plain English:**
+- **Fog and sky:** no more flat lavender wall or speckle. The distance now fades into a dark night sky that runs from
+  near-black overhead to a deep violet horizon, with a dim moon, faint clouds, and the far towers fading out.
+- **Camera:** WASD walks relative to where the camera looks. **← →** spin the camera round you, **↑ ↓** tilt it.
+  Click-and-drag also turns it (optional). The camera slides in when a wall would hide you.
+- **Jumping:** Space jumps (about 1.25 m, with a floaty top, forgiving timing), with landing dust and a soft thud.
+  (The Deep is swimming and Skyward is flight, so neither has a jump.)
+- **Exploration:** the plaza now opens into a district. Through an arch on the west side, **Lantern Lane** runs past a
+  **hidden niche** (behind a half-open iron gate) into **Lantern Court**. An **outside stair**, a balcony and a crate
+  lead to a **roof garden**; a **plank bridge** crosses to another roof; an awning and a crate bring you back down
+  into the lane. A **stilt walkway** goes behind the Lighthouse, past the Wick Hall window, to the Sky Stair and back
+  to the plaza. The Studio's **porch roof** is reachable by crate → barrel → porch. The Sky Stair's first turns can be
+  climbed. These rules are in `docs/design.md` §12 for every future 3D world.
+- **Things to find:** seven **Returned Keys** (all seven gives a lore fragment and 7 Tide Marks) and five hidden
+  **notes** that go to the Archive. Counts show on the HUD and in the menu.
+- **The Grotto Well and the Iron Gate** are now in the 3D plaza (Lantern Court and the east quay), dark until Lamp III.
+- **Real CC0 assets:** ambientCG paving, planks and metal, and Kenney Castle Kit pieces (the lane arch, the court
+  doorway, the harbour parapet, rocks, banners, gates), all recoloured to the Nexus palette. Logged in `docs/assets.md`.
+  About 0.5 MB on disk. The Lighthouse is still entirely ours.
+
+**Try it:** open `play/DeepmawOdyssey.html`, get to the Nexus, and walk west through the arch. Look up for glowing keys.
+
+**Known gaps:**
+- The Kenney doorway in Lantern Court still reads a little warm on one face.
+- Camera pull-in only checks solid blocks, not thin decorations (lamp posts, banners).
+- Click-to-walk walks in a straight line (no path-finding round buildings); WASD is the main way to explore.
+
+## M7 — The opening mystery: "Why does everyone act as if you are late?" (2026-11-28)
+
+The first release's one early mystery (`docs/core-canon.md`) is now something you can follow:
+- After two clues, a quest appears: **Why does everyone act as if you are late?**
+- **Menu → The Mystery** shows a board of ten clue cards: the ones you have found (with where you found them) and blanks
+  for the rest. Half come from the story (the login, the note signed D., Wren's slip, the Painter, the Keeper's page);
+  half come from exploring (the niche, the roof garden, the sketch on the porch roof, the Wick Hall window, the shrine).
+- With **five clues**, talk to Wren and she hears the question. Her answer doesn't solve it: it deepens it (and adds
+  Archive fragment LATE-1). How you respond (press, be kind, joke) changes how she feels about you and the Portrait.
+
+**Try it:** explore the lane, the niche and the rooftops, then open the menu.
+
+## Next
+- Polish the slice further where screenshots show weak spots (Lantern Court doorway colour, camera near thin props).
+- The Skyward return route into the 3D plaza is in; next, give Skyward's "Bell Without a Rope" foreshadowing a 3D
+  moment in the plaza (canon: it rings before major Seam events).
+- Then, per the old plan and only after the first-release slice is solid: the Rush, Account Level and Skills.

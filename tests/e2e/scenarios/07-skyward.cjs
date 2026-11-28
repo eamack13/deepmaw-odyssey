@@ -9,7 +9,7 @@ function seed() {
   return {
     v: 1, created: now, lastSeen: now,
     deep: { pearls: 300, cleared: 6, form: 4, up: { fins: 3, jaws: 3, scales: 2, burst: 2, lure: 1 }, ab: { ironjaw: true, rudder: true, glow: true, sonar: true, shock: true }, relics: { shallows: [true, true, true] }, stars: { shallows: { clear: true } }, best: {}, feats: {}, seenShop: true, hard: false, stats: {}, muted: true, ending: true, newShop: [] },
-    odyssey: { revealed: true, revealedAt: now, name: 'Ada', session: 1, chapter: 1, lampsLit: 1, flags: { arrived: true, metWren: true, metCassius: true, metPainter: true, metBrine: true, chapter1Done: true, sawTideGate: true }, quests: { q_sky: 'active' }, nexusX: 4600, lastRealm: 'nexus2d' },
+    odyssey: { revealed: true, revealedAt: now, name: 'Ada', session: 1, chapter: 1, lampsLit: 1, flags: { arrived: true, metWren: true, metCassius: true, metPainter: true, metBrine: true, chapter1Done: true, sawTideGate: true }, quests: { q_sky: 'active' }, nexusX: 4600, lastRealm: 'nexus3d' },
     time: { total: 1200, byWorld }, rel, traits: { warmth: 1, guard: 0, mirth: 0, sorrow: 0, courage: 1, wonder: 1 }, portrait: { seed: 777, history: [] }, wallet: { tideMarks: 1, mats: {} }, lore: { found: ['LOG-0001'], read: [] }, loops: 0, settings: { quality: 'medium', reducedMotion: false },
   };
 }
@@ -19,7 +19,7 @@ module.exports.run = async (g) => {
   // run an expression (or several statements) against the current realm `r` and the state `S`
   const R = (expr) => g.eval(new Function('const r = window.__odyssey.current; const S = window.__odyssey.state; ' + (expr.includes(';') ? expr : 'return ' + expr + ';')));
   await g.advance(0.5);
-  assert(await g.realm() === 'nexus2d', 'boots into the Nexus');
+  assert(await g.realm() === 'nexus3d', 'boots into the Nexus');
   assert(await R('S.v') >= 3 && await R('!!S.sky && S.sky.best.length === 6'), 'v1 save migrated (to v3) with a Skyward block');
   // climb the Sky Stair
   await R('r.debug.interactLandmark("skystair")');
@@ -104,11 +104,11 @@ module.exports.run = async (g) => {
   await R('S.sky.goal = [true, true, true, true, true, true]; S.sky.far = [true, true, true, true, false, false]; S.sky.td.stars = [3, 3, 2, 1]');
   await R('r.debug.checkStory()');
   for (let i = 0; i < 4; i++) { await g.advance(2.4); if (await R('!!r.debug.dlg')) await runDialogue(g); }
-  await g.eval(() => window.__odyssey.travel('nexus2d', undefined, { kind: 'ink', fromCol: '#bfe6ff', toCol: '#2a1a3a', world: 'nexus', label: 'The Nexus' }));
+  await g.eval(() => window.__odyssey.travel('nexus3d', undefined, { kind: 'ink', fromCol: '#bfe6ff', toCol: '#2a1a3a', world: 'nexus', label: 'The Nexus' }));
   await g.advance(1.0); await g.shot('m3-18-seam-home');
   await g.advance(2.0);
-  assert(await g.realm() === 'nexus2d', 'back in the Nexus');
-  await R('r.debug.P.x = 2830; r.debug.talk("wren")');
+  assert(await g.realm() === 'nexus3d', 'back in the Nexus');
+  await R('r.debug.talk("wren")');
   assert(await R('r.debug.dlg && r.debug.dlg.scene.id') === 'wren_lamp2', 'Wren offers to light Lamp II');
   await runDialogue(g);
   assert(await R('r.debug.cine && r.debug.cine.kind') === 'kindle', 'Lamp II kindling plays');
@@ -126,10 +126,10 @@ module.exports.run = async (g) => {
   const end = await R('({ lit: S.odyssey.lampsLit, wof: S.odyssey.flags.wingsOrFins, q3: S.odyssey.quests.q_lamp3 })');
   assert(end.lit === 3 && end.wof === 'either' && end.q3 === 'done', 'Chapter III complete: ' + JSON.stringify(end));
   await g.advance(1); await g.shot('m3-21-nexus-three-lamps');
-  await R('r.debug.P.x = 4600'); await g.advance(0.5); await g.shot('m3-22-penguins-visit-the-nexus');
+  await R('r.debug.P.x = 6; r.debug.P.z = -6'); await g.advance(0.5); await g.shot('m3-22-penguins-visit-the-nexus');
   await R('r.debug.panel = "studio"'); await g.advance(0.3); await g.shot('m3-23-portrait-after-skyward');
   await R('r.debug.panel = null');
   // the Iron Gate is awake: it folds the city (M4)
   await R('r.debug.interactLandmark("irongate")');
-  assert(await R('r.debug.dlg && r.debug.dlg.scene.id') === 'irongate_fold', 'the Iron Gate begins the Fold');
+  assert(await R('r.debug.dlg && r.debug.dlg.scene.id') === 'irongate_open', 'the Iron Gate wakes with Lamp III');
 };

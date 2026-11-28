@@ -128,3 +128,41 @@ Every judgment call made without asking, and why. Newest at the bottom of each m
 59. **Sergeant Gallow is battle one's boss.** When his crab is knocked out you choose to spare him or leave; the
     choice is remembered (Wren mentions it at Lamp V), ready for Chapter VII, Mercy.
 60. **Save version 4** adds the `iron` block and Gallow.
+
+## The 3D Nexus: controls, exploration and the first CC0 assets (2026-11-28)
+
+61. **One shared third-person controller** (`engine/thirdPerson.ts`): `Body` (walk, jump, step-up, wall slide),
+    `World` (axis-aligned blocks over a base ground) and `OrbitCam`. Every 3D area uses it, so controls feel the same
+    everywhere. No physics engine: boxes are enough for stairs, ledges, roofs and alleys, and they're cheap.
+62. **Arrow keys now turn the camera, never walk** (owner's direction). WASD walks relative to the camera. Drag also
+    turns the camera, but clicks are only acted on when the button comes up, so a drag never starts a walk.
+63. **Jump tuning:** 7.6 m/s up, gravity 24, gravity × 0.45 near the apex (hang time), coyote 0.1 s, buffer 0.14 s:
+    about 1.25 m high and 0.7 s in the air. Jump routes are built around that (crate → barrel → porch is 0.8 / 0.8 / 0.6 m).
+64. **Falls can't tunnel:** landing checks every floor passed during the frame (a bug found by the stair test).
+65. **Interaction is per level:** E only reaches things within 2.2 m of your height, so a rooftop note isn't read
+    from the street.
+66. **Fog fix:** the fog colour, the sky dome's horizon and the scene background are one colour (`#1a1326`), and the
+    sky darkens upward to near-black with a dim moon and faint clouds. The old vertical mist "walls" were removed;
+    mist is two low horizontal sheets.
+67. **The Grotto Well and the Iron Gate are lamp-gated portals in the 3D plaza** (Lamp III), so the worlds the other
+    session built stay reachable, while the first area's story stays focused. The old "Fold" (2D → 3D at the Iron Gate)
+    is retired: the Nexus is always 3D, and the Iron Gate opens straight into Iron Tide.
+68. **First third-party assets** (all CC0, licences checked on the live pages): four ambientCG texture sets and eight
+    Kenney Castle Kit pieces, recoloured to the Nexus palette before committing (`docs/assets.md`). The Lighthouse stays
+    100% bespoke. Kenney pieces load asynchronously; their collision is authored as boxes, so the world is walkable
+    before the models arrive.
+69. **Retired tests:** `06-reveal-nexus` (the 2D Nexus) and `08-nexus3d` (the 2D↔3D toggle) are gone with the 2D Nexus.
+    `12-explore` covers the controls and exploration; `07`, `09` and `10` now run against the 3D plaza.
+
+## M7 (first-release scope): the opening mystery
+
+70. **The Rush (old M7) is postponed.** `docs/core-canon.md` narrows the first release to the Deep, the 3D arrival, the
+    Nexus slice, Wren, the Painter, the Portrait, **one early mystery** and Skyward. The mystery was the one piece
+    missing, so it is the next milestone.
+71. **A clue board, not a puzzle.** "Why does everyone act as if you are late?" gathers ten clues from things you have
+    already seen (the login, the note signed D., Wren's slip, the Painter's "late, but then you always are", the
+    Keeper's loose page) and things you find by exploring (the niche, the roof, the sketch, the Wick Hall window, the
+    shrine). Exploration feeds the story, not just a counter.
+72. **The question deepens instead of resolving** (canon §3 keeps it open). With five clues, Wren hears the question;
+    her answer slips ("the first time") and she says she *chooses* to recognise you (canon §2: recognition is chosen).
+    Three answers: press, be kind, or joke, each with its own affection and trait changes.

@@ -21,7 +21,7 @@ module.exports.run = async (g) => {
   const R = (expr) => g.eval(new Function('const r = window.__odyssey.current; const S = window.__odyssey.state; ' + (expr.includes(';') ? expr : 'return ' + expr + ';')));
   await g.advance(0.5);
   assert(await g.realm() === 'nexus3d', 'boots into the 3D city');
-  await R('r.debug.P.x = 5300; r.debug.interactLandmark("irongate")');
+  await R('r.debug.interactLandmark("irongate")');
   assert(await R('r.debug.dlg && r.debug.dlg.scene.id') === 'irongate_open', 'the Iron Gate opens');
   for (let i = 0; i < 40 && (await g.realm()) !== 'irontide'; i++) { await g.page.keyboard.press('Space'); await g.advance(0.05); }
   assert(await g.realm() === 'irontide', 'through the Gate into Iron Tide');
@@ -68,7 +68,7 @@ module.exports.run = async (g) => {
   await R('S.iron.won = [true, true, true, true, false];');
   await R('r.debug.goHome()'); await g.advance(2.5);
   assert(await g.realm() === 'nexus3d', 'back through the Gate to the 3D city');
-  await R('r.debug.P.x = 2830; r.debug.talk("wren")');
+  await R('r.debug.talk("wren")');
   assert(await R('r.debug.dlg && r.debug.dlg.scene.id') === 'wren_lamp5', 'Wren offers Lamp V');
   await runDialogue(g); await g.advance(8.5);
   assert(await R('r.debug.dlg && r.debug.dlg.scene.id') === 'wren_after_lamp5', 'after Lamp V');

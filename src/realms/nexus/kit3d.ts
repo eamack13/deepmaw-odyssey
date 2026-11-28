@@ -505,3 +505,38 @@ export function distantCity(n: number, rMin: number, rMax: number, seed: number)
   }
   return g;
 }
+
+// ============================================================ the Rooftop & Secrets kit (exploration)
+/** A house with a flat, walkable roof behind a parapet (Vey's roof gardens). Front faces +z. */
+export function flatRoofHouse(w: number, d: number, h: number, seed: number, lit = 0) {
+  const g = new THREE.Group(), R = mulberry32(seed);
+  const body = box(w, h, d, R() < 0.5 ? M.stone() : M.darkStone()); body.position.y = h / 2; g.add(body);
+  const pl = box(w + 0.2, 0.9, d + 0.2, M.darkStone()); pl.position.y = 0.45; g.add(pl);
+  const roofTop = box(w, 0.12, d, M.slate(), 3); roofTop.position.y = h + 0.06; roofTop.userData.kind = 'ground'; g.add(roofTop);
+  for (const [x, z, pw, pd] of [[0, d / 2, w, 0.25], [0, -d / 2, w, 0.25], [w / 2, 0, 0.25, d], [-w / 2, 0, 0.25, d]] as [number, number, number, number][]) { const p = box(pw, 0.45, pd, M.darkStone()); p.position.set(x, h + 0.22, z); g.add(p); }
+  const cols = Math.max(1, Math.round(w / 2.4)), rows = Math.max(1, Math.floor((h - 1) / 3.3));
+  for (const side of [1, -1]) for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+    const win = lancetWindow(0.7, 1.5, R() < 0.2 + lit * 0.06, (seed * 5 + r * 3 + c) % 9 + 1);
+    win.position.set(-w / 2 + (c + 0.5) * (w / cols), 1.2 + r * 3.3, side * (d / 2 + 0.02)); if (side < 0) win.rotation.y = Math.PI; g.add(win);
+  }
+  const ch = box(0.6, 1.6, 0.6, M.darkStone()); ch.position.set(w * 0.3, h + 0.8, -d * 0.25); g.add(ch);
+  return { group: g, roofTop };
+}
+/** A Returned Key: one of the keys the Tide brings back from other realities. Collectible. */
+export function returnedKey() {
+  const g = new THREE.Group(), m = M.brass();
+  const bow = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.035, 6, 12), m); bow.position.y = 0.2; g.add(bow);
+  const shaft = box(0.04, 0.34, 0.04, m); shaft.position.y = -0.06; g.add(shaft);
+  for (const y of [-0.17, -0.22]) { const tooth = box(0.1, 0.035, 0.035, m); tooth.position.set(0.05, y, 0); g.add(tooth); }
+  const glow = new THREE.Sprite(M.glow(0xffd890, 0.7)); glow.scale.set(1.3, 1.3, 1); g.add(glow);
+  return g;
+}
+/** A note weighted under a stone, glowing faintly until read. */
+export function stoneNote(col = 0xff8aa0) {
+  const g = new THREE.Group();
+  const stone = new THREE.Mesh(new THREE.DodecahedronGeometry(0.22, 0), M.darkStone()); stone.scale.y = 0.6; g.add(stone);
+  const paper = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.3), new THREE.MeshStandardMaterial({ color: 0xf0e6d0, emissive: 0x3a2a20, emissiveIntensity: 0.3, side: THREE.DoubleSide }));
+  paper.rotation.set(-Math.PI / 2, 0, 0.4); paper.position.set(0.12, -0.05, 0.05); g.add(paper);
+  const gl = new THREE.Sprite(M.glow(col, 0.5)); gl.scale.set(1.2, 1.2, 1); gl.name = 'glow'; g.add(gl);
+  return g;
+}

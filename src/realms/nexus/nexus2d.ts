@@ -14,6 +14,7 @@ import { MISC } from '../../story/misc';
 import { CHAPTER2 } from '../../story/chapter2';
 import { CHAPTER4 } from '../../story/chapter4';
 import { CHAPTER5 } from '../../story/chapter5';
+import { MYSTERY } from '../../story/mystery';
 import { drawPenguin } from '../skyward/art';
 import { MARKET, JAR_LINES } from '../../story/market';
 import { DialogueRunner, applyEffects, questName, resolve, type Scene } from '../../story/dialogue';
@@ -27,7 +28,7 @@ import { Nexus3D } from './scene3d';
 type Panel = null | 'lamp' | 'studio' | 'market' | 'archive' | 'menu' | 'people';
 interface Target { kind: 'npc' | 'lm'; id: string; x: number }
 
-export const SCENES: Record<string, Scene> = { ...CHAPTER1, ...MISC, ...CHAPTER2, ...CHAPTER4, ...CHAPTER5 };
+export const SCENES: Record<string, Scene> = { ...CHAPTER1, ...MISC, ...CHAPTER2, ...CHAPTER4, ...CHAPTER5, ...MYSTERY };
 
 const QUEST_TARGET: Record<string, string> = { q_wren: 'lighthouse', q_painter: 'studio', q_lamp: 'lighthouse', q_sky: 'skystair', q_brine: 'market', q_lamp2: 'lighthouse', q_lamp3: 'lighthouse', q_fly: 'skystair', q_defend: 'skystair', q_race: 'skystair', q_well: 'well', q_lamp4: 'lighthouse' };
 

@@ -215,4 +215,51 @@ Romance is open to any player. Characters also fall in love with each other.
 - **Seam layer:** `src/engine/seam.ts`. **Leitmotif and moods:** `src/engine/music.ts`.
 - **Data-driven content:** the Nexus layout, characters, dialogue, lore, and later stages, towers, tanks, ships, mutators and minigames.
 - **Simulation:** seeded RNG wherever generation must be reproducible; fixed-step simulation where feel matters.
-- **Input:** one abstraction, click/tap plus keyboard. Nothing ever needs right-click, the scroll wheel or dragging.
+- **Input:** one abstraction, click/tap plus keyboard. Nothing ever *needs* right-click, the scroll wheel or dragging
+  (dragging is offered in 3D areas as an optional way to turn the camera; see §12).
+
+## 12. 3D controls and exploration rules (owner's direction, 2026-11-28)
+
+These apply to **every 3D area**: the Nexus now, and each future 3D world. The shared code is
+`src/engine/thirdPerson.ts` (`Body`, `World`, `OrbitCam`); a 3D area only supplies its collision blocks.
+
+### Controls
+| Input | Does |
+|---|---|
+| **W A S D** | Walk, **relative to the camera** (W is always "away from the camera"). |
+| **← →** | Spin the camera around the Diver. |
+| **↑ ↓** | Tilt the camera up and down (clamped so it never goes under the ground or straight overhead). |
+| **Click and drag** | Also turns the camera. Optional, never required: a short click still means "walk there". |
+| **Space** | Jump. About 1.25 m high, with a floaty apex ("hang time"), coyote time (0.1 s after leaving a ledge) and a jump buffer (0.14 s), so it forgives late or early presses. Landing kicks up dust and makes a soft thud. |
+| **Click the ground / a person** | Walk there / walk over and talk. While click-walking, the camera drifts round behind you unless you are turning it. |
+| **E / Enter** | Interact with the nearest thing (the nearest on your own level, so a note on a roof isn't read from the street). |
+
+- The camera pulls in when a wall would come between it and the Diver, so you are never hidden.
+- Things up to 0.46 m high (steps, kerbs) are walked up; anything higher needs a jump. You can't walk off the island
+  into the sea, but you can jump off a roof; falling far below the world puts you back in the plaza.
+- **2D areas:** the Deep is swimming and Skyward is flight, so there is no jump there; a 2D area that has ground gets
+  Space-to-jump with the same feel rules when one is built.
+
+### Exploration rules (for the Nexus and every future 3D world)
+1. **Not a corridor.** Every area has at least one side street or alley off the main path, and at least one loop that
+   brings you back to where you started a different way (a shortcut).
+2. **Verticality.** At least two levels you can reach: stairs you can climb, and roofs, balconies or ledges you reach
+   by jumping. Jump routes are readable: crates, barrels, awnings and stairs step up in heights the jump can clear.
+3. **Hidden places.** At least one room or nook you only find by looking (an alley's side, behind a gate).
+4. **Rewards for curiosity.** Collectibles and lore notes sit at the ends of the detours: on roofs, in niches, behind
+   landmarks. The main story never needs them; they add Tide Marks, Archive fragments and small mysteries.
+5. **Readable from afar.** Landmarks (the Lighthouse especially) are visible from everywhere, so you can always find
+   your way back. Glowing collectibles show where a route leads before you know how to reach it.
+6. **Cheap.** Collision is axis-aligned boxes; no physics engine.
+
+### What the first Nexus slice has (built)
+- **Lantern Lane:** an alley under an arch off the west side of the plaza, past a **hidden niche** behind an iron gate,
+  into **Lantern Court** (a lantern shrine "for someone missing").
+- **Rooftops:** an outside stair, a balcony and a crate lead up to a **roof garden**; a **plank bridge** crosses to a
+  second roof; an **awning and a crate** bring you back down into the lane (a loop).
+- **The stilt walkway** runs from Lantern Court behind the Lighthouse (past the Wick Hall window) to the Sky Stair and
+  back into the plaza (a second loop).
+- **The Studio porch roof**, reached crate → barrel → porch.
+- **The Sky Stair**'s first turns can be climbed.
+- **Collectibles:** seven **Returned Keys** (all seven: a lore fragment and 7 Tide Marks) and five hidden **notes**
+  (LANE-1, ROOF-1, NICHE-1, WICK-1, SKETCH-1), plus the note signed *D.* on the Salt Steps.
