@@ -4,6 +4,7 @@ import { Game } from './engine/game';
 import { deepRealm } from './realms/deep/deepRealm';
 import { revealRealm } from './realms/reveal/revealRealm';
 import { nexus2dRealm } from './realms/nexus/nexus2d';
+import { skywardRealm } from './realms/skyward/skywardRealm';
 import { worldLight } from './systems/light';
 
 const canvas = document.getElementById('c') as HTMLCanvasElement;
@@ -11,6 +12,7 @@ const game = new Game(canvas);
 game.register(deepRealm);
 game.register(revealRealm);
 game.register(nexus2dRealm);
+game.register(skywardRealm);
 
 // The disguise breaks: the Leviathan's ending cracks into the login.
 game.on('reveal', () => game.travel('reveal'));

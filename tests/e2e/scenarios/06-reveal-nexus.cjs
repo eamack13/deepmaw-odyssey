@@ -82,8 +82,11 @@ module.exports.run = async (g) => {
   await g.eval(() => { window.__odyssey.current.debug.panel = null; });
   // the Sky Stair is open now
   await g.eval(() => { const r = window.__odyssey.current; r.debug.P.x = 4700; r.debug.interactLandmark('skystair'); });
-  await g.advance(1); await g.shot('m2-16-sky-stair');
-  await runDialogue(g);
+  await g.advance(3);
+  assert(await g.realm() === 'skyward', 'the open Sky Stair leads up to Skyward');
+  await g.eval(() => window.__odyssey.current.debug.leave());
+  await g.advance(3);
+  assert(await g.realm() === 'nexus2d', 'and back down');
   // dive through the Tide Gate and surface again
   await g.eval(() => { const r = window.__odyssey.current; r.debug.P.x = 420; r.debug.interactLandmark('tidegate'); });
   await runDialogue(g);

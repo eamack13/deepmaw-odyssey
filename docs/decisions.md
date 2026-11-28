@@ -27,3 +27,18 @@ Every judgment call made without asking, and why. Newest at the bottom of each m
 18. **The Portrait has two layers:** a pure `portraitSpec(state)` (unit-tested for determinism and uniqueness) and a canvas painter. It is cached and only repainted when the spec changes.
 19. **Cassius intercepts you only after you take a few steps up the Steps**, so the arrival narration and his scene never run into each other.
 20. **Skyward is teased but not playable in M2.** The open Sky Stair says, in plain words, that it is the next milestone, rather than pretending.
+
+## M3: Skyward
+
+21. **New save fields (`state.skyward`) don't bump the save version.** `migrate()` always fills missing fields from defaults, so older saves gain them automatically and nothing is lost. The version bumps only when a field changes meaning.
+22. **Flight is an arcade glide model, not real aerodynamics.** The flight path turns toward the nose (faster with speed and wing), gravity trades height for speed, drag bleeds speed, and below your "lift speed" you sink. The first tuning let a single glider upgrade cruise for 100 seconds, so the sink rule was added. Measured distances: about 45 m on the first flight, 400 m after one level of everything, 1.4 km at level 2, 2.6 km at level 3 and 4.5 km at the maximum, over the Shallows.
+23. **Pitch follows the pointer's height** relative to the plane, so trackpad players never need to hold or drag to steer. Holding the button burns rockets (holding is allowed; dragging is never required). Keys: ↑ ↓ / W S, Space, B.
+24. **The metamorphosis advances every five upgrade levels** (30 levels in total → 6 stages: Fish, Downy Fish, Finwinged, Halfling, Nearly a Bird, Penguin). The penguin always keeps a small fish tail: the thing you keep from the water.
+25. **The penguin is an original breed**, the "spray-browed tern-penguin": slate-blue, not black, with a cream belly, coral beak, white spray-mark, three-feather crest and fish tail. It is not Learn to Fly's or Kingdom Rush's penguin.
+26. **The tower defense was built by a separate agent in its own folder** (`src/realms/skyward/defense/`), with a pure simulation and its own unit tests, then integrated by the lead. This follows the brief's one-agent-per-world approach.
+27. **Skyward and the nests feed each other:**
+    - Nests are scouted by flying 600 m and 1,200 m.
+    - Launch sites 3–5 open by winning nests.
+    - Tower parts float high over the far seas and unlock the Jelly Coil (3 parts), the Kelp Snare (6) and the Lighthouse Beam (10).
+28. **The Lighthouse is visible from Skyward,** tiny on the horizon with its beam sweeping (the grandeur rule). In the Twilight night flight, its beam is the only way to see the rings.
+29. **Lamps II and III use Skyward Light thresholds of 8 and 20.** Lamp II arrives after roughly 20–30 minutes of Skyward. Lamp III comes after seeing most of it. Kindling now works for any lamp from the Lamp Room door.

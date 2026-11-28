@@ -8,9 +8,11 @@ import { LANDMARKS, LM, LIGHTHOUSE_X, NEXUS_WIDTH, npcPlacements, isOpen, type L
 import { drawSky, drawSkyline, drawLighthouse, drawBeam, drawLandmark, drawWater, drawRain, drawTownsfolk, drawFog, drawLampPosts, drawLightning, ROMAN, type Scene2D } from './draw';
 import { drawDiver, drawPerson } from './people';
 import { gothicPanel, typeText, titleCard, FONT_G, FONT_M } from './ui';
+import { drawDialogue } from '../../story/dialogueView';
 import { CHARS, relName, relLevel, REL_LEVELS } from '../../story/characters';
 import { CHAPTER1 } from '../../story/chapter1';
 import { MISC } from '../../story/misc';
+import { CHAPTER2 } from '../../story/chapter2';
 import { MARKET, JAR_LINES } from '../../story/market';
 import { DialogueRunner, applyEffects, questName, resolve, type Scene } from '../../story/dialogue';
 import { LAMPS, worldLight, canKindle, nextLamp } from '../../systems/light';
@@ -22,9 +24,9 @@ import { ODYSSEY_MOODS } from '../../engine/music';
 type Panel = null | 'lamp' | 'studio' | 'market' | 'archive' | 'menu' | 'people';
 interface Target { kind: 'npc' | 'lm'; id: string; x: number }
 
-export const SCENES: Record<string, Scene> = { ...CHAPTER1, ...MISC };
+export const SCENES: Record<string, Scene> = { ...CHAPTER1, ...CHAPTER2, ...MISC };
 
-const QUEST_TARGET: Record<string, string> = { q_wren: 'lighthouse', q_painter: 'studio', q_lamp: 'lighthouse', q_sky: 'skystair', q_brine: 'market' };
+const QUEST_TARGET: Record<string, string> = { q_wren: 'lighthouse', q_painter: 'studio', q_lamp: 'lighthouse', q_sky: 'skystair', q_brine: 'market', q_fly: 'skystair', q_nest1: 'skystair', q_lamp2: 'lighthouse', q_lamp3: 'lighthouse' };
 
 export function nexus2dRealm(game: Game): Realm {
   const D = game.deep;
@@ -108,7 +110,11 @@ export function nexus2dRealm(game: Game): Realm {
         if (q.q_painter === 'active') { startScene('painter_meet'); return; }
         startScene('studio_locked'); return;
       case 'skystair':
-        startScene(isOpen(s, l) ? 'skystair_wind' : 'skystair_dead'); return;
+        if (!isOpen(s, l)) { startScene('skystair_dead'); return; }
+        s.odyssey.nexusX = P.x;
+        if (s.odyssey.quests.q_sky === 'active') applyEffects(s, { quests: { q_sky: 'done' } });
+        game.travel('skyward', undefined, { kind: 'rise', fromCol: '#2a1a3a', toCol: '#bfe6ff', world: 'skyward', label: 'Skyward', dur: 2.6 });
+        return;
       default:
         s.odyssey.flags.__closedText = isOpen(s, l) ? `${l.name}. ${l.sub ?? ''} (This place opens in a later chapter.)` : `${l.name} — dark. ${l.sub ?? ''} It wakes when lamp ${ROMAN[l.needLamp ?? 0]} is lit.`;
         startScene('closed');
@@ -120,10 +126,15 @@ export function nexus2dRealm(game: Game): Realm {
   }
 
   // ---------------- the first lamp ----------------
+  let kindling = 1;
   function startKindle() {
-    if (s.odyssey.lampsLit === 0 && canKindle(s)) {
-      s.odyssey.lampsLit = 1; s.odyssey.chapter = Math.max(s.odyssey.chapter, 1);
-      applyEffects(s, { lore: ['LOG-0003'] });
+    const storyOk = s.odyssey.lampsLit > 0 || s.odyssey.quests.q_lamp === 'active';
+    if (canKindle(s) && storyOk) {
+      kindling = s.odyssey.lampsLit + 1;
+      s.odyssey.lampsLit = kindling; s.odyssey.chapter = Math.max(s.odyssey.chapter, kindling);
+      if (kindling === 1) applyEffects(s, { lore: ['LOG-0003'] });
+      if (kindling === 2) applyEffects(s, { quests: { q_lamp2: 'done' } });
+      if (kindling === 3) applyEffects(s, { quests: { q_lamp3: 'done' } });
       game.markDirty(); game.save(true);
       cine = { kind: 'kindle', t: 0 }; panel = null;
       D.audio.musicSet(null);
@@ -142,6 +153,7 @@ export function nexus2dRealm(game: Game): Realm {
       D.data.STAGES.forEach((st: { id: string }, si: number) => (s.deep.relics[st.id] || []).forEach((on: boolean, k: number) => { if (on) { const id = relicLoreId(si, k); if (!s.lore.found.includes(id)) s.lore.found.push(id); } }));
       const gained = s.lore.found.length - before;
       if (from === 'deep') { P.x = LM.tidegate.x + 110; P.face = 1; }
+      else if (from === 'skyward') { P.x = LM.skystair.x - 90; P.face = -1; }
       else P.x = s.odyssey.nexusX || 520;
       P.tx = null;
       camX = clampCam(P.x - D.V.w * 0.45); lift = 0;
@@ -150,6 +162,7 @@ export function nexus2dRealm(game: Game): Realm {
       else if (from === null) card = { title: `Welcome back, ${s.odyssey.name || 'Diver'}`, sub: `session ${String(s.odyssey.session).padStart(4, '0')}`, t: 0, dur: 3.2 };
       if (gained > 0 && s.odyssey.flags.arrived) say(`${gained} new tablet${gained > 1 ? 's' : ''} filed in the Archive`, '#c8b8ff');
       if (from === 'deep' && canKindle(s) && s.odyssey.quests.q_lamp === 'active') say('The Lighthouse can take your light. Find Wren.', '#fff1c8');
+      if (s.odyssey.lampsLit >= 1 && canKindle(s)) say(`Lamp ${ROMAN[s.odyssey.lampsLit + 1]} can be kindled. Go to the Lighthouse door.`, '#fff1c8');
     },
     update(dt) {
       t += dt;
@@ -172,10 +185,10 @@ export function nexus2dRealm(game: Game): Realm {
         } else {
           const k = cine.t;
           camX = D.util.damp(camX, clampCam(LIGHTHOUSE_X - V.w / 2), 2.5, dt); lift = D.util.damp(lift, LIFT, 2.5, dt);
-          if (k > 1.2) litShown = Math.min(1, (k - 1.2) / 2.6);
+          if (k > 1.2) litShown = kindling - 1 + Math.min(1, (k - 1.2) / 2.6);
           if (k > 1.2 && k - dt <= 1.2) { D.audio.SFX.rumble(); }
-          if (k > 3.8 && k - dt <= 3.8) { D.audio.SFX.victory(); [0, 0.6, 1.2].forEach((d) => D.audio.tone(D.audio.midi(62), 2.2, 'sine', 0.12, 1, d)); card = { title: 'LAMP I — RELIT', sub: 'the Sky Stair stirs', t: 0, dur: 3.6 }; }
-          if (k > 7.6) { cine = null; litShown = 1; D.audio.musicSet(ODYSSEY_MOODS.nexusLit); startScene('wren_after_lamp'); }
+          if (k > 3.8 && k - dt <= 3.8) { D.audio.SFX.victory(); [0, 0.6, 1.2].forEach((d) => D.audio.tone(D.audio.midi(62), 2.2, 'sine', 0.12, 1, d)); card = { title: `LAMP ${ROMAN[kindling]} \u2014 RELIT`, sub: kindling === 1 ? 'the Sky Stair stirs' : `${LAMPS[kindling - 1].opens} wakes`, t: 0, dur: 3.6 }; }
+          if (k > 7.6) { cine = null; litShown = kindling; D.audio.musicSet(ODYSSEY_MOODS.nexusLit); startScene(kindling === 1 ? 'wren_after_lamp' : SCENES['lamp_after_' + kindling] ? 'lamp_after_' + kindling : 'lamp_after_generic'); }
         }
         return;
       }
@@ -220,7 +233,7 @@ export function nexus2dRealm(game: Game): Realm {
         drawPerson(D, CHARS[n.id], n.x, gy(), { face, t, talk: talking ? 1 : 0 });
         if (!s.rel[n.id].met && !dlg) D.ui.glow(n.x, gy() - 120, 16, '#ffe28a', 0.5 + 0.4 * Math.sin(t * 4));
       }
-      drawDiver(D, P.x, gy(), { face: P.face, walk: P.walk, moving: P.moving, form: s.deep.form, t, lantern: !!s.odyssey.flags.cos_lantern });
+      drawDiver(D, P.x, gy(), { face: P.face, walk: P.walk, moving: P.moving, form: s.deep.form, t, lantern: !!s.odyssey.flags.cos_lantern, stage: s.skyward.stage });
       if (s.odyssey.flags.cos_lantern) lights.push({ x: P.x + 10 * P.face, col: '#ffb35a', a: 0.8 });
       // labels over the thing you'd interact with
       if (hot && !dlg && !panel && !cine) {
@@ -316,42 +329,9 @@ export function nexus2dRealm(game: Game): Realm {
 
   // ---------------- dialogue ----------------
   function dialogueBox() {
-    const d = dlg!, V = D.V, ctx = D.ctx;
-    const line = d.line, bw = Math.min(980, V.w - 60), bh = 156, bx = V.w / 2 - bw / 2, by = V.h - bh - 12;
-    if (d.choosing) {
-      const ch = d.choices();
-      const cw = Math.min(700, V.w - 80);
-      ch.forEach((c, i) => {
-        const y = V.h - 30 - (ch.length - i) * 62;
-        if (D.ui.button(V.w / 2 - cw / 2, y, cw, 52, `${i + 1}.  ${resolve(c.t, d.ctx)}`, { size: 16 }) || D.Input.pressed['Digit' + (i + 1)]) { D.audio.SFX.click(); d.choose(i); flushReport(); if (d.done) closeDialogue(); }
-      });
-      return;
-    }
-    if (!line) { closeDialogue(); return; }
-    gothicPanel(D, bx, by, bw, bh, 0.92);
-    const sp = line.s;
-    let tx = bx + 30, tw = bw - 60;
-    if (sp !== 'narr' && sp !== 'sys') {
-      // bust
-      ctx.save(); ctx.beginPath(); ctx.rect(bx + 12, by + 4, 150, bh - 8); ctx.clip();
-      if (sp === 'you') drawDiver(D, bx + 90, by + bh + 120, { face: 1, walk: 0, moving: false, form: s.deep.form, t, scale: 2 });
-      else if (CHARS[sp]) drawPerson(D, CHARS[sp], bx + 88, by + bh + 104, { face: 1, t, scale: 1.75, talk: d.shown < d.text().length ? 1 : 0 });
-      ctx.restore();
-      tx = bx + 180; tw = bw - 210;
-      const nm = sp === 'you' ? (s.odyssey.name || 'You') : CHARS[sp]?.name ?? sp;
-      D.ui.txt(nm, tx, by + 28, 20, sp === 'you' ? '#bff8ee' : CHARS[sp]?.color ?? '#fff', 'left', FONT_G, 700);
-      if (sp !== 'you' && CHARS[sp]) D.ui.txt(relName(s, sp as CharId), tx + ctx.measureText(nm).width + 14, by + 29, 11, 'rgba(255,241,200,0.45)', 'left', FONT_M, 600);
-    }
-    const txt = d.text();
-    if (sp === 'narr') typeText(D, txt, tx, by + 34, tw, 21, '#e8e0f0', d.shown, FONT_G, 500, 1.4);
-    else if (sp === 'sys') typeText(D, txt, tx, by + 34, tw, 15, '#9fe0c0', d.shown, FONT_M, 400, 1.6);
-    else typeText(D, txt, tx, by + 60, tw, 18, '#f4eef8', d.shown, D.util.FONT_U, 500, 1.45);
-    if (d.shown >= txt.length) D.ui.txt('▸', bx + bw - 26, by + bh - 22, 16, `rgba(255,241,200,${0.5 + 0.4 * Math.sin(t * 5)})`, 'center');
-    if (D.Input.clicks.length || D.Input.pressed['Space'] || D.Input.pressed['Enter'] || D.Input.pressed['KeyE']) {
-      D.Input.clicks.length = 0;
-      d.advance(); flushReport();
-      if (d.done) closeDialogue();
-    }
+    const r = drawDialogue(D, s, dlg!, t);
+    flushReport();
+    if (r === 'done') closeDialogue();
   }
   function drawPortraitReveal(k: number) {
     const V = D.V, ctx = D.ctx;
@@ -408,9 +388,11 @@ export function nexus2dRealm(game: Game): Realm {
       if (L.world === 'deep') { yy = D.ui.wrap('Light from the Deep: 1 per boss beaten, ½ per relic, ¼ per star. Dive through the Tide Gate to gather more.', rx, yy, rw, 13.5, 'rgba(240,230,220,0.65)'); yy += 6; }
       D.ui.txt(`When lit, it opens: ${L.opens}`, rx, yy + 10, 14, '#9fe0c0', 'left', D.util.FONT_U, 600); yy += 50;
       const storyOk = L.n !== 1 || s.odyssey.quests.q_lamp === 'active';
-      const ready = canKindle(s) && storyOk && L.n === 1;
-      if (L.n === 1 && !storyOk) D.ui.wrap('Wren won’t let you near the lamps until the Painter has looked at you.', rx, yy, rw, 14, '#ff9a8a');
-      else if (L.n > 1) D.ui.wrap('This lamp waits for a world that hasn’t opened yet.', rx, yy, rw, 14, 'rgba(240,230,220,0.6)');
+      const ready = canKindle(s) && storyOk;
+      const built = L.world === 'deep' || L.world === 'skyward';
+      if (L.n === 1 && !storyOk) D.ui.wrap('Wren won\u2019t let you near the lamps until the Painter has looked at you.', rx, yy, rw, 14, '#ff9a8a');
+      else if (!built) D.ui.wrap('This lamp waits for a world that hasn\u2019t been built yet.', rx, yy, rw, 14, 'rgba(240,230,220,0.6)');
+      else if (!ready) D.ui.wrap(`Bring more Light back from ${worldName[L.world]}.`, rx, yy, rw, 14, 'rgba(240,230,220,0.7)');
       if (D.ui.button(rx, y + h - 80, 220, 50, ready ? 'Kindle the lamp' : 'Not yet', { primary: ready, disabled: !ready, size: 17 })) { panel = null; startKindle(); }
     }
     closeBtn(x + w - 140, y + h - 70);

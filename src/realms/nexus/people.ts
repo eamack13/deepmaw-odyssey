@@ -2,11 +2,12 @@
 // callers flip with scale(face, 1). Feet are at (0, 0). Heights are in pixels at scale 1 (~ 96px).
 import type { DeepAPI } from '../deep/types';
 import type { CharDef } from '../../story/characters';
+import { drawPilot } from '../skyward/flyer';
 
 const TAU = Math.PI * 2;
 
 /** The Diver: a fish in a water-filled glass helmet, wearing an old brass-and-canvas diving suit. */
-export function drawDiver(D: DeepAPI, x: number, y: number, o: { face: number; walk: number; moving: boolean; form: number; t: number; scale?: number; tint?: number; lantern?: boolean }) {
+export function drawDiver(D: DeepAPI, x: number, y: number, o: { face: number; walk: number; moving: boolean; form: number; t: number; scale?: number; tint?: number; lantern?: boolean; stage?: number }) {
   const ctx = D.ctx, s = o.scale ?? 1;
   ctx.save(); ctx.translate(x, y); ctx.scale(o.face * s, s);
   const step = o.moving ? Math.sin(o.walk) : 0, bob = o.moving ? Math.abs(Math.cos(o.walk)) * 2.5 : Math.sin(o.t * 1.6) * 0.8;
@@ -39,7 +40,8 @@ export function drawDiver(D: DeepAPI, x: number, y: number, o: { face: number; w
   ctx.fillStyle = wg; ctx.beginPath(); ctx.arc(0, hy, 20, 0, TAU); ctx.fill();
   ctx.save(); ctx.beginPath(); ctx.arc(0, hy, 19, 0, TAU); ctx.clip();
   ctx.translate(1, hy + 1 + Math.sin(o.t * 2.2) * 1.2);
-  D.ui.drawHero(6.2, { form: o.form, phase: o.t * 6, speed01: 0.3, bite: 0, up: D.SAVE.up, ab: D.SAVE.ab, flash: 0 });
+  if ((o.stage ?? 0) >= 2) drawPilot(D, 0, 2, { stage: o.stage!, s: 22, t: o.t }); // the metamorphosis shows through the glass
+  else D.ui.drawHero(6.2, { form: o.form, phase: o.t * 6, speed01: 0.3, bite: 0, up: D.SAVE.up, ab: D.SAVE.ab, flash: 0 });
   ctx.restore();
   ctx.strokeStyle = '#c9a24a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, hy, 20, 0, TAU); ctx.stroke();
   ctx.fillStyle = '#e8c46a'; for (const a of [-2.4, -0.7, 0.9]) { ctx.beginPath(); ctx.arc(Math.cos(a) * 20, hy + Math.sin(a) * 20, 2.2, 0, TAU); ctx.fill(); }
@@ -117,6 +119,29 @@ export function drawPerson(D: DeepAPI, c: CharDef, x: number, y: number, o: { fa
       head(ctx, 0, -78, 11, L.skin);
       ctx.fillStyle = L.hair; ctx.beginPath(); ctx.ellipse(0, -66, 9, 7, 0, 0, Math.PI); ctx.fill();
       eyes(ctx, 4, -78, t);
+      break;
+    }
+    case 'penguin': {
+      // a standing spray-browed tern-penguin (Skyward's own breed), with a small fish tail
+      const bob = Math.sin(t * 2 + x) * 1.5;
+      ctx.fillStyle = '#3fb1c2'; ctx.beginPath(); ctx.moveTo(-12, -8); ctx.lineTo(-26, -2); ctx.lineTo(-24, -16); ctx.closePath(); ctx.fill(); // the tail you keep
+      ctx.fillStyle = L.coat; ctx.beginPath(); ctx.ellipse(0, -44 - bob, 26, 44, 0, 0, TAU); ctx.fill();
+      ctx.fillStyle = L.skin; ctx.beginPath(); ctx.ellipse(6, -38 - bob, 17, 34, 0, 0, TAU); ctx.fill();
+      ctx.fillStyle = L.coat; ctx.beginPath(); ctx.ellipse(-16, -46 - bob, 8, 24, 0.25 + Math.sin(t * 3) * 0.1, 0, TAU); ctx.fill(); // flipper
+      ctx.fillStyle = 'rgba(255,255,255,0.95)'; ctx.beginPath(); ctx.moveTo(14, -78 - bob); ctx.quadraticCurveTo(-2, -84 - bob, -14, -74 - bob); ctx.quadraticCurveTo(-2, -78 - bob, 12, -74 - bob); ctx.fill(); // spray-mark
+      ctx.strokeStyle = L.coat; ctx.lineWidth = 2.5; ctx.lineCap = 'round'; for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.moveTo(-2, -86 - bob); ctx.quadraticCurveTo(-8 - i * 4, -100 - bob, -16 - i * 5, -96 - bob + Math.sin(t * 3 + i) * 2); ctx.stroke(); }
+      ctx.fillStyle = L.hair; ctx.beginPath(); ctx.moveTo(18, -74 - bob); ctx.lineTo(34, -70 - bob); ctx.lineTo(18, -66 - bob); ctx.fill(); // beak
+      eyes(ctx, 12, -76 - bob, t, o.talk);
+      ctx.fillStyle = L.hair; ctx.beginPath(); ctx.ellipse(-6, -1, 9, 4, 0, 0, TAU); ctx.ellipse(10, -1, 9, 4, 0, 0, TAU); ctx.fill(); // feet
+      if (c.id === 'pip') { // flying goggles and a long scarf
+        ctx.strokeStyle = '#6a4a2a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(-20, -86 - bob); ctx.lineTo(20, -84 - bob); ctx.stroke();
+        ctx.fillStyle = 'rgba(160,220,255,0.8)'; ctx.strokeStyle = L.accent; ctx.lineWidth = 2; for (const gx of [2, 14]) { ctx.beginPath(); ctx.arc(gx, -86 - bob, 5, 0, TAU); ctx.fill(); ctx.stroke(); }
+        ctx.fillStyle = '#c84a3a'; ctx.beginPath(); ctx.moveTo(-14, -66 - bob); ctx.quadraticCurveTo(4, -60 - bob, 18, -66 - bob); ctx.lineTo(14, -58 - bob); ctx.quadraticCurveTo(0, -54 - bob, -14, -58 - bob); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(-12, -60 - bob); ctx.quadraticCurveTo(-30 - Math.sin(t * 4) * 4, -50, -34, -30); ctx.lineTo(-28, -30); ctx.quadraticCurveTo(-24, -48, -6, -58 - bob); ctx.fill();
+      } else { // a knitted hat and round spectacles
+        ctx.fillStyle = L.accent; ctx.beginPath(); ctx.arc(2, -84 - bob, 17, Math.PI, TAU); ctx.fill(); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(2, -102 - bob, 5, 0, TAU); ctx.fill();
+        ctx.strokeStyle = '#4a3a2a'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(14, -76 - bob, 5, 0, TAU); ctx.stroke();
+      }
       break;
     }
     case 'echo': {

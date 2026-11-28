@@ -65,6 +65,18 @@ export const LORE: LoreEntry[] = [
     text: 'A face is a place where all the weather of a life comes to the surface. I do not paint faces. I paint the weather. Diver’s weather is changeable, with a chance of everything.' },
   { id: 'GALLERY-2', title: 'Painter’s Notebook: on Finishing', src: 'the Studio', where: 'the Studio, a second visit', cites: ['GALLERY-1', 'TAB-II-2'],
     text: 'Every painter knows the terror of the last brushstroke. After it, the thing is only itself forever. I have never finished a portrait. I have been told this is a character flaw. I have been told this by people whose portraits are finished, and look at them.' },
+
+  // ---- Skyward ----
+  { id: 'PAGE-1', title: 'The First Page', src: 'the torn page, read against the sun', where: 'reading the page before you fold it', cites: ['TAB-VI-3', 'SKY-2', 'LOG-0001'],
+    text: '\u2026and the fish who learned to fly forgot how to swim, and did not mind, until \u2014 (torn). The paper is older than the Nexus. The handwriting is yours. The other side is blank, which means somewhere there is a second page with the rest of the sentence on it, and someone has it.' },
+  { id: 'SKY-1', title: 'The Nesting Song', src: 'sung by the penguins of the nests', where: 'saving Puffin Point', cites: ['SKY-2', 'HYMN-1:1'],
+    text: 'Up is good and up is bright / and nothing ever falls at night / and if it falls it falls in fun / and lands, and laughs, and everyone / is happy. Happy. Everyone. (Every verse ends with \u201ceveryone\u201d. There are four hundred verses. Nobody has ever been allowed to sing a sad one.)' },
+  { id: 'SKY-2', title: 'On Metamorphosis', src: 'Bramble, remembering', where: 'becoming a penguin', cites: ['PAGE-1', 'TAB-I-1', 'SKY-1'],
+    text: 'Every penguin in the nests was something else once. A fish, mostly. You stay up here long enough and the sky grows feathers on you. Nobody minds. That is what worries me, dear. Nobody minds anything up here. Somebody ought to.' },
+  { id: 'SKY-3', title: 'Cassius\u2019s Plane', src: 'scratched on the wing of a silver paper plane', where: 'beating Cassius in the race', cites: ['PAGE-1', 'LOG-0001'],
+    text: 'The wing is folded from a torn page. The handwriting on it is yours. He says he found it first. He says it is older than yours. Hold the two planes edge to edge and the tear lines match.' },
+  { id: 'LOG-0004', title: 'The Keeper\u2019s Logbook, a second page', src: 'found in the lamp room', where: 'lighting the second lamp', cites: ['LOG-0003', 'SKY-1'],
+    text: 'Went up the Sky Stair today. The sky up there is too happy. I asked a penguin when it last rained and she laughed for a very long time and then stopped all at once. Who is keeping it that way? And what are they keeping out?' },
 ];
 
 export const LORE_BY_ID: Record<string, LoreEntry> = Object.fromEntries(LORE.map((e) => [e.id, e]));

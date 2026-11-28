@@ -39,6 +39,25 @@ export interface OdysseyState {
   lastRealm: string;
 }
 
+/** Skyward (World 2): the paper plane, the metamorphosis, the tower defense. */
+export interface SkywardState {
+  firstPage: boolean; // found the torn page that becomes the paper plane
+  up: Record<string, number>; // flight upgrades: ramp, wings, body, rockets, glider, boosters
+  paper: number; // Skyward's material
+  parts: number; // tower parts earned on flights
+  runs: number;
+  best: { dist: number; height: number; speed: number };
+  zones: Record<string, { best: number; rings: number }>; // per zone (flying over each Deepmaw stage)
+  zonesOpen: number; // how many zones are open
+  stage: number; // metamorphosis stage 0 (fish) .. 5 (penguin)
+  maps: Record<string, { stars: number; heroic: boolean; iron: boolean }>;
+  towers: string[]; // unlocked tower types
+  rival: { wins: number; losses: number };
+}
+export function freshSkyward(): SkywardState {
+  return { firstPage: false, up: { ramp: 0, wings: 0, body: 0, rockets: 0, glider: 0, boosters: 0 }, paper: 0, parts: 0, runs: 0, best: { dist: 0, height: 0, speed: 0 }, zones: {}, zonesOpen: 1, stage: 0, maps: {}, towers: ['coral', 'pearl'], rival: { wins: 0, losses: 0 } };
+}
+
 export interface GameState {
   v: number;
   created: number;
@@ -51,6 +70,7 @@ export interface GameState {
   portrait: { seed: number; history: string[] }; // history: colour keys sampled from past events
   wallet: { tideMarks: number; mats: Record<string, number> };
   lore: { found: string[]; read: string[] };
+  skyward: SkywardState;
   loops: number;
   settings: { quality: 'low' | 'medium' | 'high'; reducedMotion: boolean };
 }
@@ -85,6 +105,7 @@ export function freshState(now = Date.now(), seed = (Math.random() * 2 ** 31) | 
     portrait: { seed, history: [] },
     wallet: { tideMarks: 0, mats: {} },
     lore: { found: [], read: [] },
+    skyward: freshSkyward(),
     loops: 0,
     settings: { quality: 'medium', reducedMotion: false },
   };

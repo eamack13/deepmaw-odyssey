@@ -7,8 +7,8 @@ export interface LampDef { n: number; world: WorldId | 'refraction' | 'none'; ne
 /** Fourteen lamps. Twelve are lit through the worlds (two each), the 13th by the Refraction, the 14th never. */
 export const LAMPS: LampDef[] = [
   { n: 1, world: 'deep', need: 6, chapter: 'I. The Dying Light', opens: 'The Sky Stair' },
-  { n: 2, world: 'skyward', need: 8, chapter: 'II. The First Page', opens: 'The Nest Quarter' },
-  { n: 3, world: 'skyward', need: 20, chapter: 'III. Wings or Fins', opens: 'The Iron Gate' },
+  { n: 2, world: 'skyward', need: 8, chapter: 'II. The First Page', opens: 'The Hall of Trophies' },
+  { n: 3, world: 'skyward', need: 20, chapter: 'III. Wings or Fins', opens: 'The Iron Gate and the Wardrobe' },
   { n: 4, world: 'irontide', need: 8, chapter: 'IV. The Fold', opens: 'The Grotto Well' },
   { n: 5, world: 'grotto', need: 8, chapter: 'V. While You Slept', opens: 'The Rush' },
   { n: 6, world: 'irontide', need: 20, chapter: 'VI. Iron Tide', opens: 'The Undertow' },
@@ -29,6 +29,13 @@ export function totalStars(s: GameState) { let n = 0; for (const k in s.deep.sta
 export function worldLight(s: GameState, w: WorldId): number {
   switch (w) {
     case 'deep': return s.deep.cleared + totalRelics(s) * 0.5 + totalStars(s) * 0.25 + ((s.odyssey.flags.deepLightBonus as number) || 0);
+    case 'skyward': {
+      const K = s.skyward;
+      if (!K.firstPage) return 0;
+      const maps = Object.values(K.maps);
+      return 1 + (K.zonesOpen - 1) * 1.5 + maps.filter((m) => m.stars > 0).length * 2 + maps.reduce((a, m) => a + m.stars, 0) * 0.5
+        + Math.min(5, K.best.dist / 600) + K.stage * 0.5 + (K.rival.wins > 0 ? 1 : 0);
+    }
     default: return (s.odyssey.flags[`light_${w}`] as number) || 0;
   }
 }

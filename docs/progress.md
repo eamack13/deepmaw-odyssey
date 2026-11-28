@@ -61,10 +61,39 @@ the code, open the new build, paste it into Import.
 3. Walk up the promenade (click where you want to go). Talk to everyone. Read the note on the Steps.
 4. Light the first lamp, then open the menu and look at your Portrait and the Archive.
 
+## M3 — Skyward ✅
+- **The Sky Stair opens after Lamp I.** Climb it and the rain stops mid-air and turns into sunlight. You meet
+  **Pip and Bramble**, an old penguin couple (sixty years married; Bramble is starting to forget things).
+- **The First Page:** a torn page in your own handwriting. Fold it into your first paper plane (or read it first).
+- **Learn to Fly:** launch off the ramp, dive for speed, climb for height, skim the sea, ride updrafts and flocks,
+  fly through rings, then splash. Pearls for distance, height, speed and style. Paper and tower parts float in the sky.
+- **Pip's Workshop:** six upgrades (Ramp, Wings, Body, Rockets, Glider, Boosters). The craft grows from Paper Plane →
+  Kite-Wing → Sail-Glider → Rocket-Wing → the Lantern Moth.
+- **The metamorphosis:** every 5 upgrades your fish turns a little more into a penguin, in six stages, with a short
+  scene each time. You keep a small fish tail. You can see the change inside your helmet in the Nexus too.
+- **Six launch sites,** one over each original Deepmaw stage, each with a new idea:
+  - rings and updrafts
+  - gull flocks that carry you up
+  - tentacles that grab you
+  - a night flight lit only by the Lighthouse beam
+  - a race against Cassius
+  - gravity tides
+
+  The old bosses' silhouettes drift under the water.
+- **The Nests (tower defense):** three maps (Puffin Point, the Twin Coves, Lighthouse Shoal), five towers with
+  branching upgrades (Coral Spire, Pearl Cannon, Jelly Coil, Kelp Snare, Lighthouse Beam), your penguin as the hero
+  (click to move, Belly Slide), 3 stars, plus Heroic and Iron modes.
+- **The halves feed each other:** flying scouts new maps and finds tower parts; winning nests opens new launch sites.
+- **Lamps II and III** are lit with Skyward Light, from the Lamp Room door. The city wakes a little more each time.
+
+### What to try
+Light Lamp I, then walk right to the Sky Stair. Fly a few times, buy upgrades, watch yourself change, defend Puffin
+Point, then go back down and kindle Lamp II. Try the night flight over the Twilight Drop, and race Cassius.
+
 ## Known issues
-- The Sky Stair opens after Lamp I, but Skyward itself is the next milestone (M3). The stair tells you so.
+- The Iron Gate opens with Lamp III, but Iron Tide is milestone 6. Until then it is a glimpse only.
 - The Archive list doesn't scroll yet (it shows what fits; fine for now, needed once lore grows).
 - Sound: the new realms reuse the original synth; music for the Nexus is generative, not yet a full score.
 
 ## Next
-M3: **Skyward**, with the paper plane (launch, glide, upgrade), the metamorphosis into a penguin, and the tower defense.
+M4: **the Nexus in 3D** (Three.js), and the Seams that fold 2D into 3D on camera.

@@ -7,7 +7,7 @@ export interface CharDef {
   title: string;
   color: string; // name colour in dialogue, and the colour they add to the Portrait's history
   romanceable: boolean;
-  look: { kind: 'wren' | 'cassius' | 'painter' | 'brine' | 'keeper' | 'echo'; h: number; coat: string; skin: string; hair: string; accent: string };
+  look: { kind: 'wren' | 'cassius' | 'painter' | 'brine' | 'keeper' | 'echo' | 'penguin'; h: number; coat: string; skin: string; hair: string; accent: string };
 }
 
 export const CHARS: Record<string, CharDef> = {
@@ -16,6 +16,8 @@ export const CHARS: Record<string, CharDef> = {
   painter: { id: 'painter', name: 'The Painter', title: 'painter of your Portrait', color: '#e8a0c8', romanceable: false, look: { kind: 'painter', h: 1.22, coat: '#2a1420', skin: '#d0c0d0', hair: '#0a0608', accent: '#e86aa0' } },
   brine: { id: 'brine', name: 'Mother Brine', title: 'the Market', color: '#9fe0c0', romanceable: false, look: { kind: 'brine', h: 0.9, coat: '#3a4a3a', skin: '#c8a888', hair: '#d8d0c0', accent: '#ff8a5c' } },
   keeper: { id: 'keeper', name: 'The Keeper', title: 'missing', color: '#fff1c8', romanceable: false, look: { kind: 'keeper', h: 1.08, coat: '#2a2418', skin: '#d8c8b0', hair: '#e8e0d0', accent: '#fff1c8' } },
+  pip: { id: 'pip', name: 'Pip', title: 'a very old penguin who builds gliders', color: '#ffcf6a', romanceable: false, look: { kind: 'penguin', h: 0.62, coat: '#34475c', skin: '#fff4dc', hair: '#ff8a5c', accent: '#c9a24a' } },
+  bramble: { id: 'bramble', name: 'Bramble', title: 'Pip\u2019s wife of sixty years', color: '#ffb0c8', romanceable: false, look: { kind: 'penguin', h: 0.58, coat: '#3a4a60', skin: '#fff4dc', hair: '#ff8a5c', accent: '#d86a8a' } },
   echo: { id: 'echo', name: 'D.', title: 'the Diver Who Came Before', color: '#ff8aa0', romanceable: false, look: { kind: 'echo', h: 1.0, coat: '#0a0a10', skin: '#ffffff', hair: '#000000', accent: '#ff8aa0' } },
 };
 
