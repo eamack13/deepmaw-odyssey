@@ -274,3 +274,45 @@ dogfights, pufferfish hot-potato, Lighthouse king-of-the-hill, portrait-painting
 a reward every level), the eight **Skills**, and daily/weekly challenges.
 Iron Tide follow-ups for later: the research tree of tanks and crews, Chapter VII (Mercy), Heroic battles, and tank
 victories unlocking Grotto generators.
+
+---
+
+## Direction change from the owner (2026-11-28) — read this before building anything else
+
+New documents (all on `main`):
+- `docs/core-canon.md`: **first-release scope** and what is canon, likely, secret or not to build yet
+- `docs/art-direction.md`: the visual language; required reading before any visual work
+- `docs/asset-plan.md`: asset sites are blocked by this environment's network policy; nothing was downloaded
+
+What changes:
+1. **The Nexus is always 3D, from the first arrival.** The required sequence:
+   1. the Leviathan dies
+   2. the glass cracks
+   3. the music dies away
+   4. `WELCOME BACK, DIVER. SESSION 0001 RESTORED.`
+   5. the player enters a name
+   6. a dramatic Seam: the 2D ocean folds, dissolves and becomes a 3D drowned gothic city
+   7. the player wakes in the **3D Nexus near the Lighthouse**
+
+   The M4 "Fold after Lamp III" gate and the 2D Nexus rendering are no longer requirements. Remove the 2D Nexus as a
+   destination: the Deep and Skyward return to the 3D Nexus.
+2. **Visual quality pass on a small Nexus vertical slice** before expanding:
+   1. a recognisable Lighthouse (stone, brass, windows, lantern light, rain)
+   2. a wet cobblestone plaza with puddles, reflections, fog and water at the edges
+   3. a designed Wren silhouette
+   4. a distinctive Painter's Studio
+   5. a framed, painterly Portrait
+   6. a coherent gothic UI frame and readable type
+   7. ambient animation: rain, the moving beam, drifting mist, hanging signs, water ripples, candle flicker
+
+   Nothing counts as done until it is visible in a checked screenshot.
+3. **First release scope:** the Deep prologue, the 3D arrival, the Nexus slice, Wren, the Painter, the Portrait, one early
+   mystery ("why does everyone act as if you are late?"), and Skyward. **Iron Tide and the Grotto (built in M5–M6)
+   should be gated behind visible-but-locked portals** until the slice is polished, unless the owner says otherwise.
+
+Note on parallel work: two Claude sessions worked on this repo at the same time. Session `…sy9UUQPrnW21bsmvD` built M0–M2
+and an alternative M3 (pushed to branch `claude/optimistic-fermat-5g62v4` for reference only; `main`'s M3 is the
+canonical one). Session `…thxCe2D2rhMNnJ6re` built `main`'s M3–M6. Only one session should build at a time, to
+avoid conflicting rewrites of the same files.
+
+**Next step:** implement item 1 (the always-3D Nexus arrival), then item 2, following `docs/art-direction.md`.
