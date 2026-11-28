@@ -165,6 +165,49 @@ the code, open the new build, paste it into Import.
 1. Light Lamp III (or load a save that has), then walk to the Iron Gate at the far end of the city and press E.
 2. Walk around the ring to the Lighthouse. Click Wren. Open the menu and switch views back and forth.
 
+## M5 — The Still Grotto ✅
+- **The Grotto Well** opens with Lamp III. Climb into the bucket and go down into a calm, glowing cave.
+- **You are a small, ancient turtle-like creature** tending a pearl bed. **The Gardener**, an old turtle with a moss
+  beard, speaks only in riddles that turn out to be true later.
+- **Click the pearl bed** to make glow. It bounces, sparkles and chimes, and a quick run of clicks plays a rising little tune.
+- **Seven kinds of helpers** glow on their own: Glowworms, Lantern Shrimp, Moss Beds, Coral Lamps, a Jelly Choir, an
+  Oyster Temple, and the Leviathan's Breath. You can see every one of them fill the cave.
+- **Upgrades** unlock as you play (twice-as-strong clicks, clicks that scale with your glow, Patience, Lucid Dreaming…).
+- **Golden pearls** drift past every minute or two. Catch one for seven times the glow for 30 seconds, or a big lump of glow.
+- **Evolution:** six forms, from Hatchling to the Ancient. Moss grows on your shell, a lantern on your brow, then a
+  little reef with its own fish.
+- **The Long Sleep (prestige):** give the age back to the moss for permanent bonuses. You keep your evolution.
+- **15 achievements.**
+- **The Basin** turns glow into pearls for every world. Each pour is worth a little less, so the Grotto can't break the
+  other worlds' economies.
+- **While you slept…** The Grotto keeps working while you play elsewhere, and at half speed for up to 12 hours while the
+  game is closed. Next time you open the game, you wake up in the Grotto to a card showing what you earned, and often a
+  **dream**. Each dream is a new lore fragment; one of them holds the name of Wren's missing father.
+- **Chapter IV: While You Slept.** Lamp IV is lit with the Grotto's light (in the 3D city). You tell Wren your dream.
+- The Grotto takes you back up to the **3D** city, as the design says.
+- New lore: the Gardener's rule, seven dreams, a new hymn verse.
+
+### Testing (M5)
+- New browser playthrough (`09-grotto`):
+  - down the Well, and the Gardener's greeting
+  - 30 real clicks on the pearl bed, and buying a helper by clicking its row
+  - a busy grotto, a golden pearl caught by clicking, and every tab
+  - up to the 3D city, and Lamp IV with Wren
+  - closing the game for five hours (simulated), then waking up to *While you slept…* with a dream
+- Unit tests (14 new):
+  - clicks, helpers and upgrades
+  - offline earnings: half speed, the 12-hour cap, Lucid Dreaming
+  - the golden frenzy (and that it doesn't run while you sleep)
+  - the Basin's diminishing returns
+  - the Long Sleep, the six forms and achievements
+  - Lamp IV being reachable
+  - a simulated first hour of play reaching Moss-Back
+  - the save migration
+
+### What to try (M5)
+1. Walk to the Grotto Well (far end of the city) and go down. Click the pearl bed a lot. Buy a Glowworm.
+2. Close the game and come back later.
+
 ## Known issues
 - The Iron Gate opens after Lamp III, but Iron Tide is milestone M6. The gate tells you so.
 - Pip's glider for two (his and Bramble's flight to their island) is set up in the story but pays off in a later chapter.
@@ -172,6 +215,7 @@ the code, open the new build, paste it into Import.
 - In the 3D city, people and facades are flat paintings standing in 3D (on purpose). Walk-cycle frames for the Diver are few.
 - The 3D city was checked in a software renderer only; real-GPU frame rates on the MacBook are still to be measured.
   If it stutters, set Quality to Low in the menu.
+- The lamps were re-ordered so the Grotto (built now) comes before Iron Tide (next): Lamp IV is the Grotto's, Lamp V Iron Tide's.
 - The Lamp Room's kindling cinematic in 3D swings the camera toward the Lighthouse, but lamps IV+ belong to worlds not
   built yet, so it can't be triggered in 3D in normal play yet.
 - The defense map scales to fit the window. On very wide screens there's empty sky at the sides.
@@ -179,6 +223,6 @@ the code, open the new build, paste it into Import.
 - Sound: the new realms reuse the original synth; music for the Nexus is generative, not yet a full score.
 
 ## Next
-M5: **the Still Grotto** — the idle clicker with offline earnings ("While you slept…"), the Gardener, prestige and the
-Mope.io-style evolution, entered through the Grotto Well (Lamp IV opens it; the Grotto returns you to the 3D city).
-Then M6, Iron Tide (the tank war, with the paper plane crossing into 3D).
+M6: **Iron Tide**. The 3D tank war: the waterlogged Maus with no insignia, the enemy crews (crab, eel, octopus, pufferfish,
+squid), War Thunder-lite armour, the lanes, and Q to switch to the paper plane for dive strikes. Sergeant Gallow.
+Lamps V and VII, and tank victories unlocking Grotto generators.

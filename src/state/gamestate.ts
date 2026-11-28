@@ -1,7 +1,8 @@
 // One global GameState for the whole Odyssey. Versioned; see save.ts for migrations.
 import type { DeepSave } from '../realms/deep/types';
+import { freshGrotto, type GrottoState } from '../systems/grotto';
 
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 
 export type WorldId = 'deep' | 'nexus' | 'skyward' | 'irontide' | 'grotto' | 'armada' | 'smallworld' | 'refraction';
 export const WORLD_IDS: WorldId[] = ['deep', 'nexus', 'skyward', 'irontide', 'grotto', 'armada', 'smallworld', 'refraction'];
@@ -52,6 +53,7 @@ export interface GameState {
   wallet: { tideMarks: number; mats: Record<string, number> };
   lore: { found: string[]; read: string[] };
   sky: SkyState;
+  grotto: GrottoState;
   loops: number;
   settings: { quality: 'low' | 'medium' | 'high'; reducedMotion: boolean };
 }
@@ -110,6 +112,7 @@ export function freshState(now = Date.now(), seed = (Math.random() * 2 ** 31) | 
     wallet: { tideMarks: 0, mats: {} },
     lore: { found: [], read: [] },
     sky: freshSky(),
+    grotto: freshGrotto(now),
     loops: 0,
     settings: { quality: 'medium', reducedMotion: false },
   };

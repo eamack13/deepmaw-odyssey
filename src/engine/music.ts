@@ -50,5 +50,7 @@ export const ODYSSEY_MOODS: Record<string, MusicCfg> = {
   skyFlight: { id: 'skyFlight', root: 69, scale: 'lydian', bpm: 126, prog: [0, 3, 4, 3], arp: [0, 4, 7, 4, 9, 7, 4, 2], pad: 'sine', lead: 'triangle', bassBusy: true, vol: 0.85 },
   skyNight: { id: 'skyNight', root: 62, scale: 'dorian', bpm: 84, prog: [0, 5, 3, 4], arp: [0, null, 4, null, 7, null, 9, null], pad: 'sine', lead: 'sine', vol: 0.8 },
   skyDefense: { id: 'skyDefense', root: 64, scale: 'major', bpm: 132, prog: [0, 5, 3, 4], arp: [0, 2, 4, 0, 7, 4, 2, 4], pad: 'triangle', lead: 'square', bassBusy: true, vol: 0.75 },
+  // the Grotto: slow lydian, soft sine pads, long gaps between notes; the leitmotif's first two notes, like breathing
+  grotto: { id: 'grotto', root: 57, scale: 'lydian', bpm: 52, prog: [0, 3, 4, 3], arp: [0, null, null, 2, null, null, 4, null, null, null, null, null], pad: 'sine', lead: 'sine', vol: 0.7 },
   login: { id: 'login', root: 33, scale: 'phryg', bpm: 40, prog: [0, 1], arp: [null, null, null, null, null, null, null, null], pad: 'sine', vol: 0.6 },
 };

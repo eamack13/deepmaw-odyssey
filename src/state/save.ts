@@ -24,6 +24,8 @@ export const MIGRATIONS: Record<number, (s: any) => any> = {
   },
   // v1 → v2: Skyward arrives. withDefaults() fills the new `sky` block and the new character.
   1: (s) => ({ ...s }),
+  // v2 → v3: the Still Grotto arrives (the `grotto` block; defaults fill it).
+  2: (s) => ({ ...s }),
 };
 
 export function isLegacyDeep(raw: any): boolean {

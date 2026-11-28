@@ -99,7 +99,7 @@ export class Nexus3D {
     // the Lighthouse on its island in the lagoon
     const lit = s.odyssey.lampsLit;
     const isl = new THREE.Mesh(new THREE.CylinderGeometry(14, 17, 2, 20), new THREE.MeshStandardMaterial({ color: 0x2a2632, roughness: 0.9 })); isl.position.y = -0.4; S.add(isl);
-    const towerMat = new THREE.MeshStandardMaterial({ color: 0x4a4254, roughness: 0.7 });
+    const towerMat = new THREE.MeshStandardMaterial({ color: 0x6a6070, roughness: 0.7, emissive: 0x241c30, emissiveIntensity: 1 });
     const tower = new THREE.Mesh(new THREE.CylinderGeometry(4.2, 7, 44, 16), towerMat); tower.position.y = 22; tower.userData = { kind: 'lm', id: 'lighthouse', x: LIGHTHOUSE_X }; S.add(tower); this.pickables.push(tower);
     for (let i = 0; i < 4; i++) { const band = new THREE.Mesh(new THREE.CylinderGeometry(6.6 - i * 0.65, 6.8 - i * 0.65, 1, 16), new THREE.MeshStandardMaterial({ color: 0x2a2432 })); band.position.y = 6 + i * 10; S.add(band); }
     const gallery = new THREE.Mesh(new THREE.CylinderGeometry(6, 6, 0.8, 16), new THREE.MeshStandardMaterial({ color: 0x1a1620 })); gallery.position.y = 44.4; S.add(gallery);

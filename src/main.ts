@@ -5,6 +5,10 @@ import { deepRealm } from './realms/deep/deepRealm';
 import { revealRealm } from './realms/reveal/revealRealm';
 import { nexus2dRealm, nexus3dRealm } from './realms/nexus/nexus2d';
 import { skywardRealm } from './realms/skyward/skyward';
+import { grottoRealm, pickDream, type SleptSummary } from './realms/grotto/grotto';
+import { tick as grottoTick, offlineEarnings, earn, checkAchievements, grottoLight } from './systems/grotto';
+import { LAMPS } from './systems/light';
+import { applyEffects } from './story/dialogue';
 import { worldLight } from './systems/light';
 
 const canvas = document.getElementById('c') as HTMLCanvasElement;
@@ -14,6 +18,7 @@ game.register(revealRealm);
 game.register(nexus2dRealm);
 game.register(nexus3dRealm);
 game.register(skywardRealm);
+game.register(grottoRealm);
 
 // The disguise breaks: the Leviathan's ending cracks into the login.
 game.on('reveal', () => game.travel('reveal'));
@@ -27,8 +32,40 @@ game.on('stageClear', () => {
 
 // Before the Reveal the game is (and looks exactly like) Deepmaw. After it, you wake in the Nexus.
 if (game.state.odyssey.revealed) document.title = 'Deepmaw: Odyssey';
-// Returning players resume where the story is: the Nexus (Skyward runs are short; you always come home first).
-game.start(game.state.odyssey.revealed ? (game.state.odyssey.lastRealm === 'nexus3d' && game.state.odyssey.flags.folded ? 'nexus3d' : 'nexus2d') : 'deep');
+// The Still Grotto keeps working in the background while you play anywhere else (spec 2.9).
+let achT = 0;
+game.on('frame', (dt: number) => {
+  const G = game.state.grotto;
+  if (!G.arrived) return;
+  grottoTick(G, dt);
+  G.lastTick = Date.now();
+  achT += dt;
+  if (achT > 0.5) {
+    achT = 0;
+    for (const a of checkAchievements(G)) game.deep.ui.showToast(`Achievement: ${a.name}`, '#fff1c8');
+    const s = game.state, q = s.odyssey.quests;
+    if (s.odyssey.lampsLit === 3 && grottoLight(G) >= LAMPS[3].need && !s.odyssey.flags.lamp4Told) { s.odyssey.flags.lamp4Told = true; q.q_lamp4 = 'active'; game.deep.ui.showToast('The Grotto’s light is enough for Lamp IV. Wren is waiting.', '#fff1c8'); }
+  }
+});
+
+// "Leaving the game sends you here": if you've been away, you wake in the Grotto to a "While you slept…" card.
+let slept: SleptSummary | null = null;
+{
+  const s = game.state, G = s.grotto, away = Date.now() - (G.lastTick || Date.now());
+  if (s.odyssey.revealed && G.arrived && away > 60_000) {
+    const off = offlineEarnings(G, away);
+    earn(G, off.glow);
+    G.bestOffline = Math.max(G.bestOffline, off.secs);
+    const dream = off.secs >= 20 * 60 ? pickDream(s, Math.random()) : null;
+    if (dream) { if (!G.dreams.includes(dream)) G.dreams.push(dream); applyEffects(s, { lore: [dream] }); }
+    slept = { secs: off.secs, glow: off.glow, capped: off.capped, dream };
+    G.lastTick = Date.now();
+  }
+}
+
+// Returning players resume where the story is: the Grotto if they slept, else the Nexus.
+if (slept) game.start('grotto', { slept });
+else game.start(game.state.odyssey.revealed ? (game.state.odyssey.lastRealm === 'nexus3d' && game.state.odyssey.flags.folded ? 'nexus3d' : 'nexus2d') : 'deep');
 
 // test hook (harmless in normal play)
 (window as unknown as { __odyssey: Game }).__odyssey = game;

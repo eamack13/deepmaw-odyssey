@@ -3,6 +3,7 @@
 import type { DeepAPI } from '../deep/types';
 import type { CharDef } from '../../story/characters';
 import { drawPenguin, drawPilot, type PenguinKind } from '../skyward/art';
+import { drawTurtle } from '../grotto/art';
 
 const TAU = Math.PI * 2;
 
@@ -124,6 +125,10 @@ export function drawPerson(D: DeepAPI, c: CharDef, x: number, y: number, o: { fa
     }
     case 'penguin': {
       drawPenguin(D, c.id as PenguinKind, 0, 0, { t, scale: 1.35, talk: o.talk, walk: o.walk });
+      break;
+    }
+    case 'turtle': {
+      drawTurtle(D, 0, 0, { t, scale: 1.2, gardener: true, talk: o.talk });
       break;
     }
     case 'echo': {

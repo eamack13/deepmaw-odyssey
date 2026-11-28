@@ -36,7 +36,7 @@ export const LANDMARKS: Landmark[] = [
   { id: 'skystair', kind: 'skystair', x: 4720, w: 240, h: 520, name: 'The Sky Stair', sub: 'A spiral stair into the clouds. The wind is dead.', needLamp: 1, portal: 'skyward', district: 'the High Quarter' },
   { id: 'forge', kind: 'forge', x: 5100, w: 260, h: 280, name: 'The Forge', sub: 'Cold. Someone has chalked “BACK AT LAMP IV” on the anvil.', needLamp: 4, district: 'the High Quarter' },
   { id: 'irongate', kind: 'irongate', x: 5420, w: 220, h: 340, name: 'The Iron Gate', sub: 'Through the bars: smoke, mud, and something enormous made of rust.', needLamp: 3, portal: 'irontide', district: 'the Far Quarters' },
-  { id: 'well', kind: 'well', x: 5700, w: 160, h: 160, name: 'The Grotto Well', sub: 'Far down, something glows and breathes slowly.', needLamp: 4, portal: 'grotto', district: 'the Far Quarters' },
+  { id: 'well', kind: 'well', x: 5700, w: 160, h: 160, name: 'The Grotto Well', sub: 'Far down, something glows and breathes slowly.', needLamp: 3, portal: 'grotto', district: 'the Far Quarters' },
   { id: 'rush', kind: 'rush', x: 5940, w: 220, h: 260, name: 'The Rush', sub: 'Bunting, a scoreboard, and a sign: CLOSED FOR FUN.', needLamp: 5, district: 'the Far Quarters' },
   { id: 'pier', kind: 'pier', x: 6150, w: 200, h: 200, name: 'The Armada Pier', sub: 'Grey ships on a grey sea, waiting for orders.', needLamp: 8, portal: 'armada', district: 'the Far Quarters' },
   { id: 'observatory', kind: 'observatory', x: 6320, w: 140, h: 360, name: 'The Observatory', sub: 'The telescope is pointed at a planet the size of a house.', needLamp: 10, portal: 'smallworld', district: 'the Far Quarters' },

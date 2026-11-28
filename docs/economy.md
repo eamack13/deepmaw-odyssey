@@ -31,8 +31,8 @@
 |---|---|---|
 | I | the Deep | 6 (beating the prologue gives ≥ 6) |
 | II, III | Skyward | 8, 20 |
-| IV, VI | Iron Tide | 8, 20 |
-| V, VII | the Grotto | 8, 20 |
+| IV, VI | the Grotto | 8, 20 |
+| V, VII | Iron Tide | 8, 20 |
 | VIII | the Deep (Return to the Deep) | 30 |
 | IX, X | the Armada | 8, 20 |
 | XI, XII | the Small World | 8, 20 |
@@ -42,6 +42,9 @@
 Skyward's Light (M3): 1½ per buoy reached, ½ per far mark, 1 per defense star, ½ per Heroic or Iron badge, max 28.
 Lamp II (8) and Lamp III (20) need no Heroic or Iron wins. Paper is Skyward's material: flights and defenses pay it,
 the Hangar spends it. Details and curves: `docs/balance/skyward.md`.
+
+The Grotto's Light (M5): 2 per evolution, ½ per achievement, 1 per Long Sleep (up to 5), max 22.5. Glow reaches the
+shared pearl wallet only through the Basin: pearls = ⌊12 · log₁₀(1 + sold/50)^1.6⌋ for all the glow ever sold.
 
 The Deep's maximum Light is 6 bosses + 9 (18 relics × ½) + 4.5 (18 stars × ¼) = 19.5. Lamp VIII asks for 30, so it
 needs Return to the Deep content (M8), as intended.

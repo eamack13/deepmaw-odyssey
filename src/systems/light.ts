@@ -2,6 +2,7 @@
 // main path never asks for grinding (owner's pacing rule). See docs/economy.md.
 import type { GameState, WorldId } from '../state/gamestate';
 import { skyLight } from './skyward';
+import { grottoLight } from './grotto';
 
 export interface LampDef { n: number; world: WorldId | 'refraction' | 'none'; need: number; chapter: string; opens: string }
 
@@ -10,10 +11,10 @@ export const LAMPS: LampDef[] = [
   { n: 1, world: 'deep', need: 6, chapter: 'I. The Dying Light', opens: 'The Sky Stair' },
   { n: 2, world: 'skyward', need: 8, chapter: 'II. The First Page', opens: 'The Nest Quarter' },
   { n: 3, world: 'skyward', need: 20, chapter: 'III. Wings or Fins', opens: 'The Iron Gate' },
-  { n: 4, world: 'irontide', need: 8, chapter: 'IV. The Fold', opens: 'The Grotto Well' },
-  { n: 5, world: 'grotto', need: 8, chapter: 'V. While You Slept', opens: 'The Rush' },
-  { n: 6, world: 'irontide', need: 20, chapter: 'VI. Iron Tide', opens: 'The Undertow' },
-  { n: 7, world: 'grotto', need: 20, chapter: 'VII. Mercy', opens: 'The Post Office' },
+  { n: 4, world: 'grotto', need: 8, chapter: 'IV. While You Slept', opens: 'The Forge' },
+  { n: 5, world: 'irontide', need: 8, chapter: 'V. Iron Tide', opens: 'The Rush' },
+  { n: 6, world: 'grotto', need: 20, chapter: 'VI. The Deep Roots', opens: 'The Undertow' },
+  { n: 7, world: 'irontide', need: 20, chapter: 'VII. Mercy', opens: 'The Post Office' },
   { n: 8, world: 'deep', need: 30, chapter: 'VIII. Return to the Deep', opens: 'The Armada Pier' },
   { n: 9, world: 'armada', need: 8, chapter: 'IX. The Grey Armada', opens: 'The Observatory' },
   { n: 10, world: 'armada', need: 20, chapter: 'X. Salt and Medals', opens: 'The Small World' },
@@ -31,6 +32,7 @@ export function worldLight(s: GameState, w: WorldId): number {
   switch (w) {
     case 'deep': return s.deep.cleared + totalRelics(s) * 0.5 + totalStars(s) * 0.25 + ((s.odyssey.flags.deepLightBonus as number) || 0);
     case 'skyward': return skyLight(s.sky);
+    case 'grotto': return grottoLight(s.grotto);
     default: return (s.odyssey.flags[`light_${w}`] as number) || 0;
   }
 }

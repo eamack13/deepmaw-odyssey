@@ -12,5 +12,5 @@ module.exports.run = async (g) => {
   await g.shot('m1-map');
   // the save exists under the new key and is versioned
   const v = await g.eval(() => JSON.parse(localStorage.getItem('deepmaw.odyssey')).v);
-  assert(v === 2, 'odyssey save written with version 2, got ' + v);
+  assert(v === 3, 'odyssey save written with version 3, got ' + v);
 };

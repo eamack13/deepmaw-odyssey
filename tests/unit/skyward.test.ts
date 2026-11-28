@@ -101,7 +101,7 @@ describe('Skyward economy and the metamorphosis', () => {
   it('a v1 save migrates to v2 with an empty Skyward', () => {
     const v1 = JSON.parse(JSON.stringify(freshState(0, 5))); v1.v = 1; delete v1.sky;
     const m = migrate(v1);
-    expect(m.v).toBe(2); expect(m.sky.best).toEqual([0, 0, 0, 0, 0, 0]); expect(m.rel.fennimore).toBeTruthy();
+    expect(m.v).toBeGreaterThanOrEqual(2); expect(m.sky.best).toEqual([0, 0, 0, 0, 0, 0]); expect(m.rel.fennimore).toBeTruthy();
   });
 });
 

@@ -108,9 +108,9 @@ Players side with them through choices; the city changes accordingly (shops, amb
 | 1 | I. The Dying Light | the Deep (prologue) | You wake, meet Wren, Cassius, the Painter and Mother Brine; the Deep's light lights the first lamp. The Sky Stair opens. |
 | 2 | II. The First Page | Skyward | You find the torn page that becomes your paper plane; meet Pip and Bramble; first metamorphosis stage. |
 | 3 | III. Wings or Fins | Skyward | Tower defense of the nests; the penguin is halfway; Wren notices you've changed. |
-| 4 | IV. The Fold | Nexus 3D | The city turns 3D when you return from the new worlds; the Painter's first ultimatum. |
-| 5 | V. While You Slept | the Grotto | The Gardener; the first dream; you learn the Keeper's name was in the dream. |
-| 6 | VI. Iron Tide | Iron Tide | The Maus; Sergeant Gallow; the paper plane crosses into 3D. |
+| 4 | IV. While You Slept | the Grotto | The Gardener; the first dream; the Keeper's name (Aurel) is in a dream, called up a stair in a voice that sounds like Wren's, or yours. (The city first folds into 3D at the Iron Gate after Lamp III: "the Fold".) |
+| 5 | V. Iron Tide | Iron Tide | The Maus; Sergeant Gallow; the paper plane crosses into 3D. |
+| 6 | VI. The Deep Roots | the Grotto | The Long Sleep; the Painter's first ultimatum. |
 | 7 | VII. Mercy | Iron Tide | You spare Gallow's crew (or don't); the Tidebound make their case. |
 | 8 | VIII. The Rush | the Nexus | The city celebrates; the Rush opens; Cassius's trophies are exposed. |
 | 9 | IX. Return to the Deep | the Deep / the Undertow | The sunken things; the Undertow; Ilse's ship found. |

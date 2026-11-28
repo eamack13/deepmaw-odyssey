@@ -88,3 +88,25 @@ Every judgment call made without asking, and why. Newest at the bottom of each m
     line of light along the hinge, the leitmotif and the Portrait's flicker. The same Seam runs in both directions.
     Every Seam now also captures the WebGL layer, so a crossing out of 3D shows the 3D frame dissolving.
 42. **Three.js is bundled into the single file** (the build grows to about 1.7 MB). No network is needed.
+
+## M5: the Still Grotto
+
+43. **The lamps were re-ordered so the Grotto comes before Iron Tide,** matching the build order. Lamp IV is now the
+    Grotto's ("IV. While You Slept"), Lamp V Iron Tide's, Lamp VI the Grotto's again, Lamp VII Iron Tide's ("Mercy").
+    The Grotto Well opens at Lamp III, alongside the Iron Gate. The Forge opens at Lamp IV.
+44. **Glow is the Grotto's own currency,** with idle-game numbers. It reaches the shared pearl wallet only through
+    the Basin, which pays a logarithm of all the glow ever sold. *Why:* "Grotto pearls fund Deep upgrades" without the
+    idle numbers breaking every other economy ("soft diminishing returns so numbers never break").
+45. **The Grotto ticks everywhere.** While the game is open it runs at full speed wherever you are; while it's closed it
+    runs at half speed (75% with Lucid Dreaming) for up to 12 hours, computed from a timestamp on load.
+46. **"Leaving the game sends you here":** if you were away for more than a minute (and have been to the Grotto), the
+    game opens in the Grotto with a *While you slept…* card, often with a dream (a lore fragment). Otherwise it opens
+    where you were.
+47. **The Long Sleep (prestige)** gives moss = √(this age's glow / 1,000,000); each moss is +6% to everything, forever.
+    The evolution (by glow earned across all ages) and two upgrades survive it.
+48. **You are a turtle-like creature in the Grotto, not the Diver.** The spec says so; the story says the Grotto is
+    where you are every time you close your eyes up there.
+49. **The Gardener speaks only in riddles that come true later.** Eight of them, each pointing at a future beat
+    (Pip and Bramble, the tank, Ilse's ship, the flower, the fourteenth lamp, meeting your echo).
+50. **The Grotto returns you to the 3D city** (spec 2.5). If you hadn't yet seen the Fold, it happens on the way up.
+51. **Save version 3** adds the `grotto` block and the Gardener; the migration is a no-op (defaults fill the block).

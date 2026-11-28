@@ -20,7 +20,7 @@ module.exports.run = async (g) => {
   const R = (expr) => g.eval(new Function('const r = window.__odyssey.current; const S = window.__odyssey.state; ' + (expr.includes(';') ? expr : 'return ' + expr + ';')));
   await g.advance(0.5);
   assert(await g.realm() === 'nexus2d', 'boots into the Nexus');
-  assert(await R('S.v') === 2 && await R('!!S.sky && S.sky.best.length === 6'), 'v1 save migrated to v2 with a Skyward block');
+  assert(await R('S.v') === 3 && await R('!!S.sky && S.sky.best.length === 6'), 'v1 save migrated (to v3) with a Skyward block');
   // climb the Sky Stair
   await R('r.debug.interactLandmark("skystair")');
   assert(await runDialogue(g), 'the stair narration plays');
@@ -129,8 +129,7 @@ module.exports.run = async (g) => {
   await R('r.debug.P.x = 4600'); await g.advance(0.5); await g.shot('m3-22-penguins-visit-the-nexus');
   await R('r.debug.panel = "studio"'); await g.advance(0.3); await g.shot('m3-23-portrait-after-skyward');
   await R('r.debug.panel = null');
-  // the Iron Gate is awake but honest about not being built
+  // the Iron Gate is awake: it folds the city (M4)
   await R('r.debug.interactLandmark("irongate")');
-  assert(await R('r.debug.dlg && r.debug.dlg.scene.id') === 'irongate_soon', 'the Iron Gate explains itself');
-  await runDialogue(g);
+  assert(await R('r.debug.dlg && r.debug.dlg.scene.id') === 'irongate_fold', 'the Iron Gate begins the Fold');
 };

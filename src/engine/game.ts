@@ -159,6 +159,7 @@ export class Game {
     const w: WorldId = r.world;
     if (!document.hidden) { this.state.time.total += dt; this.state.time.byWorld[w] = (this.state.time.byWorld[w] || 0) + dt; }
     if (!r.ownsInputFrame && !r.capturesText && D.hit('mute')) D.audio.setMuted(!D.SAVE.muted);
+    this.emit('frame', dt);
     r.update(dt);
     r.render();
     if (this.seam) { if (this.seam.draw(dt)) this.seam = null; }
