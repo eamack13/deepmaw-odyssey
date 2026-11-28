@@ -1,0 +1,73 @@
+// Shared helpers for the automated playthroughs. Runs the real single-file build in Chromium.
+const path = require('path');
+const fs = require('fs');
+let playwright;
+try { playwright = require('playwright'); } catch { playwright = require('/opt/node-tools/node_modules/playwright'); }
+
+const ROOT = path.resolve(__dirname, '../..');
+const OUT = path.join(__dirname, 'out');
+const BUILD = 'file://' + path.join(ROOT, 'play/DeepmawOdyssey.html');
+
+class Fail extends Error {}
+function assert(cond, msg) { if (!cond) throw new Fail(msg); }
+
+async function launch() {
+  fs.mkdirSync(OUT, { recursive: true });
+  const browser = await playwright.chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required', '--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
+  return browser;
+}
+
+/**
+ * Open the game in a fresh context.
+ * opts.storage: localStorage entries to seed before the game boots.
+ */
+async function openGame(browser, opts = {}) {
+  const context = await browser.newContext({ viewport: opts.viewport || { width: 1280, height: 800 }, deviceScaleFactor: 1 });
+  const page = await context.newPage();
+  const errors = [];
+  page.on('console', (m) => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
+  page.on('pageerror', (e) => errors.push('pageerror: ' + (e.stack || e.message)));
+  if (opts.storage) {
+    await page.addInitScript((entries) => {
+      if (sessionStorage.getItem('__seeded')) return;
+      sessionStorage.setItem('__seeded', '1');
+      localStorage.clear();
+      for (const [k, v] of Object.entries(entries)) localStorage.setItem(k, v);
+    }, opts.storage);
+  }
+  await page.goto(BUILD);
+  await page.waitForFunction(() => window.__odyssey && window.__odyssey.current);
+  // drive frames ourselves so playthroughs are fast and repeatable
+  await page.evaluate(() => { window.__odyssey.autoLoop = false; });
+  const api = {
+    page, context, errors,
+    /** advance the game by `seconds` of game time at 60 fps */
+    async advance(seconds, perFrame) {
+      await page.evaluate(({ n, perFrame }) => {
+        const g = window.__odyssey;
+        const fn = perFrame ? new Function('g', 'D', 'i', perFrame) : null;
+        for (let i = 0; i < n; i++) { if (fn) fn(g, g.deep, i); g.frame(1 / 60); }
+      }, { n: Math.round(seconds * 60), perFrame: perFrame || null });
+    },
+    async eval(fn, arg) { return page.evaluate(fn, arg); },
+    /** click at virtual-view coordinates (the engine's 1000x720-minimum layout space) */
+    async clickV(vx, vy) {
+      const p = await page.evaluate(({ vx, vy }) => { const V = window.__odyssey.deep.V; return { x: vx * V.sc / V.dpr, y: vy * V.sc / V.dpr }; }, { vx, vy });
+      await page.mouse.click(p.x, p.y);
+    },
+    async shot(name) {
+      await page.evaluate(() => window.__odyssey.frame(1 / 60));
+      await page.screenshot({ path: path.join(OUT, name + '.png') });
+    },
+    async realm() { return page.evaluate(() => window.__odyssey.current.id); },
+    async close() { await context.close(); },
+    checkErrors(label) {
+      const gameErrors = [];
+      assert(errors.length === 0, `${label}: console errors:\n  ` + errors.join('\n  '));
+      return gameErrors;
+    },
+  };
+  return api;
+}
+
+module.exports = { launch, openGame, assert, Fail, OUT, ROOT };

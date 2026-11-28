@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Deepmaw</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,800;1,9..144,500&family=Rubik:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: a classic browser adventure: a campaign, a shop, bosses with names
+IDEA: an expedition down the water column, one region and one guardian at a time
+PICTURE: the full-bleed canvas is the game; menus are part of the same ocean
+COLOUR and TYPE: each region owns a palette; UI in deep navy with pearl gold; Fraunces + Rubik
+LAYOUT: side-scrolling stages, map and shop as full screens, HUD at the edges
+*/
+html,body{margin:0;height:100%;overflow:hidden;background:#04121f;color-scheme:dark}
+canvas{display:block;position:fixed;inset:0;width:100vw;height:100vh;touch-action:none;-webkit-user-select:none;user-select:none}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="Deepmaw: a deep-sea expedition game"></canvas>
+<script src="js/core.js"></script>
+<script src="js/art.js"></script>
+<script src="js/world.js"></script>
+<script src="js/entities.js"></script>
+<script src="js/bosses.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

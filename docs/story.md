@@ -1,0 +1,126 @@
+# Story bible
+
+> The game should make the player laugh, cry, feel happy and sad, and in the end **feel that they are lovable and that love is real**.
+> Every arc below serves that ending: the person who recognises you in every loop, no matter how much your Portrait has changed.
+
+Tone: *Twilight Princess* moodiness, *Dorian Gray* and *Dracula* gothic, Gotham noir, *Control*'s uncanny architecture,
+*Yakuza* melodrama next to ridiculous side stories. Never gory. The mind-metaphor is never stated.
+
+## The premise, in one paragraph
+
+You were a small fish who ate its way down to the bottom of the sea and killed the Leviathan. When it died,
+the sea cracked like glass. Behind it was a login screen that already knew you: **WELCOME BACK, DIVER. SESSION 0001
+RESTORED.** You wake in a diving suit, breathing through a helmet full of seawater, on the steps of the Nexus, a drowned
+city at the edge of sea and sky around a Lighthouse whose light is dying. The people here half-know you. A painter has
+already started your portrait. And somewhere at the top of the Lighthouse a crystal waits that can break time. You have done all of this before.
+
+## The cast
+
+### Wren Vane, the Lighthouse Keeper's daughter (main romance option)
+- **Want:** to keep the Lighthouse lit until her father comes home.
+- **Secret:** she has met you before, in every loop. She keeps a ledger of your names. You are the only constant in
+  her life, and she has decided, every time, not to tell you, because the one time she did, you left.
+- **Voice:** gothic, dry, guarded; funny once you earn it. Speaks in short sentences. Keeps her hands busy (trimming wicks, fixing lenses).
+- **Arc:** guarded stranger → reluctant ally → friend who teases you → the confession of the ledger (late game) → in every
+  Facet, the moment she recognises you anyway. **She is the one who recognises you.** If you romance her, she says it;
+  if you don't, she still recognises you, as a friend.
+- **Reacts to the Portrait:** notices every change. "You've got more feather than fish in you lately." At high iron:
+  "You're getting hard to read." At many cracks: she touches the canvas and says nothing.
+
+### Cassius Thorne, the rival diver (romance or rival path)
+- **Want:** to be first. To find the bottom of everything before you do.
+- **Secret:** he is not ahead of you. He is *behind* you, a loop behind, finding your leftovers and pretending he got
+  there first, because he can't bear being second to someone who doesn't even remember winning.
+- **Voice:** arrogant, quick, theatrical; wounded underneath. Calls you "Diver" like it's an insult, then like it's a name.
+- **Arc:** rival → grudging respect → the reveal of where his trophies really came from → loyalty in the end. He can be
+  romanced, or kept as the rival-who-becomes-family. If not romanced, he slowly falls for Captain Ilse Harrow.
+- **Recurring bit:** he always has a trophy "from before you were born" (the Leviathan's tooth, the First Page's twin…).
+
+### The Keeper, Wren's father (missing)
+- **Status:** whether he is alive is a story thread. Lamps relit reveal his logbook pages.
+- **Truth (late):** he went up the Lighthouse into the Refraction to find a loop where his wife lived. He is in the
+  Eras, an old man in a young city. In some Facets you can bring him home; in some you can't. The loops let you try.
+
+### The Painter (ally or villain; your choices decide)
+- **Want:** to finish your portrait. They have been painting it for a very long time.
+- **Secret:** they can't finish it while you keep changing, and part of them wants you to stop changing. In the villain
+  path, they try to *freeze* you: a finished portrait, a finished person (Dorian Gray, reversed). In the ally path, they
+  learn to love an unfinished painting.
+- **Voice:** charming, unsettling, mannered. Never quite shows their face (always a smudge of paint or a wide-brimmed hat).
+  Speaks about you in the third person while painting.
+- **Hook line:** "I began it before you arrived. I always do."
+
+### Mother Brine, the Market merchant
+- **Want:** to make sure the market is open when you need it.
+- **Lie:** says she's from "down the coast". **Truth:** she is from a future loop. She sells you things she remembers you needing.
+  Her coins (Tide Marks) are sometimes dated years that haven't happened.
+- **Voice:** warm, salty, haggling; calls you "duckling" and "sprat"; a crab named Mortimer rides her shoulder and disapproves of everything.
+
+### Pip and Bramble, an elderly penguin couple in Skyward (a love story between characters)
+- Married sixty years. Bramble is forgetting things. Pip is building a glider to fly them both to the island where they met.
+- You help across worlds: parts from Iron Tide, a recipe from the Grotto, a song from the Armada.
+- **Ending:** in the best Facet, they fly. In the hardest, Bramble forgets Pip, and Pip introduces himself to her every
+  morning, and she says yes every morning. (This is the scene that should make the player cry.)
+
+### Captain Ilse Harrow, a commander in the Grey Armada
+- Iron-willed, grieving a ship she sent to the bottom. The ghost fleet at night is her crew.
+- Slowly falls for Cassius (a romance between two characters), and he for her; his bravado meets her grief.
+- **Arc:** command → confession → letting the ghost fleet go (a Seam into the Deep, where her sunken ship becomes a dive site).
+
+### Sergeant Gallow, a crab tank commander in Iron Tide
+- Starts as your enemy (commander of the crab light-tank column), becomes a gruff friend after you spare his crew.
+- Comic relief with a real wound: he thinks the war is the only thing holding him together.
+
+### The Gardener, an ancient turtle in the Grotto
+- Speaks rarely and only in riddles that turn out true. Remembers every loop, and is unbothered.
+- The Grotto is where you rest. The Gardener is the closest thing the game has to a parent.
+
+### The Diver Who Came Before (your own echo)
+- The author of the login. Leaves notes signed "D." throughout the worlds.
+- Appears as an Echo in later Facets. In the end you meet them and realise the login was written by you, later, to make
+  sure you'd come back. The question stops being how to escape and becomes who you choose to be.
+
+## Relationships between characters
+- Wren ↔ Cassius: childhood rivals; she is the only person he can't impress.
+- Cassius ↔ Ilse: the slow-burn romance between two characters.
+- Wren ↔ the Painter: the Painter painted Wren's mother. Wren hates the Studio.
+- Mother Brine ↔ the Keeper: she was his friend in the future (she knows how his story ends and won't say).
+- Pip ↔ Bramble: the love story that runs across every world.
+- Gallow ↔ Ilse: on opposite sides of the same war; their reconciliation is a late chapter.
+
+## Factions in the Nexus (drama)
+- **The Lamplighters** want the Lighthouse relit at any cost (Wren's side).
+- **The Tidebound** want it to go dark: they believe the light is what keeps the city drowned, and that darkness would let the sea go home. Their leader is kind and partly right.
+- **The Gallery**, the Painter's patrons, collect portraits and believe a finished picture is a saved soul.
+
+Players side with them through choices; the city changes accordingly (shops, ambient lines, who walks where).
+
+## Ridiculous side stories (Yakuza-style)
+- Mortimer the crab is running for mayor. You are his campaign manager.
+- A pufferfish in Iron Tide is trying to become a flak tank and keeps inflating at the wrong moment.
+- Cassius has commissioned a heroic portrait of himself and the Painter keeps painting him slightly smaller.
+- A penguin in Skyward has opened a "fish restaurant" and is extremely nervous whenever you visit.
+
+## Chapter structure (fourteen lamps)
+
+| Lamp | Chapter | World | Beat |
+|---|---|---|---|
+| 1 | I. The Dying Light | the Deep (prologue) | You wake, meet Wren, Cassius, the Painter and Mother Brine; the Deep's light lights the first lamp. The Sky Stair opens. |
+| 2 | II. The First Page | Skyward | You find the torn page that becomes your paper plane; meet Pip and Bramble; first metamorphosis stage. |
+| 3 | III. Wings or Fins | Skyward | Tower defense of the nests; the penguin is halfway; Wren notices you've changed. |
+| 4 | IV. The Fold | Nexus 3D | The city turns 3D when you return from the new worlds; the Painter's first ultimatum. |
+| 5 | V. While You Slept | the Grotto | The Gardener; the first dream; you learn the Keeper's name was in the dream. |
+| 6 | VI. Iron Tide | Iron Tide | The Maus; Sergeant Gallow; the paper plane crosses into 3D. |
+| 7 | VII. Mercy | Iron Tide | You spare Gallow's crew (or don't); the Tidebound make their case. |
+| 8 | VIII. The Rush | the Nexus | The city celebrates; the Rush opens; Cassius's trophies are exposed. |
+| 9 | IX. Return to the Deep | the Deep / the Undertow | The sunken things; the Undertow; Ilse's ship found. |
+| 10 | X. The Grey Armada | the Armada | Captain Harrow; the ghost fleet; Cassius and Ilse. |
+| 11 | XI. The Small World | the Small World | The flower; seeing everything from above. |
+| 12 | XII. The Ledger | the Nexus | Wren's ledger of your names. |
+| 13 | XIII. The Refraction | the top of the Lighthouse | The crystal; the first Facet ends. |
+| 14 | — | — | never lit; the final open question |
+
+## The recognition (the heart)
+At the start of every Facet, after the login, there is one moment where Wren looks at you and *knows*. It is earned by
+how you have treated her across loops, but it always happens, even if you were cruel, even if the Portrait is
+unrecognisable. The line changes with the relationship, but its meaning doesn't: *you are known, and you are wanted here.*

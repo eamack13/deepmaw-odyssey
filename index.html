@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Deepmaw</title>
+<style>
+/* The full-bleed canvas is the game. The page title stays "Deepmaw": the disguise holds until the Leviathan falls. */
+html,body{margin:0;height:100%;overflow:hidden;background:#04121f;color-scheme:dark}
+canvas{display:block;position:fixed;inset:0;width:100vw;height:100vh;touch-action:none;-webkit-user-select:none;user-select:none}
+#overlay{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(2,6,12,0.72);z-index:10;font-family:"Rubik",system-ui,sans-serif;color:#eaf7ff}
+#overlay.on{display:flex}
+#overlay .box{background:#0a1a2c;border:1px solid rgba(160,220,255,0.3);border-radius:16px;padding:22px;width:min(560px,92vw);box-shadow:0 20px 60px rgba(0,0,0,0.5)}
+#overlay h2{margin:0 0 8px;font-family:"Fraunces",Georgia,serif;font-weight:800}
+#overlay p{margin:0 0 12px;opacity:.8;font-size:14px;line-height:1.45}
+#overlay textarea{width:100%;box-sizing:border-box;height:140px;background:#04101c;color:#cfefff;border:1px solid rgba(160,220,255,0.3);border-radius:10px;padding:10px;font-family:"IBM Plex Mono",monospace;font-size:12px;resize:none}
+#overlay .row{display:flex;gap:10px;margin-top:12px;flex-wrap:wrap}
+#overlay button{font:inherit;font-weight:700;border:0;border-radius:10px;padding:10px 16px;cursor:pointer;background:rgba(120,200,240,0.22);color:#eaf7ff}
+#overlay button.primary{background:#ffc14a;color:#1a1206}
+#overlay .msg{min-height:18px;font-size:13px;margin-top:8px;color:#ffd06a}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="Deepmaw: a deep-sea expedition game"></canvas>
+<div id="overlay" role="dialog" aria-modal="true"></div>
+<script type="module" src="./src/main.ts"></script>
+</body>
+</html>

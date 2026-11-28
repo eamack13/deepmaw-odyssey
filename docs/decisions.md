@@ -1,0 +1,24 @@
+# Decisions log
+
+Every judgment call made without asking, and why. Newest at the bottom of each milestone.
+
+## M0 / M1: foundation
+
+1. **The original engine is wrapped, not rewritten.** The seven JS files are stitched into one factory function at build time (`vite.config.ts`, the `deep-legacy` plugin). *Why:* the owner loves the current feel. A TypeScript rewrite of 2,600 dense lines would risk changing timing, physics and art in many small ways. Wrapping keeps it byte-for-byte the same game while letting the TypeScript shell reuse its input, synth and UI helpers.
+2. **One shared input system and one shared synth.** The new realms use Deepmaw's `Input` (click/tap plus keyboard, in the virtual 1000×720 view) and its WebAudio synth. *Why:* the spec asks for one input abstraction and for the original music system to be extended, not replaced.
+3. **Pearls are one wallet** (`state.deep.pearls`), shared by every world. *Why:* "pearls everywhere". Keeping the original field means old saves need no conversion.
+4. **Save key `deepmaw.odyssey`, version 1.** The old `deepmaw.v2` is read on first boot and never deleted, so an older build keeps working. An unreadable save is copied aside (`.corrupt.<time>`), never destroyed.
+5. **Save codes look like `DMO1.<base64url JSON>.<crc32>`.** The checksum catches a truncated or mangled paste and gives a plain-English error. Import/Export opens as a normal HTML dialog, because canvas text cannot be copied or pasted.
+6. **Fonts are bundled** with `@fontsource` (Fraunces, Rubik, Cormorant Garamond, IBM Plex Mono) instead of the Google Fonts link. *Why:* the owner double-clicks a file and may be offline. A failed font request also logs a console error, and any console error fails the build.
+7. **Tests drive frames directly.** `game.autoLoop = false` lets Playwright advance the game by exact amounts of time, so a full six-stage playthrough takes about a minute and gives the same result every run.
+8. **The crab fix is a dedicated "walker" movement**, not a tweak of the numbers. Isopods share it. See `docs/audit.md`.
+9. **The twist is planted lightly**: the title glitch, the mural, the logbook and a rare death tip. The page title stays "Deepmaw" before the Reveal.
+10. **After the Leviathan the original ending plays for about 5 seconds, then breaks.** The first time, it never reaches its "Return to the map" button. Old saves that already beat the Leviathan get the Reveal the next time they press Continue.
+
+## M2: the Reveal, the Nexus, the Portrait
+
+11. **The player in the Nexus is a fish inside a diving suit, breathing through a water-filled glass helmet.** *Why:* it explains "Diver", keeps the fish from the prologue, and is the right mix of gothic and absurd. The Portrait paints the Diver, so what's in the helmet can change (scales, feathers, iron…).
+12. **The Nexus layout is one list of landmarks along a promenade** (`src/realms/nexus/layout.ts`). The 2D view unrolls it as a side-scroller. M4's 3D view will bend it into a ring around the Lighthouse. Same data, two renderings.
+13. **Lighthouse progress is "Light".** Each world contributes Light (the Deep: clears, relics and stars). Lamps cost Light, and Lamp 1 can always be afforded after the prologue, so the first chapter never asks for grinding.
+14. **Dialogue, characters, lore entries and the Nexus layout are plain data files** (`src/story/*.ts`, `src/lore/*.ts`). New content means adding entries, not engine code.
+15. **The recurring number is 0001** (the session), plus **XIV / 14** (the Lighthouse's fourteen lamps, of which twelve can be lit; the other two are a mystery for later loops).

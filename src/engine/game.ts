@@ -1,0 +1,174 @@
+// The shell: owns the loop, the GameState, the realms, saving and the Seams between realms.
+import { createDeepLegacy } from '../realms/deep/legacy';
+import type { DeepAPI } from '../realms/deep/types';
+import type { Realm, RealmId } from './realm';
+import type { GameState, WorldId } from '../state/gamestate';
+import { loadState, storeState, exportCode, importCode } from '../state/save';
+import { freshState } from '../state/gamestate';
+import { Seam, type SeamStyle } from './seam';
+
+export type RealmFactory = (game: Game) => Realm;
+
+export class Game {
+  readonly canvas: HTMLCanvasElement;
+  readonly deep: DeepAPI;
+  state: GameState;
+  loadSource: string;
+  realms = new Map<RealmId, Realm>();
+  current: Realm | null = null;
+  seam: Seam | null = null;
+  t = 0;
+  private last = 0;
+  private saveT = 0;
+  private dirty = false;
+  private listeners: { [k: string]: ((d?: unknown) => void)[] } = {};
+  /** set by tests to read errors */
+  errors: string[] = [];
+  /** tests switch this off and drive frame() themselves */
+  autoLoop = true;
+
+  constructor(canvas: HTMLCanvasElement) {
+    this.canvas = canvas;
+    const loaded = loadState(localStorage);
+    this.state = loaded.state;
+    this.loadSource = loaded.source;
+    const game = this;
+    this.deep = createDeepLegacy({
+      canvas,
+      loadSave: () => game.state.deep,
+      persist: (save) => { game.state.deep = save; game.save(); },
+      hooks: {
+        revealed: () => game.state.odyssey.revealed,
+        onReveal: () => game.emit('reveal'),
+        onNewGame: () => game.newGame(),
+        onToNexus: () => game.emit('toNexus'),
+        onStageClear: (si, first) => game.emit('stageClear', { si, first }),
+        onEvent: (kind, data) => game.emit('deep:' + kind, data),
+        openSaveCodes: () => game.openSaveCodes(),
+        sessionNumber: () => game.state.odyssey.session,
+      },
+    });
+    if (this.loadSource !== 'odyssey') this.save(true);
+    addEventListener('pagehide', () => this.save(true));
+    document.addEventListener('visibilitychange', () => { if (document.hidden) this.save(true); });
+  }
+
+  // ---------------- events ----------------
+  on(ev: string, fn: (d?: any) => void) { (this.listeners[ev] ||= []).push(fn); }
+  emit(ev: string, d?: unknown) { for (const fn of this.listeners[ev] || []) fn(d); }
+
+  // ---------------- realms ----------------
+  register(f: RealmFactory) { const r = f(this); this.realms.set(r.id, r); }
+
+  /** Move to another realm. With a seam style, the crossing is a crafted transition, not a cut. */
+  travel(to: RealmId, data?: Record<string, unknown>, style: SeamStyle | null = null) {
+    const next = this.realms.get(to);
+    if (!next) throw new Error('Unknown realm ' + to);
+    const from = this.current;
+    const fromId = from ? from.id : null;
+    if (style && from) this.seam = new Seam(this, from, next, style);
+    if (from) {
+      const res = from.exit();
+      if (res.data) this.emit('realmResult', { from: from.id, ...res.data });
+    }
+    this.current = next;
+    this.state.odyssey.lastRealm = to;
+    this.deep.Input.keys = {};
+    this.deep.endInputFrame();
+    next.enter(this.state, fromId, data);
+    this.markDirty();
+  }
+
+  // ---------------- saving ----------------
+  markDirty() { this.dirty = true; }
+  save(force = false) {
+    if (!force && !this.dirty) return;
+    this.dirty = false;
+    storeState(localStorage, this.state);
+  }
+  newGame() {
+    const keepSettings = this.state.settings;
+    this.state = freshState();
+    this.state.settings = keepSettings;
+    this.deep.SAVE = this.state.deep;
+    this.save(true);
+    this.emit('newGame');
+  }
+  replaceState(s: GameState) {
+    this.state = s;
+    this.deep.SAVE = s.deep;
+    this.save(true);
+  }
+
+  // ---------------- save codes (DOM overlay: real copy and paste) ----------------
+  openSaveCodes() {
+    const ov = document.getElementById('overlay')!;
+    this.save(true);
+    const code = exportCode(this.state);
+    ov.innerHTML = `<div class="box">
+      <h2>Save codes</h2>
+      <p>Your progress is saved automatically in this browser. To carry it to a new build or another computer, copy this code and paste it into <b>Import</b> there.</p>
+      <textarea id="sc-text" spellcheck="false" aria-label="Save code">${code}</textarea>
+      <div class="row">
+        <button class="primary" id="sc-copy">Copy code</button>
+        <button id="sc-import">Import code</button>
+        <button id="sc-close">Close</button>
+      </div>
+      <div class="msg" id="sc-msg"></div></div>`;
+    ov.classList.add('on');
+    const ta = document.getElementById('sc-text') as HTMLTextAreaElement;
+    const msg = document.getElementById('sc-msg')!;
+    const close = () => { ov.classList.remove('on'); ov.innerHTML = ''; this.canvas.focus?.(); };
+    document.getElementById('sc-copy')!.onclick = async () => {
+      ta.select();
+      try { await navigator.clipboard.writeText(ta.value); msg.textContent = 'Copied. Keep it somewhere safe.'; }
+      catch { document.execCommand?.('copy'); msg.textContent = 'Selected — press Cmd+C to copy.'; }
+    };
+    document.getElementById('sc-import')!.onclick = () => {
+      if (ta.value === code) { ta.value = ''; ta.focus(); msg.textContent = 'Paste a save code into the box, then press Import again.'; return; }
+      try {
+        const s = importCode(ta.value);
+        this.replaceState(s);
+        msg.textContent = 'Imported. Reloading…';
+        setTimeout(() => location.reload(), 500);
+      } catch (e) { msg.textContent = (e as Error).message; }
+    };
+    document.getElementById('sc-close')!.onclick = close;
+  }
+
+  // ---------------- loop ----------------
+  start(first: RealmId, data?: Record<string, unknown>) {
+    this.travel(first, data);
+    this.last = performance.now();
+    const loop = (now: number) => {
+      requestAnimationFrame(loop);
+      const dt = Math.min(0.1, Math.max(0, (now - this.last) / 1000));
+      this.last = now;
+      if (!this.autoLoop) return;
+      try { this.frame(dt); } catch (e) { this.errors.push(String((e as Error).stack || e)); console.error(e); }
+    };
+    requestAnimationFrame(loop);
+  }
+
+  frame(dt: number) {
+    this.t += dt;
+    const D = this.deep;
+    D.audio.musicTick();
+    const r = this.current!;
+    // playtime per world feeds the Portrait
+    const w: WorldId = r.world;
+    if (!document.hidden) { this.state.time.total += dt; this.state.time.byWorld[w] = (this.state.time.byWorld[w] || 0) + dt; }
+    if (!r.ownsInputFrame && D.hit('mute')) D.audio.setMuted(!D.SAVE.muted);
+    r.update(dt);
+    r.render();
+    if (this.seam) { if (this.seam.draw(dt)) this.seam = null; }
+    if (!r.ownsInputFrame) {
+      D.setView();
+      D.ui.drawUIParts(dt);
+      D.ui.drawToasts(dt);
+      D.endInputFrame();
+    }
+    this.saveT += dt;
+    if (this.saveT > 8) { this.saveT = 0; this.markDirty(); this.save(); }
+  }
+}
