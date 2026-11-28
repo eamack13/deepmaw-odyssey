@@ -9,7 +9,7 @@ function seed() {
   return {
     v: 3, created: now, lastSeen: now,
     deep: { pearls: 100, cleared: 6, form: 4, up: { fins: 3, jaws: 3, scales: 2, burst: 2, lure: 1 }, ab: { ironjaw: true, rudder: true, glow: true, sonar: true, shock: true }, relics: {}, stars: {}, best: {}, feats: {}, seenShop: true, hard: false, stats: {}, muted: true, ending: true, newShop: [] },
-    odyssey: { revealed: true, revealedAt: now, name: 'Ada', session: 1, chapter: 3, lampsLit: 3, flags: { arrived: true, metWren: true, metCassius: true, metPainter: true, metBrine: true, chapter1Done: true, sawTideGate: true, sawSkyStair: true, skyArrived: true, chapter2Done: true, chapter3Done: true }, quests: {}, nexusX: 5600, lastRealm: 'nexus3d' },
+    odyssey: { revealed: true, revealedAt: now, name: 'Ada', session: 1, chapter: 3, lampsLit: 3, flags: { arrived: true, metWren: true, metCassius: true, metPainter: true, metBrine: true, chapter1Done: true, sawTideGate: true, sawSkyStair: true, skyArrived: true, chapter2Done: true, chapter3Done: true, unlockFuture: true }, quests: {}, nexusX: 5600, lastRealm: 'nexus3d' },
     time: { total: 3000, byWorld }, rel, traits: { warmth: 2, guard: 0, mirth: 1, sorrow: 1, courage: 2, wonder: 3 }, portrait: { seed: 99, history: [] }, wallet: { tideMarks: 2, mats: { paper: 40 } }, lore: { found: [], read: [] },
     loops: 0, settings: { quality: 'medium', reducedMotion: false },
   };

@@ -22,6 +22,8 @@ import { ODYSSEY_MOODS } from '../../engine/music';
 import { gothicPanel, titleCard, typeText, FONT_G, FONT_M } from './ui';
 import { ROMAN } from './draw';
 
+/** the first release keeps future worlds behind locked doors (docs/core-canon.md §5) */
+export const FIRST_RELEASE = true;
 type Panel = null | 'lamp' | 'studio' | 'archive' | 'menu' | 'mystery';
 const QUEST_SPOT: Record<string, string> = { q_wren: 'wren', q_painter: 'studio', q_lamp: 'wren', q_sky: 'skystair', q_fly: 'skystair', q_defend: 'skystair', q_race: 'skystair', q_lamp2: 'wren', q_lamp3: 'wren', q_well: 'well', q_lamp4: 'wren', q_iron: 'irongate', q_lamp5: 'wren' };
 const AFTER_LAMP = ['', 'wren_after_lamp', 'wren_after_lamp2', 'wren_after_lamp3', 'wren_after_lamp4', 'wren_after_lamp5'];
@@ -122,15 +124,20 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
         if (!f.sawSkyStair && SCENES.skystair_wind) { startScene('skystair_wind'); afterDlg.push('__sky'); return; }
         climb(); return;
       case 'well':
+        if (futureLocked()) return locked('The Grotto Well', 'Far down, something glows and breathes slowly, in time with you.');
         if (s.odyssey.lampsLit < 3) return closed('The Grotto Well', 'Far down, something glows and breathes slowly.', 3);
         if (!f.sawWell) { startScene('well_first'); afterDlg.push('__well'); return; }
         descend(); return;
       case 'irongate':
+        if (futureLocked()) return locked('The Iron Gate', 'Through the bars: smoke, mud, and something enormous made of rust, waiting.');
         if (s.odyssey.lampsLit < 3) return closed('The Iron Gate', 'Through the bars: smoke, mud, and something enormous made of rust.', 3);
         if (f.ironArrived) { toIron(); return; }
         startScene('irongate_open'); afterDlg.push('__iron'); return;
     }
   }
+  /** First release (docs/core-canon.md §5): Iron Tide and the Grotto are visible, locked doors, not destinations yet. */
+  function futureLocked() { return FIRST_RELEASE && !s.odyssey.flags.unlockFuture; }
+  function locked(name: string, sub: string) { s.odyssey.flags.__closedText = `${name}. ${sub} It is locked from the other side. Not yet.`; startScene('closed'); }
   function closed(name: string, sub: string, lamp: number) { s.odyssey.flags.__closedText = `${name} \u2014 dark. ${sub} It wakes when Lamp ${ROMAN[lamp]} is lit.`; startScene('closed'); }
   function toIron() { toll(); game.travel('irontide', undefined, { kind: 'fold', fromCol: '#3a2a4a', toCol: '#5a4a36', world: 'irontide', label: 'Iron Tide' }); }
   function descend() { toll(); game.travel('grotto', undefined, { kind: 'ink', fromCol: '#3a2a4a', toCol: '#0a3a3a', world: 'grotto', label: 'The Still Grotto' }); }
@@ -158,6 +165,7 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
       s = state; t = 0; dlg = null; panel = null; card = null; showPortrait = 0; afterDlg = [];
       const pz = P3(); pz.quality = s.settings.quality; pz.build(s); pz.show(true); pz.snapCamera();
       for (const k of KEYS) if (s.odyssey.flags['key_' + k.id]) pz.hidePickup(k.id);
+      pz.futureOpen = !futureLocked();
       D.cv.addEventListener('pointerdown', onDown); addEventListener('pointermove', onMove); addEventListener('pointerup', onUp);
       pendingClicks = []; lastDrag = false;
       litShown = s.odyssey.lampsLit; document.title = 'Deepmaw: Odyssey';

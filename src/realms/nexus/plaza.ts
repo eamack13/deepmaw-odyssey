@@ -309,6 +309,8 @@ export class Plaza {
 
   /** Portals to worlds that wake with Lamp III: the Grotto Well (in Lantern Court) and the Iron Gate (east quay). */
   private portalGlows: { id: string; s: THREE.Sprite; col: number }[] = [];
+  /** false in the first release: the Well and the Gate stay dark, locked doors */
+  futureOpen = false;
   private buildPortals() {
     const S = this.scene, Y = GROUND_Y;
     // the Grotto Well
@@ -336,7 +338,7 @@ export class Plaza {
   }
   /** portals glow once their lamp is lit */
   private portalsOpen(lit: number, t: number) {
-    const open = lit >= 3;
+    const open = lit >= 3 && this.futureOpen;
     for (const g of this.portalGlows) (g.s.material as THREE.SpriteMaterial).opacity = open ? 0.55 + 0.2 * Math.sin(t * 1.3 + (g.id === 'well' ? 0 : 2)) : 0;
     const w = this.scene.getObjectByName('wellWater') as THREE.Mesh | undefined; if (w) (w.material as THREE.MeshStandardMaterial).emissiveIntensity = open ? 0.8 + 0.3 * Math.sin(t * 0.9) : 0.05;
   }

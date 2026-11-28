@@ -166,3 +166,14 @@ Every judgment call made without asking, and why. Newest at the bottom of each m
 72. **The question deepens instead of resolving** (canon §3 keeps it open). With five clues, Wren hears the question;
     her answer slips ("the first time") and she says she *chooses* to recognise you (canon §2: recognition is chosen).
     Three answers: press, be kind, or joke, each with its own affection and trait changes.
+73. **Correction to 67, per `docs/core-canon.md` §5:** in the first release, the Grotto Well and the Iron Gate are
+    visible, locked doors ("locked from the other side. Not yet."), whatever the lamp count. `FIRST_RELEASE` in
+    `realms/nexus/nexusPlaza.ts` controls it; a save flag `unlockFuture` opens them (the tests for those worlds use it),
+    so the built worlds aren't lost, only held back.
+74. **Landmarks** (owner's direction): every world gets bespoke showpieces, listed in `docs/design.md` §13. The first
+    is the Golden Fountain, a gilded sauropod in the Lighthouse Plaza, built from our own procedural geometry.
+75. **Weathering in the shader, not in textures:** tiled CC0 textures get a world-space noise for grime, wet patches
+    and moss (`weather()` in `realms/nexus/assets3d.ts`), so repeats never line up. It costs a few shader ops.
+76. **Delivery is a zip** (`play/DeepmawOdyssey.zip`, made by `npm run build`): one folder, one HTML file with every
+    asset embedded as data: URLs, plus a short "How to play". `npm run zipcheck` unzips it and opens it via file://,
+    exactly like a double-click, and fails on any error, any non-embedded request, or any asset that didn't load.

@@ -390,8 +390,7 @@ the ground to walk there, click a person or door to go and talk or open it. E in
 **Try it:** open `play/DeepmawOdyssey.html`, get to the Nexus, and walk west through the arch. Look up for glowing keys.
 
 **Known gaps:**
-- The Kenney doorway in Lantern Court still reads a little warm on one face.
-- Camera pull-in only checks solid blocks, not thin decorations (lamp posts, banners).
+- Camera pull-in only checks solid blocks, not thin decorations (banners, signs); it may pass through those.
 - Click-to-walk walks in a straight line (no path-finding round buildings); WASD is the main way to explore.
 
 ## M7 — The opening mystery: "Why does everyone act as if you are late?" (2026-11-28)
@@ -406,8 +405,33 @@ The first release's one early mystery (`docs/core-canon.md`) is now something yo
 
 **Try it:** explore the lane, the niche and the rooftops, then open the menu.
 
+## Your art and packaging direction, done (2026-11-28)
+
+- **Download and play:** `play/DeepmawOdyssey.zip` (1.25 MB). Unzip it, open the `DeepmawOdyssey` folder, and
+  double-click **DeepmawOdyssey.html**. No server, install or terminal; works offline. Every texture and model is
+  embedded in that one file, because browsers block loading separate files from a double-clicked page. Tested exactly
+  that way: the test unzips the zip into a fresh folder and opens it as a file:// page; all 10 textures and 37 model
+  pieces loaded, with no outside requests and no errors. `npm run build` remakes the zip every time.
+- **First landmark: the Golden Fountain** in the middle of the Lighthouse Plaza: a gilded long-necked dinosaur on a
+  plinth in an octagonal basin, water arcing from its mouth, four gilded fish spouting from the rim, lit from inside
+  the basin. You can jump onto the rim; press E to read the plaque (a lore fragment). More landmarks per world are
+  listed in `docs/design.md` §13.
+- **No repeated-looking ground:** tiled textures now get procedural grime, wet patches and moss that vary across the
+  world, so the tiles never line up into a visible pattern.
+- **A correction:** `docs/core-canon.md` says Iron Tide and the Grotto are future content shown only as locked doors.
+  I'd let them open at Lamp III; they now stay visible but locked ("Not yet") in the first release. Nothing was deleted.
+
+## Messages check (2026-11-28)
+Every message you sent reached this session, including the ones queued during the usage limit: the design additions
+(pixel art only in the Undertow, grandeur, content and pacing), the GitHub push retry, the 3D-first Nexus, the
+visual-quality correction (sent twice), the asset plan, the core canon (the Refracted World Bible), the playtest
+feedback (fog, camera, jumping, exploration), the two asset-host messages, and the art and packaging direction. All
+are in the docs (`design.md` §2.1–2.3, §12–14, `atmospheres.md`, `art-direction.md`, `core-canon.md`, `assets.md`).
+The Undertow's pixel art is a written rule for now: the Undertow itself is future content in the canon.
+
 ## Next
-- Polish the slice further where screenshots show weak spots (Lantern Court doorway colour, camera near thin props).
-- The Skyward return route into the 3D plaza is in; next, give Skyward's "Bell Without a Rope" foreshadowing a 3D
-  moment in the plaza (canon: it rings before major Seam events).
+- Done since: the Lantern Court doorway now recolours to stone; the Bell Without a Rope hangs in the Lantern Lane
+  arch and tolls before every Seam crossing (Tide Gate, Sky Stair).
+- Next: a second pass of polish on the plaza from screenshots (water streaks for the fountain jets, moss on the
+  Kenney walls, more lit windows as lamps are kindled), then Skyward's arrival in the same visual standard.
 - Then, per the old plan and only after the first-release slice is solid: the Rush, Account Level and Skills.

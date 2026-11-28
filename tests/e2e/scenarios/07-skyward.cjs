@@ -132,5 +132,5 @@ module.exports.run = async (g) => {
   await R('r.debug.panel = null');
   // the Iron Gate is awake: it folds the city (M4)
   await R('r.debug.interactLandmark("irongate")');
-  assert(await R('r.debug.dlg && r.debug.dlg.scene.id') === 'irongate_open', 'the Iron Gate wakes with Lamp III');
+  assert(await R('r.debug.dlg && r.debug.dlg.scene.id') === 'closed' && (await R('S.odyssey.flags.__closedText')).includes('Not yet'), 'the Iron Gate stays a locked door in the first release');
 };
