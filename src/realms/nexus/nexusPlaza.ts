@@ -46,6 +46,7 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
     get grounded() { return B().grounded; },
     target: null as THREE.Vector3 | null, pending: null as string | null,
   };
+  let recoveries = 0;
   let lastDrag = false, pendingClicks: { x: number; y: number }[] = [];
   const onDown = (e: PointerEvent) => { if (e.button === 0) { cam.down(e.clientX, e.clientY); lastDrag = false; } };
   const onMove = (e: PointerEvent) => cam.move(e.clientX, e.clientY);
@@ -141,15 +142,15 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
   function futureLocked() { return FIRST_RELEASE && !s.odyssey.flags.unlockFuture; }
   function locked(name: string, sub: string) { s.odyssey.flags.__closedText = `${name}. ${sub} It is locked from the other side. Not yet.`; startScene('closed'); }
   function closed(name: string, sub: string, lamp: number) { s.odyssey.flags.__closedText = `${name} \u2014 dark. ${sub} It wakes when Lamp ${ROMAN[lamp]} is lit.`; startScene('closed'); }
-  function toIron() { toll(); game.travel('irontide', undefined, { kind: 'fold', fromCol: '#3a2a4a', toCol: '#5a4a36', world: 'irontide', label: 'Iron Tide' }); }
-  function descend() { toll(); game.travel('grotto', undefined, { kind: 'ink', fromCol: '#3a2a4a', toCol: '#0a3a3a', world: 'grotto', label: 'The Still Grotto' }); }
+  function toIron() { toll(); game.travel('irontide', undefined, { kind: 'rivet', fromCol: '#3a2a4a', toCol: '#5a4a36', world: 'irontide', label: 'Iron Tide', dur: 3.2, forms: ['diver', 'tank'], rim: '#ff8a4a' }); }
+  function descend() { toll(); game.travel('grotto', undefined, { kind: 'melt', fromCol: '#3a2a4a', toCol: '#0a3a3a', world: 'grotto', label: 'The Still Grotto', dur: 3.2, forms: ['diver', 'shell'], rim: '#7fffe0' }); }
   function faceTo(id: string) { const sp = P3().spots.find((x) => x.id === id); if (sp) P.heading = Math.atan2(sp.pos.x - P.x, sp.pos.z - P.z); }
   /** the Bell Without a Rope tolls before every Seam crossing */
   function toll() { P3().ringBell(); [0, 1.1, 2.2].forEach((d) => { D.audio.tone(D.audio.midi(45), 2.6, 'sine', 0.13, 0, d); D.audio.tone(D.audio.midi(57) + 3, 1.8, 'triangle', 0.05, 0, d); }); }
-  function dive() { toll(); game.travel('deep', undefined, { kind: 'ink', fromCol: '#2a1a3a', toCol: '#0a3a4a', world: 'deep', label: 'The Deep' }); }
+  function dive() { toll(); game.travel('deep', undefined, { kind: 'drown', fromCol: '#2a1a3a', toCol: '#0a3a4a', world: 'deep', label: 'The Deep', dur: 3.2, forms: ['diver', 'fish'], rim: '#7fd8ff' }); }
   function climb() {
     if (s.odyssey.quests.q_sky === 'active') applyEffects(s, { quests: { q_sky: 'done' } });
-    toll(); game.travel('skyward', undefined, { kind: 'rise', fromCol: '#2a1a3a', toCol: '#bfe6ff', world: 'skyward', label: 'Skyward', dur: 2.6 });
+    toll(); game.travel('skyward', undefined, { kind: 'tear', fromCol: '#2a1a3a', toCol: '#bfe6ff', world: 'skyward', label: 'Skyward', dur: 3.0, forms: ['diver', 'plane'], rim: '#ffe27a' });
   }
   function startKindle() {
     const storyOk = s.odyssey.lampsLit > 0 || s.odyssey.quests.q_lamp === 'active';
@@ -223,6 +224,7 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
       const ev = B().step(dt, mx, mz, !!D.Input.pressed['Space']);
       if (P.target && (mx || mz) && Math.hypot(P.x - x0, P.z - z0) < 1e-4) P.target = null; // walked into a wall
       if (ev.jumped) { D.audio.tone(D.audio.midi(62), 0.16, 'triangle', 0.06, 180, 0); D.audio.noise(0.12, 0.05, 900, 0.8, 'bandpass'); }
+      if (ev.recovered) { recoveries++; D.audio.noise(0.5, 0.12, 500, 0.6, 'bandpass'); P3().puff(P.x, P.y, P.z, 8); say(ev.recovered === 'fell' ? 'The tide sets you back on the stones.' : 'You squeeze free.', '#bfe6ff'); P.target = null; }
       if (ev.landed > 0) { P3().puff(P.x, P.y, P.z, 5 + Math.round(ev.landed * 6)); D.audio.noise(0.14, 0.05 + ev.landed * 0.08, 260, 0.7, 'lowpass'); }
       // Returned Keys: walk (or jump) into one to take it
       for (const k of P3().pickups) if (k.obj.visible && Math.hypot(k.pos.x - P.x, k.pos.z - P.z) < 0.85 && Math.abs(k.pos.y - P.y) < 1.4) collectKey(k.id);
@@ -444,7 +446,7 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
 
   realm.debug = {
     get P() { return P; }, get dlg() { return dlg; }, get panel() { return panel; }, set panel(p: Panel) { panel = p; }, get cine() { return cine; },
-    get plaza() { return plaza; }, get body() { return B(); }, get cam() { return cam; }, startScene, interact, sceneForNpc, startKindle, collectKey, keyCount,
+    get plaza() { return plaza; }, get body() { return B(); }, get cam() { return cam; }, startScene, interact, sceneForNpc, startKindle, collectKey, keyCount, get recoveries() { return recoveries; },
     walkTo(x: number, z: number) { P.target = new THREE.Vector3(x, 0, z); },
     /** compatibility with older tests: interact with a landmark wherever you are */
     interactLandmark(id: string) { const sp = P3().spots.find((q) => q.id === id); if (sp) B().place(sp.pos.x, sp.pos.z + sp.r * 0.6); interact(id); },

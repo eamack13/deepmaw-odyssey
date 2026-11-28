@@ -26,7 +26,7 @@ game.register(irontideRealm);
 // The disguise breaks: the Leviathan's ending cracks into the login.
 game.on('reveal', () => game.travel('reveal'));
 // After the Reveal, the Deep's map has a way back up.
-game.on('toNexus', () => game.travel('nexus3d', undefined, { kind: 'fold', fromCol: '#0a3a4a', toCol: '#2a1a3a', world: 'nexus', label: 'The Nexus' }));
+game.on('toNexus', () => game.travel('nexus3d', undefined, { kind: 'fold', fromCol: '#0a3a4a', toCol: '#2a1a3a', world: 'nexus', label: 'The Nexus', dur: 3.4, forms: ['fish', 'diver'], rim: '#fff1c8' }));
 // Every boss beaten after the Reveal feeds the Lighthouse.
 game.on('stageClear', () => {
   if (!game.state.odyssey.revealed) return;

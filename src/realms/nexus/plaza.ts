@@ -26,7 +26,8 @@ function inPoly(x: number, z: number, poly: [number, number][]) {
 }
 /** Base ground: the plaza is flat; the Salt Steps descend toward the Tide Gate. Null over open water. */
 export function baseGround(x: number, z: number): number | null {
-  if (z > 11 && Math.abs(x) < 3.6 && z < 17.8) { const k = Math.min(1, (z - 11) / 6.8); return GROUND_Y - Math.floor(k * 7) * 0.16; }
+  // the Salt Steps: exactly the visible step tops (step k spans z 11.025 + 0.85k … 11.975 + 0.85k, top GROUND_Y - 0.16k)
+  if (z > 11.975 && Math.abs(x) < 3.6 && z < 17.93) { const k = Math.min(7, Math.ceil((z - 11.975) / 0.85)); return GROUND_Y - k * 0.16; }
   return inPoly(x, z, ISLAND) ? GROUND_Y : null;
 }
 export function groundY(x: number, z: number) { return baseGround(x, z) ?? GROUND_Y; }
@@ -83,6 +84,9 @@ export class Plaza {
   private built = false;
   private cobbleMat!: THREE.MeshStandardMaterial;
   private stairSteps: Block[] = [];
+  /** how far each model's lowest point sits below its origin: lifted so feet stand ON the ground */
+  private feet = new Map<THREE.Object3D, number>();
+  private feetOf(o: THREE.Object3D) { let f = this.feet.get(o); if (f === undefined) { const p = o.position.clone(), r = o.rotation.clone(); o.position.set(0, 0, 0); o.rotation.set(0, 0, 0); o.updateMatrixWorld(true); f = Math.max(0, -new THREE.Box3().setFromObject(o).min.y); o.position.copy(p); o.rotation.copy(r); this.feet.set(o, f); } return f; }
   /** dark windows that light up as lamps are kindled: the city visibly comes back (docs/design.md §2.2) */
   private dimPanes: { pane: THREE.Mesh; at: number; seed: number; on: boolean }[] = [];
 
@@ -164,7 +168,7 @@ export class Plaza {
 
     // ---------- the Painter's Studio, with a porch roof you reach by jumping (crate → barrel → porch)
     this.studio = K.studio(); this.studio.group.position.set(13.2, GROUND_Y - 0.9, -1.5); this.studio.group.rotation.y = -Math.PI / 2; S.add(this.studio.group);
-    this.world.box(13.2, -1.5, 6, 6, -1, 12);
+    this.world.box(13.2, -1.5, 6, 6, -1, 12); this.world.box(13.2, -1.5, 6, 6, 12, 60, 'barrier'); // its top can never be reached (no invisible ledges)
     this.studio.group.traverse((o: THREE.Object3D) => { if ((o as THREE.Mesh).isMesh) { Object.assign(o.userData, { kind: 'lm', id: 'studio' }); this.pickables.push(o); } });
     const stSign = K.hangingSign('studio'); stSign.position.set(10, GROUND_Y + 4.2, -4.2); stSign.rotation.y = -Math.PI / 2; S.add(stSign); this.signs.push(stSign);
     const c2 = K.candles(3, 7); c2.position.set(9.9, GROUND_Y + 1.4, -2.6); S.add(c2); this.flames.push(...c2.userData.flames);
@@ -181,15 +185,15 @@ export class Plaza {
       [-16.2, 0.2, 4.8, { w: 4.8, d: 5, storeys: 4, roof: 'spire', seed: 2, lit: 0, tilt: -0.025 }],
       [-16.2, 5.4, 5, { w: 5, d: 5, storeys: 2, roof: 'gable', seed: 3, lit: 0, door: 1 }],
     ];
-    for (const [x, z, w, o] of terrace) { const hse = K.facadeHouse(o); hse.position.set(x, GROUND_Y - 0.9, z); hse.rotation.y = Math.PI / 2; S.add(hse); this.world.box(x, z, 5.2, w, -1, 14); }
+    for (const [x, z, w, o] of terrace) { const hse = K.facadeHouse(o); hse.position.set(x, GROUND_Y - 0.9, z); hse.rotation.y = Math.PI / 2; S.add(hse); this.world.box(x, z, 5.2, w, -1, 14); this.world.box(x, z, 5.2, w, 14, 60, 'barrier'); }
     // Lantern Lane: the alley west from the plaza
     this.solid(-20.25, -3.7, 14.5, 2.6, -1.2, GROUND_Y, this.cobbleMat);
-    const laneLamp = K.lampPost(true); laneLamp.position.set(-23, GROUND_Y, -4.7); S.add(laneLamp); this.world.box(-23, -4.7, 0.3, 0.3, 0, 4);
-    const lgl = new THREE.PointLight(0xffa050, 8, 9, 1.8); lgl.position.set(-22.2, GROUND_Y + 3, -4.7); S.add(lgl);
+    const laneLamp = K.lampPost(true); laneLamp.position.set(-25.4, GROUND_Y, -4.75); S.add(laneLamp); this.world.box(-25.4, -4.75, 0.3, 0.3, 0, 9);
+    const lgl = new THREE.PointLight(0xffa050, 8, 9, 1.8); lgl.position.set(-24.6, GROUND_Y + 3, -4.7); S.add(lgl);
     // the hidden niche: a lean-to room off the alley's south side, dark but for its candles
     this.solid(-20.75, -1.4, 3.1, 2.4, -1.2, GROUND_Y, this.cobbleMat);
     const nicheMat = K.M.darkStone();
-    for (const [cx, cz, w, d] of [[-22.15, -1.4, 0.3, 2.4], [-19.35, -1.4, 0.3, 2.4], [-20.75, -0.35, 3.1, 0.3], [-21.75, -2.55, 1.1, 0.3], [-19.75, -2.55, 1.1, 0.3]] as [number, number, number, number][]) this.solid(cx, cz, w, d, GROUND_Y, GROUND_Y + 2.5, nicheMat);
+    for (const [cx, cz, w, d] of [[-22.15, -1.4, 0.3, 2.4], [-19.35, -1.4, 0.3, 2.4], [-20.75, -0.35, 3.1, 0.3], [-21.85, -2.55, 0.9, 0.3], [-19.65, -2.55, 0.9, 0.3]] as [number, number, number, number][]) this.solid(cx, cz, w, d, GROUND_Y, GROUND_Y + 2.5, nicheMat);
     this.solid(-20.75, -1.45, 3.4, 2.7, GROUND_Y + 2.5, GROUND_Y + 2.8, K.M.slate());
     const c3 = K.candles(4, 11); c3.position.set(-21.6, GROUND_Y, -0.8); S.add(c3); this.flames.push(...c3.userData.flames);
     const nl = new THREE.PointLight(0xffa060, 5, 4, 2); nl.position.set(-21, GROUND_Y + 1, -1); S.add(nl);
@@ -203,7 +207,7 @@ export class Plaza {
     for (let i = 0; i < 3; i++) { const hse = K.facadeHouse({ w: 5.4, d: 5, storeys: 3 + (i % 2), roof: i % 2 ? 'spire' : 'gable', seed: 30 + i, lit: 0, door: 0, tilt: (R() - 0.5) * 0.04 }); hse.position.set(-39.6, GROUND_Y - 0.9, -9.5 + i * 6); hse.rotation.y = Math.PI / 2; S.add(hse); }
     // House D (north of the court): a roof garden, reached by an outside stair, a balcony and a crate
     const houseD = K.flatRoofHouse(8, 8, 5.6, 41); houseD.group.position.set(-32, GROUND_Y, -17); S.add(houseD.group); this.world.box(-32, -17, 8, 8, -1, GROUND_Y + 5.6); houseD.roofTop.userData.kind = 'ground'; this.pickables.push(houseD.roofTop);
-    for (let i = 0; i < 7; i++) this.solid(-29.4 - i * 0.75, -12.4, 0.75, 1.2, GROUND_Y + i * 0.45, GROUND_Y + 0.45 + i * 0.45, K.M.darkStone());
+    for (let i = 0; i < 7; i++) this.solid(-29.4 - i * 0.75, -12.4, 0.75, 1.2, GROUND_Y - 0.05, GROUND_Y + 0.45 + i * 0.45, K.M.darkStone()); // solid masonry: nothing to crawl under
     this.solid(-35, -12.3, 2.6, 1.5, GROUND_Y + 3.05, GROUND_Y + 3.3, K.M.darkStone());
     const patina = A.patina();
     for (let k = 0; k < 6; k++) { const rail = K.box(0.05, 0.8, 0.05, patina); rail.position.set(-36.2 + k * 0.48, GROUND_Y + 3.7, -11.6); S.add(rail); }
@@ -238,7 +242,7 @@ export class Plaza {
 
     // ---------- street kit, notes and keys
     for (const [x, z, rot] of [[-6.5, -10.5, 0], [6.5, -10.5, Math.PI], [-11, 4, 0.5], [7, 9.5, Math.PI + 0.4], [-3.9, 10.6, -0.3], [3.9, 10.6, Math.PI + 0.3]] as [number, number, number][]) {
-      const p = K.lampPost(false); p.position.set(x, GROUND_Y, z); p.rotation.y = rot; S.add(p); this.lampPosts.push(p); this.world.box(x, z, 0.3, 0.3, 0, 4);
+      const p = K.lampPost(false); p.position.set(x, GROUND_Y, z); p.rotation.y = rot; S.add(p); this.lampPosts.push(p); this.world.box(x, z, 0.3, 0.3, 0, 9);
     }
     for (const [x, z] of [[-12, 7.5], [11.5, 7.4]] as [number, number][]) { const b = K.bollard(); b.position.set(x, GROUND_Y, z); S.add(b); this.world.box(x, z, 0.4, 0.4, 0, GROUND_Y + 1); }
     const cr1 = K.crate(); cr1.position.set(-11.4, GROUND_Y, 5.6); cr1.rotation.y = 0.3; S.add(cr1); this.solid(-11.4, 5.6, 0.85, 0.85, 0, GROUND_Y + 0.8, null);
@@ -262,6 +266,8 @@ export class Plaza {
     this.spots.push({ id: 'cassius', kind: 'npc', pos: this.cassius.group.position, r: 1.5, label: 'Cassius Thorne', obj: this.cassius.group });
     for (const [f, id] of [[this.wren, 'wren'], [this.painter, 'painter'], [this.cassius, 'cassius']] as [K.Figure, string][]) f.group.traverse((o: THREE.Object3D) => { if ((o as THREE.Mesh).isMesh) { Object.assign(o.userData, { kind: 'npc', id }); this.pickables.push(o); } });
     this.diver = K.diver(); S.add(this.diver.group);
+    for (const f of [this.wren, this.painter, this.cassius]) f.group.position.y = GROUND_Y + this.feetOf(f.group);
+    this.feetOf(this.diver.group);
 
     // ---------- weather: rain, puddle ripples, low horizontal ground mist
     this.buildRain();
@@ -277,6 +283,7 @@ export class Plaza {
     const RW = mulberry32(2024);
     S.traverse((o: THREE.Object3D) => { const pane = o.userData.pane as THREE.Mesh | undefined; if (pane && !((pane.material as THREE.MeshStandardMaterial).emissiveIntensity > 0)) this.dimPanes.push({ pane, at: 1 + Math.floor(RW() * 6), seed: 1 + Math.floor(RW() * 9), on: false }); });
     this.world.respawn = [0, 6];
+    this.world.killY = -1.3; // the sea: a jump off the island is caught and returned to the last safe spot
     void s;
   }
 
@@ -406,6 +413,7 @@ export class Plaza {
     const v = new THREE.Vector2((cx / innerWidth) * 2 - 1, -(cy / innerHeight) * 2 + 1);
     const rc = new THREE.Raycaster(); rc.setFromCamera(v, this.camera);
     for (const h of rc.intersectObjects(this.pickables, false)) {
+      if (h.distance < 1.5) continue; // whatever the camera is practically inside (a gate behind you) can't be what you meant
       const u = h.object.userData as { kind?: string; id?: string };
       if (u.kind === 'npc' || u.kind === 'lm') return { kind: u.kind, id: u.id };
       if (u.kind === 'ground') return { kind: 'ground', point: h.point };
@@ -468,7 +476,7 @@ export class Plaza {
     this.wren.group.visible = o.npcs.wren; this.painter.group.visible = o.npcs.painter; this.cassius.group.visible = o.npcs.cassius;
     if (this.wren.parts.lantern) { this.wren.parts.lantern.rotation.z = Math.sin(t * 1.6) * 0.12; const k = 0.8 + 0.2 * Math.sin(t * 13) * Math.sin(t * 7); this.wren.parts.flame!.scale.set(0.9 * k, 0.9 * k, 1); }
     const dv = this.diver;
-    dv.group.position.set(o.px, o.py, o.pz); dv.group.rotation.y = o.heading;
+    dv.group.position.set(o.px, o.py + this.feetOf(dv.group), o.pz); dv.group.rotation.y = o.heading;
     const sw = o.moving && !o.air ? Math.sin(o.walk) * 0.6 : 0;
     dv.parts.legL.rotation.x = o.air ? -0.5 : sw; dv.parts.legR.rotation.x = o.air ? 0.3 : -sw; dv.parts.armL.rotation.x = o.air ? -1.1 : -sw * 0.7; dv.parts.armR.rotation.x = o.air ? -1.1 : sw * 0.7;
     dv.parts.body.position.y = o.moving && !o.air ? Math.abs(Math.cos(o.walk)) * 0.05 : Math.sin(t * 1.6) * 0.01;
@@ -482,7 +490,7 @@ export class Plaza {
     if (o.camMode === 'lamp') { const a = 2.2 + t * 0.05; want = new THREE.Vector3(Math.sin(a) * 9.5, 33.5, -19.5 + Math.cos(a) * 9.5); look.set(-1.5 + Math.cos(a) * 2, 31.2, -19.5 - Math.sin(a) * 2); }
     if (!o.camMode && o.camHigh <= 0) {
       const tgt = new THREE.Vector3(o.px, o.py + 1.5, o.pz), dir = want.clone().sub(tgt);
-      for (let k = 1; k <= 16; k++) { const p = tgt.clone().addScaledVector(dir, k / 16); if (this.world.blocked(p.x, p.z, p.y - 1.2) || this.world.ceilingAt(p.x, p.z, p.y - 1.2, p.y + 0.3)) { want = tgt.clone().addScaledVector(dir, Math.max(0.12, (k - 1.5) / 16)); break; } }
+      for (let k = 1; k <= 16; k++) { const p = tgt.clone().addScaledVector(dir, k / 16); if (this.world.blocked(p.x, p.z, p.y - 1.2, undefined, 'barrier') || this.world.ceilingAt(p.x, p.z, p.y - 1.2, p.y + 0.3)) { want = tgt.clone().addScaledVector(dir, Math.max(0.12, (k - 1.5) / 16)); break; } }
       // never under the floor
       const gnd = this.world.groundAt(want.x, want.z, want.y + 0.3); if (gnd !== null && want.y < gnd + 0.35) want.y = gnd + 0.35;
     }

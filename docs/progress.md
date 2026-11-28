@@ -463,15 +463,15 @@ tested AND visible in a checked screenshot.
 - [ ] Big CC0 asset pass across the Nexus, Skyward, Iron Tide and the Grotto (buildings, props, furniture, stalls, signs, statues, plants, trees, rocks, water details, birds, fish, vehicles, debris, lanterns), recoloured, varied, instanced, with LOD; logged in `docs/assets.md`; before/after screenshots per area.
 
 **1. The Nexus: zero soft-locks, solid ground**
-- [ ] Feet stand on the ground, never sink (character height and ground snapping)
-- [ ] Measure the collision capsule; seal every gap the player shouldn't enter (invisible barriers); designed paths, jumps and secrets stay open
-- [ ] Never fall through the floor or get stuck: an automatic "unstuck" safety net (last safe spot)
-- [ ] An automated sweep test (a bot walking and jumping into every edge and corner) finds stuck spots; fix every one
+- [x] Feet stand on the ground, never sink (character height and ground snapping)
+- [x] Measure the collision capsule; seal every gap the player shouldn't enter (invisible barriers); designed paths, jumps and secrets stay open
+- [x] Never fall through the floor or get stuck: an automatic "unstuck" safety net (last safe spot)
+- [x] An automated sweep test (a bot walking and jumping into every edge and corner) finds stuck spots; fix every one
 
 **2. Transitions: every crossing is a dramatic moment**
-- [ ] A strong, distinct, lore-meaningful transition for every crossing (2D↔3D, Deep → Nexus, Nexus → Skyward, Nexus → Iron Tide, Nexus → Grotto, and all returns): crack, fold, melt or tear; the character visibly transforms; sound and music swell
-- [ ] The player always sees they are the same character crossing (the Diver's silhouette holds while the world rebuilds; the Portrait flickers)
-- [ ] Every transition documented in `docs/atmospheres.md`
+- [x] A strong, distinct, lore-meaningful transition for every crossing (2D↔3D, Deep → Nexus, Nexus → Skyward, Nexus → Iron Tide, Nexus → Grotto, and all returns): crack, fold, melt or tear; the character visibly transforms; sound and music swell
+- [x] The player always sees they are the same character crossing (the Diver's silhouette holds while the world rebuilds; the Portrait flickers)
+- [x] Every transition documented in `docs/atmospheres.md`
 
 **3. Iron Tide: rebuild properly**
 - [ ] A real physics library (Rapier or cannon-es): solid collision (tanks vs walls, buildings, rocks, each other; shells hit, explode or ricochet)
@@ -504,3 +504,39 @@ Scroll, a trackpad pinch, or the + and − keys zoom (3 to 18 m). The camera pul
 between it and you, and never goes under the floor. Looking up now shows stars, drifting clouds and the beam
 sweeping overhead. Checked in screenshots: looking up at the Lighthouse and beam from the plaza, the skyline from the
 west terrace, and straight up. Unit tests cover the look-up range, the floor clamp and zoom.
+
+### 1. The Nexus: zero soft-locks, solid ground (done, 2026-11-28)
+What was wrong, measured rather than guessed:
+- **Feet sank 7 cm** (the Diver's model reaches below the point the physics stands on; the others by 3 cm). Every
+  model is now lifted by its own measured offset; a test checks the lowest point of the model sits on the floor.
+- **The collision capsule was too thin and short** (0.64 × 1.75 m against a model 0.89 m wide and 2.09 m tall), so
+  arms, tank and helmet poked through walls. It's now 0.88 × 2.1 m. The niche doorway was widened to suit.
+- **The Salt Steps' collision didn't match their visible steps** (up to 25 cm out). It now matches exactly.
+- **Wedging:** while jumping you could drift into a rim or a crate (the "walk up a step" allowance applied in the
+  air), then land wedged beside it. Fixed: in the air nothing above your feet lets you through; you stand on the
+  highest surface anywhere under your footprint (a capsule, not a point); and any landing that overlaps something
+  nudges you to the nearest free spot.
+- **Sealed:** no crawlspace under the outside stair (solid masonry now); no invisible ledges on the lamp-post tops or
+  above the Studio's roof (invisible barriers above roofs, which the camera ignores so it can still look over them);
+  the lane lamp post no longer stands against the crate.
+- **Safety net:** the game remembers your last safe spot. Fall into the sea (a jump off the island) or get wedged,
+  and the tide puts you back there, with a splash and a message. No resets.
+- **The sweep bot** (`tests/e2e/scenarios/13-sweep.cjs`): starting at the plaza, it explores everywhere it can reach
+  with the real controller and collision, walking and jumping in 16 directions from every spot: 6,299 places and
+  about 200,000 simulated moves. Its first run found 253 stuck spots and 54 pockets; it now finds **0 stuck spots and
+  0 pockets** (every reachable place leads back to the plaza), and no standing spot above the designed heights.
+
+### 2. Transitions: every crossing is a moment (done, 2026-11-28)
+Every crossing between worlds now has its own transition, and in every one **your silhouette stays on screen**,
+rim-lit, shudders, flashes and **transforms** into the form you take in the new world, with a swelling chord, a hit at
+the transformation, the leitmotif and the Portrait's flicker. The full table is in `docs/atmospheres.md`:
+- Nexus → Deep: **the Drowning** (the sea rises up the screen and swallows the plaza; Diver → fish)
+- Deep → Nexus and the first arrival: **the fold** (the 2D sea folds away into the 3D city; fish → Diver)
+- Nexus → Skyward: **the Tear** (the rain freezes, the city tears like paper onto sunlight; Diver → fish in a paper plane)
+- Skyward → Nexus: **the Crumple** (the sunny page crumples and drops into the rain; plane → Diver)
+- Nexus → Iron Tide: **Riveting** (iron shutters slam shut with sparks, then grind open onto the mud; Diver → tank)
+- Iron Tide → Nexus: **Unbolting** (the plates fall away onto the city; tank → Diver)
+- Nexus → Grotto: **the Melt** (the city runs down like wax into the Grotto's glow; Diver → small soft-shelled one)
+- Grotto → Nexus: **the Bloom** (light rises out of the Well and opens the city; shell → Diver)
+Checked in screenshots at three moments of each crossing. A unit test fails if any crossing is ever added as a plain
+cut or without a transformation, or if two crossings out of the Nexus share a transition.

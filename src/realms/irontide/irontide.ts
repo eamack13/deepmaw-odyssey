@@ -52,7 +52,7 @@ export function irontideRealm(game: Game): Realm {
     D.audio.musicSet(ODYSSEY_MOODS.iron);
     game.markDirty(); game.save(true);
   }
-  function goHome() { showGL(false); game.travel('nexus3d', undefined, { kind: 'fold', fromCol: '#5a4a36', toCol: '#3a2a4a', world: 'nexus', label: 'The Nexus' }); }
+  function goHome() { showGL(false); game.travel('nexus3d', undefined, { kind: 'unbolt', fromCol: '#5a4a36', toCol: '#3a2a4a', world: 'nexus', label: 'The Nexus', dur: 3.2, forms: ['tank', 'diver'], rim: '#fff1c8' }); }
 
   // ---------------- the campaign map ----------------
   const nodePos = (i: number) => { const V = D.V; return { x: V.w * (0.14 + i * 0.16), y: V.h * (0.5 + (i % 2 ? -0.12 : 0.1)) }; };

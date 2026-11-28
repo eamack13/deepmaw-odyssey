@@ -5,24 +5,36 @@
 // - Collision against axis-aligned "blocks": anything you can stand on, walk under, or bump into.
 //   That's enough for stairs, ledges, balconies, rooftops and alleys.
 
+const EMPTY: Block[] = [];
 export interface Block { x0: number; x1: number; z0: number; z1: number; y0: number; y1: number; tag?: string }
 
 export const STEP_UP = 0.46; // you walk up anything lower than this (stairs); higher needs a jump
-export const BODY_H = 1.75;
-const RADIUS = 0.32;
+/** The Diver's collision capsule, measured from the model (2.09 m tall with the helmet, 0.89 m wide with the tank and
+ *  arms): a little generous, so no part of the model can poke through a wall or a ceiling. */
+export const BODY_H = 2.1;
+export const RADIUS = 0.44;
 const GRAV = 24, JUMP_V = 7.6, HANG = 0.45; // hang: gravity is reduced near the top of a jump
 
 export class Body {
   x = 0; y = 0; z = 0; vy = 0;
   grounded = true; coyote = 0; buffer = 0; airT = 0;
   heading = Math.PI; walk = 0; moving = false;
+  /** the safety net: the last place the Diver stood safely, and how long it has been stuck */
+  lastSafe: [number, number, number] = [0, 0, 0];
+  private safeT = 0; private stuckT = 0; private pushT = 0;
   constructor(public world: World) {}
 
-  place(x: number, z: number, y?: number) { this.x = x; this.z = z; this.y = y ?? this.world.groundAt(x, z, 99) ?? 0; this.vy = 0; this.grounded = true; }
+  place(x: number, z: number, y?: number) {
+    this.x = x; this.z = z; this.y = y ?? this.world.groundAt(x, z, 99) ?? 0; this.vy = 0; this.grounded = true;
+    this.lastSafe = [this.x, this.y, this.z]; this.safeT = 0; this.stuckT = 0; this.pushT = 0;
+  }
+  /** back to the last safe spot (after a fall into the sea, or if wedged somewhere) */
+  recover() { const [x, y, z] = this.lastSafe; this.x = x; this.y = y; this.z = z; this.vy = 0; this.grounded = true; this.stuckT = 0; this.pushT = 0; }
 
   /** mx/mz: desired horizontal direction (world space, length ≤ 1). Returns events for sound and dust. */
-  step(dt: number, mx: number, mz: number, jumpPressed: boolean, speed = 4.4): { jumped: boolean; landed: number } {
-    const ev = { jumped: false, landed: 0 };
+  step(dt: number, mx: number, mz: number, jumpPressed: boolean, speed = 4.4): { jumped: boolean; landed: number; recovered: '' | 'fell' | 'stuck' } {
+    const ev = { jumped: false, landed: 0, recovered: '' as '' | 'fell' | 'stuck' };
+    const x0 = this.x, z0 = this.z;
     // horizontal: try the full move, then each axis (sliding along walls)
     const len = Math.hypot(mx, mz);
     this.moving = len > 0.01;
@@ -41,27 +53,65 @@ export class Body {
     this.buffer = jumpPressed ? 0.14 : Math.max(0, this.buffer - dt);
     this.coyote = this.grounded ? 0.1 : Math.max(0, this.coyote - dt);
     if (this.buffer > 0 && this.coyote > 0) { this.vy = JUMP_V; this.grounded = false; this.coyote = 0; this.buffer = 0; ev.jumped = true; }
-    // vertical
-    const ground = this.world.groundAt(this.x, this.z, this.y + STEP_UP);
+    // vertical: you stand on the highest surface anywhere under your footprint (a capsule, not a point), so landing
+    // beside a rim or a ledge puts you on its edge instead of wedged into it
+    const ground = this.footGround(this.x, this.z, this.y + STEP_UP);
     if (!this.grounded || ground === null || ground < this.y - 0.02) {
       const g = Math.abs(this.vy) < 2.2 ? GRAV * HANG : GRAV;
       const yPrev = this.y;
       this.vy = Math.max(-30, this.vy - g * dt); this.y += this.vy * dt; this.airT += dt;
       // bump heads on overhangs
       if (this.vy > 0 && this.world.ceilingAt(this.x, this.z, this.y, this.y + BODY_H)) { this.vy = 0; }
-      const gr = this.world.groundAt(this.x, this.z, Math.max(this.y, yPrev) + 0.05); // any floor passed this frame: no tunnelling
+      const gr = this.footGround(this.x, this.z, Math.max(this.y, yPrev) + 0.05); // any floor passed this frame: no tunnelling
       if (gr !== null && this.vy <= 0 && this.y <= gr) { ev.landed = this.airT > 0.18 ? Math.min(1, -this.vy / 14 + 0.3) : 0; this.y = gr; this.vy = 0; this.grounded = true; this.airT = 0; }
       else this.grounded = false;
-      if (this.y < -6) { const r = this.world.respawn; this.place(r[0], r[1]); }
     } else { this.y = ground; this.grounded = true; this.airT = 0; }
+    // a landing that leaves the body overlapping something (a post beside a crate): nudge to the nearest free spot
+    if (this.grounded && !this.canStand(this.x, this.z)) this.depenetrate();
+    // never below the floor: if the base ground is above us (a seam in the geometry), step back up onto it
+    const base = this.world.base(this.x, this.z);
+    if (base !== null && this.y < base - 0.25 && !this.world.blocked(this.x, this.z, base)) { this.y = base; this.vy = 0; this.grounded = true; }
+    // the safety net
+    if (this.y < this.world.killY) { this.recover(); ev.recovered = 'fell'; return ev; }
+    if (this.world.blocked(this.x, this.z, this.y)) { this.stuckT += dt; if (this.stuckT > 0.3) { this.recover(); ev.recovered = 'stuck'; return ev; } } else this.stuckT = 0;
+    // pushing against something with nowhere at all to go, for a long time: wedged
+    if (len > 0.01 && Math.hypot(this.x - x0, this.z - z0) < 1e-4 && this.grounded && !this.canMoveAnywhere()) { this.pushT += dt; if (this.pushT > 1.5) { this.recover(); ev.recovered = 'stuck'; return ev; } } else this.pushT = 0;
+    if (this.grounded && this.world.base(this.x, this.z) !== null || (this.grounded && this.world.groundAt(this.x, this.z, this.y + 0.05) !== null)) {
+      if (this.canMoveAnywhere()) { this.safeT += dt; if (this.safeT > 0.4) { this.lastSafe = [this.x, this.y, this.z]; this.safeT = 0; } }
+    }
     return ev;
+  }
+
+  /** move the smallest distance that frees the body (up to 0.9 m); false if there is none */
+  depenetrate(): boolean {
+    for (let r = 0.08; r <= 0.9; r += 0.08) for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2, nx = this.x + Math.cos(a) * r, nz = this.z + Math.sin(a) * r;
+      const g = this.footGround(nx, nz, this.y + STEP_UP);
+      if (g !== null && Math.abs(g - this.y) <= STEP_UP && this.canStand(nx, nz)) { this.x = nx; this.z = nz; this.y = g; return true; }
+    }
+    return false;
+  }
+  /** the highest floor at or below maxY under the body's footprint (its centre and eight points around its rim) */
+  footGround(x: number, z: number, maxY: number): number | null {
+    let best = this.world.groundAt(x, z, maxY);
+    const r = RADIUS * 0.92, d = r * 0.7071;
+    for (const [ox, oz] of [[r, 0], [-r, 0], [0, r], [0, -r], [d, d], [-d, d], [d, -d], [-d, -d]]) { const g = this.world.groundAt(x + ox, z + oz, maxY); if (g !== null && (best === null || g > best)) best = g; }
+    return best;
+  }
+  /** can the body take a small step in at least one of eight directions? */
+  canMoveAnywhere() {
+    for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; if (this.canStand(this.x + Math.cos(a) * 0.15, this.z + Math.sin(a) * 0.15)) return true; }
+    return false;
   }
 
   /** Is there room for the body at x,z (a floor within reach, and no wall in the way)? */
   canStand(x: number, z: number) {
     const W = this.world;
-    for (const [ox, oz] of [[0, 0], [RADIUS, 0], [-RADIUS, 0], [0, RADIUS], [0, -RADIUS]]) if (W.blocked(x + ox, z + oz, this.y)) return false;
-    if (W.groundAt(x, z, this.y + STEP_UP) === null && this.grounded) return false; // don't walk off into the sea
+    const d = RADIUS * 0.7071;
+    // on the ground you can walk up a step; in the air nothing above your feet lets you through (no drifting into a ledge)
+    const up = this.grounded ? STEP_UP : 0.02;
+    for (const [ox, oz] of [[0, 0], [RADIUS, 0], [-RADIUS, 0], [0, RADIUS], [0, -RADIUS], [d, d], [-d, d], [d, -d], [-d, -d]]) if (W.blocked(x + ox, z + oz, this.y, up)) return false;
+    if (this.grounded && this.footGround(x, z, this.y + STEP_UP) === null) return false; // don't walk off into the sea (the same footprint rule as landing)
     return true;
   }
 }
@@ -69,9 +119,22 @@ export class Body {
 export class World {
   blocks: Block[] = [];
   respawn: [number, number] = [0, 0];
+  /** below this height you have fallen out of the world (into the sea): the safety net returns you */
+  killY = -6;
+  private grid = new Map<number, Block[]>();
+  private static C = 4;
   /** base ground (the island, slopes); returns null where there is none */
   constructor(public base: (x: number, z: number) => number | null) {}
-  add(b: Block) { this.blocks.push(b); return b; }
+  add(b: Block) {
+    this.blocks.push(b);
+    const C = World.C;
+    for (let cx = Math.floor(b.x0 / C); cx <= Math.floor(b.x1 / C); cx++) for (let cz = Math.floor(b.z0 / C); cz <= Math.floor(b.z1 / C); cz++) {
+      const k = cx * 100003 + cz; let l = this.grid.get(k); if (!l) { l = []; this.grid.set(k, l); } l.push(b);
+    }
+    return b;
+  }
+  /** the blocks that might contain the point x,z (a 4 m spatial index: collision stays cheap however dense the city gets) */
+  near(x: number, z: number): Block[] { return this.grid.get(Math.floor(x / World.C) * 100003 + Math.floor(z / World.C)) ?? EMPTY; }
   /** box helper from a centre and size */
   box(cx: number, cz: number, w: number, d: number, y0: number, y1: number, tag?: string) { return this.add({ x0: cx - w / 2, x1: cx + w / 2, z0: cz - d / 2, z1: cz + d / 2, y0, y1, tag }); }
   /** the highest floor at x,z that is at or below `maxY` */
@@ -79,16 +142,17 @@ export class World {
     let best: number | null = null;
     const b0 = this.base(x, z);
     if (b0 !== null && b0 <= maxY) best = b0;
-    for (const b of this.blocks) if (x >= b.x0 && x <= b.x1 && z >= b.z0 && z <= b.z1 && b.y1 <= maxY && (best === null || b.y1 > best)) best = b.y1;
+    for (const b of this.near(x, z)) if (x >= b.x0 && x <= b.x1 && z >= b.z0 && z <= b.z1 && b.y1 <= maxY && (best === null || b.y1 > best)) best = b.y1;
     return best;
   }
   /** a block in the way of a body standing at height y */
-  blocked(x: number, z: number, y: number) {
-    for (const b of this.blocks) if (x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1 && b.y1 > y + STEP_UP && b.y0 < y + BODY_H) return true;
+  /** skipTag: ignore blocks with this tag (the camera ignores the invisible 'barrier' columns above roofs) */
+  blocked(x: number, z: number, y: number, stepUp = STEP_UP, skipTag?: string) {
+    for (const b of this.near(x, z)) if ((!skipTag || b.tag !== skipTag) && x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1 && b.y1 > y + stepUp && b.y0 < y + BODY_H) return true;
     return false;
   }
   ceilingAt(x: number, z: number, y0: number, y1: number) {
-    for (const b of this.blocks) if (x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1 && b.y0 > y0 + 0.5 && b.y0 < y1) return true;
+    for (const b of this.near(x, z)) if (x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1 && b.y0 > y0 + 0.5 && b.y0 < y1) return true;
     return false;
   }
 }

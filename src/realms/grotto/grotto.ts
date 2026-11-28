@@ -194,7 +194,7 @@ export function grottoRealm(game: Game): Realm {
   }
 
   function goUp() {
-    game.travel('nexus3d', undefined, { kind: 'rise', fromCol: '#0a3a3a', toCol: '#3a2a4a', world: 'nexus', label: 'The Nexus' });
+    game.travel('nexus3d', undefined, { kind: 'bloom', fromCol: '#0a3a3a', toCol: '#3a2a4a', world: 'nexus', label: 'The Nexus', dur: 3.0, forms: ['shell', 'diver'], rim: '#7fffe0' });
   }
 
   const realm: Realm & { debug: unknown } = {

@@ -279,7 +279,7 @@ export function skywardRealm(game: Game): Realm {
     if (puffButton(D, bx + (bw + 16) * 3, by, bw, 66, 'Nexus', { col: '#d8d0f0', size: 20, sub: 'the stair home' })) goHome();
   }
   function goHome() {
-    game.travel('nexus2d', undefined, { kind: 'ink', fromCol: '#bfe6ff', toCol: '#2a1a3a', world: 'nexus', label: 'The Nexus' });
+    game.travel('nexus3d', undefined, { kind: 'crumple', fromCol: '#bfe6ff', toCol: '#2a1a3a', world: 'nexus', label: 'The Nexus', dur: 3.0, forms: ['plane', 'diver'], rim: '#bfe6ff' });
   }
 
   // ---------------- panels ----------------
