@@ -29,10 +29,11 @@ async function openGame(browser, opts = {}) {
   page.on('pageerror', (e) => errors.push('pageerror: ' + (e.stack || e.message)));
   if (opts.storage) {
     await page.addInitScript((entries) => {
-      if (sessionStorage.getItem('__seeded')) return;
-      sessionStorage.setItem('__seeded', '1');
+      // seed once per test context (a marker in localStorage itself: sessionStorage proved unreliable across reloads)
+      if (localStorage.getItem('__e2e_seeded')) return;
       localStorage.clear();
       for (const [k, v] of Object.entries(entries)) localStorage.setItem(k, v);
+      localStorage.setItem('__e2e_seeded', '1');
     }, opts.storage);
   }
   await page.goto(BUILD);

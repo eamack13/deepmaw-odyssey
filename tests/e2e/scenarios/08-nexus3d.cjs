@@ -87,6 +87,8 @@ module.exports.run = async (g) => {
   // reload in 3D
   await R('r.debug.fold()'); await g.advance(2.5);
   await g.eval(() => window.__odyssey.save(true));
+  const saved = await g.eval(() => { const j = JSON.parse(localStorage.getItem('deepmaw.odyssey')); return [j.odyssey.lastRealm, j.odyssey.flags.folded, window.__odyssey.current.id]; });
+  assert(saved[0] === 'nexus3d' && saved[1], 'saved in 3D before the reload: ' + JSON.stringify(saved));
   await g.page.reload();
   await g.page.waitForFunction(() => window.__odyssey && window.__odyssey.current);
   await g.eval(() => { window.__odyssey.autoLoop = false; });

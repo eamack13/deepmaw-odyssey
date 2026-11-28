@@ -250,8 +250,10 @@ the code, open the new build, paste it into Import.
 1. In the 3D city, walk to the Iron Gate and press E.
 2. Fight at Kelpford. Try angling the Maus toward a crab and watch its shells bounce off. Press Q mid-battle.
 
+## Testing, as of M6
+10 browser playthroughs (`node tests/e2e/run.cjs`, about 20 minutes) and 66 unit tests (`npm test`), all passing.
+
 ## Known issues
-- The Iron Gate opens after Lamp III, but Iron Tide is milestone M6. The gate tells you so.
 - Pip's glider for two (his and Bramble's flight to their island) is set up in the story but pays off in a later chapter.
 - Skyward itself is 2D; the paper plane crosses into 3D in Iron Tide.
 - In the 3D city, people and facades are flat paintings standing in 3D (on purpose). Walk-cycle frames for the Diver are few.
@@ -260,10 +262,10 @@ the code, open the new build, paste it into Import.
 - Iron Tide's research tree (more tanks and crews) isn't built yet; the Workshop is its first step. Lamp VII needs it.
 - In Iron Tide, driving needs the keyboard (W A S D), as the design says; everything else works with the trackpad.
 - The lamps were re-ordered so the Grotto (built now) comes before Iron Tide (next): Lamp IV is the Grotto's, Lamp V Iron Tide's.
-- The Lamp Room's kindling cinematic in 3D swings the camera toward the Lighthouse, but lamps IV+ belong to worlds not
-  built yet, so it can't be triggered in 3D in normal play yet.
+- The Archive now holds over 60 fragments, more than the list can show at once. Scrolling is still to come.
+- Light from the Rush, the Armada and the Small World isn't possible yet, so Lamps VI onward wait for later milestones
+  (Lamp VI needs a few Long Sleeps in the Grotto, Lamp VII needs Iron Tide's research tree).
 - The defense map scales to fit the window. On very wide screens there's empty sky at the sides.
-- The Archive list doesn't scroll yet (it shows what fits; fine for now, needed once lore grows).
 - Sound: the new realms reuse the original synth; music for the Nexus is generative, not yet a full score.
 
 ## Next
