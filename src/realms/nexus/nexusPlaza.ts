@@ -50,6 +50,8 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
   const onDown = (e: PointerEvent) => { if (e.button === 0) { cam.down(e.clientX, e.clientY); lastDrag = false; } };
   const onMove = (e: PointerEvent) => cam.move(e.clientX, e.clientY);
   const onUp = () => { if (cam.up()) lastDrag = true; };
+  /** scroll zooms; a trackpad pinch arrives as ctrl+wheel, which must not zoom the page */
+  const onWheel = (e: WheelEvent) => { if (e.ctrlKey) e.preventDefault(); cam.zoom(e.deltaY * (e.ctrlKey ? 0.05 : 0.01)); };
   const keyCount = () => KEYS.filter((k) => s.odyssey.flags['key_' + k.id]).length;
   const readNotes = () => new Set(NOTES.filter((n) => s.odyssey.flags['read_' + n.id]).map((n) => n.id));
   let t = 0, dlg: DialogueRunner | null = null, reported = 0, panel: Panel = null, afterDlg: string[] = [];
@@ -166,7 +168,7 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
       const pz = P3(); pz.quality = s.settings.quality; pz.build(s); pz.show(true); pz.snapCamera();
       for (const k of KEYS) if (s.odyssey.flags['key_' + k.id]) pz.hidePickup(k.id);
       pz.futureOpen = !futureLocked();
-      D.cv.addEventListener('pointerdown', onDown); addEventListener('pointermove', onMove); addEventListener('pointerup', onUp);
+      D.cv.addEventListener('pointerdown', onDown); addEventListener('pointermove', onMove); addEventListener('pointerup', onUp); D.cv.addEventListener('wheel', onWheel, { passive: false });
       pendingClicks = []; lastDrag = false;
       litShown = s.odyssey.lampsLit; document.title = 'Deepmaw: Odyssey';
       D.data.STAGES.forEach((st: { id: string }, si: number) => (s.deep.relics[st.id] || []).forEach((on: boolean, k: number) => { if (on) { const id = relicLoreId(si, k); if (LORE_BY_ID[id] && !s.lore.found.includes(id)) s.lore.found.push(id); } }));
@@ -207,6 +209,7 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
       // walking: WASD moves relative to the camera; arrows turn the camera; Space jumps; clicks set a target
       const K = D.Input.keys as Record<string, boolean>;
       const steering = cam.keys(dt, K);
+      D.Input.wheel = 0;
       const f = (K['KeyW'] ? 1 : 0) - (K['KeyS'] ? 1 : 0), r = (K['KeyD'] ? 1 : 0) - (K['KeyA'] ? 1 : 0);
       let mx = 0, mz = 0;
       if (f || r) { [mx, mz] = cam.moveDir(f, r); P.target = null; P.pending = null; }
@@ -225,7 +228,7 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
       for (const k of P3().pickups) if (k.obj.visible && Math.hypot(k.pos.x - P.x, k.pos.z - P.z) < 0.85 && Math.abs(k.pos.y - P.y) < 1.4) collectKey(k.id);
       if (P.pending) { const sp = P3().spots.find((x) => x.id === P.pending); if (sp && Math.hypot(sp.pos.x - P.x, sp.pos.z - P.z) < sp.r + 0.4) { const id = P.pending; P.pending = null; P.target = null; interact(id); } }
       // the opening mystery takes shape once two clues are in hand
-      if (!s.odyssey.quests.q_late && s.odyssey.flags.arrived && cluesFound(s).length >= 2) { s.odyssey.quests.q_late = 'active'; say('A question is forming. (Menu → The Mystery)', '#ffe28a'); game.markDirty(); }
+      if (t > 2.5 && !s.odyssey.quests.q_late && s.odyssey.flags.arrived && cluesFound(s).length >= 2) { s.odyssey.quests.q_late = 'active'; say('A question is forming. (Menu → The Mystery)', '#ffe28a'); game.markDirty(); }
       // Cassius is waiting at the top of the Salt Steps
       if (s.odyssey.flags.arrived && !s.odyssey.flags.metCassius && Math.hypot(P.x + 2.6, P.z - 9.8) < 3.4) startScene('cassius_meet');
     },
@@ -236,12 +239,13 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
       // the camera: the arrival cranes down from high over the lagoon; the kindling looks up at the lamp room
       let camHigh = 0, look: THREE.Vector3 | null = null;
       if (cine?.kind === 'wake') { const k = Math.min(1, cine.t / 7.2); camHigh = 1 - D.util.easeInOut(k); }
-      let camMode: 'talk' | 'kindle' | undefined;
+      let camMode: 'talk' | 'kindle' | 'lamp' | undefined;
+      if (panel === 'lamp') camMode = 'lamp';
       if (cine?.kind === 'kindle') { look = new THREE.Vector3(0, 28, -19.5); camMode = 'kindle'; }
       if (dlg) { const who = dlg.scene.who ?? (dlg.line && dlg.line.s); const sp = who && pz.spots.find((x) => x.id === who); if (sp) { look = new THREE.Vector3((sp.pos.x + P.x) / 2, 1.5, (sp.pos.z + P.z) / 2); camMode = 'talk'; } }
       const npcs = { wren: true, cassius: !f.chapter1Done || true, painter: !!f.metPainter };
       // waking: the Diver lies on the Salt Steps, then stands
-      pz.render({ camMode, t, dt: 1 / 60, lit: litShown, px: P.x, py: P.y, pz: P.z, heading: P.heading, walk: P.walk, moving: P.moving, air: !P.grounded, look, camHigh, cam: cam.position(P.x, P.y, P.z), flash: sky.flash, noteRead: !!f.readNoteD, readNotes: readNotes(), npcs });
+      pz.render({ camMode, t, dt: 1 / 60, lit: litShown, px: P.x, py: P.y, pz: P.z, heading: P.heading, walk: P.walk, moving: P.moving, air: !P.grounded, look, camHigh, cam: cam.position(P.x, P.y, P.z), camLook: cam.lookAt(P.x, P.y, P.z), flash: sky.flash, noteRead: !!f.readNoteD, readNotes: readNotes(), npcs });
       if (cine?.kind === 'wake') { const k = Math.max(0, Math.min(1, (cine.t - 6.2) / 1.4)); pz.diver.group.rotation.x = -(1 - D.util.easeOut(k)) * 1.45; pz.diver.group.position.y = P.y + (1 - k) * 0.25; } else pz.diver.group.rotation.x = 0;
       // the 2D canvas is a transparent layer for labels, HUD, dialogue and panels
       ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, D.cv.width, D.cv.height); ctx.restore();
@@ -259,7 +263,7 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
     },
     exit(): RealmResult {
       dlg = null; panel = null; cine = null; P3().show(false);
-      D.cv.removeEventListener('pointerdown', onDown); removeEventListener('pointermove', onMove); removeEventListener('pointerup', onUp);
+      D.cv.removeEventListener('pointerdown', onDown); removeEventListener('pointermove', onMove); removeEventListener('pointerup', onUp); D.cv.removeEventListener('wheel', onWheel);
       return {};
     },
     debug: null,
@@ -333,39 +337,45 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
     if (D.ui.button(V.w - 64, 14, 46, 40, '☰', { size: 18 })) panel = 'menu';
     // Returned Keys found, under the name plate
     const kc = keyCount(); if (kc) D.ui.txt(`Returned Keys  ${kc} / ${KEYS.length}`, 34, 96, 12, 'rgba(255,226,138,0.85)', 'left', FONT_M, 600);
-    if (s.time.total < 900 && !Object.values(s.odyssey.quests).includes('done')) D.ui.txt('WASD walk  ·  ← → ↑ ↓ or drag: turn the camera  ·  Space jump  ·  click to walk  ·  E talk', V.w / 2, V.h - 22, 13, 'rgba(241,230,208,0.55)', 'center', FONT_G, 500);
+    if (s.time.total < 900 && !Object.values(s.odyssey.quests).includes('done')) D.ui.txt('WASD walk  ·  ← → turn  ·  ↑ ↓ look up and down  ·  scroll or + − zoom  ·  Space jump  ·  E talk', V.w / 2, V.h - 22, 13, 'rgba(241,230,208,0.55)', 'center', FONT_G, 500);
   }
   function closeBtn(x: number, y: number) { if (D.ui.button(x, y, 110, 40, 'Close', { size: 15 }) || D.hit('pause')) { panel = null; D.audio.musicSet(s.odyssey.lampsLit >= 1 ? ODYSSEY_MOODS.nexusLit : ODYSSEY_MOODS.nexus); } }
   function drawPanel() {
     const ctx = D.ctx, V = D.V;
+    if (panel === 'lamp') {
+      // the Lamp Room: the camera is up at the lantern; the card sits to the right so the lamps and the city show
+      const g = ctx.createLinearGradient(V.w * 0.45, 0, V.w, 0); g.addColorStop(0, 'rgba(4,2,10,0)'); g.addColorStop(1, 'rgba(4,2,10,0.55)');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, V.w, V.h);
+      const w = Math.min(520, V.w * 0.44), h = Math.min(640, V.h - 60), x = V.w - w - 30, y = V.h / 2 - h / 2;
+      gothicPanel(D, x, y, w, h, 0.9); lampPanel(x, y, w, h); return;
+    }
     ctx.fillStyle = 'rgba(4,2,10,0.6)'; ctx.fillRect(0, 0, V.w, V.h);
     const w = Math.min(1000, V.w - 60), h = Math.min(620, V.h - 60), x = V.w / 2 - w / 2, y = V.h / 2 - h / 2;
     gothicPanel(D, x, y, w, h);
-    if (panel === 'lamp') lampPanel(x, y, w, h); else if (panel === 'studio') studioPanel(x, y, w, h); else if (panel === 'archive') archivePanel(x, y, w, h); else if (panel === 'mystery') mysteryPanel(x, y, w, h); else menuPanel(x, y, w, h);
+    if (panel === 'studio') studioPanel(x, y, w, h); else if (panel === 'archive') archivePanel(x, y, w, h); else if (panel === 'mystery') mysteryPanel(x, y, w, h); else menuPanel(x, y, w, h);
   }
   function lampPanel(x: number, y: number, w: number, h: number) {
     const ctx = D.ctx;
-    D.ui.txt('The Lamp Room', x + 30, y + 42, 32, PARCH, 'left', FONT_G, 700);
-    D.ui.txt('Fourteen lamps. Twelve are lit with what you gather; one with what you lose; one by someone else.', x + 30, y + 74, 14, 'rgba(241,230,208,0.7)', 'left', FONT_G, 500);
-    const cx = x + 220, cy = y + h / 2 + 30, R = 150;
+    D.ui.txt('The Lamp Room', x + 28, y + 42, 30, PARCH, 'left', FONT_G, 700);
+    D.ui.wrap('Fourteen lamps. Twelve are lit with what you gather; one with what you lose; one by someone else.', x + 28, y + 70, w - 56, 13.5, 'rgba(241,230,208,0.7)', 1.35, 'left', 500);
+    const cx = x + w / 2, cy = y + 210, R = Math.min(95, w * 0.2);
     D.ui.glow(cx, cy, R * 1.4, '#fff1c8', 0.08 + s.odyssey.lampsLit * 0.03);
-    LAMPS.forEach((_, i) => { const a = -Math.PI / 2 + (i / 14) * Math.PI * 2, lx = cx + Math.cos(a) * R, ly = cy + Math.sin(a) * R, on = i < s.odyssey.lampsLit; if (on) D.ui.glow(lx, ly, 34, '#fff1c8', 0.9); ctx.fillStyle = on ? '#fff6d8' : i === 13 ? 'rgba(255,120,140,0.4)' : 'rgba(255,241,200,0.16)'; ctx.beginPath(); ctx.arc(lx, ly, on ? 11 : 9, 0, Math.PI * 2); ctx.fill(); D.ui.txt(ROMAN[i + 1], cx + Math.cos(a) * (R + 30), cy + Math.sin(a) * (R + 30), 13, on ? '#fff1c8' : 'rgba(255,241,200,0.4)', 'center', FONT_G, 700); });
-    D.ui.txt(`${s.odyssey.lampsLit} / 14`, cx, cy, 30, PARCH, 'center', FONT_G, 700);
-    const L = nextLamp(s), rx = x + 440, rw = w - 470;
+    LAMPS.forEach((_, i) => { const a = -Math.PI / 2 + (i / 14) * Math.PI * 2, lx = cx + Math.cos(a) * R, ly = cy + Math.sin(a) * R, on = i < s.odyssey.lampsLit; if (on) D.ui.glow(lx, ly, 26, '#fff1c8', 0.9); ctx.fillStyle = on ? '#fff6d8' : i === 13 ? 'rgba(255,120,140,0.4)' : 'rgba(255,241,200,0.16)'; ctx.beginPath(); ctx.arc(lx, ly, on ? 8 : 6.5, 0, Math.PI * 2); ctx.fill(); D.ui.txt(ROMAN[i + 1], cx + Math.cos(a) * (R + 22), cy + Math.sin(a) * (R + 22), 11, on ? '#fff1c8' : 'rgba(255,241,200,0.4)', 'center', FONT_G, 700); });
+    D.ui.txt(`${s.odyssey.lampsLit} / 14`, cx, cy, 26, PARCH, 'center', FONT_G, 700);
+    const L = nextLamp(s), rx = x + 28, rw = w - 56; let yy = cy + R + 54;
     if (L && L.world !== 'none' && L.world !== 'refraction') {
       const names: Record<string, string> = { deep: 'the Deep', skyward: 'Skyward', irontide: 'Iron Tide', grotto: 'the Grotto', armada: 'the Grey Armada', smallworld: 'the Small World' };
-      const have = worldLight(s, L.world as never), built = L.world === 'deep' || L.world === 'skyward';
-      D.ui.txt(`Lamp ${ROMAN[L.n]}`, rx, y + 130, 24, PARCH, 'left', FONT_G, 700);
-      D.ui.txt(`Chapter ${L.chapter}`, rx, y + 160, 15, 'rgba(241,230,208,0.75)', 'left', FONT_G, 500);
-      D.ui.txt(`Needs ${L.need} Light from ${names[L.world]}`, rx, y + 196, 16, '#f4eef8');
-      D.ui.rr(rx, y + 216, rw, 12, 6); ctx.fillStyle = 'rgba(255,255,255,0.1)'; ctx.fill(); D.ui.rr(rx, y + 216, rw * Math.min(1, have / L.need), 12, 6); ctx.fillStyle = '#fff1c8'; ctx.fill();
-      D.ui.txt(`${Math.floor(have * 10) / 10} / ${L.need}`, rx + rw, y + 246, 13, 'rgba(255,241,200,0.7)', 'right');
-      const storyOk = L.n !== 1 || s.odyssey.quests.q_lamp === 'active', ready = canKindle(s) && storyOk;
-      const why = !built ? 'This lamp waits for a part of the world that is not open yet — a door you can see but not pass.' : L.n === 1 && !storyOk ? 'Wren won’t let you near the lamps until the Painter has looked at you.' : !ready ? `Bring more Light back from ${names[L.world]}.` : 'The lamp will take it. Kindle it.';
-      D.ui.wrap(why, rx, y + 290, rw, 14.5, ready ? '#9fe0c0' : 'rgba(241,230,208,0.7)');
-      if (D.ui.button(rx, y + h - 80, 220, 50, ready ? 'Kindle the lamp' : 'Not yet', { primary: ready, disabled: !ready, size: 17 })) startKindle();
+      const have = worldLight(s, L.world as never), built = (L.world === 'deep' || L.world === 'skyward') || ((L.world === 'irontide' || L.world === 'grotto') && !futureLocked());
+      D.ui.txt(`Lamp ${ROMAN[L.n]}  \u00b7  Chapter ${L.chapter}`, rx, yy, 20, PARCH, 'left', FONT_G, 700); yy += 28;
+      D.ui.txt(`Needs ${L.need} Light from ${names[L.world]}`, rx, yy, 15, '#f4eef8'); yy += 18;
+      D.ui.rr(rx, yy, rw, 10, 5); ctx.fillStyle = 'rgba(255,255,255,0.1)'; ctx.fill(); D.ui.rr(rx, yy, rw * Math.min(1, have / L.need), 10, 5); ctx.fillStyle = '#fff1c8'; ctx.fill(); yy += 26;
+      D.ui.txt(`${Math.floor(have * 10) / 10} / ${L.need}`, rx + rw, yy - 4, 12, 'rgba(255,241,200,0.7)', 'right');
+      const storyOk = L.n !== 1 || s.odyssey.quests.q_lamp === 'active', ready = canKindle(s) && storyOk && built;
+      const why = !built ? 'This lamp waits for a part of the world that is not open yet: a door you can see but not pass.' : L.n === 1 && !storyOk ? 'Wren won\u2019t let you near the lamps until the Painter has looked at you.' : !ready ? `Bring more Light back from ${names[L.world]}.` : 'The lamp will take it. Kindle it.';
+      D.ui.wrap(why, rx, yy + 8, rw, 13.5, ready ? '#9fe0c0' : 'rgba(241,230,208,0.7)');
+      if (D.ui.button(rx, y + h - 74, 200, 48, ready ? 'Kindle the lamp' : 'Not yet', { primary: ready, disabled: !ready, size: 16 })) startKindle();
     }
-    closeBtn(x + w - 140, y + h - 70);
+    closeBtn(x + w - 138, y + h - 70);
   }
   function studioPanel(x: number, y: number, w: number, h: number) {
     const ph = h - 60, pw = ph * (440 / 560);
@@ -425,7 +435,7 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
     row(`Quality: ${s.settings.quality}`, () => { const q = ['low', 'medium', 'high'] as const; s.settings.quality = q[(q.indexOf(s.settings.quality) + 1) % 3]; game.markDirty(); });
     const rx = x + 360; let yy = y + 96;
     D.ui.txt('Controls', rx, yy, 12, 'rgba(201,162,74,0.85)', 'left', FONT_M, 600); yy += 24;
-    for (const l of ['WASD: walk (relative to the camera)', 'Arrow keys: spin (← →) and tilt (↑ ↓) the camera', 'Click and drag: turn the camera (optional)', 'Space: jump  ·  E or Enter: interact', 'Click the ground: walk there  ·  click a person: talk', '1 2 3: choose an answer  ·  Esc: this menu  ·  M: mute']) { D.ui.txt(l, rx, yy, 14, '#f4eef8'); yy += 22; }
+    for (const l of ['WASD: walk (relative to the camera)', '← →: turn the camera  ·  ↑ ↓: look up and down', 'Click and drag: turn the camera (optional)  ·  scroll or + −: zoom', 'Space: jump  ·  E or Enter: interact', 'Click the ground: walk there  ·  click a person: talk', '1 2 3: choose an answer  ·  Esc: this menu  ·  M: mute']) { D.ui.txt(l, rx, yy, 14, '#f4eef8'); yy += 22; }
     yy += 8; D.ui.txt(`Returned Keys: ${keyCount()} / ${KEYS.length}   ·   Notes found: ${readNotes().size} / ${NOTES.length}`, rx, yy, 13, 'rgba(255,226,138,0.85)', 'left', FONT_G, 600); yy += 10;
     yy += 16; D.ui.txt('People', rx, yy, 12, 'rgba(201,162,74,0.85)', 'left', FONT_M, 600); yy += 24;
     for (const id of ['wren', 'cassius', 'painter'] as CharId[]) if (s.rel[id]?.met) { D.ui.txt(`${CHARS[id].name} — ${relName(s, id)}`, rx, yy, 14, CHARS[id].color, 'left', FONT_G, 700); yy += 22; }

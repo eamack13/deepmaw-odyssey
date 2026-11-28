@@ -51,9 +51,18 @@ describe('third-person controller', () => {
     // the camera sits behind the direction "forward" walks
     const [cx, , cz] = c.position(0, 0, 0); expect(cx).toBeGreaterThan(0); expect(Math.abs(cz)).toBeLessThan(1e-6);
   });
+  it('looks up far enough to see the top of the Lighthouse, and zooms', () => {
+    const c = new OrbitCam(); c.keys(1, { ArrowUp: true }); const [, lyHalf] = c.lookAt(0, 0, 10); c.keys(3, { ArrowUp: true });
+    const [cx, cy, cz] = c.position(0, 0, 10), [lx, ly, lz] = c.lookAt(0, 0, 10);
+    const elev = Math.atan2(ly - cy, Math.hypot(lx - cx, lz - cz));
+    expect(elev).toBeGreaterThan(1.0); // > 57° up: the Lighthouse top (36 m) from 20 m away is ~61°, reached with a little more
+    expect(cy).toBeGreaterThan(0.3); // the camera stays above the floor
+    expect(ly).toBeGreaterThan(lyHalf);
+    const d0 = c.dist; c.keys(0.5, { Equal: true }); expect(c.dist).toBeLessThan(d0); c.zoom(100); expect(c.dist).toBe(18);
+  });
   it('arrows turn the camera; a short click is not a drag', () => {
     const c = new OrbitCam(); const y0 = c.yaw, p0 = c.pitch;
-    c.keys(0.5, { ArrowRight: true, ArrowUp: true }); expect(c.yaw).toBeGreaterThan(y0); expect(c.pitch).toBeGreaterThan(p0);
+    c.keys(0.5, { ArrowRight: true, ArrowUp: true }); expect(c.yaw).toBeGreaterThan(y0); expect(c.pitch).toBeLessThan(p0);
     c.down(100, 100); c.move(103, 101); expect(c.up()).toBe(false);
     c.down(100, 100); c.move(160, 100); expect(c.up()).toBe(true);
   });

@@ -15,7 +15,7 @@ function taperTube(curve: THREE.Curve<THREE.Vector3>, r0: number, r1: number, se
 }
 const curve = (pts: [number, number, number][]) => new THREE.CatmullRomCurve3(pts.map(([x, y, z]) => new THREE.Vector3(x, y, z)));
 
-export interface Fountain { group: THREE.Group; jets: { from: THREE.Vector3; to: THREE.Vector3; drops: THREE.Sprite[]; h: number }[]; water: THREE.Mesh; light: THREE.PointLight; gold: THREE.MeshStandardMaterial }
+export interface Fountain { group: THREE.Group; jets: { from: THREE.Vector3; to: THREE.Vector3; drops: THREE.Sprite[]; h: number }[]; streams: THREE.Texture[]; splashes: THREE.Mesh[]; water: THREE.Mesh; light: THREE.PointLight; gold: THREE.MeshStandardMaterial }
 
 /**
  * The Golden Fountain of Vey: a gilded sauropod rearing out of an octagonal basin, water arcing from its mouth and
@@ -71,13 +71,26 @@ export function goldenDinoFountain(): Fountain {
   g.traverse((o: THREE.Object3D) => { if ((o as THREE.Mesh).isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   // water: an arc from the mouth, and the four fish
   const dropMat = new THREE.SpriteMaterial({ map: K.softTex('glow'), color: 0xbfe6ff, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending });
-  const mk = (from: THREE.Vector3, to: THREE.Vector3, h: number, n: number) => { const drops: THREE.Sprite[] = []; for (let i = 0; i < n; i++) { const d = new THREE.Sprite(dropMat); d.scale.setScalar(0.13); g.add(d); drops.push(d); } return { from, to, drops, h }; };
+  // each jet is a continuous stream (a thin tube with a scrolling streaky texture), a few bright drops for sparkle,
+  // and a ring of ripples where it lands
+  const streams: THREE.Texture[] = [], splashes: THREE.Mesh[] = [];
+  const mk = (from: THREE.Vector3, to: THREE.Vector3, h: number, n: number, r = 0.035) => {
+    const mid = from.clone().lerp(to, 0.5);
+    const arc = new THREE.QuadraticBezierCurve3(from.clone(), new THREE.Vector3(mid.x, (from.y + to.y) / 2 + h * 2, mid.z), to.clone());
+    const tex = streakTex(); streams.push(tex);
+    const tube = new THREE.Mesh(taperTube(arc, r, r * 1.6, 24, 6), new THREE.MeshBasicMaterial({ map: tex, color: 0xcfeeff, transparent: true, opacity: 0.7, depthWrite: false, blending: THREE.AdditiveBlending }));
+    g.add(tube);
+    const sp = new THREE.Mesh(new THREE.RingGeometry(0.05, 0.12, 16).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xcfeeff, transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending }));
+    sp.position.copy(to).setY(0.52); g.add(sp); splashes.push(sp);
+    const drops: THREE.Sprite[] = []; for (let i = 0; i < n; i++) { const d = new THREE.Sprite(dropMat); d.scale.setScalar(0.09); g.add(d); drops.push(d); }
+    return { from, to, drops, h };
+  };
   g.updateMatrixWorld(true);
   const mouth = snout.localToWorld(new THREE.Vector3(0, -0.02, -0.2));
-  const jets = [mk(mouth, new THREE.Vector3(0.9, 0.5, -2.35), 0.55, 60), ...fishSpouts.map((p) => mk(p, p.clone().multiplyScalar(0.62).setY(0.5), 0.35, 8))];
+  const jets = [mk(mouth, new THREE.Vector3(0.9, 0.5, -2.35), 0.55, 14, 0.05), ...fishSpouts.map((p) => mk(p, p.clone().multiplyScalar(0.62).setY(0.5), 0.35, 4))];
   // the fountain glows from inside the basin: candle-amber on gold
   const light = new THREE.PointLight(0xffc070, 14, 9, 1.6); light.position.set(0, 0.9, -1.8); g.add(light);
-  return { group: g, jets, water, light, gold };
+  return { group: g, jets, streams, splashes, water, light, gold };
 }
 
 /** animate a fountain's jets (drops travel along parabolas) */
@@ -85,6 +98,16 @@ export function animateFountain(f: Fountain, t: number) {
   for (const j of f.jets) j.drops.forEach((d, i) => {
     const k = (t * 0.9 + i / j.drops.length) % 1;
     d.position.lerpVectors(j.from, j.to, k); d.position.y += Math.sin(k * Math.PI) * j.h;
-    d.scale.setScalar(0.1 + k * 0.08);
+    d.scale.setScalar(0.07 + k * 0.06);
   });
+  for (const tx of f.streams) tx.offset.x = -t * 1.6;
+  f.splashes.forEach((sp, i) => { const k = (t * 1.3 + i * 0.37) % 1; sp.scale.setScalar(1 + k * 3); (sp.material as THREE.MeshBasicMaterial).opacity = 0.5 * (1 - k); });
+}
+
+/** streaks along a water stream (u runs along the jet) */
+function streakTex() {
+  const c = document.createElement('canvas'); c.width = 128; c.height = 16; const x = c.getContext('2d')!;
+  x.fillStyle = 'rgba(0,0,0,0)'; x.clearRect(0, 0, 128, 16);
+  for (let i = 0; i < 40; i++) { const y = Math.random() * 16, l = 10 + Math.random() * 40, px = Math.random() * 128, a = 0.25 + Math.random() * 0.6; x.fillStyle = `rgba(255,255,255,${a})`; x.fillRect(px, y, l, 1 + Math.random() * 2); x.fillRect(px - 128, y, l, 1.5); }
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(3, 1); return t;
 }

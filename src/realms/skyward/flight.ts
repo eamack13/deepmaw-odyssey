@@ -225,6 +225,34 @@ export class FlightRun {
     D.ui.glow(sunX, sunY, 180, night ? '#c8d8ff' : '#fff3c0', night ? 0.25 : 0.7);
     ctx.fillStyle = night ? '#e8eeff' : '#fff6d0'; ctx.beginPath(); ctx.arc(sunX, sunY, night ? 26 : 46, 0, TAU); ctx.fill();
     if (night) { ctx.fillStyle = '#ffffff'; for (let i = 0; i < 90; i++) { const x = (i * 137.5) % V.w, y = (i * 71.3) % (wy * 0.8); ctx.globalAlpha = 0.3 + 0.5 * Math.abs(Math.sin(t + i)); ctx.fillRect(x, y, 1.6, 1.6); } ctx.globalAlpha = 1; }
+    // grandeur, cheaply: god rays by day, a far range of cloud cliffs on the horizon (barely moving: they are huge and
+    // far), and home on the horizon behind you, the Lighthouse and its beam, shrinking as you fly away
+    if (!night) {
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < 5; i++) {
+        const a = Math.PI * 0.6 + i * 0.34 + Math.sin(t * 0.05 + i) * 0.04, w = 0.025 + (i % 3) * 0.015, L = V.w * 0.8;
+        ctx.fillStyle = D.ui.grad(sunX, sunY, sunX + Math.cos(a) * L, sunY + Math.sin(a) * L, [[0, `rgba(255,246,210,${0.08 + (i % 2) * 0.04})`], [1, 'rgba(255,246,210,0)']]);
+        ctx.beginPath(); ctx.moveTo(sunX, sunY); ctx.lineTo(sunX + Math.cos(a - w) * L, sunY + Math.sin(a - w) * L); ctx.lineTo(sunX + Math.cos(a + w) * L, sunY + Math.sin(a + w) * L); ctx.fill();
+      }
+      ctx.restore();
+    }
+    for (let i = 0; i < 5; i++) {
+      const span = V.w + 600, cx = (((i * 0.27 * V.w + 140) - this.camX * ppm * 0.03) % span + span) % span - 300, hgt = 90 + ((i * 41) % 80);
+      for (let k = 0; k < 5; k++) cloud(ctx, cx + Math.sin(k * 1.9 + i) * 24, wy - (k / 4) * hgt, 46 - k * 5, night ? 'rgba(70,80,130,0.55)' : (k > 2 ? '#fffaf0' : '#f2eef8'), night ? 'rgba(20,24,60,0.35)' : 'rgba(170,160,210,0.32)');
+    }
+    ctx.fillStyle = D.ui.grad(0, wy - 40, 0, wy + 2, [[0, 'rgba(255,255,255,0)'], [1, night ? 'rgba(60,70,120,0.5)' : 'rgba(255,245,225,0.7)']]); ctx.fillRect(0, wy - 40, V.w, 42);
+    {
+      const lx = 70 - this.camX * ppm * 0.02, ly = wy - 1, k = Math.max(0.35, 1 - this.camX / 3000), lit = this.s.odyssey.lampsLit;
+      if (lx > -60) {
+        ctx.fillStyle = night ? 'rgba(30,34,60,0.9)' : 'rgba(70,74,110,0.7)';
+        ctx.beginPath(); ctx.moveTo(lx - 6 * k, ly); ctx.lineTo(lx - 3 * k, ly - 36 * k); ctx.lineTo(lx + 3 * k, ly - 36 * k); ctx.lineTo(lx + 6 * k, ly); ctx.fill();
+        const bc = Math.cos(t * 0.52), bl = (80 + lit * 16) * k;
+        ctx.save(); ctx.globalCompositeOperation = 'lighter';
+        ctx.fillStyle = D.ui.grad(lx, ly - 40 * k, lx + bc * bl, ly - 40 * k, [[0, `rgba(255,241,200,${(night ? 0.6 : 0.3) + lit * 0.05})`], [1, 'rgba(255,241,200,0)']]);
+        ctx.beginPath(); ctx.moveTo(lx, ly - 40 * k); ctx.lineTo(lx + bc * bl, ly - 40 * k - 8 * k); ctx.lineTo(lx + bc * bl, ly - 40 * k + 8 * k); ctx.fill(); ctx.restore();
+        D.ui.glow(lx, ly - 40 * k, (14 + lit * 3) * k, '#fff1c8', night ? 0.85 : 0.55);
+      }
+    }
     if (Z.idea === 'rival') { ctx.fillStyle = 'rgba(255,200,150,0.25)'; for (let i = 0; i < 5; i++) ctx.fillRect(0, wy - 60 - i * 34, V.w, 6); }
     // parallax clouds
     for (const c of this.clouds) {

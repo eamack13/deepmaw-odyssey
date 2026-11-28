@@ -152,28 +152,51 @@ export function skywardRealm(game: Game): Realm {
   }
   function nestRender() {
     const V = D.V, ctx = D.ctx, hz = horizon();
-    // sky
-    ctx.fillStyle = D.ui.grad(0, 0, 0, hz, [[0, '#8fd0ff'], [0.65, '#cfeeff'], [1, '#fff2d8']]); ctx.fillRect(0, 0, V.w, hz + 2);
-    D.ui.glow(V.w * 0.7, hz * 0.35, 200, '#fff3c0', 0.75);
-    ctx.fillStyle = '#fff6d0'; ctx.beginPath(); ctx.arc(V.w * 0.7, hz * 0.35, 50, 0, Math.PI * 2); ctx.fill();
-    for (let i = 0; i < 8; i++) { const x = ((i * 233 + t * (8 + i * 2)) % (V.w + 300)) - 150; cloud(ctx, x, 60 + (i * 47) % (hz * 0.6), 26 + (i % 3) * 12); }
-    // the Lighthouse far away across the sea, small and lonely, its beam
-    const lx = V.w * 0.08, ly = hz - 6;
-    ctx.fillStyle = 'rgba(90,90,130,0.5)'; ctx.fillRect(lx - 3, ly - 34, 6, 34);
-    const lit = s.odyssey.lampsLit;
-    D.ui.glow(lx, ly - 36, 18 + lit * 4, '#fff1c8', 0.5 + lit * 0.08);
-    // the sea
-    ctx.fillStyle = D.ui.grad(0, hz, 0, V.h, [[0, '#7fd8ef'], [1, '#2f9ec8']]); ctx.fillRect(0, hz, V.w, V.h - hz);
+    // sky: cotton-candy blue into cream haze, a huge soft sun, slow god rays (docs/art-direction.md: Skyward)
+    ctx.fillStyle = D.ui.grad(0, 0, 0, hz, [[0, '#6fbff5'], [0.45, '#a8dcff'], [0.8, '#d8f0ff'], [1, '#fff2d8']]); ctx.fillRect(0, 0, V.w, hz + 2);
+    const sx = V.w * 0.7, sy = hz * 0.35;
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 9; i++) {
+      const a = Math.PI * 0.35 + i * 0.29 + Math.sin(t * 0.07 + i) * 0.04, w = 0.05 + (i % 3) * 0.025, L = V.w * 1.1;
+      ctx.fillStyle = D.ui.grad(sx, sy, sx + Math.cos(a) * L, sy + Math.sin(a) * L, [[0, `rgba(255,246,210,${0.16 + (i % 2) * 0.06})`], [1, 'rgba(255,246,210,0)']]);
+      ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx + Math.cos(a - w) * L, sy + Math.sin(a - w) * L); ctx.lineTo(sx + Math.cos(a + w) * L, sy + Math.sin(a + w) * L); ctx.fill();
+    }
+    ctx.restore();
+    D.ui.glow(sx, sy, 260, '#fff3c0', 0.7); D.ui.glow(sx, sy, 110, '#ffffff', 0.6);
+    ctx.fillStyle = '#fffbe8'; ctx.beginPath(); ctx.arc(sx, sy, 46, 0, Math.PI * 2); ctx.fill();
+    // cloud cliffs on the horizon: towering, slow, shaded from the sun side (scale: they dwarf everything)
+    for (let i = 0; i < 4; i++) {
+      const cx = ((i * 0.29 + 0.08) * V.w + t * 2) % (V.w + 240) - 120, base = hz + 4, hgt = 90 + ((i * 53) % 70);
+      for (let k = 0; k < 6; k++) { const r = 44 - k * 4 + (i % 2) * 8, yy = base - (k / 5) * hgt, xx = cx + Math.sin(k * 1.7 + i) * 26; cloud(ctx, xx, yy, r, k > 3 ? '#fffaf0' : '#f4f0f8', 'rgba(170,160,210,0.38)'); }
+    }
+    ctx.fillStyle = D.ui.grad(0, hz - 50, 0, hz + 4, [[0, 'rgba(255,242,216,0)'], [1, 'rgba(255,242,216,0.85)']]); ctx.fillRect(0, hz - 50, V.w, 54);
+    for (let i = 0; i < 8; i++) { const x = ((i * 233 + t * (8 + i * 2)) % (V.w + 300)) - 150; cloud(ctx, x, 60 + (i * 47) % (hz * 0.55), 26 + (i % 3) * 12); }
+    // home, far away across the sea: the Lighthouse, small and lonely, its beam sweeping (brighter per lamp)
+    const lx = V.w * 0.08, ly = hz - 2, lit = s.odyssey.lampsLit;
+    ctx.fillStyle = 'rgba(70,74,110,0.75)';
+    ctx.beginPath(); ctx.moveTo(lx - 7, ly); ctx.lineTo(lx - 4, ly - 40); ctx.lineTo(lx + 4, ly - 40); ctx.lineTo(lx + 7, ly); ctx.fill();
+    ctx.fillRect(lx - 6, ly - 44, 12, 4); ctx.beginPath(); ctx.moveTo(lx - 5, ly - 50); ctx.lineTo(lx, ly - 57); ctx.lineTo(lx + 5, ly - 50); ctx.fill();
+    const ba = t * 0.52, bl = 90 + lit * 18, bc = Math.cos(ba);
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    ctx.fillStyle = D.ui.grad(lx, ly - 47, lx + bc * bl, ly - 47, [[0, `rgba(255,241,200,${0.35 + lit * 0.05})`], [1, 'rgba(255,241,200,0)']]);
+    ctx.beginPath(); ctx.moveTo(lx, ly - 47); ctx.lineTo(lx + bc * bl, ly - 47 - 10); ctx.lineTo(lx + bc * bl, ly - 47 + 10); ctx.fill(); ctx.restore();
+    D.ui.glow(lx, ly - 47, 16 + lit * 4, '#fff1c8', 0.55 + lit * 0.08);
+    // the sea: turquoise to deep, sun glitter in a path toward you
+    ctx.fillStyle = D.ui.grad(0, hz, 0, V.h, [[0, '#9be2f2'], [0.35, '#5cc4e4'], [1, '#2a8fc0']]); ctx.fillRect(0, hz, V.w, V.h - hz);
     ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.lineWidth = 2;
     for (let r = 0; r < 6; r++) { ctx.beginPath(); const yy = hz + 10 + r * 18; for (let x = 0; x <= V.w; x += 16) { const y2 = yy + Math.sin(x * 0.03 + t * 1.4 + r) * 2; if (x) ctx.lineTo(x, y2); else ctx.moveTo(x, y2); } ctx.globalAlpha = 0.4 - r * 0.05; ctx.stroke(); }
     ctx.globalAlpha = 1;
+    for (let i = 0; i < 70; i++) { const d = (i * 0.618) % 1, yy = hz + 4 + d * d * (V.h - hz) * 0.7, spread = 10 + d * 160, xx = sx + Math.sin(i * 12.9898) * spread, tw = 0.5 + 0.5 * Math.sin(t * 6 + i * 2.3); if (tw > 0.45) { ctx.fillStyle = `rgba(255,252,230,${Math.min(0.95, (tw - 0.45) * 2)})`; ctx.fillRect(xx - 5 - d * 8, yy, 10 + d * 16, 2 + d * 2); } }
     // buoys out on the water, one per launch site, lit if reached
     ZONES.forEach((z, i) => { const bx = V.w * (0.3 + i * 0.1), by = hz + 14 + i * 3; ctx.fillStyle = sky().goal[i] ? '#d8584a' : 'rgba(216,88,74,0.35)'; ctx.beginPath(); ctx.moveTo(bx - 4, by); ctx.lineTo(bx + 4, by); ctx.lineTo(bx + 2, by - 10); ctx.lineTo(bx - 2, by - 10); ctx.fill(); });
     // the cliff top: felt grass with stitches
     const gy = V.h - 150;
-    ctx.fillStyle = '#9ed88a';
+    ctx.fillStyle = D.ui.grad(0, gy - 90, 0, V.h, [[0, '#b4e69a'], [0.4, '#9ed88a'], [1, '#7cbf72']]);
     ctx.beginPath(); ctx.moveTo(0, gy - 60); ctx.quadraticCurveTo(V.w * 0.3, gy - 90, V.w * 0.62, gy - 50); ctx.quadraticCurveTo(V.w * 0.82, gy - 30, V.w * 0.86, gy - 10); ctx.lineTo(V.w * 0.86, V.h); ctx.lineTo(0, V.h); ctx.fill();
-    ctx.fillStyle = '#e8c890'; ctx.beginPath(); ctx.moveTo(V.w * 0.86, gy - 10); ctx.lineTo(V.w * 0.9, V.h); ctx.lineTo(V.w * 0.86, V.h); ctx.fill();
+    ctx.fillStyle = D.ui.grad(V.w * 0.86, 0, V.w * 0.9, 0, [[0, '#e8c890'], [1, '#c89a68']]); ctx.beginPath(); ctx.moveTo(V.w * 0.86, gy - 10); ctx.lineTo(V.w * 0.9, V.h); ctx.lineTo(V.w * 0.86, V.h); ctx.fill();
+    ctx.strokeStyle = 'rgba(150,110,70,0.35)'; ctx.lineWidth = 2; for (let k = 1; k < 6; k++) { const yy = gy - 10 + k * ((V.h - gy + 10) / 6); ctx.beginPath(); ctx.moveTo(V.w * 0.86, yy); ctx.lineTo(V.w * 0.86 + (yy - gy + 10) / (V.h - gy + 10) * V.w * 0.04, yy + 3); ctx.stroke(); }
+    // a rim of sunlight along the cliff's edge
+    ctx.strokeStyle = 'rgba(255,250,210,0.55)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(0, gy - 60); ctx.quadraticCurveTo(V.w * 0.3, gy - 90, V.w * 0.62, gy - 50); ctx.quadraticCurveTo(V.w * 0.82, gy - 30, V.w * 0.86, gy - 10); ctx.stroke();
     ctx.setLineDash([6, 7]); ctx.strokeStyle = 'rgba(80,140,70,0.6)'; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.moveTo(0, gy - 50); ctx.quadraticCurveTo(V.w * 0.3, gy - 80, V.w * 0.62, gy - 40); ctx.quadraticCurveTo(V.w * 0.8, gy - 22, V.w * 0.85, gy); ctx.stroke(); ctx.setLineDash([]);
     for (let i = 0; i < 40; i++) { const fx = (i * 97) % (V.w * 0.84), fy = gy - 20 + ((i * 53) % 150); ctx.fillStyle = ['#ffb0c8', '#ffe27a', '#ffffff', '#b8e0ff'][i % 4]; ctx.beginPath(); ctx.arc(fx, fy, 3, 0, Math.PI * 2); ctx.fill(); }
@@ -227,6 +250,9 @@ export function skywardRealm(game: Game): Realm {
       }
       if (arriveT < 0.8) { ctx.fillStyle = `rgba(40,30,60,${0.5 * (1 - arriveT / 0.8)})`; ctx.fillRect(0, 0, V.w, V.h); }
     }
+    // at the edges, a faint wrong grey (the Ministry of Pleasant Weather is exporting something; docs/core-canon.md)
+    const vg = ctx.createRadialGradient(V.w / 2, V.h / 2, Math.min(V.w, V.h) * 0.45, V.w / 2, V.h / 2, Math.max(V.w, V.h) * 0.75);
+    vg.addColorStop(0, 'rgba(120,120,127,0)'); vg.addColorStop(1, `rgba(120,120,127,${0.22 + 0.04 * Math.sin(t * 0.3)})`); ctx.fillStyle = vg; ctx.fillRect(0, 0, V.w, V.h);
     nestHud();
   }
   function hoverSpot(): Spot | null { for (const sp of spots()) if (D.hover(sp.x - sp.w / 2, sp.y - sp.h, sp.w, sp.h)) return sp; return null; }

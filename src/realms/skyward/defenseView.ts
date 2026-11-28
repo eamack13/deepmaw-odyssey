@@ -19,6 +19,7 @@ export class DefenseView {
   done: { stars: number; quit: boolean; retry?: boolean } | null = null;
   private k = 1; private ox = 0; private oy = 0;
   private decor: { x: number; y: number; r: number; kind: number }[] = [];
+  private groundCv: HTMLCanvasElement | null = null;
   private chicks: { x: number; y: number; ph: number }[] = [];
   readonly morph: number;
 
@@ -56,19 +57,14 @@ export class DefenseView {
     ctx.save(); ctx.translate(this.ox, this.oy); ctx.scale(k, k);
     // the map: sea on the left, sand, grass up by the nest
     const m = g.map;
-    ctx.fillStyle = m.ground; D.ui.rr(0, 0, 1000, 640, 26); ctx.fill();
+    ctx.fillStyle = 'rgba(60,50,80,0.18)'; D.ui.rr(6, 10, 1000, 640, 26); ctx.fill(); // the board's soft shadow
     ctx.save(); D.ui.rr(0, 0, 1000, 640, 26); ctx.clip();
-    const sea = ctx.createLinearGradient(0, 0, 220, 0); sea.addColorStop(0, m.water); sea.addColorStop(0.6, m.water); sea.addColorStop(1, 'rgba(255,255,255,0)');
-    ctx.fillStyle = sea; ctx.fillRect(0, 0, 220, 640);
+    ctx.drawImage(this.paintGround(), 0, 0, 1000, 640);
     ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 3;
     for (let i = 0; i < 6; i++) { ctx.beginPath(); for (let y = 0; y <= 640; y += 20) { const x = 90 + i * 14 + Math.sin(y * 0.03 + t * 1.5 + i) * 6; if (y) ctx.lineTo(x, y); else ctx.moveTo(x, y); } ctx.globalAlpha = 0.25; ctx.stroke(); }
     ctx.globalAlpha = 1;
-    ctx.fillStyle = '#b8e0a0'; ctx.beginPath(); ctx.arc(m.nest[0] + 30, m.nest[1], 150, 0, TAU); ctx.fill();
-    for (const d of this.decor) {
-      if (d.x < 160) continue;
-      ctx.fillStyle = ['rgba(255,255,255,0.35)', 'rgba(200,170,120,0.35)', 'rgba(255,170,180,0.5)', 'rgba(120,170,120,0.4)'][d.kind];
-      ctx.beginPath(); ctx.arc(d.x, d.y, d.r * 0.5, 0, TAU); ctx.fill();
-    }
+    // foam rolling in along the shoreline
+    for (let i = 0; i < 3; i++) { const ph = (t * 0.35 + i / 3) % 1; ctx.strokeStyle = `rgba(255,255,255,${0.55 * Math.sin(ph * Math.PI)})`; ctx.lineWidth = 3; ctx.beginPath(); for (let y = 0; y <= 640; y += 16) { const x = 150 + ph * 50 + Math.sin(y * 0.05 + i * 2) * 8; if (y) ctx.lineTo(x, y); else ctx.moveTo(x, y); } ctx.stroke(); }
     // paths: a wide trampled band with stitched edges
     for (const p of m.paths) {
       ctx.lineCap = 'round'; ctx.lineJoin = 'round';
@@ -222,6 +218,56 @@ export class DefenseView {
     }
     ctx.restore();
     if (tier > 0) for (let i = 0; i < tier; i++) { ctx.fillStyle = '#ffcf4a'; ctx.beginPath(); ctx.arc(x - 6 * (tier - 1) / 2 + i * 6, y + 10, 2.5, 0, TAU); ctx.fill(); }
+  }
+
+  /** The beach, painted once per map: dune shading, wind ripples, wet sand, shells, pebbles, driftwood, grass by the nest. */
+  private paintGround(): HTMLCanvasElement {
+    if (this.groundCv) return this.groundCv;
+    const m = this.g.map, S = 2, cv = document.createElement('canvas'); cv.width = 1000 * S; cv.height = 640 * S;
+    const x = cv.getContext('2d')!; x.scale(S, S);
+    let seed = 1234 + m.i * 77; const R = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    x.fillStyle = m.ground; x.fillRect(0, 0, 1000, 640);
+    // big soft dunes: light on the sun side (top-right), shade on the other
+    for (let i = 0; i < 14; i++) {
+      const cx = 200 + R() * 820, cy = R() * 640, r = 90 + R() * 160, light = R() < 0.5;
+      const g = x.createRadialGradient(cx, cy, 0, cx, cy, r); g.addColorStop(0, light ? 'rgba(255,250,235,0.35)' : 'rgba(170,130,80,0.14)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+      x.fillStyle = g; x.fillRect(cx - r, cy - r, r * 2, r * 2);
+    }
+    // wind ripples
+    x.lineWidth = 1.4;
+    for (let i = 0; i < 70; i++) {
+      const sx = 200 + R() * 800, sy = R() * 640, L = 30 + R() * 70;
+      x.strokeStyle = `rgba(150,110,60,${0.08 + R() * 0.1})`; x.beginPath();
+      for (let k = 0; k <= 10; k++) { const px = sx + (k / 10) * L, py = sy + Math.sin(k * 0.8 + i) * 3; if (k) x.lineTo(px, py); else x.moveTo(px, py); }
+      x.stroke();
+    }
+    // grain
+    for (let i = 0; i < 2600; i++) { x.fillStyle = R() < 0.5 ? 'rgba(255,255,255,0.18)' : 'rgba(120,90,50,0.12)'; x.fillRect(R() * 1000, R() * 640, 1.2, 1.2); }
+    // the sea and the wet band of sand it leaves behind
+    const sea = x.createLinearGradient(0, 0, 230, 0); sea.addColorStop(0, m.water); sea.addColorStop(0.55, m.water); sea.addColorStop(0.75, 'rgba(120,150,150,0.35)'); sea.addColorStop(1, 'rgba(255,255,255,0)');
+    x.fillStyle = sea; x.fillRect(0, 0, 240, 640);
+    const deep = x.createLinearGradient(0, 0, 120, 0); deep.addColorStop(0, 'rgba(20,80,120,0.35)'); deep.addColorStop(1, 'rgba(20,80,120,0)'); x.fillStyle = deep; x.fillRect(0, 0, 120, 640);
+    // grass by the nest, with tufts and flowers
+    const [nx, ny] = m.nest;
+    const gg = x.createRadialGradient(nx + 30, ny, 40, nx + 30, ny, 170); gg.addColorStop(0, '#a8d890'); gg.addColorStop(0.8, '#b8e0a0'); gg.addColorStop(1, 'rgba(184,224,160,0)');
+    x.fillStyle = gg; x.beginPath(); x.arc(nx + 30, ny, 170, 0, TAU); x.fill();
+    for (let i = 0; i < 120; i++) {
+      const a = R() * TAU, d = 40 + R() * 150, tx = nx + 30 + Math.cos(a) * d, ty = ny + Math.sin(a) * d * 0.9;
+      x.strokeStyle = `rgba(80,140,70,${0.35 + R() * 0.3})`; x.lineWidth = 1.5;
+      for (let b = -1; b <= 1; b++) { x.beginPath(); x.moveTo(tx, ty); x.quadraticCurveTo(tx + b * 3, ty - 6, tx + b * 5, ty - 10 - R() * 4); x.stroke(); }
+      if (R() < 0.2) { x.fillStyle = ['#ffb0c8', '#ffe27a', '#ffffff'][i % 3]; x.beginPath(); x.arc(tx, ty - 11, 2.2, 0, TAU); x.fill(); }
+    }
+    // shells, pebbles and driftwood
+    for (let i = 0; i < 40; i++) {
+      const px = 180 + R() * 780, py = R() * 640, kind = R();
+      if (kind < 0.4) { x.fillStyle = 'rgba(90,70,60,0.18)'; x.beginPath(); x.ellipse(px + 1.5, py + 2, 5, 3, 0, 0, TAU); x.fill(); x.fillStyle = ['#c8c0b8', '#a8a0a8', '#d8d0c0'][i % 3]; x.beginPath(); x.ellipse(px, py, 5, 3.5, R(), 0, TAU); x.fill(); }
+      else if (kind < 0.8) { x.save(); x.translate(px, py); x.rotate(R() * TAU); x.fillStyle = ['#ffd0c0', '#fff0e0', '#ffc0d0'][i % 3]; x.beginPath(); x.moveTo(0, 0); for (let k = 0; k <= 6; k++) { const aa = -0.9 + k * 0.3; x.lineTo(Math.cos(aa) * 7, Math.sin(aa) * 7); } x.fill(); x.strokeStyle = 'rgba(180,120,110,0.5)'; x.lineWidth = 0.8; for (let k = 0; k <= 6; k++) { const aa = -0.9 + k * 0.3; x.beginPath(); x.moveTo(0, 0); x.lineTo(Math.cos(aa) * 6.5, Math.sin(aa) * 6.5); x.stroke(); } x.restore(); }
+      else { x.save(); x.translate(px, py); x.rotate(R() * TAU); x.fillStyle = 'rgba(80,60,40,0.18)'; x.fillRect(-18, 3, 38, 5); x.fillStyle = '#b89a78'; x.fillRect(-20, -2, 40, 6); x.fillStyle = '#9a7a58'; x.fillRect(-20, 2, 40, 2); x.restore(); }
+    }
+    // a warm light from the top right, a cool edge bottom left
+    const sun = x.createLinearGradient(1000, 0, 300, 640); sun.addColorStop(0, 'rgba(255,240,200,0.22)'); sun.addColorStop(1, 'rgba(120,140,200,0.12)');
+    x.fillStyle = sun; x.fillRect(0, 0, 1000, 640);
+    this.groundCv = cv; return cv;
   }
 
   private drawEnemy(e: import('./defenseSim').Enemy) {

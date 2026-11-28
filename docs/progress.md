@@ -432,6 +432,75 @@ The Undertow's pixel art is a written rule for now: the Undertow itself is futur
 ## Next
 - Done since: the Lantern Court doorway now recolours to stone; the Bell Without a Rope hangs in the Lantern Lane
   arch and tolls before every Seam crossing (Tide Gate, Sky Stair).
-- Next: a second pass of polish on the plaza from screenshots (water streaks for the fountain jets, moss on the
-  Kenney walls, more lit windows as lamps are kindled), then Skyward's arrival in the same visual standard.
+- Done since (polish pass, checked in screenshots):
+  - the fountain's water is continuous streams with landing ripples, not dotted drops
+  - every dark window in the district now has a lamp at which it lights up: with five lamps lit, stained glass glows
+    all round the plaza, so the city visibly comes back as you progress
+  - the Kenney stone walls get the same procedural grime and moss as the ground
+  - **Skyward's hub:** slow god rays from a big soft sun, towering cloud cliffs on the horizon (scale), sun glitter on
+    the sea, a shaded cliff with a sunlit rim, the Lighthouse on the far horizon as a proper silhouette with its beam
+    sweeping (brighter per lamp: a glimpse of home), and the faint "wrong grey" at the screen's edges
+  - **Skyward's flight screen:** soft god rays, far cloud cliffs on the horizon, and the Lighthouse behind you on the
+    horizon, shrinking as you fly away
+  - **The fold into 3D (your required step 6) was weak, and is fixed:** right after the login the folding "page" was
+    a snapshot of a nearly black screen, so it read as a black panel. Now the page is a painted 2D ocean (sunlit
+    surface, god rays, kelp, bubbles, the broken Leviathan far below) that tips back in perspective, shading as it
+    turns, light leaking from the crease, its far edge coming apart into rising sparks, and the 3D city showing
+    through; it ends on a crane shot over the whole district
+  - **Skyward's nest defence:** each beach is now painted (once, cached): dune shading, wind ripples, grain, a wet
+    band and rolling foam at the waterline, shells, pebbles, driftwood, and grass tufts with flowers around the nest
+- Next: the Lamp Room as a real 3D place at the top of the Lighthouse (the city seen from above, the fourteen lamps
+  around the great lens), then the Studio interior.
 - Then, per the old plan and only after the first-release slice is solid: the Rush, Account Level and Skills.
+
+## Owner Playtest Feedback #1 (2026-11-28): checklist
+
+Top priority; no new content until these are done. Full text in `docs/feedback.md`. An item is ticked only when it is
+tested AND visible in a checked screenshot.
+
+**Urgent, first**
+- [x] Camera pitch in all 3D areas (the Nexus; Iron Tide's camera is part of its rebuild): ↑/↓ tilt freely (high enough to see the whole Lighthouse, the beam and the skyline), ←/→ rotate, optional drag, zoom in/out; never clips into walls. Screenshot looking straight up at the beam.
+- [ ] Big CC0 asset pass across the Nexus, Skyward, Iron Tide and the Grotto (buildings, props, furniture, stalls, signs, statues, plants, trees, rocks, water details, birds, fish, vehicles, debris, lanterns), recoloured, varied, instanced, with LOD; logged in `docs/assets.md`; before/after screenshots per area.
+
+**1. The Nexus: zero soft-locks, solid ground**
+- [ ] Feet stand on the ground, never sink (character height and ground snapping)
+- [ ] Measure the collision capsule; seal every gap the player shouldn't enter (invisible barriers); designed paths, jumps and secrets stay open
+- [ ] Never fall through the floor or get stuck: an automatic "unstuck" safety net (last safe spot)
+- [ ] An automated sweep test (a bot walking and jumping into every edge and corner) finds stuck spots; fix every one
+
+**2. Transitions: every crossing is a dramatic moment**
+- [ ] A strong, distinct, lore-meaningful transition for every crossing (2D↔3D, Deep → Nexus, Nexus → Skyward, Nexus → Iron Tide, Nexus → Grotto, and all returns): crack, fold, melt or tear; the character visibly transforms; sound and music swell
+- [ ] The player always sees they are the same character crossing (the Diver's silhouette holds while the world rebuilds; the Portrait flickers)
+- [ ] Every transition documented in `docs/atmospheres.md`
+
+**3. Iron Tide: rebuild properly**
+- [ ] A real physics library (Rapier or cannon-es): solid collision (tanks vs walls, buildings, rocks, each other; shells hit, explode or ricochet)
+- [ ] Gravity and ballistics (shell drop and travel time); tanks with mass and suspension that climb, slide and can tip
+- [ ] Mines (player and enemies); flares to decoy planes and missiles
+- [ ] Aiming works everywhere including above the horizon (no glitching)
+- [ ] Sniper/scope mode (Shift, optional right-click, an on-screen button) with a range finder and drop markings
+- [ ] Free camera rotation (arrows and/or drag) that never clips through terrain
+- [ ] Weighty, controllable driving (W/S throttle, A/D steer, momentum, braking, turning)
+- [ ] Full 3D plane: pitch, roll, yaw; climb miles up and dive; free look; guns, missiles and bombs; bombs inherit speed and arc; a CCIP impact marker
+- [ ] AI enemy planes and real dogfights, with lead indicators
+- [ ] No soft resets: the tank is parked safely while flying, or a clear, fair rule if it's destroyed; the plane can still fly and land
+- [ ] Enormous maps (kilometres): hills, mountains, valleys, rivers, forests, villages, roads, ruins
+- [ ] Realistic CC0 textures and models; terrain blending, normal maps, lighting, shadows, fog, haze, dust, smoke, muzzle flash, explosions, debris; no ray tracing; LOD, instancing, quality settings
+- [ ] A full mode: objectives, varied missions, enemy tactics, progression
+
+**4. Skyward: full visual overhaul**
+- [ ] Depth: parallax, real lighting and shading, shadows, clouds, water with reflections and foam, atmosphere (consider 2.5D)
+- [ ] A proper CC0 (or much better authored) animated penguin; quality assets for cliffs, ramp, sea, islands, birds and props
+
+**5. Quality bar (always)**
+- [ ] Nothing looks like a programmer prototype
+- [ ] Automated tests for collision, stuck spots and every bug above
+- [ ] Before calling a milestone done: play it via the bots and compare the screenshots honestly against this feedback
+
+### Camera pitch: done (2026-11-28)
+↑ now looks up and ↓ looks down, from steeply above the Diver to about 80° up at the sky. When you look up, the camera
+drops low behind the Diver and tilts toward the sky, so the whole Lighthouse, its beam and the skyline fit in frame.
+Scroll, a trackpad pinch, or the + and − keys zoom (3 to 18 m). The camera pulls in when a wall or a roof would come
+between it and you, and never goes under the floor. Looking up now shows stars, drifting clouds and the beam
+sweeping overhead. Checked in screenshots: looking up at the Lighthouse and beam from the plaza, the skyline from the
+west terrace, and straight up. Unit tests cover the look-up range, the floor clamp and zoom.

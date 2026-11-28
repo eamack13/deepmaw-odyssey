@@ -26,6 +26,7 @@ module.exports.run = async (g) => {
   assert(await R('r.debug.dlg && r.debug.dlg.scene.id') === 'irongate_open', 'the Iron Gate opens');
   for (let i = 0; i < 40 && (await g.realm()) !== 'irontide'; i++) { await g.page.keyboard.press('Space'); await g.advance(0.05); }
   assert(await g.realm() === 'irontide', 'through the Gate into Iron Tide');
+  await g.eval(() => { window.__odyssey.renderEvery = 1; }); // Iron Tide handles input every frame
   await g.advance(0.8); await g.shot('m6-01-the-portal');
   await g.advance(1.2);
   assert(await R('r.debug.dlg && r.debug.dlg.scene.id') === 'iron_arrive', 'Gallow on the radio');
@@ -67,6 +68,7 @@ module.exports.run = async (g) => {
   assert(await R('S.iron.won[0]') && (await R('S.wallet.mats.scrap')) > 0, 'scrap and the win are saved');
   // Lamp V
   await R('S.iron.won = [true, true, true, true, false];');
+  await g.eval(() => { window.__odyssey.renderEvery = 6; });
   await R('r.debug.goHome()'); await g.advance(2.5);
   assert(await g.realm() === 'nexus3d', 'back through the Gate to the 3D city');
   await R('r.debug.talk("wren")');

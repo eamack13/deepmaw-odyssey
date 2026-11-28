@@ -93,26 +93,35 @@ export class World {
   }
 }
 
-/** The orbit camera: yaw (around the player), pitch (tilt), with keyboard and drag input. */
+/**
+ * The orbit camera: yaw (around the player), pitch (tilt) and zoom, with keyboard, drag and wheel input.
+ * pitch > 0: the camera is above, looking down at the Diver. pitch < 0: the camera drops low behind the Diver and
+ * the view tilts up toward the sky (up to ~80°), so you can look at the top of the Lighthouse and its beam.
+ */
+export const PITCH_MIN = -1.35, PITCH_MAX = 1.25, DIST_MIN = 3, DIST_MAX = 18;
 export class OrbitCam {
   yaw = 0; pitch = 0.42; dist = 7.6;
   private drag: { x: number; y: number; moved: boolean } | null = null;
-  /** arrows spin and tilt; returns true while the player is actively steering the camera */
+  /** ←/→ spin, ↑ looks up, ↓ looks down, +/− zoom; returns true while the player is actively steering the camera */
   keys(dt: number, keys: Record<string, boolean>) {
     let k = false;
     if (keys['ArrowLeft']) { this.yaw -= 1.9 * dt; k = true; }
     if (keys['ArrowRight']) { this.yaw += 1.9 * dt; k = true; }
-    if (keys['ArrowUp']) { this.pitch = Math.min(1.25, this.pitch + 1.1 * dt); k = true; }
-    if (keys['ArrowDown']) { this.pitch = Math.max(0.06, this.pitch - 1.1 * dt); k = true; }
+    if (keys['ArrowUp']) { this.pitch = Math.max(PITCH_MIN, this.pitch - 1.2 * dt); k = true; }
+    if (keys['ArrowDown']) { this.pitch = Math.min(PITCH_MAX, this.pitch + 1.2 * dt); k = true; }
+    if (keys['Equal'] || keys['NumpadAdd']) { this.zoom(-8 * dt); k = true; }
+    if (keys['Minus'] || keys['NumpadSubtract']) { this.zoom(8 * dt); k = true; }
     return k;
   }
-  /** pointer drag (optional): call on down / move / up with CSS pixels. Returns true if it was a drag (not a click). */
+  /** positive = further away */
+  zoom(d: number) { this.dist = Math.max(DIST_MIN, Math.min(DIST_MAX, this.dist + d)); }
+  /** pointer drag (optional): call on down / move / up with CSS pixels. Dragging up looks up. */
   down(x: number, y: number) { this.drag = { x, y, moved: false }; }
   move(x: number, y: number) {
     const d = this.drag; if (!d) return;
     const dx = x - d.x, dy = y - d.y;
     if (!d.moved && Math.hypot(dx, dy) < 7) return;
-    d.moved = true; this.yaw -= dx * 0.0065; this.pitch = Math.max(0.06, Math.min(1.25, this.pitch + dy * 0.004)); d.x = x; d.y = y;
+    d.moved = true; this.yaw -= dx * 0.0065; this.pitch = Math.max(PITCH_MIN, Math.min(PITCH_MAX, this.pitch + dy * 0.004)); d.x = x; d.y = y;
   }
   up(): boolean { const was = !!this.drag?.moved; this.drag = null; return was; }
   get dragging() { return !!this.drag?.moved; }
@@ -121,9 +130,18 @@ export class OrbitCam {
     const fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw), rx = Math.cos(this.yaw), rz = -Math.sin(this.yaw);
     return [fx * f + rx * r, fz * f + rz * r];
   }
-  /** camera position for a target */
+  /** camera position for a target (the Diver's feet) */
   position(tx: number, ty: number, tz: number): [number, number, number] {
-    const h = Math.cos(this.pitch) * this.dist;
-    return [tx + Math.sin(this.yaw) * h, ty + 1.4 + Math.sin(this.pitch) * this.dist, tz + Math.cos(this.yaw) * h];
+    const p = Math.max(0.06, this.pitch), d = this.pitch < 0.06 ? this.dist * (0.78 - 0.18 * Math.min(1, (0.06 - this.pitch) / 1.2)) : this.dist;
+    const h = Math.cos(p) * d;
+    return [tx + Math.sin(this.yaw) * h, ty + 1.4 + Math.sin(p) * d - (this.pitch < 0.06 ? Math.min(1, (0.06 - this.pitch)) * 0.9 : 0), tz + Math.cos(this.yaw) * h];
+  }
+  /** where the camera looks: the Diver's head, or, when looking up, a point up the sky beyond them */
+  lookAt(tx: number, ty: number, tz: number): [number, number, number] {
+    const head: [number, number, number] = [tx, ty + 1.5, tz];
+    if (this.pitch >= 0.06) return head;
+    const [cx, cy, cz] = this.position(tx, ty, tz), dx = head[0] - cx, dz = head[2] - cz, h = Math.hypot(dx, dz) || 1;
+    const E = Math.atan2(head[1] - cy, h) + (0.06 - this.pitch) * 1.05, L = 20;
+    return [cx + (dx / h) * Math.cos(E) * L, cy + Math.sin(E) * L, cz + (dz / h) * Math.cos(E) * L];
   }
 }

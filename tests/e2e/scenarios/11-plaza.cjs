@@ -19,10 +19,10 @@ module.exports.run = async (g) => {
   assert(await R(g, 'r.debug.dlg && r.debug.dlg.scene.id') === 'arrive', 'the arrival narration starts');
   await runDialogue(g);
   await g.advance(0.5); await g.shot('m4b-05-plaza');
-  // walk with the keyboard toward Cassius
-  await g.page.keyboard.down('ArrowUp'); await g.page.keyboard.down('ArrowLeft');
+  // walk with WASD (camera-relative) toward Cassius
+  await g.page.keyboard.down('KeyW'); await g.page.keyboard.down('KeyA');
   for (let i = 0; i < 20 && !(await R(g, '!!r.debug.dlg')); i++) await g.advance(0.2);
-  await g.page.keyboard.up('ArrowUp'); await g.page.keyboard.up('ArrowLeft');
+  await g.page.keyboard.up('KeyW'); await g.page.keyboard.up('KeyA');
   assert(await R(g, 'r.debug.dlg && r.debug.dlg.scene.id') === 'cassius_meet', 'Cassius intercepts at the top of the Salt Steps');
   await g.advance(1.5); await g.shot('m4b-06-cassius');
   await runDialogue(g, [2]);

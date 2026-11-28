@@ -83,6 +83,8 @@ export class Plaza {
   private built = false;
   private cobbleMat!: THREE.MeshStandardMaterial;
   private stairSteps: Block[] = [];
+  /** dark windows that light up as lamps are kindled: the city visibly comes back (docs/design.md §2.2) */
+  private dimPanes: { pane: THREE.Mesh; at: number; seed: number; on: boolean }[] = [];
 
   constructor(D: DeepAPI) { this.D = D; this.renderer = getGL().renderer; }
   show(on: boolean) { showGL(on); }
@@ -117,6 +119,13 @@ export class Plaza {
     const moonGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: K.softTex('glow'), color: 0x8a80c0, fog: false, transparent: true, opacity: 0.5, depthWrite: false })); moonGlow.scale.set(90, 90, 1); moonGlow.position.copy(moonDisc.position); S.add(moonGlow);
     const cloudMat = new THREE.SpriteMaterial({ map: K.softTex('mist'), color: 0x3a2e50, fog: false, transparent: true, opacity: 0.55, depthWrite: false });
     for (let i = 0; i < 14; i++) { const a = R() * Math.PI * 2, c = new THREE.Sprite(cloudMat); c.scale.set(220 + R() * 160, 70 + R() * 40, 1); c.position.set(Math.cos(a) * 380, 120 + R() * 130, Math.sin(a) * 380); S.add(c); }
+    // looking up is rewarded: faint stars between the clouds, and low clouds drifting overhead in the beam's light
+    { const n = 700, pos = new Float32Array(n * 3), col = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) { const u = R(), v = 0.15 + R() * 0.85, th = u * Math.PI * 2, ph = Math.acos(v), r = 460; pos.set([Math.sin(ph) * Math.cos(th) * r, Math.cos(ph) * r, Math.sin(ph) * Math.sin(th) * r], i * 3); const w = 0.5 + R() * 0.5; col.set([w * 0.85, w * 0.85, w], i * 3); }
+      const sg2 = new THREE.BufferGeometry(); sg2.setAttribute('position', new THREE.BufferAttribute(pos, 3)); sg2.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      S.add(new THREE.Points(sg2, new THREE.PointsMaterial({ size: 1.6, sizeAttenuation: false, vertexColors: true, transparent: true, opacity: 0.75, fog: false, depthWrite: false }))); }
+    const overMat = new THREE.SpriteMaterial({ map: K.softTex('mist'), color: 0x4a3c66, fog: false, transparent: true, opacity: 0.5, depthWrite: false });
+    for (let i = 0; i < 9; i++) { const c = new THREE.Sprite(overMat); c.scale.set(70 + R() * 60, 40 + R() * 20, 1); c.position.set((R() - 0.5) * 160, 70 + R() * 50, -20 + (R() - 0.5) * 160); c.userData.drift = 0.6 + R() * 0.8; c.name = 'overcloud'; S.add(c); }
     const water = new THREE.Mesh(new THREE.PlaneGeometry(900, 900), new THREE.MeshStandardMaterial({ color: 0x15111f, roughness: 0.2, metalness: 0.6 }));
     water.rotation.x = -Math.PI / 2; water.position.y = -0.2; water.receiveShadow = true; water.name = 'water'; S.add(water);
     // ---------- the plaza island, the Salt Steps, puddles, seaweed
@@ -265,6 +274,8 @@ export class Plaza {
     this.beamPool.rotation.x = -Math.PI / 2; this.beamPool.position.y = GROUND_Y + 0.04; S.add(this.beamPool);
     this.placeKit();
     this.buildPortals();
+    const RW = mulberry32(2024);
+    S.traverse((o: THREE.Object3D) => { const pane = o.userData.pane as THREE.Mesh | undefined; if (pane && !((pane.material as THREE.MeshStandardMaterial).emissiveIntensity > 0)) this.dimPanes.push({ pane, at: 1 + Math.floor(RW() * 6), seed: 1 + Math.floor(RW() * 9), on: false }); });
     this.world.respawn = [0, 6];
     void s;
   }
@@ -386,6 +397,7 @@ export class Plaza {
       if (on && i < 3 && this.quality !== 'low' && !p.userData.light) { const L = new THREE.PointLight(0xffa050, 10, 10, 1.8); L.position.copy((p.userData.head as THREE.Object3D).position); p.add(L); p.userData.light = L; }
     });
     this.hemi.color.setHex(lit >= 1 ? 0x7a6aa8 : 0x6a5a9a);
+    for (const d of this.dimPanes) { const on = Math.floor(lit) >= d.at; if (on !== d.on) { d.on = on; d.pane.material = K.M.glass(on, d.seed); } }
     const open = lit >= 1;
     if (open !== this.skyStairOpen) { this.skyStairOpen = open; this.placeSkyStair(open); }
   }
@@ -412,7 +424,7 @@ export class Plaza {
   ringBell() { this.bellSwing = 1; }
   hidePickup(id: string) { const p = this.pickups.find((q) => q.id === id); if (p) p.obj.visible = false; }
 
-  render(o: { camMode?: 'talk' | 'kindle'; t: number; dt: number; lit: number; px: number; py: number; pz: number; heading: number; walk: number; moving: boolean; air: boolean; look: THREE.Vector3 | null; camHigh: number; cam: [number, number, number]; flash: number; noteRead: boolean; readNotes: Set<string>; npcs: { wren: boolean; painter: boolean; cassius: boolean } }) {
+  render(o: { camMode?: 'talk' | 'kindle' | 'lamp'; t: number; dt: number; lit: number; px: number; py: number; pz: number; heading: number; walk: number; moving: boolean; air: boolean; look: THREE.Vector3 | null; camHigh: number; cam: [number, number, number]; camLook?: [number, number, number]; flash: number; noteRead: boolean; readNotes: Set<string>; npcs: { wren: boolean; painter: boolean; cassius: boolean } }) {
     const aspect = sizeGL(this.quality);
     if (this.camera.aspect !== aspect) { this.camera.aspect = aspect; this.camera.updateProjectionMatrix(); }
     const t = o.t, dt = o.dt;
@@ -438,6 +450,7 @@ export class Plaza {
     const ng = this.scene.getObjectByName('note')!.getObjectByName('glow') as THREE.Sprite; ng.visible = !o.noteRead; (ng.material as THREE.SpriteMaterial).opacity = 0.35 + 0.25 * Math.sin(t * 3);
     for (const n of NOTES) { const g = this.scene.getObjectByName(n.id)?.getObjectByName('glow'); if (g) g.visible = !o.readNotes.has(n.id); }
     animateFountain(this.fountain, t);
+    this.scene.children.forEach((c) => { if (c.name === 'overcloud') { c.position.x += (c.userData.drift as number) * dt; if (c.position.x > 90) c.position.x = -90; } });
     const bell = this.scene.getObjectByName('bell'); if (bell) { this.bellSwing = Math.max(0, this.bellSwing - dt * 0.25); bell.rotation.z = Math.sin(t * 5.5) * 0.5 * this.bellSwing + Math.sin(t * 0.7) * 0.02; }
     for (const p of this.pickups) if (p.obj.visible) { p.obj.rotation.y = t * 1.6; p.obj.position.y = p.pos.y + 0.9 + Math.sin(t * 2 + p.pos.x) * 0.08; }
     const m4 = new THREE.Matrix4();
@@ -462,13 +475,16 @@ export class Plaza {
     dv.parts.fish.position.set(Math.sin(t * 0.9) * 0.05, Math.sin(t * 1.7) * 0.03 + (o.air ? 0.05 : 0), 0); dv.parts.fish.rotation.y = Math.PI / 2 + Math.sin(t * 0.9) * 0.4;
     // camera: the player's orbit camera, unless a scene frames the shot; pulled in so walls never hide you
     let want = new THREE.Vector3(...o.cam);
-    const look = o.look ? o.look.clone() : new THREE.Vector3(o.px, o.py + 1.5, o.pz);
+    const look = o.look ? o.look.clone() : o.camLook ? new THREE.Vector3(...o.camLook) : new THREE.Vector3(o.px, o.py + 1.5, o.pz);
     if (o.camHigh > 0) { want.lerp(new THREE.Vector3(o.px * 0.5, 22, o.pz + 34), o.camHigh); look.lerp(new THREE.Vector3(0, 14, -12), o.camHigh); }
     if (o.camMode === 'talk' && o.look) want = new THREE.Vector3(o.look.x + 1.4, o.look.y + 0.9, o.look.z + 3.9);
     if (o.camMode === 'kindle') want = new THREE.Vector3(-9, 6, 0);
+    if (o.camMode === 'lamp') { const a = 2.2 + t * 0.05; want = new THREE.Vector3(Math.sin(a) * 9.5, 33.5, -19.5 + Math.cos(a) * 9.5); look.set(-1.5 + Math.cos(a) * 2, 31.2, -19.5 - Math.sin(a) * 2); }
     if (!o.camMode && o.camHigh <= 0) {
       const tgt = new THREE.Vector3(o.px, o.py + 1.5, o.pz), dir = want.clone().sub(tgt);
-      for (let k = 1; k <= 10; k++) { const p = tgt.clone().addScaledVector(dir, k / 10); if (this.world.blocked(p.x, p.z, p.y - 1.2)) { want = tgt.clone().addScaledVector(dir, Math.max(0.2, (k - 1.5) / 10)); break; } }
+      for (let k = 1; k <= 16; k++) { const p = tgt.clone().addScaledVector(dir, k / 16); if (this.world.blocked(p.x, p.z, p.y - 1.2) || this.world.ceilingAt(p.x, p.z, p.y - 1.2, p.y + 0.3)) { want = tgt.clone().addScaledVector(dir, Math.max(0.12, (k - 1.5) / 16)); break; } }
+      // never under the floor
+      const gnd = this.world.groundAt(want.x, want.z, want.y + 0.3); if (gnd !== null && want.y < gnd + 0.35) want.y = gnd + 0.35;
     }
     if (this.camPos.lengthSq() === 0) { this.camPos.copy(want); this.camLook.copy(look); }
     const kp = o.camMode || o.camHigh > 0 ? 3 : 10;

@@ -33,7 +33,7 @@ module.exports.run = async (g) => {
   const y0 = await R(g, 'r.debug.cam.yaw'), p0 = await R(g, 'r.debug.cam.pitch');
   await hold(g, 'ArrowLeft', 0.5); await hold(g, 'ArrowUp', 0.3);
   const after = await R(g, '({ yaw: r.debug.cam.yaw, pitch: r.debug.cam.pitch, x: r.debug.P.x, z: r.debug.P.z })');
-  assert(after.yaw < y0 - 0.5 && after.pitch > p0 + 0.2, 'arrows spin and tilt: ' + JSON.stringify(after));
+  assert(after.yaw < y0 - 0.5 && after.pitch < p0 - 0.2, 'arrows spin, and ↑ looks up: ' + JSON.stringify(after));
   assert(Math.abs(after.x - c.x) < 0.01 && Math.abs(after.z - c.z) < 0.01, 'arrows do not move the Diver');
 
   // drag turns the camera and does not start a walk
@@ -60,7 +60,7 @@ module.exports.run = async (g) => {
   await g.shot('m7-01-jump');
 
   // walls stop you; steps you can walk up
-  await R(g, 'r.debug.body.place(-28.6, -12.4); r.debug.cam.yaw = 0;'); await g.advance(0.2);
+  await R(g, 'r.debug.body.place(-28.6, -12.4, 0.6); r.debug.cam.yaw = 0;'); await g.advance(0.2);
   await hold(g, 'KeyA', 1.6);
   const stair = await R(g, '({ x: r.debug.P.x, y: r.debug.P.y })');
   assert(stair.y > 3.6, 'the outside stair climbs to the balcony: ' + JSON.stringify(stair));
