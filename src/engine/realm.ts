@@ -24,4 +24,6 @@ export interface Realm {
   exit(): RealmResult;
   /** True when the realm consumed input this frame through its own fixed-step logic (the Deep). */
   readonly ownsInputFrame?: boolean;
+  /** True while the realm is taking typed text (global hotkeys like M for mute are suspended). */
+  readonly capturesText?: boolean;
 }

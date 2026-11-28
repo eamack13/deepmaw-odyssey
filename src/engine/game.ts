@@ -158,7 +158,7 @@ export class Game {
     // playtime per world feeds the Portrait
     const w: WorldId = r.world;
     if (!document.hidden) { this.state.time.total += dt; this.state.time.byWorld[w] = (this.state.time.byWorld[w] || 0) + dt; }
-    if (!r.ownsInputFrame && D.hit('mute')) D.audio.setMuted(!D.SAVE.muted);
+    if (!r.ownsInputFrame && !r.capturesText && D.hit('mute')) D.audio.setMuted(!D.SAVE.muted);
     r.update(dt);
     r.render();
     if (this.seam) { if (this.seam.draw(dt)) this.seam = null; }

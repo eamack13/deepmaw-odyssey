@@ -310,7 +310,7 @@ function updateEnemies(dt) {
     }
   }
   // separate overlapping swimmers a little (walkers only slide sideways: they never leave the floor)
-  for (let i = 0; i < G.enemies.length; i++) { const a = G.enemies[i]; if (a.dead || a.anchored) continue; for (let j = i + 1; j < G.enemies.length; j++) { const b = G.enemies[j]; if (b.dead || b.anchored) continue; const dx = b.x - a.x, dy = b.y - a.y, d = hyp(dx, dy), m = (a.r + b.r) * 0.7; if (d < m && d > 0.01) { const k = (m - d) / d * 0.25; a.x -= dx * k; b.x += dx * k; if (!a.walker || a.air) a.y -= dy * k; if (!b.walker || b.air) b.y += dy * k; } } }
+  for (let i = 0; i < G.enemies.length; i++) { const a = G.enemies[i]; if (a.dead || a.anchored) continue; for (let j = i + 1; j < G.enemies.length; j++) { const b = G.enemies[j]; if (b.dead || b.anchored) continue; const dx = b.x - a.x, dy = b.y - a.y, d = hyp(dx, dy), m = (a.r + b.r) * 0.7; if (d < m && d > 0.01) { const k = (m - d) / d * 0.25; const ax = a.x, bx = b.x; const pa = a.walker ? clamp(dx * k, -1.5, 1.5) : dx * k, pb = b.walker ? clamp(dx * k, -1.5, 1.5) : dx * k; a.x -= pa; b.x += pb; if (!a.walker || a.air) a.y -= dy * k; if (!b.walker || b.air) b.y += dy * k; if (a.walker) { walkerWalls(a, ax); a.y = a.air ? a.y : walkerGround(a, a.x); } if (b.walker) { walkerWalls(b, bx); b.y = b.air ? b.y : walkerGround(b, b.x); } } } }
 }
 // ODYSSEY FIX — "the crab opening feels glitchy". The original crab AI snapped y to the floor
 // every step, and then the generic swimmer collision (radius 0.8r) pushed it 0.25r back up and
@@ -324,7 +324,11 @@ function walkerGround(e, x) { const D = EDEF[e.type]; return e.flipY ? LV.ceilAt
 function walkerStep(e, dt) {
   const x0 = e.x;
   e.x += e.vx * dt;
-  // walls: boulders and geodes that touch the walker's band, closed gates, pillars
+  walkerWalls(e, x0);
+  walkerGroundStep(e, dt);
+}
+// walls: boulders and geodes that touch the walker's band, closed gates, pillars
+function walkerWalls(e, x0) {
   const bandY = e.flipY ? LV.ceilAt(e.x) : LV.floorAt(e.x);
   const block = (cx, half) => {
     if (Math.abs(e.x - cx) >= half) return;
@@ -337,6 +341,8 @@ function walkerStep(e, dt) {
   for (const k of LV.ruins) if (!e.flipY) block(k.x, k.w / 2 + e.r * 0.85);
   for (const g of LV.gates) if (g.closed > 0.4 && Math.abs(e.x - g.x) < e.r + 22) { e.x = g.x + g.inside * (e.r + 22); if (e.vx * g.inside < 0) e.vx = 0; }
   e.x = clamp(e.x, e.r, LV.len - e.r);
+}
+function walkerGroundStep(e, dt) {
   const gy = walkerGround(e, e.x);
   if (e.air) {
     e.vy += 1100 * dt * (e.flipY ? -1 : 1); e.y += e.vy * dt;

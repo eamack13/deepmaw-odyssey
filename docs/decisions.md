@@ -22,3 +22,8 @@ Every judgment call made without asking, and why. Newest at the bottom of each m
 13. **Lighthouse progress is "Light".** Each world contributes Light (the Deep: clears, relics and stars). Lamps cost Light, and Lamp 1 can always be afforded after the prologue, so the first chapter never asks for grinding.
 14. **Dialogue, characters, lore entries and the Nexus layout are plain data files** (`src/story/*.ts`, `src/lore/*.ts`). New content means adding entries, not engine code.
 15. **The recurring number is 0001** (the session), plus **XIV / 14** (the Lighthouse's fourteen lamps, of which twelve can be lit; the other two are a mystery for later loops).
+16. **Walkers resolve walls again after crowd separation**, and their sideways shove from other walkers is limited to 1.5 px per step. The crab regression test caught two crabs shoving each other into the Crab Ring boulder (a 12 px pop).
+17. **The Nexus ground line sits high (190 px above the bottom), with ankle-deep water below it.** The camera looks up at the Lighthouse by a limited amount and drops back down during conversations, so the people talking are always visible above the dialogue box. *Why:* the first screenshots showed the street off-screen.
+18. **The Portrait has two layers:** a pure `portraitSpec(state)` (unit-tested for determinism and uniqueness) and a canvas painter. It is cached and only repainted when the spec changes.
+19. **Cassius intercepts you only after you take a few steps up the Steps**, so the arrival narration and his scene never run into each other.
+20. **Skyward is teased but not playable in M2.** The open Sky Stair says, in plain words, that it is the next milestone, rather than pretending.

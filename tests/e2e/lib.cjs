@@ -71,3 +71,19 @@ async function openGame(browser, opts = {}) {
 }
 
 module.exports = { launch, openGame, assert, Fail, OUT, ROOT };
+
+/** Play through the current Nexus dialogue: clicks to advance, picks `choices[i]` (or 0) at each choice. */
+async function runDialogue(g, choices = [], maxSteps = 200) {
+  let ci = 0;
+  for (let i = 0; i < maxSteps; i++) {
+    const st = await g.eval(() => { const r = window.__odyssey.current; const d = r.debug && r.debug.dlg; return d ? { on: true, choosing: d.choosing } : { on: false }; });
+    if (!st.on) return true;
+    if (st.choosing) { const k = (choices[ci++] ?? 0) + 1; await g.page.keyboard.press('Digit' + k); }
+    else await g.page.keyboard.press('Space');
+    await g.advance(0.05);
+    await g.page.keyboard.press('Space'); // first press completes the typewriter, second advances
+    await g.advance(0.05);
+  }
+  return false;
+}
+module.exports.runDialogue = runDialogue;

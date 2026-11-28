@@ -40,5 +40,8 @@ module.exports.run = async (g) => {
     assert(after.cleared === si + 1, `stage ${si + 1}: progress saved (cleared=${after.cleared})`);
   }
   const end = await g.eval(() => window.__odyssey.deep.G.state);
-  assert(end === 'ending' || end === 'reveal' || ['reveal', 'nexus2d'].includes(window.__odyssey?.current?.id), 'after the Leviathan the ending/reveal begins, got ' + end);
+  assert(end === 'ending', 'after the Leviathan the ending begins, got ' + end);
+  await g.shot('m1-ending');
+  await g.advance(8.5);
+  assert(await g.realm() === 'reveal', 'and then the glass cracks (the Reveal)');
 };
