@@ -4,6 +4,7 @@ import { Game } from './engine/game';
 import { deepRealm } from './realms/deep/deepRealm';
 import { revealRealm } from './realms/reveal/revealRealm';
 import { nexus2dRealm } from './realms/nexus/nexus2d';
+import { skywardRealm } from './realms/skyward/skyward';
 import { worldLight } from './systems/light';
 
 const canvas = document.getElementById('c') as HTMLCanvasElement;
@@ -11,6 +12,7 @@ const game = new Game(canvas);
 game.register(deepRealm);
 game.register(revealRealm);
 game.register(nexus2dRealm);
+game.register(skywardRealm);
 
 // The disguise breaks: the Leviathan's ending cracks into the login.
 game.on('reveal', () => game.travel('reveal'));
@@ -24,6 +26,7 @@ game.on('stageClear', () => {
 
 // Before the Reveal the game is (and looks exactly like) Deepmaw. After it, you wake in the Nexus.
 if (game.state.odyssey.revealed) document.title = 'Deepmaw: Odyssey';
+// Returning players resume where the story is: the Nexus (Skyward runs are short; you always come home first).
 game.start(game.state.odyssey.revealed ? 'nexus2d' : 'deep');
 
 // test hook (harmless in normal play)

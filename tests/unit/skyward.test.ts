@@ -1,0 +1,139 @@
+import { describe, it, expect } from 'vitest';
+import { freshSky, freshState } from '../../src/state/gamestate';
+import { migrate } from '../../src/state/save';
+import {
+  planeStats, simulateGlide, SKY_UPGRADES, upCost, morphStage, craftTier, totalUpLevels, MAX_UP_LEVELS, ZONES, zoneOpen, towerUnlocked, mapScouted,
+  skyLight, payout, recordRun, recordDefense, launchPlane, stepPlane, waterContact, CALM, type UpId,
+} from '../../src/systems/skyward';
+import { worldLight, canKindle } from '../../src/systems/light';
+import { Defense, botTurn } from '../../src/realms/skyward/defenseSim';
+import { MAPS, parseWave, distToPath, starsFor, ENEMIES } from '../../src/realms/skyward/defenseData';
+
+/** Buy the cheapest upgrade, n times: roughly what a player does. */
+function progressed(n: number) {
+  const s = freshSky();
+  for (let k = 0; k < n; k++) {
+    let best: UpId | null = null, bc = Infinity;
+    for (const u of SKY_UPGRADES) { const c = upCost(u.id, s.up[u.id]); if (c < bc) { bc = c; best = u.id; } }
+    if (best) s.up[best]++;
+  }
+  return s;
+}
+
+describe('Skyward flight physics', () => {
+  it('upgrades make flights longer, overall', () => {
+    const d = [0, 6, 12, 18, 24].map((n) => simulateGlide(planeStats(progressed(n))).dist);
+    for (let i = 1; i < d.length; i++) expect(d[i]).toBeGreaterThan(d[i - 1]);
+  });
+  it('a fresh plane flies a short way; the first buoy needs a few upgrades', () => {
+    const d0 = simulateGlide(planeStats(freshSky())).dist;
+    expect(d0).toBeGreaterThan(40); expect(d0).toBeLessThan(ZONES[0].goal);
+    expect(simulateGlide(planeStats(progressed(8))).dist).toBeGreaterThan(ZONES[0].goal);
+  });
+  it('every buoy is reachable before the plane is maxed', () => {
+    for (const z of ZONES) expect(simulateGlide(planeStats(progressed(26))).dist).toBeGreaterThan(z.goal);
+  });
+  it('is deterministic and never produces NaN', () => {
+    const st = planeStats(progressed(20));
+    const a = simulateGlide(st), b = simulateGlide(st);
+    expect(a).toEqual(b);
+    const p = launchPlane(st);
+    for (let i = 0; i < 4000; i++) { stepPlane(p, st, (i % 300) / 50 - 3, i % 7 === 0, CALM, 1 / 60); expect(Number.isFinite(p.x + p.y + p.vx + p.vy)).toBe(true); }
+  });
+  it('a shallow fast touch skips like a stone; a steep one splashes', () => {
+    const st = planeStats(freshSky());
+    const p = launchPlane(st); p.y = 0; p.vx = 30; p.vy = -2;
+    expect(waterContact(p)).toBe('skip');
+    const q = launchPlane(st); q.y = 0; q.vx = 10; q.vy = -12;
+    expect(waterContact(q)).toBe('splash');
+  });
+});
+
+describe('Skyward economy and the metamorphosis', () => {
+  it('upgrade costs rise and stop at max', () => {
+    for (const u of SKY_UPGRADES) { for (let l = 1; l < u.max; l++) expect(upCost(u.id, l)).toBeGreaterThan(upCost(u.id, l - 1)); expect(upCost(u.id, u.max)).toBe(Infinity); }
+  });
+  it('the metamorphosis runs fish → penguin as upgrades climb', () => {
+    expect(morphStage(freshSky())).toBe(0);
+    expect(morphStage(progressed(MAX_UP_LEVELS))).toBe(5);
+    let last = 0;
+    for (let n = 0; n <= MAX_UP_LEVELS; n++) { const m = morphStage(progressed(n)); expect(m).toBeGreaterThanOrEqual(last); last = m; }
+    expect(craftTier(progressed(MAX_UP_LEVELS))).toBe(4);
+    expect(totalUpLevels(progressed(10))).toBe(10);
+  });
+  it('payouts grow with distance and with the zone', () => {
+    const base = { dist: 300, maxH: 40, topSpeed: 30, style: 10, pickups: 6, pearls: 3, zone: 0 };
+    expect(payout({ ...base, dist: 600 }).paper).toBeGreaterThan(payout(base).paper);
+    expect(payout({ ...base, zone: 3 }).paper).toBeGreaterThan(payout(base).paper);
+  });
+  it('recording runs opens launch sites, tower parts and scouted maps', () => {
+    const s = freshState(0, 1);
+    expect(zoneOpen(s.sky, 1)).toBe(false);
+    const r = recordRun(s, { dist: 230, maxH: 30, topSpeed: 30, style: 0, pickups: 0, pearls: 2, zone: 0 });
+    expect(r.goal).toBe(true); expect(zoneOpen(s.sky, 1)).toBe(true); expect(mapScouted(s.sky, 0)).toBe(true);
+    expect(s.wallet.mats.paper).toBeGreaterThan(0); expect(s.deep.pearls).toBe(2);
+    recordRun(s, { dist: 430, maxH: 30, topSpeed: 30, style: 0, pickups: 0, pearls: 0, zone: 1 });
+    expect(towerUnlocked(s.sky, 'jelly')).toBe(true);
+    expect(zoneOpen(s.sky, 2)).toBe(false); // the kelp needs the first defense won
+    recordDefense(s, 0, 'normal', 2);
+    expect(zoneOpen(s.sky, 2)).toBe(true);
+  });
+  it('Light: buoys, far marks, stars and badges; Lamp II and III are reachable', () => {
+    const s = freshState(0, 1);
+    s.odyssey.lampsLit = 1;
+    expect(skyLight(s.sky)).toBe(0);
+    s.sky.goal = [true, true, true, false, false, false]; s.sky.td.stars[0] = 3;
+    expect(skyLight(s.sky)).toBe(7.5);
+    s.sky.far[0] = true;
+    expect(worldLight(s, 'skyward')).toBe(8);
+    expect(canKindle(s)).toBe(true);
+    s.sky.goal = s.sky.goal.map(() => true); s.sky.far = s.sky.far.map(() => true); s.sky.td = { stars: [3, 3, 3, 3], heroic: [true, true, true, true], iron: [true, true, true, true] };
+    expect(skyLight(s.sky)).toBe(28);
+  });
+  it('defense records keep the best stars and badges', () => {
+    const s = freshState(0, 1);
+    expect(recordDefense(s, 0, 'normal', 2).newStars).toBe(2);
+    expect(recordDefense(s, 0, 'normal', 1).newStars).toBe(0);
+    expect(s.sky.td.stars[0]).toBe(2);
+    expect(recordDefense(s, 0, 'heroic', 3).badge).toBe(true);
+    expect(recordDefense(s, 0, 'heroic', 3).badge).toBe(false);
+  });
+  it('a v1 save migrates to v2 with an empty Skyward', () => {
+    const v1 = JSON.parse(JSON.stringify(freshState(0, 5))); v1.v = 1; delete v1.sky;
+    const m = migrate(v1);
+    expect(m.v).toBe(2); expect(m.sky.best).toEqual([0, 0, 0, 0, 0, 0]); expect(m.rel.fennimore).toBeTruthy();
+  });
+});
+
+describe('the Nest Defense', () => {
+  it('every map parses, and every stone sits beside the path, not on it', () => {
+    for (const m of MAPS) {
+      for (const w of m.waves) expect(parseWave(w).length).toBeGreaterThan(0);
+      for (const [x, y] of m.spots) { const d = Math.min(...m.paths.map((p) => distToPath(p, x, y))); expect(d).toBeGreaterThan(44); expect(d).toBeLessThan(120); }
+      for (const w of m.waves) for (const g of parseWave(w)) expect(ENEMIES[g.type]).toBeTruthy();
+    }
+  });
+  it('stars follow eggs lost', () => {
+    expect(starsFor(20, 20)).toBe(3); expect(starsFor(15, 20)).toBe(2); expect(starsFor(3, 20)).toBe(1); expect(starsFor(0, 20)).toBe(0); expect(starsFor(1, 3)).toBe(3);
+  });
+  const sets = [['coral', 'cannon'], ['coral', 'cannon', 'jelly'], ['coral', 'cannon', 'jelly', 'kelp'], ['coral', 'cannon', 'jelly', 'kelp', 'beam']] as const;
+  const play = (mi: number, mode: 'normal' | 'heroic' | 'iron', morph: number) => {
+    const g = new Defense(mi, mode, { morph, towers: [...sets[mi]] });
+    let t = 0; while ((g.state === 'play' || g.state === 'ready') && t < 1500) { botTurn(g); g.step(1 / 30); t += 1 / 30; }
+    return g;
+  };
+  it('a sensible player wins the first three maps with three stars', () => {
+    for (const mi of [0, 1, 2]) { const g = play(mi, 'normal', 1); expect(g.state).toBe('won'); expect(g.stars).toBe(3); }
+  });
+  it('the Last Nest is hard: the half-penguin bot only survives it as a penguin', () => {
+    expect(play(3, 'normal', 3).state).toBe('won');
+  }, 20000);
+  it('Heroic and Iron are winnable on the first map', () => {
+    expect(play(0, 'heroic', 2).state).toBe('won');
+    expect(play(0, 'iron', 2).state).toBe('won');
+  });
+  it('the simulation is deterministic', () => {
+    const a = play(1, 'normal', 2), b = play(1, 'normal', 2);
+    expect([a.eggs, a.kills, a.shells, a.t]).toEqual([b.eggs, b.kills, b.shells, b.t]);
+  });
+});

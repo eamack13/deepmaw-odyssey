@@ -1,0 +1,476 @@
+// World 2: Skyward (spec 2.7). The Nest is a sunlit clifftop diorama: Pip and Bramble's Hangar,
+// Fennimore's "fish restaurant", the colony, the ramp, and a grey penguin at the edge that isn't there.
+// From the Nest: FLY (launch-and-glide over the old sea), the HANGAR (upgrades; the metamorphosis),
+// DEFEND THE NESTS (tower defense), and the stair home to the Nexus.
+import type { Game } from '../../engine/game';
+import type { Realm, RealmResult } from '../../engine/realm';
+import type { CharId, GameState } from '../../state/gamestate';
+import { CHARS, relName } from '../../story/characters';
+import { CHAPTER2 } from '../../story/chapter2';
+import { DialogueRunner, applyEffects, resolve, questName, type Scene } from '../../story/dialogue';
+import { typeText } from '../nexus/ui';
+import { drawPerson } from '../nexus/people';
+import { ODYSSEY_MOODS } from '../../engine/music';
+import { LAMPS } from '../../systems/light';
+import { totalRelics } from '../../systems/light';
+import {
+  ZONES, SKY_UPGRADES, CRAFTS, MORPH, FAR_MULT, upCost, craftTier, morphStage, zoneOpen, mapScouted, towerUnlocked, heroicOpen,
+  skyLight, recordRun, recordDefense, planeStats, totalUpLevels, MAX_UP_LEVELS, type UpId, type DefMode,
+} from '../../systems/skyward';
+import { MAPS, TOWERS, TOWER_ORDER } from './defenseData';
+import { FlightRun } from './flight';
+import { DefenseView } from './defenseView';
+import { botTurn } from './defenseSim';
+import { drawPenguin, drawCraft, drawPilot, cloud, feltPanel, puffButton, type PenguinKind } from './art';
+
+type Mode = 'nest' | 'flight' | 'results' | 'defense';
+type Panel = null | 'zones' | 'hangar' | 'maps' | 'menu';
+const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI'];
+const BUOY_LORE = ['BUOY-I', 'BUOY-II', 'BUOY-III', 'BUOY-IV', 'BUOY-V', 'BUOY-VI'];
+
+interface Spot { id: string; x: number; y: number; w: number; h: number; label: string }
+
+export function skywardRealm(game: Game): Realm {
+  const D = game.deep;
+  let s: GameState = game.state;
+  let mode: Mode = 'nest';
+  let panel: Panel = null;
+  let t = 0, arriveT = 99;
+  let dlg: DialogueRunner | null = null;
+  let reported = 0;
+  const queue: string[] = [];
+  let flight: FlightRun | null = null;
+  let defense: DefenseView | null = null;
+  let defArgs: { map: number; mode: DefMode } | null = null;
+  let lastZone = 0;
+  let results: { run: ReturnType<typeof recordRun>; zone: number; unlocks: string[]; stats: import('../../systems/skyward').RunStats } | null = null;
+
+  const say = (text: string, col = '#3a2a4a') => D.ui.showToast(text, col);
+  const sky = () => s.sky;
+
+  function startScene(id: string) { dlg = new DialogueRunner(s, CHAPTER2, id); reported = 0; }
+  function flush() {
+    if (!dlg) return;
+    const m = dlg.report.messages;
+    for (; reported < m.length; reported++) say(m[reported].text, darker(m[reported].col));
+  }
+  function closeDialogue() { flush(); dlg = null; game.markDirty(); game.save(); }
+  const darker = (c: string) => (c === '#fff4d6' || c === '#fff' || c === '#ffffff' ? '#3a2a4a' : c);
+
+  function music() {
+    if (mode === 'flight') D.audio.musicSet(ZONES[flight!.zone].idea === 'night' ? ODYSSEY_MOODS.skyNight : ODYSSEY_MOODS.skyFlight);
+    else if (mode === 'defense') D.audio.musicSet(ODYSSEY_MOODS.skyDefense);
+    else D.audio.musicSet(ODYSSEY_MOODS.skyward);
+  }
+
+  // ---------------- story routing ----------------
+  /** Scenes that should play when you're back in the Nest (checked after every run and defense). */
+  function checkStory() {
+    const sk = sky(), f = s.odyssey.flags;
+    const m = morphStage(sk);
+    while (sk.morphSeen < m) { sk.morphSeen++; queue.push('morph_' + sk.morphSeen); }
+    if (sk.runs >= 1 && !f.pipFirstFlight) queue.push('pip_first_flight');
+    if (sk.goal[0] && !f.pipNests) queue.push('pip_nests');
+    if (sk.td.stars[0] > 0 && !f.brambleSaidName) queue.push('pip_after_defend');
+    f.light_skyward = skyLight(sk);
+    const L = skyLight(sk), q = s.odyssey.quests;
+    if (s.odyssey.lampsLit === 1 && L >= LAMPS[1].need && q.q_lamp2 !== 'active') { q.q_lamp2 = 'active'; say('Skyward’s light is enough for Lamp II. Take it home to Wren.', '#c9a24a'); }
+    if (s.odyssey.lampsLit === 2 && L >= LAMPS[2].need && !f.lamp3Told) { f.lamp3Told = true; say('Enough light for Lamp III. Wren is waiting.', '#c9a24a'); }
+    if (sk.goal[0]) s.odyssey.quests.q_fly = 'done';
+  }
+  function sceneFor(id: string): string {
+    const f = s.odyssey.flags;
+    switch (id) {
+      case 'pip': return 'pip_idle';
+      case 'bramble': return 'bramble_idle';
+      case 'fennimore': if (!f.metFennimore) { f.metFennimore = true; return 'fennimore_meet'; } f.fennimoreTalks = ((f.fennimoreTalks as number) || 0) + 1; return 'fennimore_idle';
+      case 'grey': return 'grey_one';
+      default: return 'pip_idle';
+    }
+  }
+
+  // ---------------- flights ----------------
+  function launch(z: number) {
+    lastZone = z;
+    if (ZONES[z].idea === 'rival' && !s.odyssey.flags.cassiusSky) { startScene('cassius_sky'); panel = null; pendingLaunch = z; return; }
+    flight = new FlightRun(D, s, z);
+    mode = 'flight'; panel = null; music();
+  }
+  let pendingLaunch = -1;
+  function endFlight() {
+    const o = flight!.outcome!;
+    if (o.quit && o.stats.dist < 5) { mode = 'nest'; flight = null; music(); return; }
+    const before = { goal: sky().goal.slice(), scouted: MAPS.map((_, i) => mapScouted(sky(), i)), towers: TOWER_ORDER.map((id) => towerUnlocked(sky(), id)), zones: ZONES.map((_, i) => zoneOpen(sky(), i)) };
+    const run = recordRun(s, o.stats, o.beatRival);
+    const unlocks: string[] = [];
+    if (run.goal) { unlocks.push(`Buoy reached over ${ZONES[o.stats.zone].name.replace('Over ', 'the ')}`); applyEffects(s, { lore: [BUOY_LORE[o.stats.zone]] }); }
+    if (run.far) unlocks.push('The far mark! (+½ Light)');
+    ZONES.forEach((z, i) => { if (!before.zones[i] && zoneOpen(sky(), i)) unlocks.push(`New launch site: ${z.name}`); });
+    MAPS.forEach((m, i) => { if (!before.scouted[i] && mapScouted(sky(), i)) unlocks.push(`Scouted from the air: ${m.name}`); });
+    TOWER_ORDER.forEach((id, i) => { if (!before.towers[i] && towerUnlocked(sky(), id)) unlocks.push(`Tower parts found: ${TOWERS[id].name}`); });
+    if (o.rival && s.odyssey.quests.q_race === 'active') queue.push(o.beatRival ? 'cassius_sky_won' : 'cassius_sky_lost');
+    results = { run, zone: o.stats.zone, unlocks, stats: o.stats };
+    mode = 'results'; flight = null;
+    game.markDirty(); game.save(true);
+  }
+
+  // ---------------- defense ----------------
+  function startDefense(map: number, m: DefMode) {
+    defArgs = { map, mode: m };
+    defense = new DefenseView(D, s, map, m);
+    mode = 'defense'; panel = null; music();
+  }
+  function endDefense() {
+    const d = defense!.done!;
+    const { map, mode: m } = defArgs!;
+    if (!d.quit || defense!.g.state === 'lost') {
+      const r = recordDefense(s, map, m, defense!.g.state === 'won' ? d.stars : 0);
+      if (defense!.g.state === 'won') {
+        say(`+${r.paper} paper${r.pearls ? `, +${r.pearls} pearls` : ''}`, '#5a6a8a');
+        if (r.newStars) say(`+${r.newStars} star${r.newStars > 1 ? 's' : ''} (+${r.newStars} Light)`, '#c9a24a');
+        if (r.badge) say(`${m === 'heroic' ? 'Heroic' : 'Iron'} badge: ${MAPS[map].name}`, '#c9a24a');
+        ZONES.forEach((z) => { if (z.unlock.td === map && zoneOpen(sky(), z.i)) say(`New launch site: ${z.name}`, '#d8584a'); });
+      } else say(`+${r.paper} paper for trying`, '#5a6a8a');
+    }
+    defense = null;
+    game.markDirty(); game.save(true);
+    if (d.retry) { startDefense(map, m); return; }
+    mode = 'nest'; panel = 'maps'; music(); checkStory();
+  }
+
+  // ---------------- the Nest ----------------
+  const horizon = () => D.V.h * 0.5;
+  function spots(): Spot[] {
+    const V = D.V, gy = V.h - 150;
+    const out: Spot[] = [
+      { id: 'pip', x: V.w * 0.2, y: gy, w: 60, h: 90, label: 'Pip' },
+      { id: 'bramble', x: V.w * 0.2 + 70, y: gy + 4, w: 60, h: 90, label: 'Bramble' },
+      { id: 'fennimore', x: V.w * 0.56, y: gy - 6, w: 60, h: 90, label: 'Fennimore’s' },
+    ];
+    if (!s.odyssey.flags.sawGrey || (t % 47) < 9) out.push({ id: 'grey', x: V.w * 0.93, y: gy - 30, w: 44, h: 70, label: '…' });
+    return out;
+  }
+  function nestRender() {
+    const V = D.V, ctx = D.ctx, hz = horizon();
+    // sky
+    ctx.fillStyle = D.ui.grad(0, 0, 0, hz, [[0, '#8fd0ff'], [0.65, '#cfeeff'], [1, '#fff2d8']]); ctx.fillRect(0, 0, V.w, hz + 2);
+    D.ui.glow(V.w * 0.7, hz * 0.35, 200, '#fff3c0', 0.75);
+    ctx.fillStyle = '#fff6d0'; ctx.beginPath(); ctx.arc(V.w * 0.7, hz * 0.35, 50, 0, Math.PI * 2); ctx.fill();
+    for (let i = 0; i < 8; i++) { const x = ((i * 233 + t * (8 + i * 2)) % (V.w + 300)) - 150; cloud(ctx, x, 60 + (i * 47) % (hz * 0.6), 26 + (i % 3) * 12); }
+    // the Lighthouse far away across the sea, small and lonely, its beam
+    const lx = V.w * 0.08, ly = hz - 6;
+    ctx.fillStyle = 'rgba(90,90,130,0.5)'; ctx.fillRect(lx - 3, ly - 34, 6, 34);
+    const lit = s.odyssey.lampsLit;
+    D.ui.glow(lx, ly - 36, 18 + lit * 4, '#fff1c8', 0.5 + lit * 0.08);
+    // the sea
+    ctx.fillStyle = D.ui.grad(0, hz, 0, V.h, [[0, '#7fd8ef'], [1, '#2f9ec8']]); ctx.fillRect(0, hz, V.w, V.h - hz);
+    ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.lineWidth = 2;
+    for (let r = 0; r < 6; r++) { ctx.beginPath(); const yy = hz + 10 + r * 18; for (let x = 0; x <= V.w; x += 16) { const y2 = yy + Math.sin(x * 0.03 + t * 1.4 + r) * 2; if (x) ctx.lineTo(x, y2); else ctx.moveTo(x, y2); } ctx.globalAlpha = 0.4 - r * 0.05; ctx.stroke(); }
+    ctx.globalAlpha = 1;
+    // buoys out on the water, one per launch site, lit if reached
+    ZONES.forEach((z, i) => { const bx = V.w * (0.3 + i * 0.1), by = hz + 14 + i * 3; ctx.fillStyle = sky().goal[i] ? '#d8584a' : 'rgba(216,88,74,0.35)'; ctx.beginPath(); ctx.moveTo(bx - 4, by); ctx.lineTo(bx + 4, by); ctx.lineTo(bx + 2, by - 10); ctx.lineTo(bx - 2, by - 10); ctx.fill(); });
+    // the cliff top: felt grass with stitches
+    const gy = V.h - 150;
+    ctx.fillStyle = '#9ed88a';
+    ctx.beginPath(); ctx.moveTo(0, gy - 60); ctx.quadraticCurveTo(V.w * 0.3, gy - 90, V.w * 0.62, gy - 50); ctx.quadraticCurveTo(V.w * 0.82, gy - 30, V.w * 0.86, gy - 10); ctx.lineTo(V.w * 0.86, V.h); ctx.lineTo(0, V.h); ctx.fill();
+    ctx.fillStyle = '#e8c890'; ctx.beginPath(); ctx.moveTo(V.w * 0.86, gy - 10); ctx.lineTo(V.w * 0.9, V.h); ctx.lineTo(V.w * 0.86, V.h); ctx.fill();
+    ctx.setLineDash([6, 7]); ctx.strokeStyle = 'rgba(80,140,70,0.6)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(0, gy - 50); ctx.quadraticCurveTo(V.w * 0.3, gy - 80, V.w * 0.62, gy - 40); ctx.quadraticCurveTo(V.w * 0.8, gy - 22, V.w * 0.85, gy); ctx.stroke(); ctx.setLineDash([]);
+    for (let i = 0; i < 40; i++) { const fx = (i * 97) % (V.w * 0.84), fy = gy - 20 + ((i * 53) % 150); ctx.fillStyle = ['#ffb0c8', '#ffe27a', '#ffffff', '#b8e0ff'][i % 4]; ctx.beginPath(); ctx.arc(fx, fy, 3, 0, Math.PI * 2); ctx.fill(); }
+    // the stair down (left edge): a spiral of cloud
+    ctx.fillStyle = 'rgba(255,255,255,0.85)'; for (let i = 0; i < 6; i++) cloud(ctx, 40 + Math.sin(i + t * 0.5) * 8, gy - 120 + i * 30, 18 - i, '#ffffff', 'rgba(200,200,230,0.4)');
+    D.ui.txt('the stair home', 46, gy + 76, 12, '#3a5a4a', 'center', D.util.FONT_U, 700, 0.8);
+    // Pip's Hangar: a felt tent with a propeller on top
+    const hx = V.w * 0.12, hy = gy - 40;
+    ctx.fillStyle = '#ffb36a'; ctx.beginPath(); ctx.moveTo(hx - 90, hy + 60); ctx.lineTo(hx, hy - 90); ctx.lineTo(hx + 90, hy + 60); ctx.fill();
+    ctx.fillStyle = '#ffffff'; for (let i = -2; i <= 2; i += 2) { ctx.beginPath(); ctx.moveTo(hx + i * 18, hy + 60); ctx.lineTo(hx, hy - 90); ctx.lineTo(hx + (i + 1) * 18, hy + 60); ctx.fill(); }
+    ctx.fillStyle = '#5a3a2a'; ctx.beginPath(); ctx.moveTo(hx - 26, hy + 60); ctx.quadraticCurveTo(hx, hy - 10, hx + 26, hy + 60); ctx.fill();
+    ctx.save(); ctx.translate(hx, hy - 96); ctx.rotate(t * 3); ctx.fillStyle = '#d8584a'; ctx.fillRect(-30, -4, 60, 8); ctx.restore();
+    D.ui.txt('HANGAR', hx, hy + 76, 13, '#5a3a2a', 'center', D.util.FONT_U, 800);
+    // the ramp at the cliff's edge, the plane waiting on it
+    const rx = V.w * 0.8, ry = gy - 26;
+    ctx.strokeStyle = '#a07a40'; ctx.lineWidth = 8; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(rx - 90, ry - 60); ctx.quadraticCurveTo(rx - 10, ry - 4, rx + 60, ry - 10); ctx.stroke();
+    ctx.strokeStyle = '#7a5a3a'; ctx.lineWidth = 4; for (let k = 0; k < 4; k++) { ctx.beginPath(); ctx.moveTo(rx - 70 + k * 36, ry - 40 + k * 8); ctx.lineTo(rx - 70 + k * 36, ry + 30); ctx.stroke(); }
+    ctx.save(); ctx.translate(rx - 50, ry - 50); ctx.rotate(0.45); ctx.scale(1.3, 1.3); drawCraft(D, craftTier(sky()), t, { morph: morphStage(sky()) }); ctx.restore();
+    // Fennimore's stall
+    const fx = V.w * 0.56, fy = gy - 6;
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(fx - 70, fy - 120, 140, 14);
+    for (let i = 0; i < 7; i++) { ctx.fillStyle = i % 2 ? '#ffffff' : '#7ac8ff'; ctx.beginPath(); ctx.moveTo(fx - 70 + i * 20, fy - 106); ctx.lineTo(fx - 50 + i * 20, fy - 106); ctx.lineTo(fx - 60 + i * 20, fy - 92); ctx.fill(); }
+    ctx.fillStyle = '#c89a58'; ctx.fillRect(fx - 64, fy - 40, 128, 40); ctx.strokeStyle = '#a07a40'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(fx - 64, fy - 106); ctx.lineTo(fx - 64, fy); ctx.moveTo(fx + 64, fy - 106); ctx.lineTo(fx + 64, fy); ctx.stroke();
+    D.ui.txt('FENNIMORE’S', fx, fy - 113, 11, '#3a5a8a', 'center', D.util.FONT_U, 800);
+    D.ui.txt('fine fish restaurant', fx, fy - 24, 10, '#5a3a2a', 'center', D.util.FONT_U, 700);
+    // the colony, waving in unison (a little too long)
+    for (let i = 0; i < 4; i++) drawPenguin(D, 'crowd', V.w * 0.36 + i * 34, gy - 50 - (i % 2) * 8, { t: 0, scale: 0.55, flap: -1.1 + Math.sin(t * 5) * 0.5 });
+    // the people
+    const hot = hoverSpot();
+    for (const sp of spots()) {
+      if (sp.id === 'grey') { ctx.globalAlpha = 0.55 + 0.2 * Math.sin(t); drawPenguin(D, 'grey', sp.x, sp.y, { t, scale: 0.75, face: 1, flap: -1.1 + Math.sin(t * 5) * 0.5 }); ctx.globalAlpha = 1; }
+      else drawPenguin(D, sp.id as PenguinKind, sp.x, sp.y, { t, scale: 0.95, face: sp.id === 'bramble' ? -1 : 1, talk: dlg?.line?.s === sp.id ? 1 : 0 });
+      if (!dlg && sp.id !== 'grey' && !s.rel[sp.id as CharId]?.met) D.ui.glow(sp.x, sp.y - 90, 14, '#ffcf4a', 0.5 + 0.4 * Math.sin(t * 4));
+      if (hot === sp && !dlg && !panel) { const w = 130; D.ui.rr(sp.x - w / 2, sp.y - sp.h - 46, w, 28, 14); ctx.fillStyle = 'rgba(255,250,240,0.95)'; ctx.fill(); D.ui.txt(sp.label, sp.x, sp.y - sp.h - 32, 14, '#3a2a4a', 'center', D.util.FONT_U, 800); }
+    }
+    // you
+    ctx.save(); ctx.translate(V.w * 0.42, gy + 40);
+    const m = morphStage(sky());
+    if (m >= 4) drawPenguin(D, 'hero', 0, 0, { t, scale: 1, morph: m });
+    else { ctx.translate(0, -30 + Math.sin(t * 2) * 3); drawPilot(D, m, t, 26); D.ui.txt('(you, in a puddle)', 0, 58, 11, '#3a5a4a', 'center', D.util.FONT_U, 600, 0.6); ctx.fillStyle = 'rgba(120,200,240,0.35)'; ctx.beginPath(); ctx.ellipse(0, 36, 40, 9, 0, 0, Math.PI * 2); ctx.fill(); }
+    ctx.restore();
+    // arrival: the rain stops mid-air and turns to sunlight
+    if (arriveT < 3.5) {
+      const k = arriveT / 3.5;
+      for (let i = 0; i < 160; i++) {
+        const x = (i * 97.3) % V.w, y0 = (i * 61.7) % V.h;
+        const fall = Math.max(0, 0.6 - arriveT) * 900, rise = Math.max(0, arriveT - 0.9) * 60 * (1 + (i % 5) * 0.3);
+        const y = y0 + fall * 0.2 - rise;
+        if (arriveT < 0.9) { ctx.strokeStyle = `rgba(160,180,220,${0.7 * (1 - arriveT)})`; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - 2, y + 14 * Math.max(0.05, 0.9 - arriveT)); ctx.stroke(); }
+        else { ctx.fillStyle = `rgba(255,226,122,${(1 - k) * 0.9})`; ctx.beginPath(); ctx.arc(x, y, 2, 0, Math.PI * 2); ctx.fill(); }
+      }
+      if (arriveT < 0.8) { ctx.fillStyle = `rgba(40,30,60,${0.5 * (1 - arriveT / 0.8)})`; ctx.fillRect(0, 0, V.w, V.h); }
+    }
+    nestHud();
+  }
+  function hoverSpot(): Spot | null { for (const sp of spots()) if (D.hover(sp.x - sp.w / 2, sp.y - sp.h, sp.w, sp.h)) return sp; return null; }
+  function nestHud() {
+    const V = D.V, ctx = D.ctx, sk = sky();
+    feltPanel(D, 14, 14, 300, 118);
+    D.ui.txt(s.odyssey.name || 'Diver', 34, 40, 20, '#3a2a4a', 'left', D.util.FONT_U, 800);
+    D.ui.txt(`${MORPH[morphStage(sk)].name}  ·  ${CRAFTS[craftTier(sk)]}`, 34, 62, 13, '#5a4a6a', 'left', D.util.FONT_U, 600);
+    D.ui.txt(`▤ ${Math.floor(s.wallet.mats.paper || 0)} paper`, 34, 88, 16, '#3a4a6a', 'left', D.util.FONT_U, 800);
+    D.ui.drawPearl(176, 88, 8, false); D.ui.txt(`${Math.floor(s.deep.pearls)} pearls`, 190, 88, 16, '#3a2a4a', 'left', D.util.FONT_U, 800);
+    const L = skyLight(sk), next = s.odyssey.lampsLit < 3 && s.odyssey.lampsLit >= 1 ? LAMPS[s.odyssey.lampsLit] : null;
+    D.ui.txt(next ? `Light ${L.toFixed(1)} / ${next.need} for Lamp ${ROMAN[next.n - 1]}` : `Light from Skyward: ${L.toFixed(1)}`, 34, 112, 12.5, '#c9a24a', 'left', D.util.FONT_U, 800);
+    // quests
+    const active = Object.entries(s.odyssey.quests).filter(([, v]) => v === 'active').map(([k]) => k);
+    let y = 34;
+    for (const q of active.slice(0, 3)) { D.ui.txt(questName(q), V.w - 24, y, 14, '#d8584a', 'right', D.util.FONT_U, 800); y += 22; }
+    if (dlg || panel) return;
+    // the four big buttons
+    const bw = Math.min(200, (V.w - 100) / 4), bx = V.w / 2 - bw * 2 - 24, by = V.h - 92;
+    if (puffButton(D, bx, by, bw, 66, 'FLY', { col: '#ff9a7a', size: 22, sub: 'launch sites' }) || D.Input.pressed['KeyF']) panel = 'zones';
+    if (puffButton(D, bx + bw + 16, by, bw, 66, 'Hangar', { col: '#ffcf8a', size: 20, sub: `${totalUpLevels(sk)}/${MAX_UP_LEVELS} upgrades` }) || D.Input.pressed['KeyH']) panel = 'hangar';
+    const anyMap = MAPS.some((_, i) => mapScouted(sk, i));
+    if (puffButton(D, bx + (bw + 16) * 2, by, bw, 66, 'Defend', { col: anyMap ? '#b8e8a0' : '#e8e0e4', size: 20, sub: anyMap ? 'the nests' : 'scout from the air first' }) || D.Input.pressed['KeyN']) panel = 'maps';
+    if (puffButton(D, bx + (bw + 16) * 3, by, bw, 66, 'Nexus', { col: '#d8d0f0', size: 20, sub: 'the stair home' })) goHome();
+  }
+  function goHome() {
+    game.travel('nexus2d', undefined, { kind: 'ink', fromCol: '#bfe6ff', toCol: '#2a1a3a', world: 'nexus', label: 'The Nexus' });
+  }
+
+  // ---------------- panels ----------------
+  function panelFrame(title: string, sub: string) {
+    const V = D.V;
+    D.ctx.fillStyle = 'rgba(60,40,90,0.3)'; D.ctx.fillRect(0, 0, V.w, V.h);
+    const w = Math.min(1040, V.w - 40), h = Math.min(640, V.h - 40), x = V.w / 2 - w / 2, y = V.h / 2 - h / 2;
+    feltPanel(D, x, y, w, h);
+    D.ui.txt(title, x + 34, y + 44, 30, '#3a2a4a', 'left', D.util.FONT_U, 800);
+    D.ui.txt(sub, x + 34, y + 74, 14, '#5a4a6a', 'left', D.util.FONT_U, 600);
+    if (puffButton(D, x + w - 140, y + 22, 110, 46, 'Close', { col: '#e8e0f0', size: 15 }) || D.hit('pause')) panel = null;
+    return { x, y, w, h };
+  }
+  function zonesPanel() {
+    const { x, y, w, h } = panelFrame('Launch sites', 'Each site flies over a different part of the old sea. Reach the buoy to open the next.');
+    const cw = (w - 68 - 32) / 3, ch = (h - 130) / 2;
+    ZONES.forEach((z, i) => {
+      const cx = x + 34 + (i % 3) * (cw + 16), cy = y + 100 + Math.floor(i / 3) * (ch + 14), open = zoneOpen(sky(), i);
+      const hov = open && D.hover(cx, cy, cw, ch);
+      D.ui.rr(cx, cy, cw, ch, 18); D.ctx.fillStyle = open ? D.ui.grad(cx, cy, cx, cy + ch, [[0, z.sky[0]], [0.6, z.sky[2]], [0.61, z.sea[0]], [1, z.sea[1]]]) as unknown as string : '#e8e0e4'; D.ctx.fill();
+      D.ctx.lineWidth = hov ? 4 : 2; D.ctx.strokeStyle = hov ? '#ff8a5a' : 'rgba(120,100,120,0.4)'; D.ctx.stroke();
+      const ink = z.idea === 'night' && open ? '#fff6e0' : '#3a2a4a';
+      D.ui.txt(`${ROMAN[i]}. ${z.name.replace('Over ', '')}`, cx + 16, cy + 26, 16, ink, 'left', D.util.FONT_U, 800);
+      D.ui.txt(z.sub, cx + 16, cy + 48, 12.5, ink, 'left', D.util.FONT_U, 600, 0.8);
+      if (open) {
+        D.ui.txt(`best ${Math.floor(sky().best[i])} m`, cx + 16, cy + ch - 46, 14, ink, 'left', D.util.FONT_U, 700);
+        D.ui.txt(`${sky().goal[i] ? '✓' : '○'} buoy ${z.goal} m   ${sky().far[i] ? '✓' : '○'} far ${z.goal * FAR_MULT} m`, cx + 16, cy + ch - 22, 12, ink, 'left', D.util.FONT_U, 700);
+        if (D.clickIn(cx, cy, cw, ch)) launch(i);
+      } else {
+        const u = z.unlock, why = [u.goal !== undefined && !sky().goal[u.goal] ? `reach the buoy over ${ZONES[u.goal].name.replace('Over ', 'the ')}` : '', u.td !== undefined && !(sky().td.stars[u.td] > 0) ? `defend ${MAPS[u.td].name}` : ''].filter(Boolean).join(' and ');
+        D.ui.txt('locked', cx + 16, cy + ch - 46, 14, '#8a7a8a', 'left', D.util.FONT_U, 800);
+        D.ui.wrap(`To open: ${why}.`, cx + 16, cy + ch - 26, cw - 30, 11.5, '#8a7a8a', 1.3);
+      }
+    });
+    if (D.Input.pressed['Space'] && zoneOpen(sky(), lastZone)) launch(lastZone);
+  }
+  function hangarPanel() {
+    const sk = sky();
+    const { x, y, w, h } = panelFrame('Pip’s Hangar', `Paper: ${Math.floor(s.wallet.mats.paper || 0)}.  Every upgrade brings the metamorphosis closer.`);
+    // the craft and the pilot
+    const lw = 280;
+    D.ui.rr(x + 30, y + 96, lw, h - 130, 18); D.ctx.fillStyle = 'rgba(191,230,255,0.6)'; D.ctx.fill();
+    D.ctx.save(); D.ctx.translate(x + 30 + lw / 2, y + 220); D.ctx.scale(2.6, 2.6); drawCraft(D, craftTier(sk), t, { morph: morphStage(sk) }); D.ctx.restore();
+    D.ui.txt(CRAFTS[craftTier(sk)], x + 30 + lw / 2, y + 310, 20, '#3a2a4a', 'center', D.util.FONT_U, 800);
+    const m = morphStage(sk), nextM = MORPH[m + 1];
+    D.ui.txt(`You: ${MORPH[m].name}`, x + 30 + lw / 2, y + 340, 15, '#5a4a6a', 'center', D.util.FONT_U, 700);
+    if (nextM) D.ui.txt(`next change at ${nextM.at} upgrades (${totalUpLevels(sk)} now)`, x + 30 + lw / 2, y + 362, 12, '#8a7a8a', 'center', D.util.FONT_U, 600);
+    const st = planeStats(sk, totalRelics(s));
+    let yy = y + 400;
+    for (const l of [`launch ${st.v0.toFixed(0)} m/s off a ${st.rampH} m ramp`, `lift ×${(st.liftK / 0.05).toFixed(2)}  ·  drag ×${(st.cd0 / 0.004).toFixed(2)}`, st.thrust ? `rocket ${st.fuel.toFixed(1)} s of thrust` : 'no rocket yet', st.boosts ? `${st.boosts} booster${st.boosts > 1 ? 's' : ''}` : 'no boosters yet', st.relicBonus ? `Deep relics as blueprints: +${Math.round(st.relicBonus * 100)}% lift` : 'Deep relics would add lift (as blueprints)']) { D.ui.txt(l, x + 50, yy, 12.5, '#3a2a4a', 'left', D.util.FONT_U, 600); yy += 22; }
+    // upgrades
+    const gx = x + 30 + lw + 20, gw = w - lw - 80, cw = (gw - 16) / 2, ch = (h - 130 - 32) / 3;
+    SKY_UPGRADES.forEach((u, i) => {
+      const cx = gx + (i % 2) * (cw + 16), cy = y + 96 + Math.floor(i / 2) * (ch + 16), lv = sk.up[u.id] || 0, cost = upCost(u.id as UpId, lv), paper = s.wallet.mats.paper || 0;
+      D.ui.rr(cx, cy, cw, ch, 16); D.ctx.fillStyle = 'rgba(255,244,224,0.9)'; D.ctx.fill(); D.ctx.strokeStyle = 'rgba(200,140,90,0.5)'; D.ctx.lineWidth = 2; D.ctx.stroke();
+      D.ui.txt(u.name, cx + 16, cy + 24, 17, '#3a2a4a', 'left', D.util.FONT_U, 800);
+      for (let k = 0; k < u.max; k++) { D.ctx.fillStyle = k < lv ? '#ff8a5a' : 'rgba(200,180,180,0.5)'; D.ctx.beginPath(); D.ctx.arc(cx + cw - 20 - (u.max - 1 - k) * 14, cy + 24, 5, 0, Math.PI * 2); D.ctx.fill(); }
+      D.ui.txt(u.levels[lv], cx + 16, cy + 48, 12.5, '#5a4a6a', 'left', D.util.FONT_U, 600);
+      D.ui.wrap(u.desc, cx + 16, cy + 68, cw - 150, 11, '#8a7a8a', 1.3);
+      if (isFinite(cost)) {
+        if (puffButton(D, cx + cw - 128, cy + ch - 52, 112, 42, `${cost}`, { col: paper >= cost ? '#ffcf8a' : '#e8e0e4', disabled: paper < cost, size: 16, sub: 'paper' })) {
+          s.wallet.mats.paper = paper - cost; sk.up[u.id] = lv + 1; D.audio.SFX.buy();
+          say(`${u.name}: ${u.levels[lv + 1]}`, '#3a4a6a');
+          game.markDirty(); game.save(); checkStory();
+        }
+      } else D.ui.txt('MAX', cx + cw - 72, cy + ch - 30, 16, '#c9a24a', 'center', D.util.FONT_U, 800);
+    });
+  }
+  function mapsPanel() {
+    const sk = sky();
+    const { x, y, w, h } = panelFrame('Defend the Nests', 'Things are crawling up out of the sea after the eggs. Three stars each; Heroic and Iron for the brave.');
+    const cw = (w - 68 - 16) / 2, ch = (h - 130) / 2;
+    MAPS.forEach((m, i) => {
+      const cx = x + 34 + (i % 2) * (cw + 16), cy = y + 100 + Math.floor(i / 2) * (ch + 14), open = mapScouted(sk, i);
+      D.ui.rr(cx, cy, cw, ch, 18); D.ctx.fillStyle = open ? m.ground : '#e8e0e4'; D.ctx.fill(); D.ctx.strokeStyle = 'rgba(120,100,120,0.4)'; D.ctx.lineWidth = 2; D.ctx.stroke();
+      // a little map preview
+      if (open) {
+        D.ctx.save(); D.ctx.translate(cx + cw - 170, cy + 16); D.ctx.scale(0.15, 0.15);
+        D.ctx.fillStyle = m.water; D.ctx.fillRect(0, 0, 200, 640); D.ctx.strokeStyle = '#c8a878'; D.ctx.lineWidth = 40; D.ctx.lineJoin = 'round';
+        for (const p of m.paths) { D.ctx.beginPath(); p.forEach(([px, py], k) => (k ? D.ctx.lineTo(px, py) : D.ctx.moveTo(px, py))); D.ctx.stroke(); }
+        D.ctx.fillStyle = '#a07a40'; D.ctx.beginPath(); D.ctx.arc(m.nest[0], m.nest[1], 40, 0, Math.PI * 2); D.ctx.fill();
+        D.ctx.restore();
+      }
+      D.ui.txt(m.name, cx + 18, cy + 28, 18, '#3a2a4a', 'left', D.util.FONT_U, 800);
+      D.ui.txt(open ? m.sub : 'not yet scouted', cx + 18, cy + 50, 12.5, '#5a4a6a', 'left', D.util.FONT_U, 600);
+      if (!open) { const z = ZONES.find((zz) => zz.scouts === i)!; D.ui.wrap(`Scout it from the air: reach the buoy ${z.name.replace('Over', 'over')}.`, cx + 18, cy + 80, cw - 210, 12, '#8a7a8a', 1.3); return; }
+      const stars = sk.td.stars[i] || 0;
+      for (let k = 0; k < 3; k++) { D.ctx.fillStyle = k < stars ? '#ffcf4a' : 'rgba(200,190,190,0.6)'; star(cx + 30 + k * 30, cy + 82, 11); }
+      D.ui.txt(`${sk.td.heroic[i] ? '◆ Heroic' : ''}  ${sk.td.iron[i] ? '◆ Iron' : ''}`, cx + 120, cy + 82, 12, '#c9a24a', 'left', D.util.FONT_U, 800);
+      const by = cy + ch - 58;
+      if (puffButton(D, cx + 16, by, 120, 46, 'Defend', { col: '#b8e8a0', size: 16 })) startDefense(i, 'normal');
+      const ho = heroicOpen(sk, i);
+      if (puffButton(D, cx + 146, by, 110, 46, 'Heroic', { col: ho ? '#ffb0a0' : '#e8e0e4', disabled: !ho, size: 14, sub: '3 eggs, tougher' })) startDefense(i, 'heroic');
+      if (puffButton(D, cx + 266, by, 110, 46, 'Iron', { col: ho ? '#c8c8d8' : '#e8e0e4', disabled: !ho, size: 14, sub: '5 towers, 1 wave' })) startDefense(i, 'iron');
+    });
+  }
+  function star(x: number, y: number, r: number) { const ctx = D.ctx; ctx.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + (i * Math.PI) / 5, rr = i % 2 ? r * 0.45 : r; ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } ctx.closePath(); ctx.fill(); }
+
+  // ---------------- results after a flight ----------------
+  function resultsRender() {
+    const V = D.V, r = results!, p = r.run.pay;
+    nestRender();
+    D.ctx.fillStyle = 'rgba(60,40,90,0.3)'; D.ctx.fillRect(0, 0, V.w, V.h);
+    const w = Math.min(640, V.w - 40), h = Math.min(560, V.h - 40), x = V.w / 2 - w / 2, y = V.h / 2 - h / 2;
+    feltPanel(D, x, y, w, h);
+    D.ui.txt(`${Math.floor(r.stats.dist)} metres!`, V.w / 2, y + 50, 36, '#3a2a4a', 'center', D.util.FONT_U, 800);
+    D.ui.txt(r.run.newBest ? 'a new best' : `best ${Math.floor(sky().best[r.zone])} m`, V.w / 2, y + 84, 15, r.run.newBest ? '#ff8a5a' : '#8a7a8a', 'center', D.util.FONT_U, 800);
+    const rows: [string, string, number][] = [['distance', `${Math.floor(r.stats.dist)} m`, p.parts.dist], ['height', `${Math.floor(r.stats.maxH)} m`, p.parts.height], ['top speed', `${Math.floor(r.stats.topSpeed)} m/s`, p.parts.speed], ['style', `${Math.floor(r.stats.style)}`, p.parts.style], ['pickups', '', p.parts.pickups]];
+    let yy = y + 124;
+    for (const [a, b, c] of rows) { D.ui.txt(a, x + 70, yy, 16, '#5a4a6a', 'left', D.util.FONT_U, 700); D.ui.txt(b, x + w / 2, yy, 16, '#3a2a4a', 'center', D.util.FONT_U, 700); D.ui.txt(`+${c}`, x + w - 70, yy, 16, '#3a4a6a', 'right', D.util.FONT_U, 800); yy += 28; }
+    D.ctx.fillStyle = 'rgba(200,140,90,0.5)'; D.ctx.fillRect(x + 60, yy - 10, w - 120, 2);
+    D.ui.txt(`▤ ${p.paper} paper${p.pearls ? `   ·   ${p.pearls} pearls` : ''}`, V.w / 2, yy + 16, 22, '#3a4a6a', 'center', D.util.FONT_U, 800);
+    yy += 50;
+    for (const u of r.unlocks.slice(0, 4)) { D.ui.txt(u, V.w / 2, yy, 15, '#d8584a', 'center', D.util.FONT_U, 800); yy += 24; }
+    const bw = 170, by = y + h - 84;
+    if (puffButton(D, V.w / 2 - bw * 1.5 - 16, by, bw, 60, 'Fly again', { col: '#ff9a7a', size: 18, sub: 'Space' }) || D.hit('confirm')) { results = null; launch(lastZone); return; }
+    if (puffButton(D, V.w / 2 - bw / 2, by, bw, 60, 'Hangar', { col: '#ffcf8a', size: 18, sub: 'H' }) || D.Input.pressed['KeyH']) { results = null; mode = 'nest'; panel = 'hangar'; music(); checkStory(); return; }
+    if (puffButton(D, V.w / 2 + bw / 2 + 16, by, bw, 60, 'The Nest', { col: '#b8e8a0', size: 18, sub: 'Esc' }) || D.hit('pause')) { results = null; mode = 'nest'; music(); checkStory(); return; }
+    D.Input.clicks.length = 0;
+  }
+
+  // ---------------- dialogue (felt-stitched, sunny) ----------------
+  function dialogueBox() {
+    const d = dlg!, V = D.V, ctx = D.ctx;
+    const line = d.line, bw = Math.min(980, V.w - 60), bh = 160, bx = V.w / 2 - bw / 2, by = V.h - bh - 14;
+    if (d.choosing) {
+      const ch = d.choices(), cw = Math.min(700, V.w - 80);
+      ch.forEach((c, i) => {
+        const y = V.h - 30 - (ch.length - i) * 64;
+        if (puffButton(D, V.w / 2 - cw / 2, y, cw, 54, `${i + 1}.  ${resolve(c.t, d.ctx)}`, { size: 16, col: '#fff4e0' }) || D.Input.pressed['Digit' + (i + 1)]) { d.choose(i); flush(); if (d.done) closeDialogue(); }
+      });
+      return;
+    }
+    if (!line) { closeDialogue(); return; }
+    feltPanel(D, bx, by, bw, bh);
+    const sp = line.s;
+    let tx = bx + 32, tw = bw - 64;
+    if (sp !== 'narr' && sp !== 'sys') {
+      ctx.save(); ctx.beginPath(); ctx.rect(bx + 14, by + 8, 140, bh - 16); ctx.clip();
+      const talk = d.shown < d.text().length ? 1 : 0;
+      if (sp === 'you') { ctx.translate(bx + 84, by + 90); drawPilot(D, morphStage(sky()), t, 30); }
+      else if (CHARS[sp]?.look.kind === 'penguin') drawPenguin(D, sp as PenguinKind, bx + 84, by + bh + 20, { t, scale: 1.9, talk });
+      else if (CHARS[sp]) drawPerson(D, CHARS[sp], bx + 84, by + bh + 62, { face: 1, t, scale: 1.75, talk });
+      ctx.restore();
+      tx = bx + 176; tw = bw - 206;
+      const nm = sp === 'you' ? (s.odyssey.name || 'You') : CHARS[sp]?.name ?? sp;
+      D.ui.txt(nm, tx, by + 30, 19, darker(CHARS[sp]?.color ?? '#3a2a4a') === '#3a2a4a' ? '#3a2a4a' : '#3a2a4a', 'left', D.util.FONT_U, 800);
+      if (sp !== 'you' && CHARS[sp]) { ctx.font = `800 19px ${D.util.FONT_U}`; D.ui.txt(relName(s, sp as CharId), tx + ctx.measureText(nm).width + 14, by + 31, 11, '#8a7a8a', 'left', D.util.FONT_U, 700); }
+      ctx.fillStyle = CHARS[sp]?.color ?? '#ff8a5a'; ctx.fillRect(tx, by + 44, 40, 3);
+    }
+    const txt = d.text();
+    if (sp === 'narr') typeText(D, txt, tx, by + 36, tw, 18, '#4a3a5a', d.shown, D.util.FONT_U, 500, 1.45);
+    else if (sp === 'sys') typeText(D, txt, tx, by + 36, tw, 14.5, '#2a6a8a', d.shown, D.util.FONT_U, 600, 1.5);
+    else typeText(D, txt, tx, by + 66, tw, 17, '#3a2a4a', d.shown, D.util.FONT_U, 600, 1.45);
+    if (d.shown >= txt.length) D.ui.txt('▸', bx + bw - 28, by + bh - 24, 16, '#ff8a5a', 'center');
+    if (D.Input.clicks.length || D.Input.pressed['Space'] || D.Input.pressed['Enter'] || D.Input.pressed['KeyE']) {
+      D.Input.clicks.length = 0;
+      d.advance(); flush();
+      if (d.done) closeDialogue();
+    }
+  }
+
+  // ---------------- realm ----------------
+  const realm: Realm & { debug: unknown } = {
+    id: 'skyward', dim: '2d', world: 'skyward',
+    enter(state, from) {
+      s = state; t = 0; mode = 'nest'; panel = null; dlg = null; flight = null; defense = null; results = null; queue.length = 0;
+      document.title = 'Deepmaw: Odyssey — Skyward';
+      arriveT = from === 'nexus2d' || from === 'nexus3d' ? 0 : 99;
+      s.odyssey.chapter = Math.max(s.odyssey.chapter, 2);
+      music();
+      if (!s.odyssey.flags.skyArrived) queue.push('sky_arrive');
+      applyEffects(s, { lore: ['SKY-1'] });
+      checkStory();
+    },
+    update(dt) {
+      t += dt; arriveT += dt;
+      if (dlg) { dlg.tick(dt); flush(); }
+      if (mode === 'flight' && flight) { flight.update(dt); if (flight.phase === 'done' && flight.outcome) endFlight(); }
+      else if (mode === 'defense' && defense) { defense.update(dt); }
+      else if (mode === 'nest' && !dlg && arriveT > 2.2) {
+        if (queue.length) startScene(queue.shift()!);
+        else if (pendingLaunch >= 0) { const z = pendingLaunch; pendingLaunch = -1; launch(z); }
+      }
+    },
+    render() {
+      D.setView();
+      if (mode === 'flight' && flight) { flight.render(); return; }
+      if (mode === 'defense' && defense) { defense.render(); if (defense.done) endDefense(); return; }
+      if (mode === 'results' && results) { resultsRender(); return; }
+      nestRender();
+      if (dlg) { dialogueBox(); return; }
+      switch (panel) {
+        case 'zones': zonesPanel(); break;
+        case 'hangar': hangarPanel(); break;
+        case 'maps': mapsPanel(); break;
+        default: nestInput();
+      }
+    },
+    exit(): RealmResult { dlg = null; panel = null; flight = null; defense = null; return { data: { light: skyLight(s.sky) } }; },
+    debug: null,
+  };
+  function nestInput() {
+    if (D.hit('pause')) { goHome(); return; }
+    for (const c of D.Input.clicks.splice(0)) {
+      for (const sp of spots()) if (c.x > sp.x - sp.w / 2 && c.x < sp.x + sp.w / 2 && c.y > sp.y - sp.h && c.y < sp.y) { startScene(sceneFor(sp.id)); return; }
+      if (c.x < 100 && c.y > D.V.h - 300) { goHome(); return; }
+    }
+  }
+
+  realm.debug = {
+    get mode() { return mode; }, get panel() { return panel; }, set panel(p: Panel) { panel = p; }, get dlg() { return dlg; }, get flight() { return flight; }, get defense() { return defense; }, get results() { return results; },
+    launch, startDefense, startScene, checkStory, get queue() { return queue; },
+    bot() { if (defense && !defense.done) botTurn(defense.g); },
+    finishResults() { if (mode === 'results') { results = null; mode = 'nest'; checkStory(); } },
+  };
+  return realm;
+}
+
+export const SKY_SCENES: Record<string, Scene> = CHAPTER2;

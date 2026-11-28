@@ -1,12 +1,13 @@
 import { describe, it, expect } from 'vitest';
 import { DialogueRunner, applyEffects } from '../../src/story/dialogue';
 import { CHAPTER1 } from '../../src/story/chapter1';
+import { CHAPTER2 } from '../../src/story/chapter2';
 import { MISC } from '../../src/story/misc';
 import { freshState } from '../../src/state/gamestate';
 import { canKindle, worldLight, LAMPS } from '../../src/systems/light';
 import { LORE, LORE_BY_ID } from '../../src/lore/entries';
 
-const SC = { ...CHAPTER1, ...MISC };
+const SC = { ...CHAPTER1, ...MISC, ...CHAPTER2 };
 function play(s: ReturnType<typeof freshState>, id: string, choices: number[] = []) {
   const d = new DialogueRunner(s, SC, id);
   let ci = 0, guard = 0;

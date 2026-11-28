@@ -1,6 +1,7 @@
 // The Lighthouse's Light. Every world feeds it; lamps are thresholds, not costs, so the
 // main path never asks for grinding (owner's pacing rule). See docs/economy.md.
 import type { GameState, WorldId } from '../state/gamestate';
+import { skyLight } from './skyward';
 
 export interface LampDef { n: number; world: WorldId | 'refraction' | 'none'; need: number; chapter: string; opens: string }
 
@@ -29,6 +30,7 @@ export function totalStars(s: GameState) { let n = 0; for (const k in s.deep.sta
 export function worldLight(s: GameState, w: WorldId): number {
   switch (w) {
     case 'deep': return s.deep.cleared + totalRelics(s) * 0.5 + totalStars(s) * 0.25 + ((s.odyssey.flags.deepLightBonus as number) || 0);
+    case 'skyward': return skyLight(s.sky);
     default: return (s.odyssey.flags[`light_${w}`] as number) || 0;
   }
 }

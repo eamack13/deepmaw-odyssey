@@ -39,6 +39,10 @@
 | XIII | the Refraction | — |
 | XIV | never | — |
 
+Skyward's Light (M3): 1½ per buoy reached, ½ per far mark, 1 per defense star, ½ per Heroic or Iron badge, max 28.
+Lamp II (8) and Lamp III (20) need no Heroic or Iron wins. Paper is Skyward's material: flights and defenses pay it,
+the Hangar spends it. Details and curves: `docs/balance/skyward.md`.
+
 The Deep's maximum Light is 6 bosses + 9 (18 relics × ½) + 4.5 (18 stars × ¼) = 19.5. Lamp VIII asks for 30, so it
 needs Return to the Deep content (M8), as intended.
 

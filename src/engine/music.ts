@@ -45,5 +45,10 @@ export const ODYSSEY_MOODS: Record<string, MusicCfg> = {
   nexus: { id: 'nexus', root: 50, scale: 'phryg', bpm: 62, prog: [0, 1, 5, 3], arp: [0, null, 2, null, 4, null, 3, null], pad: 'triangle', lead: 'sine', vol: 0.9 },
   nexusLit: { id: 'nexusLit', root: 50, scale: 'dorian', bpm: 66, prog: [0, 3, 5, 4], arp: [0, null, 2, 4, null, 3, 2, null], pad: 'triangle', lead: 'triangle', vol: 0.9 },
   studio: { id: 'studio', root: 53, scale: 'minor', bpm: 54, prog: [0, 5, 3, 6], arp: [0, null, null, 4, null, null, 7, null], pad: 'sine', lead: 'sine', vol: 0.8 },
+  // Skyward: bouncy, major, almost too sweet; the arp is the leitmotif's opening in 6/8-ish triplets, with one wrong note.
+  skyward: { id: 'skyward', root: 67, scale: 'major', bpm: 108, prog: [0, 4, 5, 3], arp: [0, 2, 4, 2, 4, 7, 4, 2, 0, 2, 4, 6], pad: 'triangle', lead: 'triangle', vol: 0.85 },
+  skyFlight: { id: 'skyFlight', root: 69, scale: 'lydian', bpm: 126, prog: [0, 3, 4, 3], arp: [0, 4, 7, 4, 9, 7, 4, 2], pad: 'sine', lead: 'triangle', bassBusy: true, vol: 0.85 },
+  skyNight: { id: 'skyNight', root: 62, scale: 'dorian', bpm: 84, prog: [0, 5, 3, 4], arp: [0, null, 4, null, 7, null, 9, null], pad: 'sine', lead: 'sine', vol: 0.8 },
+  skyDefense: { id: 'skyDefense', root: 64, scale: 'major', bpm: 132, prog: [0, 5, 3, 4], arp: [0, 2, 4, 0, 7, 4, 2, 4], pad: 'triangle', lead: 'square', bassBusy: true, vol: 0.75 },
   login: { id: 'login', root: 33, scale: 'phryg', bpm: 40, prog: [0, 1], arp: [null, null, null, null, null, null, null, null], pad: 'sine', vol: 0.6 },
 };

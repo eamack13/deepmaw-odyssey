@@ -1,12 +1,12 @@
 // One global GameState for the whole Odyssey. Versioned; see save.ts for migrations.
 import type { DeepSave } from '../realms/deep/types';
 
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
 
 export type WorldId = 'deep' | 'nexus' | 'skyward' | 'irontide' | 'grotto' | 'armada' | 'smallworld' | 'refraction';
 export const WORLD_IDS: WorldId[] = ['deep', 'nexus', 'skyward', 'irontide', 'grotto', 'armada', 'smallworld', 'refraction'];
 
-export type CharId = 'wren' | 'cassius' | 'keeper' | 'painter' | 'brine' | 'pip' | 'bramble' | 'ilse' | 'gallow' | 'gardener' | 'echo';
+export type CharId = 'wren' | 'cassius' | 'keeper' | 'painter' | 'brine' | 'pip' | 'bramble' | 'ilse' | 'gallow' | 'gardener' | 'echo' | 'fennimore';
 
 /** Personality axes fed by choices. Each runs roughly -10..10 and drives the Portrait's expression. */
 export interface Traits {
@@ -51,8 +51,32 @@ export interface GameState {
   portrait: { seed: number; history: string[] }; // history: colour keys sampled from past events
   wallet: { tideMarks: number; mats: Record<string, number> };
   lore: { found: string[]; read: string[] };
+  sky: SkyState;
   loops: number;
   settings: { quality: 'low' | 'medium' | 'high'; reducedMotion: boolean };
+}
+
+/** Skyward (World 2): the paper plane, the metamorphosis and the nest defense. */
+export interface SkyState {
+  up: Record<string, number>; // flight upgrade levels (see systems/skyward.ts)
+  best: number[]; // best distance per zone, metres
+  goal: boolean[]; // reached the zone's buoy
+  far: boolean[]; // reached the zone's far mark (twice the buoy)
+  td: { stars: number[]; heroic: boolean[]; iron: boolean[] }; // per defense map
+  runs: number;
+  defenses: number;
+  morphSeen: number; // the last metamorphosis stage that was announced
+  totalDist: number;
+  rivalBeaten: boolean;
+}
+
+export function freshSky(): SkyState {
+  return {
+    up: { ramp: 0, wings: 0, body: 0, rocket: 0, glider: 0, booster: 0 },
+    best: [0, 0, 0, 0, 0, 0], goal: [false, false, false, false, false, false], far: [false, false, false, false, false, false],
+    td: { stars: [0, 0, 0, 0], heroic: [false, false, false, false], iron: [false, false, false, false] },
+    runs: 0, defenses: 0, morphSeen: 0, totalDist: 0, rivalBeaten: false,
+  };
 }
 
 export function freshDeep(): DeepSave {
@@ -66,7 +90,7 @@ export function freshDeep(): DeepSave {
   };
 }
 
-const CHARS: CharId[] = ['wren', 'cassius', 'keeper', 'painter', 'brine', 'pip', 'bramble', 'ilse', 'gallow', 'gardener', 'echo'];
+const CHARS: CharId[] = ['wren', 'cassius', 'keeper', 'painter', 'brine', 'pip', 'bramble', 'ilse', 'gallow', 'gardener', 'echo', 'fennimore'];
 
 export function freshState(now = Date.now(), seed = (Math.random() * 2 ** 31) | 0): GameState {
   const byWorld = {} as Record<WorldId, number>;
@@ -85,6 +109,7 @@ export function freshState(now = Date.now(), seed = (Math.random() * 2 ** 31) | 
     portrait: { seed, history: [] },
     wallet: { tideMarks: 0, mats: {} },
     lore: { found: [], read: [] },
+    sky: freshSky(),
     loops: 0,
     settings: { quality: 'medium', reducedMotion: false },
   };

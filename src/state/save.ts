@@ -22,6 +22,8 @@ export const MIGRATIONS: Record<number, (s: any) => any> = {
     // An old save that already beat the Leviathan still gets the Reveal: it simply hasn't happened yet.
     return st;
   },
+  // v1 → v2: Skyward arrives. withDefaults() fills the new `sky` block and the new character.
+  1: (s) => ({ ...s }),
 };
 
 export function isLegacyDeep(raw: any): boolean {

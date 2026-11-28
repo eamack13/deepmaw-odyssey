@@ -2,11 +2,12 @@
 // callers flip with scale(face, 1). Feet are at (0, 0). Heights are in pixels at scale 1 (~ 96px).
 import type { DeepAPI } from '../deep/types';
 import type { CharDef } from '../../story/characters';
+import { drawPenguin, drawPilot, type PenguinKind } from '../skyward/art';
 
 const TAU = Math.PI * 2;
 
 /** The Diver: a fish in a water-filled glass helmet, wearing an old brass-and-canvas diving suit. */
-export function drawDiver(D: DeepAPI, x: number, y: number, o: { face: number; walk: number; moving: boolean; form: number; t: number; scale?: number; tint?: number; lantern?: boolean }) {
+export function drawDiver(D: DeepAPI, x: number, y: number, o: { face: number; walk: number; moving: boolean; form: number; t: number; scale?: number; tint?: number; lantern?: boolean; morph?: number }) {
   const ctx = D.ctx, s = o.scale ?? 1;
   ctx.save(); ctx.translate(x, y); ctx.scale(o.face * s, s);
   const step = o.moving ? Math.sin(o.walk) : 0, bob = o.moving ? Math.abs(Math.cos(o.walk)) * 2.5 : Math.sin(o.t * 1.6) * 0.8;
@@ -39,7 +40,9 @@ export function drawDiver(D: DeepAPI, x: number, y: number, o: { face: number; w
   ctx.fillStyle = wg; ctx.beginPath(); ctx.arc(0, hy, 20, 0, TAU); ctx.fill();
   ctx.save(); ctx.beginPath(); ctx.arc(0, hy, 19, 0, TAU); ctx.clip();
   ctx.translate(1, hy + 1 + Math.sin(o.t * 2.2) * 1.2);
-  D.ui.drawHero(6.2, { form: o.form, phase: o.t * 6, speed01: 0.3, bite: 0, up: D.SAVE.up, ab: D.SAVE.ab, flash: 0 });
+  // whatever Skyward has made of you swims in the helmet: a fish, a feathered fish, a beaked one… a penguin
+  if (o.morph) drawPilot(D, o.morph, o.t, 6.2);
+  else D.ui.drawHero(6.2, { form: o.form, phase: o.t * 6, speed01: 0.3, bite: 0, up: D.SAVE.up, ab: D.SAVE.ab, flash: 0 });
   ctx.restore();
   ctx.strokeStyle = '#c9a24a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, hy, 20, 0, TAU); ctx.stroke();
   ctx.fillStyle = '#e8c46a'; for (const a of [-2.4, -0.7, 0.9]) { ctx.beginPath(); ctx.arc(Math.cos(a) * 20, hy + Math.sin(a) * 20, 2.2, 0, TAU); ctx.fill(); }
@@ -117,6 +120,10 @@ export function drawPerson(D: DeepAPI, c: CharDef, x: number, y: number, o: { fa
       head(ctx, 0, -78, 11, L.skin);
       ctx.fillStyle = L.hair; ctx.beginPath(); ctx.ellipse(0, -66, 9, 7, 0, 0, Math.PI); ctx.fill();
       eyes(ctx, 4, -78, t);
+      break;
+    }
+    case 'penguin': {
+      drawPenguin(D, c.id as PenguinKind, 0, 0, { t, scale: 1.35, talk: o.talk, walk: o.walk });
       break;
     }
     case 'echo': {

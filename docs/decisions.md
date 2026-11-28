@@ -27,3 +27,39 @@ Every judgment call made without asking, and why. Newest at the bottom of each m
 18. **The Portrait has two layers:** a pure `portraitSpec(state)` (unit-tested for determinism and uniqueness) and a canvas painter. It is cached and only repainted when the spec changes.
 19. **Cassius intercepts you only after you take a few steps up the Steps**, so the arrival narration and his scene never run into each other.
 20. **Skyward is teased but not playable in M2.** The open Sky Stair says, in plain words, that it is the next milestone, rather than pretending.
+
+## M3: Skyward
+
+21. **Skyward's Nest is a diorama, not a walkable hub.** The clifftop is one sunny screen: people and places are clicked,
+    and four big buttons (Fly, Hangar, Defend, Nexus) do the rest. *Why:* Skyward is the "just one more run" world; the
+    walking, talking hub is the Nexus. It also keeps trackpad play to single clicks.
+22. **Steering is by pointer position, not dragging.** The pointer sets a *target* pitch; the craft turns toward it at a
+    rate set by its Glider upgrades. Circling the pointer around the plane loops it. W/S and ↑/↓ work too.
+    Rockets: hold Space or press and hold. Boosters: B or a big on-screen button. *Why:* trackpad-only, no drag (spec 1.5).
+23. **The flight is real physics** (lift, drag, angle of attack, stall), stepped at 120 Hz and run at 2.6× real time.
+    *Why:* skill (diving for speed, holding the best angle, skipping) should beat the autopilot, and flights should last
+    seconds early and about a minute late, not several minutes.
+24. **Skipping on water.** A shallow, fast touch skips like a stone (twice per flight). It's the fish remembering water.
+25. **Paper is Skyward's material** (`wallet.mats.paper`). Pearls (the shared wallet) come from rings and first defense wins.
+    The Deep's relics add up to +18% lift: the cross-world link "Deep relics unlock plane parts", without blocking anyone.
+26. **The metamorphosis is driven by upgrades bought** (fish → a feather → beaked → half → waddling → penguin, at 3/8/14/21/28
+    of 32). Each stage plays a short scene, adds a colour to the Portrait's history, and changes the pilot, the hero unit
+    and the creature in your Nexus helmet. *Why:* "as your flight upgrades climb, your fish slowly becomes a penguin".
+27. **Each launch site is one of the six Deep stages seen from above,** and each adds one new idea (rings, updrafts,
+    flocks + kelp, storms + grabbing arms, a night flight by Lighthouse beam, a race against Cassius). The old bosses'
+    silhouettes move under the water.
+28. **Flight and defense feed each other** exactly as specified: buoys scout defense maps and earn tower parts (Jelly Coil,
+    Kelp Snare, Lighthouse Beam); defense wins open launch sites 3, 5 and 6.
+29. **The defense simulation is pure logic** (`defenseSim.ts`) with a bot, so balance is unit-tested: the bot three-stars
+    maps 1–3, and the Last Nest needs the penguin hero. Heroic and Iron give 3 eggs instead of 1, so a single leak isn't
+    an instant loss for a player on a trackpad.
+30. **Skyward's Light:** 1½ per buoy, ½ per far mark, 1 per star, ½ per Heroic/Iron badge (max 28). Lamp II (8) and
+    Lamp III (20) are reachable by normal play without any Heroic or Iron wins (the no-grinding rule).
+31. **Save version 2.** Adds the `sky` block and the character Fennimore; the v1→v2 migration is a no-op and the defaults
+    fill the new fields. Old saves and old save codes still load.
+32. **Original penguin design:** round, slate-blue (never pure black) backs, cream bellies, coral beaks and a single curl
+    of crest, with felt stitching. Not the Learn to Fly or Kingdom Rush penguins.
+33. **"Something slightly off at the edges"** is built from small things: a faint wrong grey vignette in every flight, the
+    colony waving a little too long, a faceless grey penguin at the cliff edge that isn't there when you look again, and
+    grey ones among the enemies on the Last Nest. Never explained.
+34. **The Iron Gate opens at Lamp III but says honestly that Iron Tide is a later milestone**, as the Sky Stair did in M2.
