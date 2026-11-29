@@ -83,7 +83,7 @@ export function drawPerson(D: DeepAPI, c: CharDef, x: number, y: number, o: { fa
       head(ctx, 0, -76 - breathe, 11, L.skin);
       ctx.fillStyle = L.hair; ctx.beginPath(); ctx.moveTo(-12, -78 - breathe); ctx.quadraticCurveTo(-2, -96 - breathe, 14, -84 - breathe); ctx.quadraticCurveTo(4, -86 - breathe, -12, -74 - breathe); ctx.fill();
       eyes(ctx, 4, -76 - breathe, t, o.talk, true);
-      // the helmet under his arm, silver and polished
+      // the helmet under her arm, silver and polished
       ctx.fillStyle = 'rgba(160,190,220,0.55)'; ctx.beginPath(); ctx.arc(14, -38, 12, 0, TAU); ctx.fill();
       ctx.strokeStyle = '#c0c8d8'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(14, -38, 12, 0, TAU); ctx.stroke();
       ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(14, -38, 8, -2.5, -1.7); ctx.stroke();

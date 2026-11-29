@@ -94,6 +94,11 @@ module.exports.run = async (g) => {
   await g.page.keyboard.press('KeyE'); await g.advance(0.2);
   assert(await R(g, 'r.debug.dlg && r.debug.dlg.scene.id') === 'note:niche', 'E reads the note in the niche');
   await g.shot('m7-04-niche-note');
+  // Feedback #3: one press shows the whole line at once
+  const typed = await R(g, 'r.debug.dlg.shown = 0; return ({ shown: r.debug.dlg.shown, full: r.debug.dlg.text().length });');
+  await g.page.keyboard.press('Space'); await g.advance(0.03);
+  const typedAfter = await R(g, '({ shown: r.debug.dlg.shown, full: r.debug.dlg.text().length, i: r.debug.dlg.i })');
+  assert(typed.shown < typed.full && typedAfter.shown >= typedAfter.full && typedAfter.i === 0, 'Space finishes the line instantly (and does not skip it): ' + JSON.stringify([typed, typedAfter]));
   await runDialogue(g);
   assert(await R(g, 'S.lore.found.includes("NICHE-1") && S.odyssey.flags["read_note:niche"] === true'), 'the note is filed in the Archive');
 

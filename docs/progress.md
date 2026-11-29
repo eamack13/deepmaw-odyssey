@@ -1,5 +1,61 @@
 # Progress log
 
+## MASTER CHECKLIST (every open item from docs/feedback.md #1–#3 and docs/overhaul-1.md)
+Ticked only when done, tested and screenshotted. Details live in the sections further down.
+
+**Feedback #3 (top priority)**
+- [x] Central plaza redesigned with intent: one avenue on the axis from the Salt Steps to the Lighthouse, the fountain moved onto it and framed on a dais with symmetric benches and trees, props only in vignettes (dock edge, flower seller, door pots), framed entrances, string lights and floor patches removed; checked at eye level (`docs/shots/plaza-*.png`)
+- [x] All of Cass's text is female (swept every scene, lore, the 2D Nexus and comments)
+- [x] Click/Space finishes a typing line instantly (tested in 12-explore), typing faster (75 chars/s), with a cue
+- [x] Cass redesigned on the Quaternius base body: dark coat with silver-blue hem, wine scarf, her polished helmet, short dark hair (`docs/shots/people-*.png`)
+
+**Characters (overhaul §3)**
+- [~] The Diver: one coherent rigged model (done: rigged, animated, Portrait looks); still to do: seated helmet/collar with no interpenetration, walk-cycle recording
+- [~] Wren, Cass and the Painter rebuilt on the base body (Wren: lantern, cape, buns; the Painter: robe, wide hat, paint smudge for a face, brush); still to do: refine the coat silhouettes, other NPCs (Brine, passers-by)
+- [x] Cassius → Cass Thorne in story.md and dialogue (pronoun sweep: see Feedback #3)
+
+**The Nexus (overhaul §2, feedback #1)**
+- [~] City layout redesign: districts built (Studio Row, Market, Harbour, Archive Steps); nexus-layout.md needs the whole-city map rewrite
+- [ ] Honest doors: enterable interiors (Studio, Archive, shops, homes) or boarded; no gaps in frames
+- [ ] Smooth blended animation for player and NPCs (Diver done; NPCs pending)
+- [x] Ground shine −25%
+- [x] Zero stuck spots (sweep passes)
+- [~] District soundscapes done (Market chatter, Harbour creak and bell buoy, Archive clock, Studio Row chimes); still to do: barks, more people
+- [~] Draw-call budget ≤ 250 everywhere (plaza 321; districts done)
+
+**Skyward: Learn to Fly (overhaul §4, feedback #1 §4)**
+- [ ] 2.5D/3D presentation: sky, clouds, water, light, shadows; animated penguin (Blender headless works); craft models; particles
+- [ ] Smoothed controls with ramp-up and assist; forgiving, readable physics; visible upgrades
+- [ ] Camera always frames the craft; no stuck state
+- [ ] First-flight tutorial; run summary with what to upgrade
+- [ ] Pip and Bramble's dialogue rewritten (voice sheets)
+
+**Skyward: Tower Defense (overhaul §5)**
+- [ ] Shop info + range preview; distinct readable towers; bestiary; next-wave preview
+- [ ] Escalating difficulty, elites, bosses, Heroic/Iron; hero abilities; call-early; fanfare; branching upgrades
+- [ ] Tutorial map
+
+**Iron Tide (overhaul §6, feedback #1 §3)**
+- [ ] Bespoke detailed Maus; better enemy tanks; better ground textures (Poly Haven now allowed) and an HDRI sky
+- [ ] 3D instanced grass with wind, flattened into tracks
+- [ ] Destructible buildings with rubble that stays
+- [ ] Scope stable at every angle, with a test
+- [ ] Slower, weightier planes; smoothed input; mouse-aim mode; auto-level; HUD
+- [ ] Missiles: lock warning, working flares, no one-shot deaths, hit feedback
+
+**Research (overhaul §1, research-protocol.md)**
+- [x] Batch 1 (onboarding, game feel, three.js, hubs, story) and its summary
+- [~] Batch 1 changes: hints ✓, lights ✓, footsteps ✓, dialogue tests ✓; still: ambience, honest doors, barks, shake slider
+- [ ] Batch 2: Learn to Fly, tower defense, time loops, idle
+- [ ] Batch 3: tank combat, flight, naval, party games, retention
+
+**Assets and quality (feedback #1)**
+- [ ] Big CC0 asset pass across the Nexus, Skyward, Iron Tide and the Grotto with before/after screenshots (the 200-asset list)
+- [ ] Nothing looks like a programmer prototype; automated tests for every bug
+
+**Then:** the original milestones (the Grey Armada, the Small World, the Rush, the Refraction, …) at the same bar.
+
+
 Plain English: what's done, what's next, and what to try.
 
 ## How to play
@@ -669,7 +725,7 @@ double-click check passes). The new tank game is in it: from the Nexus menu choo
 
 ## NEXT (start here)
 
-### Owner Playtest Feedback #3 (2026-11-29) — top priority, not started
+### Owner Playtest Feedback #3 (2026-11-29) — done (see the master checklist); notes kept below for reference
 Saved verbatim in `docs/feedback.md`.
 1. **Redesign the central plaza with intent** (it's prettier but chaotic). One clear main path from spawn (the Salt
    Steps) to the Lighthouse; the fountain as a framed centrepiece; symmetry or a deliberate composition; props grouped

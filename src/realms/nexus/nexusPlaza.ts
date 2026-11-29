@@ -57,6 +57,17 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
   const keyCount = () => KEYS.filter((k) => s.odyssey.flags['key_' + k.id]).length;
   const readNotes = () => new Set(NOTES.filter((n) => s.odyssey.flags['read_' + n.id]).map((n) => n.id));
   let stepDist = 0;
+  // district soundscapes (docs/research/hub-design.md rule 5): a sound landmark per district, fading in within ~25 m
+  const AMB = { market: 0, harbour: 2, bell: 5, archive: 0, chimes: 1 };
+  function ambience(dt: number) {
+    const near = (x: number, z: number, r = 25) => Math.max(0, 1 - Math.hypot(P.x - x, P.z - z) / r);
+    const A = D.audio, mk = near(39, 15), hb = Math.max(near(-12, 15, 22), near(14, 15, 22)), ar = near(-42, -3.5, 18), sr = near(44, -7, 22);
+    if (mk > 0 && (AMB.market -= dt) <= 0) { AMB.market = 0.18 + Math.random() * 0.4; A.noise(0.1 + Math.random() * 0.12, 0.014 * mk, 700 + Math.random() * 900, 1.4, 'bandpass'); if (Math.random() < 0.08) A.tone(A.midi(86 + Math.floor(Math.random() * 5)), 0.08, 'triangle', 0.02 * mk, 0, 0); }
+    if (hb > 0 && (AMB.harbour -= dt) <= 0) { AMB.harbour = 2 + Math.random() * 3; A.tone(A.midi(40 + Math.floor(Math.random() * 4)), 0.6, 'triangle', 0.025 * hb, -14, 0); A.noise(0.5, 0.012 * hb, 300, 0.7, 'lowpass'); }
+    if (hb > 0 && (AMB.bell -= dt) <= 0) { AMB.bell = 6 + Math.random() * 4; A.tone(A.midi(69), 1.8, 'sine', 0.035 * hb, 0, 0); A.tone(A.midi(76), 1.2, 'sine', 0.012 * hb, 0, 0.02); }
+    if (ar > 0 && (AMB.archive -= dt) <= 0) { AMB.archive = 1; A.noise(0.025, 0.03 * ar, Math.random() < 0.5 ? 3200 : 2400, 2, 'bandpass'); }
+    if (sr > 0 && (AMB.chimes -= dt) <= 0) { AMB.chimes = 2.5 + Math.random() * 3; [0, 0.13, 0.31].forEach((d, i) => A.tone(A.midi([84, 88, 91, 93][(i + Math.floor(Math.random() * 4)) % 4]), 0.9, 'sine', 0.014 * sr, 0, d)); }
+  }
   let t = 0, dlg: DialogueRunner | null = null, reported = 0, panel: Panel = null, afterDlg: string[] = [];
   let cine: { kind: 'wake' | 'kindle'; t: number } | null = null, card: { title: string; sub: string; t: number; dur: number } | null = null;
   let litShown = 0, kindled = 1, showPortrait = 0, archiveSel: string | null = null;
@@ -209,7 +220,12 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
       if (sky.next <= 0) { sky.next = 8 + Math.random() * 12; sky.flash = 1; D.audio.noise(1.8, 0.12, 160, 0.6, 'lowpass', 0.4 + Math.random() * 0.6); }
       if (card) { card.t += dt; if (card.t > card.dur) card = null; }
       if (showPortrait > 0) showPortrait = Math.min(1, showPortrait + dt * 1.5);
-      if (dlg) { dlg.tick(dt); flush(); }
+      if (dlg) {
+        dlg.tick(dt); flush();
+        // Feedback #3: a click or Space shows the whole line at once (handled here, every update, not only on drawn frames)
+        const I = D.Input;
+        if (!dlg.choosing && (I.clicks.length || I.pressed['Space'] || I.pressed['Enter'] || I.pressed['KeyE'])) { I.clicks.length = 0; I.pressed['Space'] = I.pressed['Enter'] = I.pressed['KeyE'] = false; dlg.advance(); flush(); if (dlg.done) endDialogue(); }
+      }
       if (cine) {
         cine.t += dt; const k = cine.t;
         if (cine.kind === 'wake') {
@@ -225,6 +241,7 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
       }
       litShown = D.util.damp(litShown, s.odyssey.lampsLit, 3, dt);
       hints.update(dt);
+      ambience(dt);
       if (dlg || panel) { P.moving = false; return; }
       // walking: WASD moves relative to the camera; arrows turn the camera; Space jumps; clicks set a target
       const K = D.Input.keys as Record<string, boolean>;
@@ -268,7 +285,7 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
       if (dlg) { const who = dlg.scene.who ?? (dlg.line && dlg.line.s); const sp = who && pz.spots.find((x) => x.id === who); if (sp) { look = new THREE.Vector3((sp.pos.x + P.x) / 2, 1.5, (sp.pos.z + P.z) / 2); camMode = 'talk'; } }
       const npcs = { wren: true, cassius: !f.chapter1Done || true, painter: !!f.metPainter };
       // waking: the Diver lies on the Salt Steps, then stands
-      pz.render({ camMode, t, dt: 1 / 60, lit: litShown, px: P.x, py: P.y, pz: P.z, heading: P.heading, walk: P.walk, moving: P.moving, air: !P.grounded, look, camHigh, cam: cam.position(P.x, P.y, P.z), camLook: cam.lookAt(P.x, P.y, P.z), flash: sky.flash, noteRead: !!f.readNoteD, readNotes: readNotes(), npcs });
+      pz.render({ camMode, talkWho: dlg ? (dlg.scene.who ?? (dlg.line && dlg.line.s)) ?? undefined : undefined, t, dt: 1 / 60, lit: litShown, px: P.x, py: P.y, pz: P.z, heading: P.heading, walk: P.walk, moving: P.moving, air: !P.grounded, look, camHigh, cam: cam.position(P.x, P.y, P.z), camLook: cam.lookAt(P.x, P.y, P.z), flash: sky.flash, noteRead: !!f.readNoteD, readNotes: readNotes(), npcs });
       if (cine?.kind === 'wake') { const k = Math.max(0, Math.min(1, (cine.t - 6.2) / 1.4)); pz.diver.group.rotation.x = -(1 - D.util.easeOut(k)) * 1.45; pz.diver.group.position.y = P.y + (1 - k) * 0.25; } else pz.diver.group.rotation.x = 0;
       // the 2D canvas is a transparent layer for labels, HUD, dialogue and panels
       ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, D.cv.width, D.cv.height); ctx.restore();

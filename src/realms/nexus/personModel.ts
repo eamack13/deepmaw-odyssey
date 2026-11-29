@@ -1,0 +1,197 @@
+// The people of Vey, rebuilt (Overhaul #1 §3, Feedback #3): a rigged Quaternius Universal Base Character (CC0) with
+// its own face and skin, dressed in code (a woven coat, leather boots, a coat skirt, scarf, cape, props on bones),
+// with a CC0 hairstyle rebound to the same skeleton and tinted, animated with the Universal Animation Library.
+// One model type for every named character; each gets a spec from docs/story.md (look and voice sheets).
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
+import bodyFUrl from '../../assets/models/char/body_f.glb?url';
+import animUrl from '../../assets/models/char/anims.glb?url';
+import hairSimpleUrl from '../../assets/models/char/hair_simpleparted.glb?url';
+import hairLongUrl from '../../assets/models/char/hair_long.glb?url';
+import hairBunsUrl from '../../assets/models/char/hair_buns.glb?url';
+import skinUrl from '../../assets/textures/char/skin_f.jpg?url';
+import skinNUrl from '../../assets/textures/char/skin_f_normal.jpg?url';
+import hair1Url from '../../assets/textures/char/hair.jpg?url';
+import hair2Url from '../../assets/textures/char/hair2.jpg?url';
+import eyeUrl from '../../assets/textures/char/eye.jpg?url';
+import { canvasTex, smoothSuit, brassRough } from './diverModel';
+
+export interface PersonSpec {
+  hair: 'simpleparted' | 'long' | 'buns';
+  hairColor: string;
+  coat: string; coatTrim: string; boots: string;
+  /** a long coat or robe below the waist: length (m) and flare */
+  skirt?: { length: number; flare: number; color?: string };
+  scarf?: string; cape?: string;
+  helmetUnderArm?: boolean; lantern?: boolean; wideHat?: string;
+  /** the Painter: a brush in hand, and a smear of paint where the face should be */
+  brush?: boolean; smudge?: string;
+  scale?: number;
+}
+
+const L = new THREE.TextureLoader();
+const tex = (u: string, srgb: boolean, flip = false) => { const t = L.load(u); t.flipY = flip; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
+const HAIR: Record<PersonSpec['hair'], string> = { simpleparted: hairSimpleUrl, long: hairLongUrl, buns: hairBunsUrl };
+let shared: Promise<{ body: THREE.Object3D; clips: THREE.AnimationClip[]; hair: Record<string, THREE.Object3D> }> | null = null;
+function loadShared() {
+  if (!shared) {
+    const g = new GLTFLoader();
+    shared = Promise.all([g.loadAsync(bodyFUrl), g.loadAsync(animUrl), ...Object.values(HAIR).map((u) => g.loadAsync(u))]).then(([b, a, ...hs]) => {
+      const clips = a.animations.map((c) => { const k = c.clone(); k.tracks = k.tracks.filter((t) => t.name.endsWith('.quaternion') || t.name === 'pelvis.position'); return k; });
+      const keys = Object.keys(HAIR); const hair: Record<string, THREE.Object3D> = {}; hs.forEach((h, i) => (hair[keys[i]] = h.scene));
+      return { body: b.scene, clips, hair };
+    });
+  }
+  return shared;
+}
+/** woven wool: a fine weave with slight streaks, greyscale (tinted by the material colour) */
+function woolTex() {
+  return canvasTex(256, 256, (g, R) => {
+    g.fillStyle = '#c8c8c8'; g.fillRect(0, 0, 256, 256);
+    for (let y = 0; y < 256; y += 2) { g.fillStyle = `rgba(0,0,0,${0.06 + R() * 0.06})`; g.fillRect(0, y, 256, 1); }
+    for (let x = 0; x < 256; x += 2) { g.fillStyle = `rgba(255,255,255,${0.04 + R() * 0.05})`; g.fillRect(x, 0, 1, 256); }
+    for (let i = 0; i < 30; i++) { g.fillStyle = `rgba(0,0,0,${0.04 + R() * 0.05})`; g.fillRect(R() * 256, 0, 1 + R() * 2, 256); }
+  }, 21);
+}
+
+export class PersonModel {
+  readonly group = new THREE.Group();
+  ready = false;
+  readonly loaded: Promise<void>;
+  private mixer!: THREE.AnimationMixer;
+  private idle!: THREE.AnimationAction; private talk!: THREE.AnimationAction; private talking = false;
+  private lanternFlame: THREE.Sprite | null = null;
+  private t = Math.random() * 10;
+  constructor(readonly spec: PersonSpec, readonly id: string) { this.loaded = this.build(); }
+
+  private async build() {
+    const sh = await loadShared(), sp = this.spec;
+    // a fresh skinned copy of the shared body (SkeletonUtils-style clone: rebinding by bone name)
+    const root = clone(sh.body) as THREE.Object3D; root.updateMatrixWorld(true);
+    const bone = (n: string) => root.getObjectByName(n) as THREE.Bone;
+    const skinMat = new THREE.MeshStandardMaterial({ map: tex(skinUrl, true), normalMap: tex(skinNUrl, false), roughness: 0.62, color: 0xf0e6ea });
+    const wool = woolTex();
+    const coatMat = new THREE.MeshStandardMaterial({ map: wool, color: sp.coat, roughness: 0.88 }); wool.repeat.set(4, 4);
+    const bootMat = new THREE.MeshStandardMaterial({ color: sp.boots, roughness: 0.45, metalness: 0.05, envMapIntensity: 1.3 });
+    let body: THREE.SkinnedMesh | null = null;
+    root.traverse((o) => {
+      const m = o as THREE.SkinnedMesh; if (!m.isMesh) return;
+      m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false;
+      const mn = (m.material as THREE.Material).name;
+      if (mn === 'MI_Eyes') { m.material = new THREE.MeshStandardMaterial({ map: tex(eyeUrl, true), roughness: 0.2 }); return; }
+      if (mn.startsWith('MI_Hair')) { m.material = new THREE.MeshStandardMaterial({ map: tex(hair2Url, true), color: sp.hairColor, roughness: 0.7 }); return; }
+      body = m;
+    });
+    if (body) {
+      const m = body as THREE.SkinnedMesh, geo = m.geometry.index ? m.geometry : m.geometry; m.geometry = geo.clone();
+      const g = m.geometry, J = g.getAttribute('skinIndex') as THREE.BufferAttribute, W = g.getAttribute('skinWeight') as THREE.BufferAttribute;
+      const bones = m.skeleton.bones.map((b) => b.name), pos = g.getAttribute('position') as THREE.BufferAttribute, nor = g.getAttribute('normal') as THREE.BufferAttribute;
+      const region = new Uint8Array(pos.count); // 0 skin, 1 coat, 2 boots
+      for (let i = 0; i < pos.count; i++) {
+        let best = 0, bw = -1; for (let k = 0; k < 4; k++) { const w = W.getComponent(i, k); if (w > bw) { bw = w; best = J.getComponent(i, k); } }
+        const bn = bones[best] || '';
+        region[i] = /Head|hand|index|middle|ring|pinky|thumb/.test(bn) || (bn === 'neck_01' && pos.getY(i) > 1.5) ? 0 : /foot|ball|calf/.test(bn) ? 2 : 1;
+      }
+      // cloth: smoothed and loosened a little (no sculpted muscle reading through a wool coat)
+      smoothSuit(g, (i) => region[i] !== 0, 12);
+      for (let i = 0; i < pos.count; i++) if (region[i] !== 0) { const puff = region[i] === 2 ? 0.008 : 0.014; pos.setXYZ(i, pos.getX(i) + nor.getX(i) * puff, pos.getY(i) + nor.getY(i) * puff, pos.getZ(i) + nor.getZ(i) * puff); }
+      pos.needsUpdate = true;
+      // split the triangles into material groups by region
+      const idx = g.index!, tris: number[][] = [[], [], []];
+      for (let t = 0; t < idx.count; t += 3) { const a = idx.getX(t), b = idx.getX(t + 1), c = idx.getX(t + 2); const r = region[a] === 0 && region[b] === 0 && region[c] === 0 ? 0 : (region[a] === 2 || region[b] === 2 || region[c] === 2) ? 2 : 1; tris[r].push(a, b, c); }
+      const all = [...tris[0], ...tris[1], ...tris[2]]; g.setIndex(all); g.clearGroups();
+      g.addGroup(0, tris[0].length, 0); g.addGroup(tris[0].length, tris[1].length, 1); g.addGroup(tris[0].length + tris[1].length, tris[2].length, 2);
+      m.material = [skinMat, coatMat, bootMat];
+    }
+    // hair: the CC0 hairstyle is skinned to the same rig: rebind it to this body's bones by name
+    const hsrc = sh.hair[sp.hair];
+    hsrc.traverse((o) => {
+      const hm = o as THREE.SkinnedMesh; if (!hm.isSkinnedMesh) return;
+      const h = new THREE.SkinnedMesh(hm.geometry, new THREE.MeshStandardMaterial({ map: tex(sp.hair === 'simpleparted' ? hair1Url : hair2Url, true), color: sp.hairColor, roughness: 0.65 }));
+      const bones = hm.skeleton.bones.map((b) => bone(b.name)).filter(Boolean);
+      if (bones.length !== hm.skeleton.bones.length) return;
+      root.add(h); h.bind(new THREE.Skeleton(bones, hm.skeleton.boneInverses), hm.bindMatrix.clone());
+      h.castShadow = true; h.frustumCulled = false;
+    });
+    // attachments, placed in the bind pose (world) and carried by their bones
+    const attach = (b: THREE.Object3D, o: THREE.Object3D, w: THREE.Matrix4) => { b.updateMatrixWorld(true); b.matrixWorld.clone().invert().multiply(w).decompose(o.position, o.quaternion, o.scale); b.add(o); o.traverse((c) => { if ((c as THREE.Mesh).isMesh) (c as THREE.Mesh).castShadow = true; }); };
+    const W = (x: number, y: number, z: number, rx = 0, ry = 0, rz = 0) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(1, 1, 1));
+    const trim = new THREE.MeshStandardMaterial({ color: sp.coatTrim, roughness: 0.4, metalness: 0.6, envMapIntensity: 1.6 });
+    if (sp.skirt) { // the long coat below the waist: an open, flared skirt hung from the hips, with a trim hem
+      const sk = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17 + sp.skirt.flare, sp.skirt.length, 28, 4, true), new THREE.MeshStandardMaterial({ map: wool, color: sp.skirt.color ?? sp.coat, roughness: 0.88, side: THREE.DoubleSide }));
+      sk.scale.set(1, 1, 0.82); const hem = new THREE.Mesh(new THREE.TorusGeometry(0.17 + sp.skirt.flare, 0.012, 6, 32), trim); hem.rotation.x = Math.PI / 2; hem.position.y = -sp.skirt.length / 2; sk.add(hem);
+      attach(bone('pelvis'), sk, W(0, 1.0 - sp.skirt.length / 2, -0.005));
+    }
+    if (sp.scarf) { // a scarf wound at the throat, one long tail falling down the back
+      const sMat = new THREE.MeshStandardMaterial({ map: wool, color: sp.scarf, roughness: 0.9 });
+      const wrap = new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.03, 8, 20), sMat); wrap.rotation.x = Math.PI / 2; wrap.scale.set(1, 0.85, 1);
+      const tail = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(0.03, 0, -0.06), new THREE.Vector3(0.06, -0.15, -0.12), new THREE.Vector3(0.05, -0.42, -0.14)]), 10, 0.028, 6), sMat); tail.scale.set(1.6, 1, 0.5); wrap.add(tail);
+      attach(bone('neck_01'), wrap, W(0, 1.52, 0.0));
+    }
+    if (sp.cape) {
+      const cape = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.34, 1.05, 24, 2, true, Math.PI * 0.62, Math.PI * 0.76), new THREE.MeshStandardMaterial({ map: wool, color: sp.cape, roughness: 0.9, side: THREE.DoubleSide }));
+      attach(bone('spine_03'), cape, W(0, 0.98, -0.02));
+    }
+    if (sp.helmetUnderArm) { // her own brass helmet: polished, never dented
+      const brass = new THREE.MeshStandardMaterial({ color: 0xd6dde8, metalness: 1, roughness: 0.22, roughnessMap: brassRough(), envMapIntensity: 2.4 });
+      const hg = new THREE.Group(); const dome = new THREE.Mesh(new THREE.SphereGeometry(0.15, 28, 20), brass); hg.add(dome);
+      const port = new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.012, 8, 24), new THREE.MeshStandardMaterial({ color: 0x9fb4ff, metalness: 1, roughness: 0.25 })); port.position.z = 0.145; hg.add(port);
+      const glass = new THREE.Mesh(new THREE.CircleGeometry(0.072, 20), new THREE.MeshStandardMaterial({ color: 0x1a2a3a, metalness: 0.4, roughness: 0.05 })); glass.position.z = 0.142; hg.add(glass);
+      const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.11, 0.05, 20), brass); collar.position.y = -0.14; hg.add(collar);
+      attach(bone('lowerarm_l'), hg, W(0.27, 1.02, 0.1, 0, 0.6, 0));
+    }
+    if (sp.lantern) { // Wren's lantern: brass frame, glass, a living flame
+      const lg = new THREE.Group(), brass = new THREE.MeshStandardMaterial({ color: 0xc9a24a, metalness: 1, roughness: 0.35, envMapIntensity: 2 });
+      const glassM = new THREE.MeshStandardMaterial({ color: 0xffd090, emissive: 0xffa040, emissiveIntensity: 1.4, transparent: true, opacity: 0.75 });
+      lg.add(new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.14, 8), glassM));
+      const capM = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.06, 8), brass); capM.position.y = 0.1; lg.add(capM);
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.06, 0.02, 8), brass); base.position.y = -0.08; lg.add(base);
+      const handle = new THREE.Mesh(new THREE.TorusGeometry(0.04, 0.005, 6, 16, Math.PI), brass); handle.position.y = 0.13; lg.add(handle);
+      this.lanternFlame = new THREE.Sprite(new THREE.SpriteMaterial({ color: 0xffb050, transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending })); this.lanternFlame.scale.set(0.22, 0.26, 1); lg.add(this.lanternFlame);
+      attach(bone('hand_r'), lg, W(-0.27, 0.7, 0.05));
+    }
+    if (sp.wideHat) {
+      const hm = new THREE.MeshStandardMaterial({ color: sp.wideHat, roughness: 0.8 }), hat = new THREE.Group();
+      hat.add(new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.015, 32), hm)); const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 0.14, 24), hm); crown.position.y = 0.07; hat.add(crown);
+      attach(bone('Head'), hat, W(0, 1.79, -0.01, -0.08));
+    }
+    if (sp.brush) {
+      const bg = new THREE.Group(), wood = new THREE.MeshStandardMaterial({ color: 0x5a3a24, roughness: 0.6 });
+      const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.006, 0.26, 6), wood); bg.add(handle);
+      const ferrule = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.009, 0.03, 8), new THREE.MeshStandardMaterial({ color: 0xc8c8d0, metalness: 1, roughness: 0.3 })); ferrule.position.y = 0.14; bg.add(ferrule);
+      const tip = new THREE.Mesh(new THREE.ConeGeometry(0.012, 0.05, 8), new THREE.MeshStandardMaterial({ color: sp.smudge ?? 0xe86aa0, emissive: sp.smudge ?? 0xe86aa0, emissiveIntensity: 0.25 })); tip.position.y = 0.18; bg.add(tip);
+      attach(bone('hand_r'), bg, W(-0.3, 0.78, 0.08, 0.3, 0, -0.5));
+    }
+    if (sp.smudge) { // a smear of paint across the face: never quite a face
+      const sm = new THREE.Mesh(new THREE.PlaneGeometry(0.13, 0.08), new THREE.MeshStandardMaterial({ map: canvasTex(64, 64, (g, R) => { g.clearRect(0, 0, 64, 64); for (let i = 0; i < 9; i++) { g.strokeStyle = `rgba(${200 + R() * 55},${70 + R() * 40},${130 + R() * 40},${0.6 + R() * 0.4})`; g.lineWidth = 5 + R() * 8; g.lineCap = 'round'; g.beginPath(); g.moveTo(4 + R() * 10, 10 + R() * 44); g.lineTo(50 + R() * 10, 12 + R() * 40); g.stroke(); } }, 3), transparent: true, alphaTest: 0.1, roughness: 0.4 }));
+      attach(bone('Head'), sm, W(0, 1.675, 0.105, 0, 0, 0.15));
+    }
+    // a hit-box for clicks and the talk prompt
+    const hit = new THREE.Mesh(new THREE.BoxGeometry(0.8, 1.9, 0.8), new THREE.MeshBasicMaterial({ visible: false })); hit.position.y = 0.95; Object.assign(hit.userData, { kind: 'npc', id: this.id }); this.group.add(hit);
+    // animation: a slow idle, a livelier one while talking
+    this.mixer = new THREE.AnimationMixer(root);
+    const clip = (n: string) => sh.clips.find((c) => c.name === n)!;
+    this.idle = this.mixer.clipAction(clip('Idle_Loop')); this.talk = this.mixer.clipAction(clip('Idle_Talking_Loop'));
+    this.idle.play(); this.idle.time = Math.random() * 3; this.talk.setEffectiveWeight(0).play();
+    root.scale.setScalar(sp.scale ?? 1);
+    this.group.add(root);
+    this.ready = true;
+  }
+  get hitBox() { return this.group.children.find((c) => c.userData.kind === 'npc') as THREE.Mesh | undefined; }
+
+  update(dt: number, talking: boolean) {
+    if (!this.ready) return;
+    this.t += dt;
+    if (talking !== this.talking) { this.talking = talking; const [a, b] = talking ? [this.idle, this.talk] : [this.talk, this.idle]; b.setEffectiveWeight(1); a.crossFadeTo(b, 0.35, false); }
+    this.mixer.update(dt);
+    if (this.lanternFlame) { const k = 0.8 + 0.2 * Math.sin(this.t * 13) * Math.sin(this.t * 7); this.lanternFlame.scale.set(0.22 * k, 0.26 * k, 1); }
+  }
+}
+
+/** the looks, from docs/story.md */
+export const LOOKS: Record<string, PersonSpec> = {
+  cass: { hair: 'simpleparted', hairColor: '#2a2630', coat: '#2a2e3a', coatTrim: '#9fb4ff', boots: '#18161c', skirt: { length: 0.62, flare: 0.16 }, scarf: '#6a1f2e', helmetUnderArm: true, scale: 1.03 },
+  painter: { hair: 'long', hairColor: '#0a0608', coat: '#2a1420', coatTrim: '#e86aa0', boots: '#120c10', skirt: { length: 0.98, flare: 0.3, color: '#241018' }, wideHat: '#141016', brush: true, smudge: '#e86aa0', scale: 1.08 },
+  wren: { hair: 'buns', hairColor: '#1c1418', coat: '#2a2234', coatTrim: '#ffb35a', boots: '#241a16', skirt: { length: 0.78, flare: 0.2, color: '#221c2a' }, cape: '#1a1624', lantern: true, scale: 0.96 },
+};

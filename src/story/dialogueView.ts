@@ -39,6 +39,7 @@ export function drawDialogue(D: DeepAPI, s: GameState, d: DialogueRunner, t: num
     else if (sp === 'sys') typeText(D, txt, tx, by + 34, tw, 15, '#9fe0c0', d.shown, FONT_M, 400, 1.6);
     else typeText(D, txt, tx, by + 60, tw, 18, '#f4eef8', d.shown, D.util.FONT_U, 500, 1.45);
     if (d.shown >= txt.length) D.ui.txt('▸', bx + bw - 26, by + bh - 22, 16, `rgba(255,241,200,${0.5 + 0.4 * Math.sin(t * 5)})`, 'center');
+    else D.ui.txt('click or Space: show all', bx + bw - 22, by + bh - 14, 11, 'rgba(255,241,200,0.35)', 'right');
     if (D.Input.clicks.length || D.Input.pressed['Space'] || D.Input.pressed['Enter'] || D.Input.pressed['KeyE']) {
       D.Input.clicks.length = 0;
       d.advance();

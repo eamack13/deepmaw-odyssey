@@ -46,3 +46,30 @@ from everywhere, no dead ends or clutter blocking movement, and sealed collision
    Diver (0.88 m) are filled. The sweep bot (`tests/e2e/scenarios/13-sweep.cjs`) must find 0 stuck spots and 0 pockets.
 5. **Dense, not cluttered:** props sit against walls and in corners, never in the middle of a path.
 6. **Everything recoloured** to the Nexus palette (`docs/art-direction.md`); the Lighthouse stays bespoke.
+
+## The Lighthouse Plaza: composition (Owner Playtest Feedback #3)
+
+```
+                         LIGHTHOUSE DOOR (x 0)
+              lamp  ·                         ·  lamp
+                  [tree]  bench   ║   bench  [tree]
+                          ┌───────╨───────┐
+   LANTERN LANE  ═ arch ══│   ◆ FOUNTAIN ◆ │══════ Studio ══ pillars+lanterns ══ canal bridge → STUDIO ROW
+   (terrace: pots         │    (on dais)   │
+    at every door)        └───────╥───────┘
+                  [tree]  bench   ║   bench  [tree]
+                          lamp    ║    lamp
+   DOCK EDGE (barrels,            ║                 FLOWER SELLER (stall, cart,
+   bottles, rope, bucket)         ║                 pots) by the IRON GATE
+              parapet ═══ pillar  ▼  pillar ═══ parapet
+                         SALT STEPS (you arrive here) → the Harbour piers
+```
+
+- **One axis** (x = 0): the Salt Steps (arrival) → the avenue → the fountain → the Lighthouse door.
+- **The centrepiece**: the Golden Fountain on that axis, on a 12 m square dais of darker stone with a kerb.
+  Four benches flank the avenue, facing the fountain; a tree in a stone planter at each corner. Symmetric.
+- **Vignettes, never scattered props**: the dock edge (south-west), the flower seller (south-east), flower pots at
+  each terrace door, the Studio's supplies (the crate-and-barrel jump route) by its porch.
+- **Framed entrances**: Lantern Lane's arch with banners (west); stone pillars with lanterns at the canal bridge (east);
+  the parapet pillars and lamps at the Salt Steps (south); the Lighthouse door (north).
+- **Open walking space**: nothing stands on the avenue or around the dais; lamps line the avenue's edges.

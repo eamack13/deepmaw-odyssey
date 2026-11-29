@@ -223,3 +223,10 @@ Every judgment call made without asking, and why. Newest at the bottom of each m
     swaps its own material stays separate; landmarks are clicked through invisible hit-boxes so their meshes can merge.
 96. **Shared kit materials** (`engine/kit.ts`): one material per (pack family, material name, look), so identical
     materials from different model files merge.
+97. **The plaza is composed on one axis** (Feedback #3): the fountain moved 0.5 m onto x = 0 and onto a dais; string
+    lights, scattered benches and the floor ring/paths were removed; props live only in named vignettes.
+98. **People are one model type** (`personModel.ts`): the Quaternius female base body with its own face/skin texture,
+    clothing regions split by bone into separate materials (skin, wool coat, leather boots), accessories on bones, and a
+    CC0 hairstyle rebound to the body's skeleton by bone name. Cass and Wren first; the old box figures stay invisible as
+    click/facing stand-ins until each model loads.
+99. **Typing speed 75 characters/s** (was 52), and a "click or Space: show all" cue while a line types (Feedback #3).

@@ -196,5 +196,22 @@ def diver():
     z = zipfile.ZipFile(os.path.join(SRC, 'quat', 'universalanimationlibrary', 'Universal_Animation_Library[Standard].zip'))
     print('anims', prune_anims(z.read('Universal Animation Library[Standard]/Unreal-Godot/UAL1_Standard.glb'), CLIPS, os.path.join(out, 'anims.glb')) // 1024, 'KB')
 
-JOBS = {'diver': diver, 'iron-terrain': iron_terrain, 'iron-village': iron_village, 'kenney-models': kenney_models, 'quat-models': quat_models}
+def people():
+    """NPC bodies and hair: Quaternius Universal Base Characters (CC0). Textures resized to JPEG; hair is greyscale (tinted in code)"""
+    out = os.path.join(ROOT, 'src', 'assets', 'models', 'char'); tex = os.path.join(ROOT, 'src', 'assets', 'textures', 'char'); os.makedirs(tex, exist_ok=True)
+    z = zipfile.ZipFile(os.path.join(SRC, 'quat', 'universalbasecharacters', 'Universal_Base_Characters[Standard].zip'))
+    base = 'Universal Base Characters[Standard]/Base Characters/Godot - UE/'
+    print('body_f', gltf_to_glb(z, base, 'Superhero_Female_FullBody', os.path.join(out, 'body_f.glb')) // 1024, 'KB')
+    hb = 'Universal Base Characters[Standard]/Hairstyles/Rigged to Head Bone/glTF (Godot -Unreal)/'
+    for n in ['Hair_SimpleParted', 'Hair_Long', 'Hair_Buns', 'Eyebrows_Female']:
+        print(n, gltf_to_glb(z, hb, n, os.path.join(out, n.lower() + '.glb')) // 1024, 'KB')
+    def img(path): return Image.open(io.BytesIO(z.read(path)))
+    img(base + 'T_Superhero_Female_Dark_BaseColor.png').convert('RGB').resize((1024, 1024), Image.LANCZOS).save(os.path.join(tex, 'skin_f.jpg'), 'JPEG', quality=85, optimize=True)
+    img(base + 'T_Superhero_Female_Normal.png').convert('RGB').resize((1024, 1024), Image.LANCZOS).save(os.path.join(tex, 'skin_f_normal.jpg'), 'JPEG', quality=82, optimize=True)
+    img(base + 'T_Hair_1_BaseColor.png').convert('RGB').resize((512, 512), Image.LANCZOS).save(os.path.join(tex, 'hair.jpg'), 'JPEG', quality=85, optimize=True)
+    img(base + 'T_Hair_2_BaseColor.png').convert('RGB').resize((512, 512), Image.LANCZOS).save(os.path.join(tex, 'hair2.jpg'), 'JPEG', quality=85, optimize=True)
+    img(base + 'T_Eye_Brown.png').convert('RGB').resize((256, 256), Image.LANCZOS).save(os.path.join(tex, 'eye.jpg'), 'JPEG', quality=88, optimize=True)
+    for f in sorted(os.listdir(tex)): print(' ', f, os.path.getsize(os.path.join(tex, f)) // 1024, 'KB')
+
+JOBS = {'people': people, 'diver': diver, 'iron-terrain': iron_terrain, 'iron-village': iron_village, 'kenney-models': kenney_models, 'quat-models': quat_models}
 for j in sys.argv[2:]: JOBS[j]()

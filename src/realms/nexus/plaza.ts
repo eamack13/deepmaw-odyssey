@@ -16,9 +16,12 @@ import * as K from './kit3d';
 import { A, placeCastle, castleLoads } from './assets3d';
 import { goldenDinoFountain, animateFountain, type Fountain } from './landmarks';
 import { DiverModel, diverLook } from './diverModel';
+import { PersonModel, LOOKS } from './personModel';
 import { studioRow, market, harbour, archiveSteps, plazaCore, skyline, type DistrictCtx } from './districts';
 
 export const GROUND_Y = 0.6;
+/** the fountain's raised stone dais (Feedback #3: a framed centrepiece) */
+export const DAIS = 0.14;
 /** materials that look identical merge together even when they were created separately (kit3d makes one per call) */
 function matSig(m: THREE.Material) {
   const a = m as THREE.MeshStandardMaterial & { flatShading?: boolean };
@@ -72,6 +75,8 @@ export class Plaza {
   diver!: ReturnType<typeof K.diver>;
   /** the rigged, animated Diver (diverModel.ts); the simple one stands in until it has loaded */
   diverModel: DiverModel | null = null;
+  /** the rebuilt people (personModel.ts); the old figures stay as invisible stand-ins for clicks and facing */
+  people: { model: PersonModel; fig: () => K.Figure; id: 'wren' | 'cassius' | 'painter' }[] = [];
   private lastP = new THREE.Vector3(); private speed = 0;
   studio!: ReturnType<typeof K.studio>;
   gate!: THREE.Group;
@@ -170,17 +175,17 @@ export class Plaza {
     // the Salt Steps' side walls, with a gap each side where the harbour piers meet the steps
     for (const x of [-3.9, 3.9]) for (const [z0, z1] of [[10.35, 13.9], [16.1, 18.85]]) { const wall = K.box(0.6, 1.1, z1 - z0, K.M.darkStone()); wall.position.set(x, GROUND_Y - 0.3, (z0 + z1) / 2); S.add(wall); this.world.box(x, (z0 + z1) / 2, 0.6, z1 - z0, -1, GROUND_Y + 0.25); }
     const pudMat = new THREE.MeshStandardMaterial({ color: 0x07060c, roughness: 0.02, metalness: 1, envMapIntensity: 1.6 });
-    for (const [x, z, sx, sz] of [[-4, 4, 3.2, 2], [5.5, -3, 2.4, 1.6], [-8.5, -4, 2, 1.4], [2, 7.5, 1.8, 1.2], [9, 5, 2.6, 1.5], [-1.5, -8, 2, 1.1], [-24, -3.7, 1.6, 0.8], [-32, 1, 2.2, 1.4]] as [number, number, number, number][]) {
+    for (const [x, z, sx, sz] of [[-4, 5.2, 3.2, 2], [-8.5, -4, 2, 1.4], [2, 7.9, 1.8, 1.2], [9, 4.4, 2.6, 1.5], [-1.5, -10.6, 2, 1.1], [-24, -3.7, 1.6, 0.8], [-32, 1, 2.2, 1.4]] as [number, number, number, number][]) {
       const p = new THREE.Mesh(new THREE.CircleGeometry(1, 10), pudMat); p.scale.set(sx, sz, 1); p.rotation.x = -Math.PI / 2; p.position.set(x, GROUND_Y + 0.02, z); S.add(p); this.puddles.push(p);
     }
     for (let i = 0; i < 18; i++) { const [x, z] = ISLAND[i % ISLAND.length]; const w = K.seaweed(6, i); w.position.set(x * 0.98, GROUND_Y - 0.2, z * 0.98); S.add(w); this.seaweeds.push(w); }
 
     // ---------- the Golden Fountain: the plaza's signature landmark (docs/design.md, Landmarks)
-    this.fountain = goldenDinoFountain(); this.fountain.group.position.set(0.5, GROUND_Y, -2.8); S.add(this.fountain.group);
-    for (const [cx, cz, w, d] of [[0.5, -0.2, 5.4, 0.5], [0.5, -5.4, 5.4, 0.5], [-2.1, -2.8, 0.5, 5.4], [3.1, -2.8, 0.5, 5.4]] as [number, number, number, number][]) this.world.box(cx, cz, w, d, 0, GROUND_Y + 0.72, 'rim');
-    this.world.box(0.5, -2.8, 2.0, 2.0, 0, GROUND_Y + 1.14); this.world.box(0.5, -2.75, 1.4, 3.4, GROUND_Y + 1.14, GROUND_Y + 3.6);
-    this.hitBox(0.5, GROUND_Y + 2, -2.8, 6, 4.5, 6, 'fountain'); // one invisible hit-box: the fountain's meshes can then merge
-    this.spots.push({ id: 'fountain', kind: 'lm', pos: new THREE.Vector3(0.5, GROUND_Y, 0.2), r: 1.6, label: 'The Golden Fountain', obj: this.fountain.group });
+    this.fountain = goldenDinoFountain(); this.fountain.group.position.set(0, GROUND_Y + DAIS, -2.8); S.add(this.fountain.group); // on the plaza's axis, raised on its dais (districts.ts plazaCore)
+    for (const [cx, cz, w, d] of [[0, -0.2, 5.4, 0.5], [0, -5.4, 5.4, 0.5], [-2.6, -2.8, 0.5, 5.4], [2.6, -2.8, 0.5, 5.4]] as [number, number, number, number][]) this.world.box(cx, cz, w, d, 0, GROUND_Y + DAIS + 0.72, 'rim');
+    this.world.box(0, -2.8, 2.0, 2.0, 0, GROUND_Y + DAIS + 1.14); this.world.box(0, -2.75, 1.4, 3.4, GROUND_Y + DAIS + 1.14, GROUND_Y + DAIS + 3.6);
+    this.hitBox(0, GROUND_Y + 2, -2.8, 6, 4.5, 6, 'fountain'); // one invisible hit-box: the fountain's meshes can then merge
+    this.spots.push({ id: 'fountain', kind: 'lm', pos: new THREE.Vector3(0, GROUND_Y + DAIS, 0.2), r: 1.6, label: 'The Golden Fountain', obj: this.fountain.group });
 
     // ---------- the Lighthouse of Vey
     this.lh = K.lighthouse(); this.lh.group.position.set(0, GROUND_Y - 2.1, -19.5); S.add(this.lh.group);
@@ -294,6 +299,10 @@ export class Plaza {
     const dm = new DiverModel(diverLook(s)); this.diverModel = dm; dm.group.visible = false; S.add(dm.group);
     dm.loaded.then(() => { dm.group.visible = true; this.diver.group.visible = false; }).catch((e) => { console.warn('diver model', String(e)); this.diverModel = null; });
     for (const f of [this.wren, this.painter, this.cassius]) f.group.position.y = GROUND_Y + this.feetOf(f.group);
+    for (const [id, look, fig] of [['wren', LOOKS.wren, () => this.wren], ['cassius', LOOKS.cass, () => this.cassius], ['painter', LOOKS.painter, () => this.painter]] as ['wren' | 'cassius' | 'painter', typeof LOOKS.cass, () => K.Figure][]) {
+      const pm = new PersonModel(look, id); pm.group.visible = false; S.add(pm.group); this.people.push({ model: pm, fig, id });
+      pm.loaded.then(() => { pm.group.visible = true; fig().group.traverse((m: THREE.Object3D) => { if ((m as THREE.Mesh).isMesh || (m as THREE.Sprite).isSprite) m.visible = false; }); const hb = pm.hitBox; if (hb) this.pickables.push(hb); }).catch((e) => console.warn('person model', String(e)));
+    }
     this.feetOf(this.diver.group);
 
     // ---------- weather: rain, puddle ripples, low horizontal ground mist
@@ -325,7 +334,7 @@ export class Plaza {
     const keep = new Set<THREE.Object3D>();
     const keepTree = (o: THREE.Object3D | null | undefined) => o?.traverse((c) => keep.add(c));
     // only what moves or is clicked stays separate; material *property* changes (lamps kindling) survive merging
-    [this.lh.beam, this.lh.group.getObjectByName('vane'), ...this.fountain.jets.flatMap((j) => j.drops), ...this.fountain.splashes, this.gate, this.skyStair, this.wren.group, this.painter.group, this.cassius.group, this.diver.group, this.diverModel?.group, this.beamPool, this.ripples, ...this.signs, ...this.seaweeds, ...this.mist, ...this.pickups.map((p) => p.obj)].forEach(keepTree);
+    [...this.people.map((p) => p.model.group), this.lh.beam, this.lh.group.getObjectByName('vane'), ...this.fountain.jets.flatMap((j) => j.drops), ...this.fountain.splashes, this.gate, this.skyStair, this.wren.group, this.painter.group, this.cassius.group, this.diver.group, this.diverModel?.group, this.beamPool, this.ripples, ...this.signs, ...this.seaweeds, ...this.mist, ...this.pickups.map((p) => p.obj)].forEach(keepTree);
     this.pickables.forEach((o) => keep.add(o));
     // meshes whose own material changes individually (lamp glass, the Lighthouse's lamp row and lantern)
     for (const p of this.lampPosts) keepTree(p.userData.glass as THREE.Object3D);
@@ -337,7 +346,7 @@ export class Plaza {
     const buckets = new Map<string, { mat: THREE.Material; cast: boolean; geos: THREE.BufferGeometry[]; meshes: THREE.Mesh[] }>();
     this.scene.traverse((o) => {
       const m = o as THREE.Mesh;
-      if (!m.isMesh || keep.has(m) || (m as THREE.InstancedMesh).isInstancedMesh || (m as THREE.SkinnedMesh).isSkinnedMesh || Array.isArray(m.material)) return;
+      if (!m.isMesh || keep.has(m) || m.children.length > 0 /* removing it would take its children too */ || (m as THREE.InstancedMesh).isInstancedMesh || (m as THREE.SkinnedMesh).isSkinnedMesh || Array.isArray(m.material)) return;
       const mat = m.material as THREE.Material; if (mat.transparent || !m.visible) return;
       let anc: THREE.Object3D | null = m.parent; let hidden = false; while (anc) { if (!anc.visible) hidden = true; anc = anc.parent; } if (hidden) return;
       const g = (m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone());
@@ -364,7 +373,7 @@ export class Plaza {
   private buildDistricts() {
     const c: DistrictCtx = { scene: this.scene, world: this.world, Y: GROUND_Y, quality: this.quality, spots: this.spots, flames: this.flames, lampPosts: this.lampPosts,
       solid: (cx, cz, w, d, y0, y1, mat, tag) => this.solid(cx, cz, w, d, y0, y1, mat, tag) };
-    this.ready = Promise.all([plazaCore(c), skyline(c), studioRow(c), market(c), harbour(c), archiveSteps(c), this.diverModel?.loaded]).catch((e) => console.warn(String(e)))
+    this.ready = Promise.all([...this.people.map((p) => p.model.loaded), plazaCore(c, DAIS), skyline(c), studioRow(c), market(c), harbour(c), archiveSteps(c), this.diverModel?.loaded]).catch((e) => console.warn(String(e)))
       .then(() => Promise.all(castleLoads)).then(() => this.mergeStatics());
   }
 
@@ -513,7 +522,7 @@ export class Plaza {
   ringBell() { this.bellSwing = 1; }
   hidePickup(id: string) { const p = this.pickups.find((q) => q.id === id); if (p) p.obj.visible = false; }
 
-  render(o: { camMode?: 'talk' | 'kindle' | 'lamp'; t: number; dt: number; lit: number; px: number; py: number; pz: number; heading: number; walk: number; moving: boolean; air: boolean; look: THREE.Vector3 | null; camHigh: number; cam: [number, number, number]; camLook?: [number, number, number]; flash: number; noteRead: boolean; readNotes: Set<string>; npcs: { wren: boolean; painter: boolean; cassius: boolean } }) {
+  render(o: { camMode?: 'talk' | 'kindle' | 'lamp'; talkWho?: string; t: number; dt: number; lit: number; px: number; py: number; pz: number; heading: number; walk: number; moving: boolean; air: boolean; look: THREE.Vector3 | null; camHigh: number; cam: [number, number, number]; camLook?: [number, number, number]; flash: number; noteRead: boolean; readNotes: Set<string>; npcs: { wren: boolean; painter: boolean; cassius: boolean } }) {
     const aspect = sizeGL(this.quality);
     if (this.camera.aspect !== aspect) { this.camera.aspect = aspect; this.camera.updateProjectionMatrix(); }
     const t = o.t, dt = o.dt;
@@ -555,6 +564,7 @@ export class Plaza {
     const lookAt = (f: K.Figure, base: number) => { const p = f.group.position; const d = Math.hypot(me.x - p.x, me.z - p.z); const want = d < 7 ? Math.atan2(me.x - p.x, me.z - p.z) : base; f.group.rotation.y += (((want - f.group.rotation.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI) * Math.min(1, dt * 3); };
     for (const [f, base, i] of [[this.wren, 0.5, 0], [this.painter, -1.2, 1], [this.cassius, 0.4, 2]] as [K.Figure, number, number][]) { f.parts.coat.scale.y = 1 + Math.sin(t * 1.4 + i) * 0.012; f.parts.head.rotation.z = Math.sin(t * 0.7 + i) * 0.05; f.parts.armL.rotation.x = Math.sin(t * 1.1 + i) * 0.05; lookAt(f, base); }
     this.wren.group.visible = o.npcs.wren; this.painter.group.visible = o.npcs.painter; this.cassius.group.visible = o.npcs.cassius;
+    for (const p of this.people) { const f = p.fig().group, g = p.model.group; if (!p.model.ready) continue; g.visible = f.visible; g.position.set(f.position.x, GROUND_Y, f.position.z); g.rotation.y = f.rotation.y; p.model.update(dt, o.camMode === 'talk' && o.talkWho === p.id); }
     if (this.wren.parts.lantern) { this.wren.parts.lantern.rotation.z = Math.sin(t * 1.6) * 0.12; const k = 0.8 + 0.2 * Math.sin(t * 13) * Math.sin(t * 7); this.wren.parts.flame!.scale.set(0.9 * k, 0.9 * k, 1); }
     const dv = this.diver;
     dv.group.position.set(o.px, o.py + this.feetOf(dv.group), o.pz); dv.group.rotation.y = o.heading;

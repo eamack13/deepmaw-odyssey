@@ -71,7 +71,7 @@ export const CHAPTER1: Record<string, Scene> = {
   cassius_friend: {
     id: 'cassius_friend', who: 'cassius',
     lines: [
-      { s: 'narr', t: 'For a moment he doesn’t have an answer ready. It doesn’t suit him.' },
+      { s: 'narr', t: 'For a moment she doesn’t have an answer ready. It doesn’t suit her.' },
       { s: 'cassius', t: '…I look like I could use a rival. Fortunately for you, the position is open.' },
     ],
     next: 'cassius_meet2',

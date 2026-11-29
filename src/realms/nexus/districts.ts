@@ -258,66 +258,71 @@ export async function archiveSteps(c: DistrictCtx) {
 }
 
 // ---------------------------------------------------------------- the Lighthouse Plaza itself (Overhaul #1: "the centre must look the best")
-/** a bench (or anything long) at any angle gets a chain of small collision boxes along its length */
-function chainBox(c: DistrictCtx, x: number, z: number, rot: number, len: number, depth: number, h: number) {
-  const n = Math.max(1, Math.round(len / 0.6)), ax = Math.cos(rot), az = -Math.sin(rot);
-  for (let i = 0; i < n; i++) { const k = (i + 0.5) / n - 0.5; c.world.box(x + ax * k * len, z + az * k * len, Math.max(0.6, depth), Math.max(0.6, depth), 0, h); }
-}
-export async function plazaCore(c: DistrictCtx) {
-  const Y = c.Y, parts: KitPart[] = [], S = c.scene, F = new THREE.Vector3(0.5, Y, -2.8); // the fountain
-  // the west terrace, rebuilt from the village kit: three tall houses facing the fountain (collision: plaza.ts)
+/**
+ * The Lighthouse Plaza, composed (Owner Playtest Feedback #3; docs/nexus-layout.md "The plaza"):
+ * one avenue on the axis x = 0 from the top of the Salt Steps (where you arrive) to the Lighthouse door; the Golden
+ * Fountain on that axis, framed by a raised square dais with four benches flanking the avenue and a tree at each
+ * corner; props only in deliberate groups (a dock edge by the south-west parapet, a flower seller by the Iron Gate,
+ * pots at every door); the district entrances framed (pillars and lanterns at the canal bridge, the Lantern Lane
+ * arch); open stone everywhere else.
+ */
+export async function plazaCore(c: DistrictCtx, DAIS: number) {
+  const Y = c.Y, parts: KitPart[] = [], S = c.scene, FX = 0, FZ = -2.8, H = 6; // the dais: 12 m square round the fountain
+  // ---- the west terrace (collision: plaza.ts)
   for (const [z, n, st, seed] of [[-8, 3, 4, 41], [0.6, 3, 3, 42], [5.6, 2, 3, 43]] as [number, number, number, number][]) {
     townhouse(parts, -15.6, Y, z, Math.PI / 2, n, st, seed, { dn: 2 });
-    wallLantern(c, parts, -13.55, Y + 2.0, z + (n === 3 ? 1.6 : 1.1), Math.PI / 2);
+    const door = n === 3 ? z : z - 1; // where the builder puts the round door
+    wallLantern(c, parts, -13.55, Y + 2.3, door + 1.25, Math.PI / 2);
+    for (const dz of [-0.95, 0.95]) { parts.push({ pack: 'qp', name: 'Pot_1', m: at(-13.05, Y, door + dz, 0, 1.5) }); parts.push({ pack: 'nature', name: dz < 0 ? 'flower_redA' : 'flower_purpleA', m: at(-13.05, Y + 0.27, door + dz, 0.6, 2.1) }); c.world.box(-13.05, door + dz, 0.7, 0.7, 0, Y + 0.55); }
   }
-  // the floor gets a structure: a dark ring round the fountain and flagstone paths out to every district
-  const ringMat = A.alleyCobble(), edge = K.M.darkStone(); ringMat.color.setHex(0x8e7f9c); // darker and warmer than the plaza stone, so the ring and paths read
-  const ring = new THREE.Mesh(new THREE.RingGeometry(3.15, 5.0, 64), ringMat); ring.rotation.x = -Math.PI / 2; ring.position.set(F.x, Y + 0.035, F.z); ring.receiveShadow = true; S.add(ring);
-  const band = new THREE.Mesh(new THREE.RingGeometry(5.0, 5.28, 64), edge); band.rotation.x = -Math.PI / 2; band.position.set(F.x, Y + 0.04, F.z); band.receiveShadow = true; S.add(band);
-  const path = (x0: number, z0: number, x1: number, z1: number, w = 2.6) => {
-    const len = Math.hypot(x1 - x0, z1 - z0), ang = Math.atan2(x1 - x0, z1 - z0);
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, len), ringMat); m.rotation.set(-Math.PI / 2, 0, ang); m.position.set((x0 + x1) / 2, Y + 0.03, (z0 + z1) / 2); m.receiveShadow = true; S.add(m);
-    for (const sd of [-1, 1]) { const k = K.box(0.14, 0.05, len, edge); k.rotation.y = ang; k.position.set((x0 + x1) / 2 + Math.cos(ang) * sd * (w / 2), Y + 0.02, (z0 + z1) / 2 - Math.sin(ang) * sd * (w / 2)); S.add(k); }
-  };
-  path(F.x, F.z - 5.3, 0, -13.6);          // to the Lighthouse door
-  path(F.x, F.z + 5.3, 0.3, 10.9, 3.2);    // to the Salt Steps
-  path(F.x - 5.3, F.z, -11.0, -3.7);       // to Lantern Lane's arch
-  path(F.x + 5.3, F.z, 9.0, -1.6);         // to the Painter's Studio
-  path(F.x + 4.0, F.z - 3.6, 14.4, -6.9, 2.2); // to the canal bridge
-  // benches round the fountain, facing it
-  for (const a of [0.78, 2.36, 3.93, 5.5]) {
-    const bx = F.x + Math.cos(a) * 6.3, bz = F.z - Math.sin(a) * 6.3, face = Math.atan2(F.x - bx, F.z - bz);
-    parts.push({ pack: 'qp', name: 'Bench', m: at(bx, Y, bz, face) });
-    chainBox(c, bx, bz, face, 2.6, 0.55, Y + 0.5);
+  // ---- the dais: a raised square of darker stone with a kerb, the fountain at its heart
+  const daisMat = A.alleyCobble(); daisMat.color.setHex(0xb0a2bc);
+  c.solid(FX, FZ, H * 2, H * 2, Y - 0.3, Y + DAIS, daisMat);
+  const kerb = K.M.darkStone();
+  for (const [x, z, w, d] of [[FX, FZ - H, H * 2 + 0.3, 0.3], [FX, FZ + H, H * 2 + 0.3, 0.3], [FX - H, FZ, 0.3, H * 2 + 0.3], [FX + H, FZ, 0.3, H * 2 + 0.3]] as [number, number, number, number][]) { const k = K.box(w, DAIS + 0.06, d, kerb); k.position.set(x, Y + (DAIS + 0.06) / 2, z); k.castShadow = k.receiveShadow = true; S.add(k); }
+  const top = Y + DAIS;
+  // four benches flanking the avenue, facing the fountain; a tree in a stone planter at each corner
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    const bx = FX + sx * 3.1, bz = FZ + sz * 4.9;
+    parts.push({ pack: 'qp', name: 'Bench', m: at(bx, top, bz, sz < 0 ? 0 : Math.PI) });
+    c.world.box(bx, bz, 2.8, 0.6, 0, top + 0.5);
   }
-  // planters with trees at the plaza's four corners, and flower pots at the doorsteps
-  // planters: a carved stone basin, soil, ivy, and a real (card-leaf) tree tinted to the night palette
   const trees: THREE.Matrix4[] = [], tree = broadleaf(808);
   (tree.leafMat as THREE.MeshStandardMaterial).color.setHex(0x8a9a86);
-  for (const [x, z] of [[-9.6, -8.6], [8.6, -7.8], [-8.4, 7.6], [9.2, 7.2]] as [number, number][]) {
-    const basin = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.82, 0.62, 20), edge); basin.position.set(x, Y + 0.31, z); basin.castShadow = basin.receiveShadow = true; S.add(basin);
-    const lip = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.07, 6, 24), edge); lip.rotation.x = Math.PI / 2; lip.position.set(x, Y + 0.62, z); S.add(lip);
-    const soil = new THREE.Mesh(new THREE.CircleGeometry(0.9, 20), new THREE.MeshStandardMaterial({ color: 0x1e1712, roughness: 1 })); soil.rotation.x = -Math.PI / 2; soil.position.set(x, Y + 0.58, z); S.add(soil);
-    parts.push({ pack: 'nature', name: 'plant_bushDetailed', m: at(x + 0.35, Y + 0.56, z + 0.25, 1, 1.4) });
-    parts.push({ pack: 'qv', name: 'Prop_Vine4', m: at(x, Y + 0.6, z + 0.96, 0, 0.7) });
-    trees.push(new THREE.Matrix4().compose(new THREE.Vector3(x, Y + 0.56, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), x * 0.7), new THREE.Vector3(5.2, 5.6, 5.2)));
-    c.world.box(x, z, 1.8, 1.8, 0, Y + 0.62); c.world.box(x, z, 0.5, 0.5, Y + 0.62, Y + 4.5);
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    const x = FX + sx * 5.05, z = FZ + sz * 5.05;
+    const basin = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.74, 0.58, 24), kerb); basin.position.set(x, top + 0.29, z); basin.castShadow = basin.receiveShadow = true; S.add(basin);
+    const lip = new THREE.Mesh(new THREE.TorusGeometry(0.85, 0.07, 6, 24), kerb); lip.rotation.x = Math.PI / 2; lip.position.set(x, top + 0.58, z); S.add(lip);
+    const soil = new THREE.Mesh(new THREE.CircleGeometry(0.8, 20), new THREE.MeshStandardMaterial({ color: 0x1e1712, roughness: 1 })); soil.rotation.x = -Math.PI / 2; soil.position.set(x, top + 0.54, z); S.add(soil);
+    parts.push({ pack: 'nature', name: 'plant_bushDetailed', m: at(x - sx * 0.3, top + 0.52, z - sz * 0.3, 1, 1.3) });
+    trees.push(new THREE.Matrix4().compose(new THREE.Vector3(x, top + 0.52, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), sx * 0.7 + sz), new THREE.Vector3(5.0, 5.4, 5.0)));
+    c.world.box(x, z, 1.6, 1.6, 0, top + 0.58); c.world.box(x, z, 0.5, 0.5, top + 0.58, top + 4.5);
   }
   S.add(instanceTrees(tree, trees, 9, c.quality !== 'low'));
-  for (const [x, z, f] of [[-12.9, -6.2, 'flower_redA'], [-12.9, -2.8, 'flower_purpleA'], [-12.9, 2.9, 'flower_yellowA'], [-12.9, 6.9, 'flower_redA']] as [number, number, string][]) {
-    parts.push({ pack: 'qp', name: 'Pot_1', m: at(x, Y, z, 0, 1.6) }); parts.push({ pack: 'nature', name: f, m: at(x, Y + 0.28, z, 0.5, 2.2) });
-    c.world.box(x, z, 0.8, 0.8, 0, Y + 0.6);
+  // ---- lamps line the avenue from the Salt Steps (pairs, symmetric)
+  for (const sx of [-1, 1]) lamp(c, sx * 2.7, 6.4, sx < 0 ? 0 : Math.PI);
+  // ---- vignettes
+  // the dock edge: by the south-west parapet, where the quay meets the sea: barrels, a crate of bottles, rope, a capstan-bollard
+  const dock: [string, string, number, number, number, number, number, number][] = [
+    ['pirate', 'barrel', -9.4, 8.0, 0, 1.3, 0.9, 1.0], ['pirate', 'barrel', -8.55, 8.15, 0.6, 1.3, 0.9, 1.0], ['pirate', 'crate-bottles', -10.4, 7.85, 0.2, 1.2, 1.0, 0.9],
+    ['qp', 'Rope_3', -7.6, 8.3, 1.1, 1.3, 0, 0], ['qp', 'Bucket_Wooden_1', -8.9, 7.3, 0, 1.2, 0, 0],
+  ];
+  // the flower seller: by the Iron Gate, a green-roofed stall with its cart and pots of flowers
+  const flowers: [string, string, number, number, number, number, number, number][] = [
+    ['town', 'stall-green', 9.2, 7.6, -Math.PI / 2, 2.1, 2.2, 2.6], ['town', 'cart-high', 7.5, 8.4, 0.25, 2.2, 1.4, 1.1],
+    ['qp', 'FarmCrate_Apple', 8.0, 6.7, 0.1, 1.3, 0.9, 0.4],
+  ];
+  for (const [pack, name, x, z, r, sc, bw, h] of [...dock, ...flowers]) { parts.push({ pack, name, m: at(x, Y, z, r, sc) }); if (bw > 0) c.world.box(x, z, bw, bw, 0, Y + h); }
+  for (const [x, z, f] of [[8.15, 6.55, 'flower_yellowA'], [7.85, 6.85, 'flower_redA'], [8.3, 6.95, 'flower_purpleA']] as [number, number, string][]) parts.push({ pack: 'nature', name: f, m: at(x, Y + 0.22, z, x * 3, 1.8) });
+  // ---- framed entrances: stone pillars with lanterns at the canal bridge to Studio Row
+  for (const [z, d] of [[-9.2, 1.2], [-4.85, 0.7]] as [number, number][]) { // the north pillar is deeper: it closes the gap by the Sky Stair
+    const pil = K.box(0.7, 3.0, d, kerb); pil.position.set(14.7, Y + 1.5, z); pil.castShadow = pil.receiveShadow = true; S.add(pil);
+    const cap = K.box(0.9, 0.18, 0.9, kerb); cap.position.set(14.7, Y + 3.09, z); S.add(cap);
+    const g = new THREE.Sprite(K.M.glow(0xffb050, 0.85)); g.scale.set(1.3, 1.5, 1); g.position.set(14.7, Y + 3.5, z); S.add(g);
+    parts.push({ pack: 'qp', name: 'Lantern_Wall', m: at(14.7, Y + 2.25, z, -Math.PI / 2) });
+    c.world.box(14.7, z, 0.7, d, 0, Y + 3.2);
   }
-  // street life against the walls
-  for (const [pack, name, x, z, r, bw, bd, h] of [
-    ['qp', 'Barrel', -12.8, 4.3, 0, 0.8, 0.8, 0.95], ['qp', 'Crate_Wooden', -12.85, -9.6, 0.2, 1.1, 1.1, 1.15],
-    ['town', 'cart-high', 7.6, 5.6, 2.2, 1.6, 1.6, 1.1],
-  ] as [string, string, number, number, number, number, number, number][]) {
-    parts.push({ pack, name, m: at(x, Y, z, r, pack === 'town' ? 2.2 : 1) }); c.world.box(x, z, bw, bd, 0, Y + h);
-  }
-  // string lights across the plaza, terrace to Studio and to the Lighthouse's flanks
-  for (const [ax, az, ay, bx, bz, by] of [[-13.7, -6.5, 5.4, 9.9, -3.2, 4.9], [-13.7, 2.5, 5.4, 9.9, 0.2, 4.9], [-13.7, -9.8, 5.6, -5.2, -14.2, 7.0], [9.9, -4.2, 5.0, 5.2, -14.2, 7.0]] as [number, number, number, number, number, number][]) festoon(c, new THREE.Vector3(ax, Y + ay, az), new THREE.Vector3(bx, Y + by, bz), 18, 1.3);
-  // an iron balustrade along the open north shores (no more stepping off into the sea by accident)
+  // an iron balustrade along the open north shores (no stepping off into the sea by accident)
   railing(c, parts, -14, -9.3, -9.3, -14);
   railing(c, parts, 9.3, -14, 11.2, -12.1);
   const g = await mergeKit(parts, 'nexus'); g.name = 'plazaCore'; S.add(g);

@@ -16,7 +16,7 @@ export interface DiverLook { suit: string; brass: string; fish: string; fishDark
 export const DEFAULT_LOOK: DiverLook = { suit: '#5a6a5e', brass: '#c9a24a', fish: '#3fb1c2', fishDark: '#1f5d8a', belly: '#e6f7f1', feathers: 0, iron: 0, moss: 0, salt: 0.1 };
 
 // ---------------------------------------------------------------- procedural textures
-function canvasTex(w: number, h: number, draw: (g: CanvasRenderingContext2D, R: () => number) => void, seed = 1, srgb = true) {
+export function canvasTex(w: number, h: number, draw: (g: CanvasRenderingContext2D, R: () => number) => void, seed = 1, srgb = true) {
   const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d')!; draw(g, mulberry32(seed));
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t;
 }
@@ -39,7 +39,7 @@ function suitTextures(salt: number) {
   return { map: canvasTex(512, 512, (g, R) => draw(g, R, false), 11), bump: canvasTex(512, 512, (g, R) => draw(g, R, true), 11, false) };
 }
 /** worn brass: polished highs, darker tarnish in the hollows (roughness map), optional verdigris and rust */
-function brassRough() {
+export function brassRough() {
   return canvasTex(256, 256, (g, R) => {
     g.fillStyle = '#6a6a6a'; g.fillRect(0, 0, 256, 256);
     for (let i = 0; i < 260; i++) { const x = R() * 256, y = R() * 256, r = 2 + R() * 18; g.fillStyle = `rgba(${R() < 0.5 ? '255,255,255' : '0,0,0'},${0.04 + R() * 0.08})`; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); }
@@ -91,7 +91,7 @@ function makeFish(look: DiverLook) {
 }
 
 /** smooth away the base body's sculpted muscles so it reads as a loose canvas suit (welded by position: no seam cracks) */
-function smoothSuit(geo: THREE.BufferGeometry, movable: (i: number) => boolean, iters = 40) {
+export function smoothSuit(geo: THREE.BufferGeometry, movable: (i: number) => boolean, iters = 40) {
   const pos = geo.getAttribute('position') as THREE.BufferAttribute, idx = geo.index; if (!idx) return;
   const key = new Map<string, number>(), rep = new Int32Array(pos.count); let n = 0;
   for (let i = 0; i < pos.count; i++) { const k = `${pos.getX(i).toFixed(4)},${pos.getY(i).toFixed(4)},${pos.getZ(i).toFixed(4)}`; let r = key.get(k); if (r === undefined) { r = n++; key.set(k, r); } rep[i] = r; }
