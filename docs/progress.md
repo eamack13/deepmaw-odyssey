@@ -46,7 +46,8 @@ Ticked only when done, tested and screenshotted. Details live in the sections fu
 **Research (overhaul §1, research-protocol.md)**
 - [x] Batch 1 (onboarding, game feel, three.js, hubs, story) and its summary
 - [~] Batch 1 changes: hints ✓, lights ✓, footsteps ✓, dialogue tests ✓, ambience ✓, honest doors ✓, barks ✓; still: shake slider
-- [ ] Batch 2: Learn to Fly, tower defense, time loops, idle
+- [x] Batch 2: Learn to Fly, tower defense, time loops, idle, and its summary (`docs/research/BATCH-2-SUMMARY.md`)
+- [~] Batch 2 changes: design rules for the Refraction and the Grotto written into design.md ✓; Learn to Fly changes 1–6 and TD changes 7–10 are the Skyward items above
 - [ ] Batch 3: tank combat, flight, naval, party games, retention
 
 **Assets and quality (feedback #1)**

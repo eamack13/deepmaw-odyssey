@@ -150,6 +150,12 @@ A layered, procedurally generated painting of the Diver (`src/portrait/portrait.
   - an ancient turtle-like creature tends a glowing grotto; click for pearls, buy helpers and generators
   - quitting sends you to sleep here, earning offline with a "While you slept…" summary and the occasional dream (a lore fragment)
   - exponential tiers, golden-pearl events, achievements, prestige, and Mope.io-style evolution
+  - rules (Research Batch 2, `docs/research/idle-games.md`): offline earns 100% of the idle rate for up to 12 hours,
+    then tapers; the return is a celebration (count-up, what grew, at most one dream a day); prices from one table
+    (×1.12–1.15 per purchase, ×2 milestones at 10/25/50); three stage shifts change the board (the pool → the turtle's
+    garden → the deep spring); the prestige is **Stillness** (square root: about 4× earnings to double); golden pearls
+    are a bonus, never a gate; no dailies, streaks or time-gates; **rest is the best strategy** (an idle multiplier up
+    to ×2 for leaving the Grotto alone, reset by clicking); readable numbers (≤ 4 significant digits)
 - **The Grey Armada:**
   - endless grey seas; command a ship (steer, broadsides, torpedoes, damage control) or fly the paper plane off a carrier and land it again
   - ghost fleets at night and a commander with a secret grief
@@ -179,6 +185,14 @@ It feeds account XP and cosmetics.
   - **at least one new verb or system per Facet**
   - story variations, generated lore, rare anomalies, and Echoes (ghosts of your past loops)
 - **The twist:** the login was written by you, in a later loop.
+- **Rules (Research Batch 2, `docs/research/time-loops.md`):** no Facet runs on a clock (you choose when to use the
+  Refraction); fold forward to any world reached before within 60 s of a new Facet; the Refraction sequence is
+  skippable after the first time; the confirmation lists exactly what you keep and what resets; every Facet differs in
+  kind (≥ 1 new verb, ≥ 2 mutators, new atmosphere), never only in difficulty; each Facet's first scene reacts to ≥ 2
+  facts from the last; each main character gets at most one "I remember" moment per Facet, and it carries information;
+  the Diver never knows more than the player; the Archive is the loop's log (a linked web, marked by Facet); the
+  Refraction opens only once the first Facet's Nexus is known; Eras show their changes happening; a difficulty assist
+  is offered after 3 failures so the story is never walled.
 
 ## 9. Characters
 

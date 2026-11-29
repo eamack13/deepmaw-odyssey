@@ -242,3 +242,12 @@ Every judgment call made without asking, and why. Newest at the bottom of each m
 103. **Cass dresses like a diver, not in a gown:** an open coat cut at the thigh over trousers and boots, belted, two
      rows of brass buttons. Attachments that need their own rotation or scale go inside a wrapper group (attach()
      overwrites the object's transform).
+104. **Research Batch 2 done** (`docs/research/BATCH-2-SUMMARY.md`). Learn to Fly's rebuild goes feel → camera →
+     balance simulator → teaching → 3D look → dialogue, in that order: the owner called it unplayable, and the research
+     says feel and framing make or break a launch game before art does.
+105. **The Refraction has no clock** (Deathloop's model, not Outer Wilds'): our loop is a whole game long, so a timer
+     would be cruel; fold-forward and skippable resets prevent the "commute" Outer Wilds players complain about.
+106. **The Grotto rewards resting:** an idle multiplier for leaving it alone, a prestige called Stillness, no dailies.
+     The theme (rest and contentment) becomes the mechanic.
+107. **The Nest Defense keeps fixed build spots and five towers**, and gets a fixed tilted 3D camera with no scrolling
+     (answering Doucet's "No 3D" argument without giving up light and depth).
