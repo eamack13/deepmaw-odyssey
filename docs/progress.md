@@ -667,6 +667,25 @@ double-click check passes). The new tank game is in it: from the Nexus menu choo
 - **Still to do (overhaul §3):** the helmet and corselet are separate rigid parts; the overhaul asks for one
   coherent skinned model with no interpenetration, and a walk-cycle recording.
 
+## NEXT (start here)
+
+### Owner Playtest Feedback #3 (2026-11-29) — top priority, not started
+Saved verbatim in `docs/feedback.md`.
+1. **Redesign the central plaza with intent** (it's prettier but chaotic). One clear main path from spawn (the Salt
+   Steps) to the Lighthouse; the fountain as a framed centrepiece; symmetry or a deliberate composition; props grouped
+   into purposeful vignettes (a market corner, a dock edge, a seating area), never scattered; clean open walking space;
+   every district entrance clearly visible and framed. Remove the "random planks" (the benches as placed) and the "dark
+   rectangular patches" (the fountain ring and paths: they're mis-rotated, and a bug stops most of them rendering).
+   Judge it from the player's eye level, not just from above.
+   - Technical note for the ring/paths bug: the merged mesh (colour `8e7f9c`) only appears when lifted about 20 cm, and
+     even bright red with culling off it doesn't show at its real height (bounding sphere looked valid). Investigate the
+     island slab/ground layering, or drop the ring/paths and design the floor pattern into the ground texture instead.
+2. **Dialogue:** check *all* of Cass's text for male wording (the intro narration line was fixed in `chapter1.ts`
+   line 45; re-check every scene, the 2D Nexus, lore and barks). Make the dialogue box finish the current line
+   instantly on click/Space (then advance on the next press).
+3. **Cass's redesign:** she's still the old blocky figure; build her (and Wren, then the Painter) on the Quaternius
+   female base body with hair, outfit and materials per `docs/story.md` (voice sheets and look).
+
 ## Owner Playtest Feedback #2 / Overhaul #1 (2026-11-29): checklist
 
 The top priority now (`docs/overhaul-1.md`; saved in `docs/feedback.md` and the prompt). Every item goes research →

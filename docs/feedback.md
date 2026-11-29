@@ -215,3 +215,17 @@ The current version is generic, bland, unclear and never gets hard. Redesign it 
 When sections 2–6 are done (each with honest screenshots and recordings in docs/progress.md), resume the original milestones and the 200-asset list at this same quality bar. Every new world, mode and feature follows section 0: research → design → real assets → player review → done.
 
 **Commit and push after every completed item. Keep docs/progress.md current in plain English.**
+
+---
+
+# Owner Playtest Feedback #3 (2026-11-29)
+
+- The new plaza is better-looking but chaotic, with no flow: random planks scattered on the ground, dark rectangular
+  patches, props placed at random, string lights crossing at odd angles. It reads as assets stuck together.
+- Redesign the central plaza with intent: one clear main path from spawn to the Lighthouse, the fountain as a framed
+  centrepiece, symmetry or deliberate composition, props grouped into purposeful vignettes (a market corner, a dock
+  edge, a seating area) instead of scattered, clean open walking space, and every district entrance clearly visible
+  and framed. Remove the random planks and patches. Check it from the player's eye level, not just from above.
+- Dialogue bug: the intro still says "A man in a silver-black diving suit". Cass is now a woman; fix all of her text.
+  Also, the dialogue box types out too slowly; let a click/space finish the line instantly.
+- Cass is still the old blocky figure; she needs her redesign.
