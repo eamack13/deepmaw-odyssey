@@ -13,6 +13,7 @@ import { World, type Block } from '../../engine/thirdPerson';
 import * as K from './kit3d';
 import { A, placeCastle } from './assets3d';
 import { goldenDinoFountain, animateFountain, type Fountain } from './landmarks';
+import { studioRow, type DistrictCtx } from './districts';
 
 export const GROUND_Y = 0.6;
 const ISLAND: [number, number][] = [[-14, -9], [-9, -14], [-5, -12.5], [5, -12.5], [9, -14], [15, -9], [16, 2], [12, 9], [3.6, 11], [3.6, 17.8], [-3.6, 17.8], [-3.6, 11], [-12, 9], [-14.2, 2], [-14.2, -9]];
@@ -113,7 +114,7 @@ export class Plaza {
     S.environmentIntensity = 0.3;
     this.hemi = new THREE.HemisphereLight(0x6a5a9a, 0x0c0814, 0.95); S.add(this.hemi);
     this.moon = new THREE.DirectionalLight(0xa0a8ff, 0.6); this.moon.position.set(-30, 50, 20);
-    if (this.quality !== 'low') { this.moon.castShadow = true; this.moon.shadow.mapSize.set(1024, 1024); const c = this.moon.shadow.camera; c.left = -40; c.right = 30; c.top = 30; c.bottom = -40; c.far = 140; this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFSoftShadowMap; }
+    if (this.quality !== 'low') { this.moon.castShadow = true; this.moon.shadow.mapSize.set(1024, 1024); const c = this.moon.shadow.camera; c.left = -70; c.right = 70; c.top = 55; c.bottom = -55; c.far = 180; this.moon.shadow.mapSize.set(2048, 2048); this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFSoftShadowMap; }
     S.add(this.moon);
     const skyC = document.createElement('canvas'); skyC.width = 4; skyC.height = 256; const sg = skyC.getContext('2d')!, gr = sg.createLinearGradient(0, 0, 0, 256);
     gr.addColorStop(0, '#040309'); gr.addColorStop(0.3, '#0c0818'); gr.addColorStop(0.47, '#1a1326'); gr.addColorStop(1, '#1a1326');
@@ -228,7 +229,7 @@ export class Plaza {
     for (const [x, z, w, d] of [[-8.5, -30.05, 39, 0.06], [10.55, -21.3, 0.06, 17.4]] as [number, number, number, number][]) { const rope = K.box(w, 0.05, d, K.M.flat(0x7a6a4a)); rope.position.set(x, 1.3, z); S.add(rope); this.world.box(x, z, w, d, 0, 1.4); }
 
     // ---------- the far drowned city: glimpses of districts not yet reachable
-    for (let i = 0; i < 4; i++) { const hse = K.facadeHouse({ w: 4.5, d: 5, storeys: 3, roof: i % 2 ? 'gable' : 'spire', seed: 20 + i, lit: 0, tilt: (R() - 0.5) * 0.05 }); hse.position.set(20 + (i % 2) * 5, -0.9, -16 + i * 9); hse.rotation.y = -Math.PI / 2; S.add(hse); }
+    for (let i = 0; i < 4; i++) { const hse = K.facadeHouse({ w: 4.5, d: 5, storeys: 3, roof: i % 2 ? 'gable' : 'spire', seed: 20 + i, lit: 0, tilt: (R() - 0.5) * 0.05 }); hse.position.set(68 + (i % 2) * 5, -0.9, -16 + i * 9); hse.rotation.y = -Math.PI / 2; S.add(hse); }
     S.add(K.distantCity(this.quality === 'low' ? 26 : 48, 62, 175, 7));
 
     // ---------- the Tide Gate
@@ -280,11 +281,20 @@ export class Plaza {
     this.beamPool.rotation.x = -Math.PI / 2; this.beamPool.position.y = GROUND_Y + 0.04; S.add(this.beamPool);
     this.placeKit();
     this.buildPortals();
+    this.buildDistricts();
     const RW = mulberry32(2024);
     S.traverse((o: THREE.Object3D) => { const pane = o.userData.pane as THREE.Mesh | undefined; if (pane && !((pane.material as THREE.MeshStandardMaterial).emissiveIntensity > 0)) this.dimPanes.push({ pane, at: 1 + Math.floor(RW() * 6), seed: 1 + Math.floor(RW() * 9), on: false }); });
     this.world.respawn = [0, 6];
     this.world.killY = -1.3; // the sea: a jump off the island is caught and returned to the last safe spot
     void s;
+  }
+
+  /** the districts around the plaza (docs/nexus-layout.md); the kit pieces stream in, the collision is there at once */
+  ready: Promise<unknown> = Promise.resolve();
+  private buildDistricts() {
+    const c: DistrictCtx = { scene: this.scene, world: this.world, Y: GROUND_Y, quality: this.quality, spots: this.spots, flames: this.flames, lampPosts: this.lampPosts,
+      solid: (cx, cz, w, d, y0, y1, mat, tag) => this.solid(cx, cz, w, d, y0, y1, mat, tag) };
+    this.ready = Promise.all([studioRow(c)]).catch((e) => console.warn(String(e)));
   }
 
   /** Kenney Castle Kit geometry (recoloured), kit-bashed into the district: arches, a harbour parapet, rocks, banners. */

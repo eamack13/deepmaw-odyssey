@@ -3,6 +3,7 @@
 // (src/assets/textures/kenney/<pack>-<look>.png); the Nature Kit uses material colours, mapped per look in code.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 const GLBS = import.meta.glob('../assets/models/*/*.glb', { query: '?url', import: 'default', eager: true }) as Record<string, string>;
 const MAPS = import.meta.glob('../assets/textures/kenney/*.png', { query: '?url', import: 'default', eager: true }) as Record<string, string>;
@@ -126,4 +127,43 @@ export async function instanceKit(pack: string, name: string, look: Look, mats: 
     grp.add(im);
   });
   return grp;
+}
+
+export interface KitPart { pack: string; name: string; m: THREE.Matrix4 }
+/**
+ * Kit-bash many pieces into a few meshes: every piece's sub-meshes are transformed into place and merged per material,
+ * so a whole street of modular houses costs a handful of draw calls. Collision is added separately by the caller.
+ */
+export async function mergeKit(parts: KitPart[], look: Look, o: { shadows?: boolean } = {}) {
+  const tpls = new Map<string, THREE.Object3D>();
+  await Promise.all([...new Set(parts.map((p) => `${p.pack}/${p.name}`))].map(async (k) => {
+    const [pack, name] = k.split('/');
+    try { const t = await loadKit(pack, name, look); t.updateMatrixWorld(true); tpls.set(k, t); } catch (e) { console.warn(String(e)); }
+  }));
+  const buckets = new Map<string, { mat: THREE.Material; geos: THREE.BufferGeometry[] }>();
+  const mx = new THREE.Matrix4();
+  for (const p of parts) {
+    const t = tpls.get(`${p.pack}/${p.name}`); if (!t) continue;
+    t.traverse((c) => {
+      const m = c as THREE.Mesh; if (!m.isMesh) return;
+      const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
+      for (const a of Object.keys(g.attributes)) if (!['position', 'normal', 'uv', 'color'].includes(a)) g.deleteAttribute(a);
+      g.morphAttributes = {};
+      mx.multiplyMatrices(p.m, m.matrixWorld); g.applyMatrix4(mx);
+      const mat = m.material as THREE.Material, key = mat.uuid + '|' + Object.keys(g.attributes).sort().join(',');
+      let b = buckets.get(key); if (!b) { b = { mat, geos: [] }; buckets.set(key, b); }
+      b.geos.push(g);
+    });
+  }
+  const grp = new THREE.Group();
+  for (const b of buckets.values()) {
+    const g = mergeGeometries(b.geos, false); if (!g) continue;
+    g.computeBoundingSphere();
+    const mesh = new THREE.Mesh(g, b.mat); mesh.castShadow = o.shadows ?? true; mesh.receiveShadow = true; grp.add(mesh);
+  }
+  return grp;
+}
+/** a placement matrix: translate, then turn about y, then scale */
+export function at(x: number, y: number, z: number, rotY = 0, sx = 1, sy = sx, sz = sx) {
+  return new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), rotY), new THREE.Vector3(sx, sy, sz));
 }

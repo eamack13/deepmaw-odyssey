@@ -68,6 +68,10 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
       { s: 'narr', t: 'The plaque reads: TO THE FIRST MAYOR OF VEY, A LARGE AND GENTLE ANIMAL. Below, smaller: RE-ELECTED FOURTEEN TIMES. Below that, scratched: STILL WAITING.' },
       { s: 'narr', t: 'The basin is full of coins from cities you have never heard of, and one Tide Mark that looks exactly like yours.' },
     ], fx: { lore: ['FOUNTAIN-1'], flags: { sawFountain: true } } },
+    tidewatch: { id: 'tidewatch', lines: [
+      { s: 'narr', t: 'The Tidewatch: a narrow tower at the end of Studio Row, built to watch the water come in. Its door has no handle on this side.' },
+      { s: 'narr', t: 'A brass gauge beside the door is marked in fourteen bands. The needle sits just under the last one, and does not move while you watch it.' },
+    ] },
     bell: { id: 'bell', lines: [
       { s: 'narr', t: 'A bronze bell hangs in the arch over Lantern Lane. There is no rope, and no way anyone could reach it.' },
       { s: 'narr', t: 'It moves a little when you look at it, the way a held breath moves. People in Vey say it rings before the world changes.' },
@@ -115,6 +119,7 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
     switch (id) {
       case 'note': startScene('note_d'); return;
       case 'fountain': startScene('fountain'); return;
+      case 'tidewatch': startScene('tidewatch'); return;
       case 'bell': P3().ringBell(); D.audio.tone(D.audio.midi(45), 1.2, 'sine', 0.05, 0, 0); startScene('bell'); return;
       case 'tidegate': if (!f.sawTideGate) { startScene('tidegate_first'); afterDlg.push('__dive'); } else dive(); return;
       case 'lighthouse': if (!f.metWren) { startScene('wren_meet'); return; } panel = 'lamp'; return;

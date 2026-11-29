@@ -1,0 +1,136 @@
+// The Nexus districts around the Lighthouse Plaza (docs/nexus-layout.md): the canal and Studio Row, the Market, the
+// Harbour piers and the Archive Steps. Buildings are kit-bashed from the Quaternius Medieval Village MegaKit and
+// merged per material (engine/kit.ts mergeKit); every building and edge gets a solid collision box, so the sweep bot
+// (tests/e2e/scenarios/13-sweep.cjs) finds no stuck spots and no pockets.
+// Axes as in plaza.ts: +x east, -z north (toward the Lighthouse), y up.
+import * as THREE from 'three';
+import type { World, Block } from '../../engine/thirdPerson';
+import { mergeKit, at, placeKit, type KitPart } from '../../engine/kit';
+import { mulberry32 } from '../../engine/rng';
+import * as K from './kit3d';
+import { A } from './assets3d';
+import type { Spot } from './plaza';
+
+export interface DistrictCtx {
+  scene: THREE.Scene; world: World; Y: number; quality: 'low' | 'medium' | 'high';
+  solid: (cx: number, cz: number, w: number, d: number, y0: number, y1: number, mat?: THREE.Material | null, tag?: string) => Block;
+  spots: Spot[]; flames: THREE.Sprite[]; lampPosts: THREE.Group[];
+}
+
+const STOREY = 3.12;
+/**
+ * A tall, narrow drowned-gothic townhouse from Quaternius modules (2 m wall pieces, 3.12 m storeys): a brick ground
+ * floor with a round door, plaster or half-timbered upper storeys with shuttered round windows, a balcony, ivy, a
+ * round-tile gable roof with brick gable ends and a chimney. Local frame: the front faces +z; `n` and `dn` are the
+ * width and depth in modules.
+ */
+export function townhouse(parts: KitPart[], x: number, y: number, z: number, rotY: number, n: number, storeys: number, seed: number, o: { dn?: number; tower?: boolean; door?: boolean } = {}) {
+  const R = mulberry32(seed), dn = o.dn ?? 3, W = n * 2, D = dn * 2;
+  const H = at(x, y, z, rotY);
+  const put = (pack: string, name: string, lx: number, ly: number, lz: number, r = 0, s = 1) => parts.push({ pack, name, m: H.clone().multiply(at(lx, ly, lz, r, s)) });
+  const lowBrick = R() < 0.7, timber = R() < 0.4;
+  const door = Math.floor(n / 2);
+  for (let st = 0; st < storeys; st++) {
+    const ly = st * STOREY, low = st === 0;
+    const kind = low ? (lowBrick ? 'UnevenBrick' : 'Plaster') : 'Plaster';
+    // front
+    for (let j = 0; j < n; j++) {
+      const lx = -n + 1 + 2 * j;
+      if (low && j === door && o.door !== false) { put('qv', `Wall_${kind}_Door_Round`, lx, ly, D / 2); put('qv', R() < 0.5 ? 'Door_1_Round' : 'Door_2_Round', lx - 0.52, ly, D / 2 - 0.12); continue; }
+      if (!low && timber && R() < 0.35) { put('qv', 'Wall_Plaster_WoodGrid', lx, ly, D / 2); continue; }
+      const wide = !low && n > 2 && j === door;
+      put('qv', `Wall_${kind}_Window_${wide ? 'Wide' : 'Thin'}_Round`, lx, ly, D / 2);
+      put('qv', wide ? 'Window_Wide_Round1' : 'Window_Thin_Round1', lx, ly, D / 2);
+      const sh = R(); if (sh < 0.55) put('qv', wide ? (sh < 0.3 ? 'WindowShutters_Wide_Round_Open' : 'WindowShutters_Wide_Round_Closed') : 'WindowShutters_Thin_Round_Closed', lx, ly, D / 2);
+    }
+    // back
+    for (let j = 0; j < n; j++) { const lx = -n + 1 + 2 * j; if (R() < 0.5) { put('qv', `Wall_${kind}_Window_Thin_Round`, lx, ly, -D / 2, Math.PI); put('qv', 'Window_Thin_Round1', lx, ly, -D / 2, Math.PI); } else put('qv', `Wall_${kind}_Straight`, lx, ly, -D / 2, Math.PI); }
+    // sides
+    for (let k = 0; k < dn; k++) {
+      const lz = -dn + 1 + 2 * k;
+      put('qv', `Wall_${kind}_Straight`, -n, ly, lz, -Math.PI / 2);
+      if (!low && k === 1 && R() < 0.6) { put('qv', `Wall_${kind}_Window_Thin_Round`, n, ly, lz, Math.PI / 2); put('qv', 'Window_Thin_Round1', n, ly, lz, Math.PI / 2); }
+      else put('qv', `Wall_${kind}_Straight`, n, ly, lz, Math.PI / 2);
+    }
+    // corners
+    for (const [cx, cz, r] of [[-n, D / 2, 0], [n, D / 2, Math.PI / 2], [n, -D / 2, Math.PI], [-n, -D / 2, -Math.PI / 2]] as [number, number, number][]) put('qv', 'Corner_Exterior_Wood', cx, ly, cz, r);
+  }
+  const top = storeys * STOREY;
+  if (o.tower) put('qv', 'Roof_Tower_RoundTiles', 0, top, 0);
+  else {
+    put('qv', `Roof_RoundTiles_${n === 2 ? 4 : n === 3 ? 6 : 8}x${D}`, 0, top, 0);
+    put('qv', `Roof_Front_Brick${W}`, 0, top, D / 2 - 0.3); put('qv', `Roof_Front_Brick${W}`, 0, top, -D / 2 + 0.3, Math.PI);
+    if (R() < 0.8) put('qv', R() < 0.5 ? 'Prop_Chimney' : 'Prop_Chimney2', (R() < 0.5 ? -1 : 1) * (n - 0.8), top + 0.6, -D / 2 + 1.4);
+  }
+  if (storeys > 1 && R() < 0.7) put('qv', R() < 0.5 ? 'Balcony_Simple_Straight' : 'Balcony_Cross_Straight', -n + 1 + 2 * door, STOREY, D / 2 - 0.85);
+  const vines = Math.floor(R() * 3);
+  for (let i = 0; i < vines; i++) put('qv', ['Prop_Vine1', 'Prop_Vine2', 'Prop_Vine4'][i % 3], -n + 0.8 + R() * (W - 1.6), 2.4 + R() * (top - 3.5), D / 2 + 0.1);
+  return { W, D, top };
+}
+
+/** a lantern bracket on a wall, with a flame glow (and, sparingly, a real light) */
+function wallLantern(c: DistrictCtx, parts: KitPart[], x: number, y: number, z: number, rotY: number, light = false) {
+  parts.push({ pack: 'qp', name: 'Lantern_Wall', m: at(x, y, z, rotY) });
+  const f = new THREE.Vector3(0, 0.62, 0.95).applyAxisAngle(new THREE.Vector3(0, 1, 0), rotY);
+  const g = new THREE.Sprite(K.M.glow(0xffb050, 0.85)); g.scale.set(0.9, 1.1, 1); g.position.set(x + f.x, y + f.y, z + f.z); c.scene.add(g);
+  if (light && c.quality !== 'low') { const L = new THREE.PointLight(0xffa050, 7, 9, 1.8); L.position.copy(g.position); c.scene.add(L); }
+}
+
+/** a quay railing of Quaternius ornamental iron, with a solid collision rail */
+function railing(c: DistrictCtx, parts: KitPart[], x0: number, z0: number, x1: number, z1: number) {
+  const len = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(len / 2)), ang = Math.atan2(-(z1 - z0), x1 - x0);
+  for (let i = 0; i < n; i++) { const k = (i + 0.5) / n; parts.push({ pack: 'qv', name: 'Prop_MetalFence_Ornament', m: at(x0 + (x1 - x0) * k, c.Y, z0 + (z1 - z0) * k, ang, len / n / 2, 0.42, 1) }); }
+  const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+  if (Math.abs(x1 - x0) > Math.abs(z1 - z0)) c.world.box(cx, cz, len, 0.4, -1, c.Y + 1.3); else c.world.box(cx, cz, 0.4, len, -1, c.Y + 1.3);
+}
+
+function lamp(c: DistrictCtx, x: number, z: number, rot = 0) {
+  const p = K.lampPost(false); p.position.set(x, c.Y, z); p.rotation.y = rot; c.scene.add(p); c.lampPosts.push(p); c.world.box(x, z, 0.3, 0.3, 0, 9);
+}
+
+/** A stone bridge over a canal: a cobbled deck flush with the streets, low parapets, an arch beneath. */
+function bridge(c: DistrictCtx, cx: number, cz: number, len: number, alongX: boolean) {
+  const stone = K.M.darkStone(), w = 3.2;
+  const [dw, dd] = alongX ? [len, w] : [w, len];
+  c.solid(cx, cz, dw, dd, c.Y - 0.6, c.Y, A.alleyCobble());
+  for (const s of [-1, 1]) {
+    const [px, pz] = alongX ? [cx, cz + s * (w / 2 + 0.15)] : [cx + s * (w / 2 + 0.15), cz];
+    c.solid(px, pz, alongX ? len - 0.8 : 0.3, alongX ? 0.3 : len - 0.8, c.Y, c.Y + 0.85, stone);
+    const arch = K.box(alongX ? len - 1.4 : 0.35, 0.9, alongX ? 0.35 : len - 1.4, stone); arch.position.set(px, c.Y - 1.05, pz); c.scene.add(arch);
+  }
+}
+
+// ---------------------------------------------------------------- Studio Row (east, across the canal)
+export async function studioRow(c: DistrictCtx) {
+  const Y = c.Y, parts: KitPart[] = [];
+  // the canal bridge from the plaza (between the Studio and the Sky Stair)
+  bridge(c, 18.5, -6.9, 8, true);
+  // the street: a cobbled quay, open to the water (and the Lighthouse) on its north side
+  c.solid(42, -4.5, 40, 13, -1.2, Y, A.plazaCobble());
+  // townhouses along the south side, fronts facing the street (north); a passage between the fourth and fifth
+  const row: [number, number, number, number][] = [[24, 2, 3, 11], [29, 3, 3, 12], [34, 2, 4, 13], [39, 3, 3, 14], [48, 2, 3, 15], [53, 3, 4, 16]];
+  for (const [x, n, st, seed] of row) {
+    const h = townhouse(parts, x, Y, -1, Math.PI, n, st, seed);
+    c.world.box(x, -1, h.W, h.D, -1, Y + h.top + 0.4); c.world.box(x, -1, h.W, h.D, Y + h.top + 0.4, 60, 'barrier');
+    wallLantern(c, parts, x + (n === 2 ? 1.2 : 1.8), Y + 1.7, -4.05, Math.PI, x === 29 || x === 48);
+  }
+  // the Tidewatch: a narrow tower closing the street's east end (its landmark)
+  townhouse(parts, 59, Y, -8, -Math.PI / 2, 2, 4, 21, { dn: 2, tower: true });
+  c.world.box(59, -8, 4, 4, -1, Y + 4 * STOREY + 0.4); c.world.box(59, -8, 4, 4, Y + 4 * STOREY + 0.4, 60, 'barrier');
+  c.world.box(61.5, -8.35, 1.1, 5.3, -1, Y + 1.3); // the strip between the tower and the railing: sealed, no pocket
+  c.spots.push({ id: 'tidewatch', kind: 'lm', pos: new THREE.Vector3(56.2, Y, -8), r: 1.6, label: 'The Tidewatch' });
+  // quay railings: north edge, east end, the west edge either side of the bridge, behind the end house
+  railing(c, parts, 22, -11, 62, -11);
+  railing(c, parts, 62, -11, 62, 2);
+  railing(c, parts, 22, -11, 22, -8.5);
+  railing(c, parts, 22, -5.3, 22, -4);
+  railing(c, parts, 56, 2, 62, 2);
+  for (const x of [27, 37, 51]) lamp(c, x, -10.4, Math.PI / 2);
+  // street life against the walls, never in the path
+  for (const [pack, name, x, z, r] of [['qp', 'Barrel', 26.6, -4.6, 0], ['qp', 'Crate_Wooden', 31.4, -4.7, 0.3], ['qp', 'Bench', 36, -4.6, Math.PI], ['qp', 'Barrel_Apples', 41.3, -4.6, 0], ['qv', 'Prop_Crate', 50.4, -4.7, 0.2], ['qp', 'Bucket_Wooden_1', 54.8, -4.5, 0], ['qv', 'Prop_Wagon', 60.5, -2.5, 0.1]] as [string, string, number, number, number][]) {
+    parts.push({ pack, name, m: at(x, Y, z, r) });
+    const s = name === 'Bench' ? [2.8, 0.6] : name === 'Prop_Wagon' ? [2.1, 4.2] : [1.1, 1.1];
+    c.world.box(x, name === 'Prop_Wagon' ? z - 1.1 : z, s[0], s[1], 0, Y + (name === 'Prop_Wagon' ? 1.5 : 1.1));
+  }
+  const g = await mergeKit(parts, 'nexus'); g.name = 'studioRow'; c.scene.add(g);
+}
