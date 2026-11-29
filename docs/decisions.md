@@ -234,3 +234,11 @@ Every judgment call made without asking, and why. Newest at the bottom of each m
      doorway, collision becomes four walls with a door gap and a ceiling block, and the room is furnished. The Studio's
      door is a real hinged door, shut and solid until you've met the Painter (its locked scene stays true); the Archive
      is always open. Each interior has one warm light (the Nexus now has 7 point lights; budget note in progress.md).
+101. **Barks are short, rare and in voice.** One person at a time, only people you've met, 2.6–6.5 m away, then that
+     person waits 45 s and everyone waits 9 s; never the same line twice in a row. Drawn as a small italic line above
+     their head in their name colour, with a soft note. The lines follow the voice sheets in `docs/story.md`.
+102. **No dark hole may read as a doorway.** A building you can't enter shows a closed door; street-level windows that
+     are unlit get shutters. Lantern Court's two old houses are now kit townhouses like the terrace.
+103. **Cass dresses like a diver, not in a gown:** an open coat cut at the thigh over trousers and boots, belted, two
+     rows of brass buttons. Attachments that need their own rotation or scale go inside a wrapper group (attach()
+     overwrites the object's transform).

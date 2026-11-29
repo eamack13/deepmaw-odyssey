@@ -11,16 +11,16 @@ Ticked only when done, tested and screenshotted. Details live in the sections fu
 
 **Characters (overhaul §3)**
 - [~] The Diver: one coherent rigged model (done: rigged, animated, Portrait looks); still to do: seated helmet/collar with no interpenetration, walk-cycle recording
-- [~] Wren, Cass and the Painter rebuilt on the base body (Wren: lantern, cape, buns; the Painter: robe, wide hat, paint smudge for a face, brush); still to do: refine the coat silhouettes, other NPCs (Brine, passers-by)
+- [~] Wren, Cass and the Painter rebuilt on the base body (Wren: lantern, cape, buns; the Painter: robe, wide hat, paint smudge for a face, brush). Cass's silhouette fixed: an open, double-breasted diving coat cut at the thigh, brass buttons, a belt with a brass buckle, trousers and boots (`docs/shots/people-cass*.png`); still to do: other NPCs (Brine, passers-by)
 - [x] Cassius → Cass Thorne in story.md and dialogue (pronoun sweep: see Feedback #3)
 
 **The Nexus (overhaul §2, feedback #1)**
 - [~] City layout redesign: districts built (Studio Row, Market, Harbour, Archive Steps); nexus-layout.md needs the whole-city map rewrite
-- [~] Honest doors: the Painter's Studio is a real room (a hinged door that opens once you've met the Painter; easel with the Portrait, canvases, paints, candles) and the Archive is a candle-lit library you walk into (lectern opens the Archive); house doors are closed wooden doors; still to do: shops and homes, boarding the dark doorways of the old Lantern Court houses
+- [~] Honest doors: the Painter's Studio is a real room (a hinged door that opens once you've met the Painter; easel with the Portrait, canvases, paints, candles) and the Archive is a candle-lit library you walk into (lectern opens the Archive); house doors are closed wooden doors; Lantern Court's houses rebuilt with the kit (closed doors, lanterns, pots) and the stone roof-garden houses get a closed door and street-level shutters, so no dark hole reads as an open doorway (`docs/shots/lantern-court-*.png`); still to do: shops
 - [ ] Smooth blended animation for player and NPCs (Diver done; NPCs pending)
 - [x] Ground shine −25%
 - [x] Zero stuck spots (sweep passes)
-- [~] District soundscapes done (Market chatter, Harbour creak and bell buoy, Archive clock, Studio Row chimes); still to do: barks, more people
+- [~] District soundscapes done (Market chatter, Harbour creak and bell buoy, Archive clock, Studio Row chimes); barks done (Wren, Cass and the Painter say a line in their own voice as you pass, `docs/shots/nexus-bark.png`); still to do: more people
 - [~] Draw-call budget ≤ 250 everywhere (plaza 321; districts done)
 
 **Skyward: Learn to Fly (overhaul §4, feedback #1 §4)**
@@ -45,7 +45,7 @@ Ticked only when done, tested and screenshotted. Details live in the sections fu
 
 **Research (overhaul §1, research-protocol.md)**
 - [x] Batch 1 (onboarding, game feel, three.js, hubs, story) and its summary
-- [~] Batch 1 changes: hints ✓, lights ✓, footsteps ✓, dialogue tests ✓; still: ambience, honest doors, barks, shake slider
+- [~] Batch 1 changes: hints ✓, lights ✓, footsteps ✓, dialogue tests ✓, ambience ✓, honest doors ✓, barks ✓; still: shake slider
 - [ ] Batch 2: Learn to Fly, tower defense, time loops, idle
 - [ ] Batch 3: tank combat, flight, naval, party games, retention
 

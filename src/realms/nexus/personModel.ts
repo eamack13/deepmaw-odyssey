@@ -22,7 +22,9 @@ export interface PersonSpec {
   hairColor: string;
   coat: string; coatTrim: string; boots: string;
   /** a long coat or robe below the waist: length (m) and flare */
-  skirt?: { length: number; flare: number; color?: string };
+  skirt?: { length: number; flare: number; color?: string; open?: number }; // open: the front gap of an open coat, in radians
+  trousers?: string; // legs in their own cloth (otherwise the coat runs down the legs)
+  belt?: string; buttons?: boolean; // a belt with a brass buckle; a double row of brass buttons
   scarf?: string; cape?: string;
   helmetUnderArm?: boolean; lantern?: boolean; wideHat?: string;
   /** the Painter: a brush in hand, and a smear of paint where the face should be */
@@ -91,18 +93,19 @@ export class PersonModel {
       for (let i = 0; i < pos.count; i++) {
         let best = 0, bw = -1; for (let k = 0; k < 4; k++) { const w = W.getComponent(i, k); if (w > bw) { bw = w; best = J.getComponent(i, k); } }
         const bn = bones[best] || '';
-        region[i] = /Head|hand|index|middle|ring|pinky|thumb/.test(bn) || (bn === 'neck_01' && pos.getY(i) > 1.5) ? 0 : /foot|ball|calf/.test(bn) ? 2 : 1;
+        region[i] = /Head|hand|index|middle|ring|pinky|thumb/.test(bn) || (bn === 'neck_01' && pos.getY(i) > 1.5) ? 0 : /foot|ball|calf/.test(bn) ? 2 : sp.trousers && /thigh/.test(bn) ? 3 : 1;
       }
       // cloth: smoothed and loosened a little (no sculpted muscle reading through a wool coat)
       smoothSuit(g, (i) => region[i] !== 0, 12);
       for (let i = 0; i < pos.count; i++) if (region[i] !== 0) { const puff = region[i] === 2 ? 0.008 : 0.014; pos.setXYZ(i, pos.getX(i) + nor.getX(i) * puff, pos.getY(i) + nor.getY(i) * puff, pos.getZ(i) + nor.getZ(i) * puff); }
       pos.needsUpdate = true;
       // split the triangles into material groups by region
-      const idx = g.index!, tris: number[][] = [[], [], []];
-      for (let t = 0; t < idx.count; t += 3) { const a = idx.getX(t), b = idx.getX(t + 1), c = idx.getX(t + 2); const r = region[a] === 0 && region[b] === 0 && region[c] === 0 ? 0 : (region[a] === 2 || region[b] === 2 || region[c] === 2) ? 2 : 1; tris[r].push(a, b, c); }
-      const all = [...tris[0], ...tris[1], ...tris[2]]; g.setIndex(all); g.clearGroups();
-      g.addGroup(0, tris[0].length, 0); g.addGroup(tris[0].length, tris[1].length, 1); g.addGroup(tris[0].length + tris[1].length, tris[2].length, 2);
-      m.material = [skinMat, coatMat, bootMat];
+      const idx = g.index!, tris: number[][] = [[], [], [], []];
+      for (let t = 0; t < idx.count; t += 3) { const a = idx.getX(t), b = idx.getX(t + 1), c = idx.getX(t + 2); const rs = [region[a], region[b], region[c]]; const r = rs.every((v) => v === 0) ? 0 : rs.includes(2) ? 2 : rs.includes(3) ? 3 : 1; tris[r].push(a, b, c); }
+      g.setIndex(tris.flat()); g.clearGroups();
+      let at0 = 0; tris.forEach((tr, k) => { g.addGroup(at0, tr.length, k); at0 += tr.length; });
+      const legMat = new THREE.MeshStandardMaterial({ map: wool, color: sp.trousers ?? sp.coat, roughness: 0.9 });
+      m.material = [skinMat, coatMat, bootMat, legMat];
     }
     // hair: the CC0 hairstyle is skinned to the same rig: rebind it to this body's bones by name
     const hsrc = sh.hair[sp.hair];
@@ -119,9 +122,21 @@ export class PersonModel {
     const W = (x: number, y: number, z: number, rx = 0, ry = 0, rz = 0) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(1, 1, 1));
     const trim = new THREE.MeshStandardMaterial({ color: sp.coatTrim, roughness: 0.4, metalness: 0.6, envMapIntensity: 1.6 });
     if (sp.skirt) { // the long coat below the waist: an open, flared skirt hung from the hips, with a trim hem
-      const sk = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17 + sp.skirt.flare, sp.skirt.length, 28, 4, true), new THREE.MeshStandardMaterial({ map: wool, color: sp.skirt.color ?? sp.coat, roughness: 0.88, side: THREE.DoubleSide }));
-      sk.scale.set(1, 1, 0.82); const hem = new THREE.Mesh(new THREE.TorusGeometry(0.17 + sp.skirt.flare, 0.012, 6, 32), trim); hem.rotation.x = Math.PI / 2; hem.position.y = -sp.skirt.length / 2; sk.add(hem);
+      const gap = sp.skirt.open ?? 0, th0 = gap / 2, thL = Math.PI * 2 - gap; // three.js measures theta from +z: the gap faces front
+      const sk = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17 + sp.skirt.flare, sp.skirt.length, 28, 4, true, th0, thL), new THREE.MeshStandardMaterial({ map: wool, color: sp.skirt.color ?? sp.coat, roughness: 0.88, side: THREE.DoubleSide }));
+      sk.scale.set(1, 1, 0.82); const hem = new THREE.Mesh(new THREE.TorusGeometry(0.17 + sp.skirt.flare, 0.012, 6, 32, thL), trim); hem.rotation.set(Math.PI / 2, 0, Math.PI / 2 + th0); hem.position.y = -sp.skirt.length / 2; sk.add(hem);
+      if (gap) for (const sgn of [-1, 1]) { const a = sgn * th0, edge = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, sp.skirt.length, 6), trim); const rm = 0.17 + sp.skirt.flare / 2; edge.position.set(Math.sin(a) * rm, 0, Math.cos(a) * rm); edge.rotation.set(Math.cos(a) * Math.atan(sp.skirt.flare / sp.skirt.length), 0, -Math.sin(a) * Math.atan(sp.skirt.flare / sp.skirt.length)); sk.add(edge); }
       attach(bone('pelvis'), sk, W(0, 1.0 - sp.skirt.length / 2, -0.005));
+    }
+    if (sp.belt) { // a leather belt at the waist with a brass buckle
+      const bm = new THREE.MeshStandardMaterial({ color: sp.belt, roughness: 0.5 }), brass = new THREE.MeshStandardMaterial({ color: 0xc9a24a, metalness: 1, roughness: 0.3, envMapIntensity: 2 });
+      const belt = new THREE.Mesh(new THREE.TorusGeometry(0.176, 0.018, 6, 32), bm); belt.rotation.x = Math.PI / 2; belt.scale.set(1, 0.9, 1.7);
+      const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.045, 0.012), brass); buckle.position.set(0, 0.195, 0); buckle.rotation.x = -Math.PI / 2; belt.add(buckle);
+      const bg = new THREE.Group(); bg.add(belt); attach(bone('pelvis'), bg, W(0, 1.03, 0.0)); // a wrapper: attach() overwrites the object's own rotation and scale
+    }
+    if (sp.buttons) { // a double-breasted diving coat: two rows of brass buttons
+      const brass = new THREE.MeshStandardMaterial({ color: 0xc9a24a, metalness: 1, roughness: 0.3, envMapIntensity: 2 }), geo = new THREE.SphereGeometry(0.011, 8, 6);
+      for (let k = 0; k < 4; k++) for (const sx of [-1, 1]) { const b = new THREE.Mesh(geo, brass); const y = 1.07 + k * 0.065; attach(bone(k < 2 ? 'spine_02' : 'spine_03'), b, W(sx * 0.055, y, 0.112 + k * 0.006)); }
     }
     if (sp.scarf) { // a scarf wound at the throat, one long tail falling down the back
       const sMat = new THREE.MeshStandardMaterial({ map: wool, color: sp.scarf, roughness: 0.9 });
@@ -191,7 +206,7 @@ export class PersonModel {
 
 /** the looks, from docs/story.md */
 export const LOOKS: Record<string, PersonSpec> = {
-  cass: { hair: 'simpleparted', hairColor: '#2a2630', coat: '#2a2e3a', coatTrim: '#9fb4ff', boots: '#18161c', skirt: { length: 0.62, flare: 0.16 }, scarf: '#6a1f2e', helmetUnderArm: true, scale: 1.03 },
+  cass: { hair: 'simpleparted', hairColor: '#2a2630', coat: '#2a2e3a', coatTrim: '#9fb4ff', boots: '#18161c', skirt: { length: 0.44, flare: 0.07, open: 0.9 }, trousers: '#3a3c4c', belt: '#5a3a26', buttons: true, scarf: '#6a1f2e', helmetUnderArm: true, scale: 1.03 },
   painter: { hair: 'long', hairColor: '#0a0608', coat: '#2a1420', coatTrim: '#e86aa0', boots: '#120c10', skirt: { length: 0.98, flare: 0.3, color: '#241018' }, wideHat: '#141016', brush: true, smudge: '#e86aa0', scale: 1.08 },
   wren: { hair: 'buns', hairColor: '#1c1418', coat: '#2a2234', coatTrim: '#ffb35a', boots: '#241a16', skirt: { length: 0.78, flare: 0.2, color: '#221c2a' }, cape: '#1a1624', lantern: true, scale: 0.96 },
 };

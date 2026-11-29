@@ -265,6 +265,7 @@ export async function archiveSteps(c: DistrictCtx) {
   // bookcases round the walls, a reading table, the lectern where the Archive is kept
   for (const [x, z, r] of [[X0 + 0.58, Z0 + 1.45, Math.PI / 2], [X0 + 0.58, ZD, Math.PI / 2], [X0 + 0.58, Z1 - 1.45, Math.PI / 2], [X0 + 2.0, Z0 + 0.58, 0], [X0 + 3.7, Z0 + 0.58, 0], [X0 + 2.0, Z1 - 0.58, Math.PI], [X0 + 3.7, Z1 - 0.58, Math.PI]] as [number, number, number][]) {
     parts.push({ pack: 'qp', name: 'Bookcase_2', m: at(x, FL + 0.02, z, r) });
+    [0.08, 0.6, 1.12, 1.64, 2.12].forEach((h, k) => parts.push({ pack: 'qp', name: k % 2 ? 'BookGroup_Medium_1' : 'BookGroup_Medium_1', m: at(x + (k % 2 ? 0.0 : 0.0), FL + 0.04 + h, z, r) }));
     const along = Math.abs(Math.sin(r)) > 0.5; c.world.box(x, z, along ? 0.5 : 1.5, along ? 1.5 : 0.5, 0, FL + 2.5);
   }
   parts.push({ pack: 'qp', name: 'Table_Large', m: at(X0 + 2.6, FL + 0.02, ZD, Math.PI / 2) }); c.world.box(X0 + 2.6, ZD, 1.1, 2.9, 0, FL + 0.82);
@@ -299,6 +300,12 @@ export async function plazaCore(c: DistrictCtx, DAIS: number) {
     const door = n === 3 ? z : z - 1; // where the builder puts the round door
     wallLantern(c, parts, -13.55, Y + 2.3, door + 1.25, Math.PI / 2);
     for (const dz of [-0.95, 0.95]) { parts.push({ pack: 'qp', name: 'Pot_1', m: at(-13.05, Y, door + dz, 0, 1.5) }); parts.push({ pack: 'nature', name: dz < 0 ? 'flower_redA' : 'flower_purpleA', m: at(-13.05, Y + 0.27, door + dz, 0.6, 2.1) }); c.world.box(-13.05, door + dz, 0.7, 0.7, 0, Y + 0.55); }
+  }
+  // ---- Lantern Court's two houses (collision: plaza.ts): closed wooden doors, a lantern and pots, like the terrace
+  for (const [z, st, seed] of [[-9.5, 3, 31], [2.5, 4, 33]] as [number, number, number][]) {
+    townhouse(parts, -39.1, Y, z, Math.PI / 2, 3, st, seed, { dn: 2, tower: st === 4 });
+    wallLantern(c, parts, -37.05, Y + 2.3, z + 1.25, Math.PI / 2);
+    for (const dz of [-0.95, 0.95]) { parts.push({ pack: 'qp', name: 'Pot_1', m: at(-36.55, Y, z + dz, 0, 1.5) }); parts.push({ pack: 'nature', name: dz < 0 ? 'flower_purpleA' : 'flower_redA', m: at(-36.55, Y + 0.27, z + dz, 0.6, 2.1) }); c.world.box(-36.55, z + dz, 0.7, 0.7, 0, Y + 0.55); }
   }
   // ---- the dais: a raised square of darker stone with a kerb, the fountain at its heart
   const daisMat = A.alleyCobble(); daisMat.color.setHex(0xb0a2bc);

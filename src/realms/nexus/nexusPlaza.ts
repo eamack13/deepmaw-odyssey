@@ -68,6 +68,39 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
     if (ar > 0 && (AMB.archive -= dt) <= 0) { AMB.archive = 1; A.noise(0.025, 0.03 * ar, Math.random() < 0.5 ? 3200 : 2400, 2, 'bandpass'); }
     if (sr > 0 && (AMB.chimes -= dt) <= 0) { AMB.chimes = 2.5 + Math.random() * 3; [0, 0.13, 0.31].forEach((d, i) => A.tone(A.midi([84, 88, 91, 93][(i + Math.floor(Math.random() * 4)) % 4]), 0.9, 'sine', 0.014 * sr, 0, d)); }
   }
+  // barks: a short line as you pass someone you have met (docs/research/hub-design.md: people notice you); one at a time,
+  // never the same line twice in a row, and each person waits a while before speaking again
+  const BARKS: Record<'wren' | 'cassius' | 'painter', (lit: number) => string[]> = {
+    wren: (lit) => ['Oil, wick, lens. In that order.', 'You\'re dripping on my plaza.', 'The ledger doesn\'t balance itself. I checked.', ...(lit ? ['The beam reaches the Steps again. Huh.', lit > 1 ? 'Another lamp. Don\'t make it weird.' : 'One lamp. Don\'t make it weird.'] : ['Fourteen lamps. One wick. No pressure.'])],
+    cassius: () => ['Down there twice. The second time I was bored.', 'Nice helmet. Mine\'s shinier. Not that it matters.', 'Still here, Diver? Me too. Coincidence.', 'I\'d race you to the Gate, but you\'d sulk.'],
+    painter: () => ['Ah, the subject walks past (in better light, darling).', 'Hold that slouch. No, the other one.', 'The sitting is never really over, darling.', 'You\'ve changed since last time (the jaw, mostly).'],
+  };
+  let bark: { id: string; text: string; t: number } | null = null, barkGap = 6;
+  const barkCd: Record<string, number> = { wren: 0, cassius: 0, painter: 0 }, barkLast: Record<string, string> = {};
+  function barks(dt: number) {
+    barkGap -= dt; for (const k in barkCd) barkCd[k] -= dt;
+    if (bark && (bark.t += dt) > 4.2) bark = null;
+    if (bark || barkGap > 0 || !free()) return;
+    for (const id of ['wren', 'cassius', 'painter'] as const) {
+      const sp = P3().spots.find((x) => x.id === id); if (!sp || !s.rel[id]?.met || barkCd[id] > 0) continue;
+      if (id === 'painter' && !s.odyssey.flags.metPainter) continue;
+      const d = Math.hypot(sp.pos.x - P.x, sp.pos.z - P.z); if (d < 2.6 || d > 6.5) continue;
+      const pool = BARKS[id](s.odyssey.lampsLit).filter((l) => l !== barkLast[id]), text = pool[Math.floor(Math.random() * pool.length)];
+      bark = { id, text, t: 0 }; barkLast[id] = text; barkCd[id] = 45; barkGap = 9;
+      D.audio.tone(D.audio.midi(id === 'cassius' ? 57 : id === 'wren' ? 62 : 66), 0.12, 'triangle', 0.025, 0, 0); return;
+    }
+  }
+  function drawBark() {
+    if (!bark || dlg || panel) return;
+    const sp = P3().spots.find((x) => x.id === bark!.id); if (!sp) return;
+    const p = P3().project(new THREE.Vector3(sp.pos.x, GROUND_Y + 2.85, sp.pos.z)); if (!p.vis) return;
+    const ctx = D.ctx, a = Math.min(1, bark.t * 4, (4.2 - bark.t) * 2), full = bark.text, shown = full.slice(0, Math.ceil(bark.t * 60));
+    ctx.font = `italic 500 17px ${FONT_G}`; const w = ctx.measureText(full).width + 28;
+    ctx.globalAlpha = a * 0.78; D.ui.rr(p.x - w / 2, p.y - 16, w, 30, 10); ctx.fillStyle = 'rgba(10,6,18,0.85)'; ctx.fill();
+    ctx.beginPath(); ctx.moveTo(p.x - 7, p.y + 14); ctx.lineTo(p.x, p.y + 22); ctx.lineTo(p.x + 7, p.y + 14); ctx.fill();
+    ctx.globalAlpha = a; ctx.font = `italic 500 17px ${FONT_G}`; ctx.fillStyle = CHARS[bark.id as CharId]?.color ?? PARCH; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.fillText(shown, p.x - w / 2 + 14, p.y); ctx.globalAlpha = 1;
+  }
   let t = 0, dlg: DialogueRunner | null = null, reported = 0, panel: Panel = null, afterDlg: string[] = [];
   let cine: { kind: 'wake' | 'kindle'; t: number } | null = null, card: { title: string; sub: string; t: number; dur: number } | null = null;
   let litShown = 0, kindled = 1, showPortrait = 0, archiveSel: string | null = null;
@@ -243,6 +276,7 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
       hints.update(dt);
       P3().studioDoor?.setOpen(!!s.odyssey.flags.metPainter, dt);
       ambience(dt);
+      barks(dt);
       if (dlg || panel) { P.moving = false; return; }
       // walking: WASD moves relative to the camera; arrows turn the camera; Space jumps; clicks set a target
       const K = D.Input.keys as Record<string, boolean>;
@@ -294,6 +328,7 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
       if (sky.flash > 0.4) { ctx.fillStyle = `rgba(220,220,255,${(sky.flash - 0.4) * 0.15})`; ctx.fillRect(0, 0, V.w, V.h); }
       const hot = !dlg && !panel && !cine ? nearest() : null;
       if (hot) label(hot);
+      if (!cine) drawBark();
       if (!cine) hud();
       if (showPortrait > 0 && dlg) { const h = Math.min(V.h - 250, 420), w = h * (440 / 560); ctx.globalAlpha = Math.min(1, showPortrait * 1.5); D.ui.glow(V.w / 2, 40 + h / 2, h * 0.8, '#ffc890', 0.3); ctx.drawImage(portraitCanvas(s), V.w / 2 - w / 2, 40, w, h); ctx.globalAlpha = 1; }
       if (card) titleCard(D, card.title, card.sub, card.t / card.dur);

@@ -516,8 +516,18 @@ export function flatRoofHouse(w: number, d: number, h: number, seed: number, lit
   for (const [x, z, pw, pd] of [[0, d / 2, w, 0.25], [0, -d / 2, w, 0.25], [w / 2, 0, 0.25, d], [-w / 2, 0, 0.25, d]] as [number, number, number, number][]) { const p = box(pw, 0.45, pd, M.darkStone()); p.position.set(x, h + 0.22, z); g.add(p); }
   const cols = Math.max(1, Math.round(w / 2.4)), rows = Math.max(1, Math.floor((h - 1) / 3.3));
   for (const side of [1, -1]) for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
-    const win = lancetWindow(0.7, 1.5, R() < 0.2 + lit * 0.06, (seed * 5 + r * 3 + c) % 9 + 1);
-    win.position.set(-w / 2 + (c + 0.5) * (w / cols), 1.2 + r * 3.3, side * (d / 2 + 0.02)); if (side < 0) win.rotation.y = Math.PI; g.add(win);
+    const x = -w / 2 + (c + 0.5) * (w / cols), z = side * (d / 2 + 0.02);
+    if (r === 0 && side > 0 && c === Math.floor(cols / 2)) { // a closed wooden door, never a dark hole that reads as an open doorway
+      const dg = new THREE.Group(); dg.position.set(x, 0.9, z);
+      const arch = new THREE.Mesh(lancetGeo(1.5, 2.7), M.darkStone()); arch.position.z = 0.01; dg.add(arch);
+      const dr = new THREE.Mesh(lancetGeo(1.15, 2.35), M.wood()); dr.position.z = 0.04; dg.add(dr);
+      for (const yy of [0.5, 1.5]) { const b = box(1.1, 0.08, 0.04, M.iron()); b.position.set(0, yy, 0.07); dg.add(b); }
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.025, 6, 12), M.brass()); ring.position.set(0.32, 1.1, 0.09); dg.add(ring);
+      g.add(dg); continue;
+    }
+    const win = lancetWindow(0.7, 1.5, r > 0 && R() < 0.2 + lit * 0.06, (seed * 5 + r * 3 + c) % 9 + 1);
+    win.position.set(x, 1.2 + r * 3.3, z); if (side < 0) win.rotation.y = Math.PI; g.add(win);
+    if (r === 0) { const sh = new THREE.Mesh(lancetGeo(0.74, 1.52), M.wood()); sh.position.set(x, 1.2, z + side * 0.06); if (side < 0) sh.rotation.y = Math.PI; g.add(sh); } // shuttered at street level
   }
   const ch = box(0.6, 1.6, 0.6, M.darkStone()); ch.position.set(w * 0.3, h + 0.8, -d * 0.25); g.add(ch);
   return { group: g, roofTop };

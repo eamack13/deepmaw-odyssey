@@ -233,8 +233,8 @@ export class Plaza {
     shrine.position.set(-32, GROUND_Y, -2); S.add(shrine); this.world.box(-32, -2, 1.3, 1.3, 0, GROUND_Y + 1.1);
     const shrineLight = new THREE.PointLight(0xffb060, 10, 12, 1.6); shrineLight.position.set(-32, GROUND_Y + 2.5, -2); S.add(shrineLight);
     for (let i = 0; i < 3; i++) { const tilt = (R() - 0.5) * 0.04; if (i === 1) continue; // the middle one gave way to the Archive Steps (districts.ts)
-      const hse = K.facadeHouse({ w: 5.4, d: 5, storeys: 3 + (i % 2), roof: i % 2 ? 'spire' : 'gable', seed: 30 + i, lit: 0, door: 0, tilt }); hse.position.set(-39.6, GROUND_Y - 0.9, -9.5 + i * 6); hse.rotation.y = Math.PI / 2; S.add(hse);
-      this.world.box(-39.6, -9.5 + i * 6, 5, 5.4, -1, 14); this.world.box(-39.6, -9.5 + i * 6, 5, 5.4, 14, 60, 'barrier'); }
+      void tilt; // the houses themselves are Quaternius townhouses now (districts.ts plazaCore): closed doors, no dark doorways
+      this.world.box(-39.6, -9.5 + i * 6, 5, 6, -1, 14); this.world.box(-39.6, -9.5 + i * 6, 5, 6, 14, 60, 'barrier'); }
     // House D (north of the court): a roof garden, reached by an outside stair, a balcony and a crate
     const houseD = K.flatRoofHouse(8, 8, 5.6, 41); houseD.group.position.set(-32, GROUND_Y, -17); S.add(houseD.group); this.world.box(-32, -17, 8, 8, -1, GROUND_Y + 5.6); houseD.roofTop.userData.kind = 'ground'; this.pickables.push(houseD.roofTop);
     for (let i = 0; i < 7; i++) this.solid(-29.4 - i * 0.75, -12.4, 0.75, 1.2, GROUND_Y - 0.05, GROUND_Y + 0.45 + i * 0.45, K.M.darkStone()); // solid masonry: nothing to crawl under
@@ -593,6 +593,8 @@ export class Plaza {
     const kp = o.camMode || o.camHigh > 0 ? 3 : 10;
     this.camPos.lerp(want, Math.min(1, dt * kp)); this.camLook.lerp(look, Math.min(1, dt * (kp + 1)));
     this.camera.position.copy(this.camPos); this.camera.lookAt(this.camLook);
+    // never look out from inside the Diver: when walls pull the camera right in, the Diver steps out of the shot
+    if (this.diverModel?.ready) this.diverModel.group.visible = this.camPos.distanceTo(new THREE.Vector3(o.px, o.py + 1.5, o.pz)) > 0.85;
     this.rainMat.uniforms.uT.value = t; this.rainMat.uniforms.uC.value.copy(this.camPos);
     this.renderer.render(this.scene, this.camera);
   }
