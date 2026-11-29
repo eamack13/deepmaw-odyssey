@@ -4,14 +4,14 @@
 Ticked only when done, tested and screenshotted. Details live in the sections further down.
 
 **Feedback #4 (top priority: Lantern Court and a city-wide pass; `docs/feedback.md`)**
-- [ ] 1. A carved stone shrine (plinth, niche, offering ledge, candles, a note under glass) from kit pieces; the lamp post on its own base
-- [ ] 2. Every large facade detailed (trim, cornices, pilasters, window frames, doors, ivy, grime, moss, texture variation, depth); no large flat untextured surface anywhere (the stone roof-garden houses first)
-- [ ] 3. Break up the empty cobble (curbs, steps, drains, gutters, worn paths, edged puddles, border stones, benches and planters with purpose), clear walking routes kept
-- [ ] 4. No floating or dropped props (the dark lump in front of the player); everything sits on the ground (an automated check)
-- [ ] 5. Soft shadows that match real objects; no hard black angular shapes
-- [ ] 6. Background buildings with depth, rooflines, lit windows and layering, not flat cutouts
-- [ ] 7. The blue portal (the Grotto Well) gets a dramatic frame and approach: arch, steps, lights, a sign of where it leads
-- [ ] City-wide eye-level pass: every district walked and screenshotted; placeholders and random clutter fixed
+- [x] 1. A carved stone shrine (plinth, niche, offering ledge, candles, a note under glass) from kit pieces; the lamp post on its own base
+- [x] 2. Every large facade detailed (trim, cornices, pilasters, window frames, doors, ivy, grime, moss, texture variation, depth); no large flat untextured surface anywhere (the stone roof-garden houses first)
+- [x] 3. Break up the empty cobble (curbs, steps, drains, gutters, worn paths, edged puddles, border stones, benches and planters with purpose), clear walking routes kept
+- [x] 4. No floating or dropped props (the dark lump in front of the player); everything sits on the ground (an automated check)
+- [x] 5. Soft shadows that match real objects; no hard black angular shapes
+- [x] 6. Background buildings with depth, rooflines, lit windows and layering, not flat cutouts
+- [x] 7. The blue portal (the Grotto Well) gets a dramatic frame and approach: arch, steps, lights, a sign of where it leads
+- [x] City-wide eye-level pass: every district walked and screenshotted (`docs/shots/fb4-*.png`); flat kit walls, the niche, the steps and the island sides re-textured. Tests 11–13 pass (0 stuck spots); 11-plaza checks every note sits on the ground
 
 **Feedback #3**
 - [x] Central plaza redesigned with intent: one avenue on the axis from the Salt Steps to the Lighthouse, the fountain moved onto it and framed on a dais with symmetric benches and trees, props only in vignettes (dock edge, flower seller, door pots), framed entrances, string lights and floor patches removed; checked at eye level (`docs/shots/plaza-*.png`)
@@ -34,7 +34,7 @@ Ticked only when done, tested and screenshotted. Details live in the sections fu
 - [~] Draw-call budget ≤ 250 everywhere (plaza 321; districts done)
 
 **Skyward: Learn to Fly (overhaul §4, feedback #1 §4)**
-- [~] 2.5D/3D presentation: `realms/skyward/flight3d.ts` written (sky dome, shader sea, clouds, cliff and ramp, the Lighthouse, buoys, five craft models, a fish-to-penguin pilot), not yet wired in; still: wire it, the Blender penguin, particles
+- [~] 2.5D/3D presentation: in the game (`realms/skyward/flight3d.ts`: sky dome, shader sea with distance-faded ripples, clouds at every depth, cliff and ramp, the Lighthouse, 3D buoys, five craft models lit over your shoulder, a fish-to-penguin pilot; `docs/shots/skyward-3d-*.png`); still: the Blender penguin, 3D rings and particles, the Nest in 3D
 - [x] Smoothed controls with ramp-up and assist; forgiving, readable physics (stall warning, self-recovering stall, wind streaks show speed); every upgrade level ≥ +6% (unit-tested balance simulator)
 - [x] Camera always frames the craft (projected focus, zoom-to-fit, hard limit); no stuck state (e2e 14-flight: 8 random-input runs, 0 bad frames)
 - [x] First-flight tutorial (one ≤ 6-word prompt beside the craft, world slowed until you do it); run summary recommends the next upgrade with its effect

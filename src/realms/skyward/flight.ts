@@ -278,7 +278,7 @@ export class FlightRun {
     const gl = this.use3d;
     if (gl) {
       this.s3 ??= new FlightScene3D(Z, this.st.rampH, [Z.goal, Z.goal * FAR_MULT]);
-      this.s3.render({ camX: this.camX, ppm, Vw: V.w, Vh: V.h, wy, x: p.x, y: p.y, pitch: p.pitch, t, tier: this.tier, morph: this.morph, burning: this.burning, warn: this.warn, flying: this.phase !== 'splash' && this.phase !== 'done', quality: this.s.settings.quality, craftPx: 72 });
+      this.s3.render({ camX: this.camX, ppm, Vw: V.w, Vh: V.h, wy, x: p.x, y: p.y, pitch: p.pitch, t, tier: this.tier, morph: this.morph, burning: this.burning, warn: this.warn, flying: this.phase !== 'splash' && this.phase !== 'done', quality: this.s.settings.quality, craftPx: 108 });
       clear2D(ctx);
     }
     if (!gl) {
@@ -338,7 +338,7 @@ export class FlightRun {
     if (!gl) { ctx.fillStyle = D.ui.grad(0, wy, 0, V.h, [[0, Z.sea[0]], [1, Z.sea[1]]]); ctx.fillRect(0, wy, V.w, V.h - wy); }
     ctx.save(); ctx.beginPath(); ctx.rect(0, wy + 4, V.w, V.h); ctx.clip();
     const bx = ((600 - this.camX * 0.5 * ppm) % (V.w + 1200) + V.w + 1200) % (V.w + 1200) - 300;
-    bossShadow(D, Z.boss, bx, wy + 70, Z.boss === 'leviathan' ? 0.5 : 0.45, t, 0.55);
+    bossShadow(D, Z.boss, bx, wy + 70 + (gl ? 60 : 0), Z.boss === 'leviathan' ? 0.5 : 0.45, t, gl ? 0.18 : 0.55); // deeper and fainter under the 3D sea
     ctx.restore();
     if (!gl) { ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.lineWidth = 2; ctx.beginPath(); }
     if (!gl) for (let x = 0; x <= V.w; x += 12) { const wx = x / ppm + this.camX; const yy = wy + Math.sin(wx * 0.35 + t * 2) * 1.6; if (x) ctx.lineTo(x, yy); else ctx.moveTo(x, yy); } if (!gl) ctx.stroke();

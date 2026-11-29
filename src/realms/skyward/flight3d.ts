@@ -126,9 +126,12 @@ export class FlightScene3D {
       fragmentShader: `uniform float t, night; uniform vec3 shallow, deep, hor, sun, camPos; varying vec3 wp;
         vec2 wave(vec2 p, vec2 d, float k, float s){ float ph = dot(p, d) * k + t * s; return d * cos(ph) * k; }
         void main(){
-          vec2 p = wp.xz; vec2 g = wave(p, normalize(vec2(1.0,0.3)), 0.21, 1.6) * 0.5 + wave(p, normalize(vec2(-0.4,1.0)), 0.37, 2.1) * 0.3 + wave(p, normalize(vec2(0.8,-0.7)), 0.9, 3.3) * 0.12 + wave(p, normalize(vec2(-1.0,-0.2)), 2.3, 4.7) * 0.05;
-          vec3 n = normalize(vec3(-g.x, 1.0, -g.y));
           vec3 v = normalize(camPos - wp); float dist = length(camPos - wp);
+          // fine ripples fade out with distance (they alias into moiré far away); broad swells stay
+          float f1 = 1.0 - smoothstep(40.0, 260.0, dist), f2 = 1.0 - smoothstep(150.0, 900.0, dist), f3 = 1.0 - smoothstep(600.0, 4000.0, dist);
+          vec2 p = wp.xz; vec2 g = wave(p, normalize(vec2(1.0,0.3)), 0.21, 1.6) * 0.5 * f3 + wave(p, normalize(vec2(-0.4,1.0)), 0.37, 2.1) * 0.3 * f2 + wave(p, normalize(vec2(0.8,-0.7)), 0.9, 3.3) * 0.12 * f1 + wave(p, normalize(vec2(-1.0,-0.2)), 2.3, 4.7) * 0.05 * f1;
+          g += wave(p * 0.03, normalize(vec2(0.6,0.8)), 0.21, 0.4) * 0.4 * (1.0 - f2) * f3; // long, slow swell at middle distance
+          vec3 n = normalize(vec3(-g.x, 1.0, -g.y));
           float fres = pow(1.0 - max(dot(n, v), 0.0), 4.0);
           vec3 c = mix(shallow, deep, smoothstep(30.0, 3000.0, dist));
           c = mix(c, hor * (night > 0.5 ? 0.6 : 1.0), fres * 0.65);
@@ -139,7 +142,9 @@ export class FlightScene3D {
     this.sea.rotation.x = -Math.PI / 2; S.add(this.sea);
     // light
     S.add(new THREE.HemisphereLight(col(Z.sky[0]), col(Z.sea[1]), night ? 0.5 : 1.25));
-    const sunL = new THREE.DirectionalLight(night ? 0x9fb0ff : 0xfff0d8, night ? 0.6 : 2.2); sunL.position.copy(this.sunDir).multiplyScalar(100); S.add(sunL);
+    // the visible sun hangs ahead in the sky; the light on the craft comes from over your shoulder, so it never reads as a silhouette
+    const sunL = new THREE.DirectionalLight(night ? 0x9fb0ff : 0xfff0d8, night ? 0.9 : 2.4); sunL.position.set(30, 80, 90); S.add(sunL);
+    const rim = new THREE.DirectionalLight(night ? 0x8090ff : 0xffe0b0, night ? 0.4 : 1.0); rim.position.copy(this.sunDir).multiplyScalar(100); S.add(rim);
     // clouds at every depth (the near ones are faint: haze between you and the craft)
     const R = mulberry32(Z.i * 977 + 3), tex = [cloudTexture(11), cloudTexture(23), cloudTexture(37)];
     for (let i = 0; i < 46; i++) {
