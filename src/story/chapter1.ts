@@ -42,7 +42,7 @@ export const CHAPTER1: Record<string, Scene> = {
   cassius_meet: {
     id: 'cassius_meet', who: 'cassius',
     lines: [
-      { s: 'narr', t: 'A man in a silver-black diving suit is leaning on the Tide Gate with his helmet under one arm, as if he has been waiting a long time and wants you to know it.' },
+      { s: 'narr', t: 'A woman in a silver-black diving coat leans on the Tide Gate, her helmet under one arm, as if she has waited a long time and wants you to know it.' },
       { s: 'cassius', t: 'Well. Look what crawled up the Steps.' },
       { s: 'cassius', t: 'Late again, Diver.' },
     ],
@@ -90,7 +90,7 @@ export const CHAPTER1: Record<string, Scene> = {
     id: 'wren_meet', who: 'wren',
     lines: [
       { s: 'narr', t: 'At the foot of the Lighthouse, a girl in a black coat is trimming a wick with a pair of very old scissors. She does not look up.' },
-      { s: 'wren', t: 'If you’re here about the light, it’s going out. If you’re here about my father, he isn’t here. If you’re here to sell me something, I will cut you.' },
+      { s: 'wren', t: 'The light’s going out. My father isn’t here. And if you’re selling something, I will cut you.' },
     ],
     choices: [
       { t: '“I’m here about the light.”', to: 'wren_light', fx: { aff: { wren: 4 }, traits: { wonder: 1 } } },

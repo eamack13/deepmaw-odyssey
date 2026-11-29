@@ -69,6 +69,7 @@ function natureRole(m: THREE.MeshStandardMaterial) {
 }
 
 const cache = new Map<string, Promise<THREE.Object3D>>();
+const SHARED = new Map<string, THREE.Material>();
 /** a template (don't add it to a scene; clone it, or instance it) */
 export function loadKit(pack: string, name: string, look: Look): Promise<THREE.Object3D> {
   const key = `${pack}/${name}/${look}`;
@@ -88,9 +89,10 @@ export function loadKit(pack: string, name: string, look: Look): Promise<THREE.O
         const src = m.material as THREE.MeshStandardMaterial;
         let out = mats.get(src);
         if (!out) {
-          if (pack === 'qv' || pack === 'qp') out = quaternius(src, !!m.geometry.getAttribute('color'));
-          else if (sw) out = new THREE.MeshStandardMaterial({ map: sw, roughness: look === 'iron' ? 0.85 : 0.6, metalness: 0.05 });
-          else { const role = natureRole(src); out = new THREE.MeshStandardMaterial({ color: NATURE[look][role] ?? NATURE[look].other, roughness: role === 'rock' ? 0.9 : 0.8, flatShading: true }); out.name = role; }
+          // one shared material per (pack family, material, look): pieces from different files can then merge into one draw call
+          if (pack === 'qv' || pack === 'qp') { const vc = !!m.geometry.getAttribute('color'), k = `q|${src.name}|${vc}`; out = SHARED.get(k) ?? quaternius(src, vc); SHARED.set(k, out); }
+          else if (sw) { const k = `sw|${pack}|${look}`; out = SHARED.get(k) ?? new THREE.MeshStandardMaterial({ map: sw, roughness: look === 'iron' ? 0.85 : 0.6, metalness: 0.05 }); SHARED.set(k, out); }
+          else { const role = natureRole(src), k = `n|${look}|${role}`; out = SHARED.get(k) ?? Object.assign(new THREE.MeshStandardMaterial({ color: NATURE[look][role] ?? NATURE[look].other, roughness: role === 'rock' ? 0.9 : 0.8, flatShading: true }), { name: role }); SHARED.set(k, out); }
           mats.set(src, out);
         }
         m.material = out;

@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import bodyUrl from '../../assets/models/char/body.glb?url';
 import animUrl from '../../assets/models/char/anims.glb?url';
 import { mulberry32 } from '../../engine/rng';
@@ -104,6 +105,28 @@ function smoothSuit(geo: THREE.BufferGeometry, movable: (i: number) => boolean, 
   }
   for (let i = 0; i < pos.count; i++) pos.setXYZ(i, P[rep[i] * 3], P[rep[i] * 3 + 1], P[rep[i] * 3 + 2]);
   geo.computeVertexNormals();
+}
+
+/** merge a rigid attachment's opaque meshes per material, in the group's own space (dozens of bolts → a few draw calls) */
+function mergeInto(group: THREE.Object3D, skip: Set<THREE.Object3D>) {
+  group.updateMatrixWorld(true);
+  const inv = group.matrixWorld.clone().invert(), buckets = new Map<THREE.Material, { geos: THREE.BufferGeometry[]; meshes: THREE.Mesh[] }>();
+  group.traverse((o) => {
+    const m = o as THREE.Mesh; if (!m.isMesh || m === group || skip.has(m) || Array.isArray(m.material) || (m.material as THREE.Material).transparent) return;
+    let a: THREE.Object3D | null = m; while (a && a !== group) { if (skip.has(a)) return; a = a.parent; }
+    const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
+    for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k);
+    if (!g.getAttribute('uv')) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.getAttribute('position').count * 2), 2));
+    g.clearGroups(); g.applyMatrix4(inv.clone().multiply(m.matrixWorld));
+    const mat = m.material as THREE.Material; let b = buckets.get(mat); if (!b) { b = { geos: [], meshes: [] }; buckets.set(mat, b); }
+    b.geos.push(g); b.meshes.push(m);
+  });
+  for (const [mat, b] of buckets) {
+    if (b.meshes.length < 2) continue;
+    const geo = mergeGeometries(b.geos, false); if (!geo) continue;
+    for (const m of b.meshes) m.parent?.remove(m);
+    const mm = new THREE.Mesh(geo, mat); mm.castShadow = true; group.add(mm);
+  }
 }
 
 // ---------------------------------------------------------------- the model
@@ -264,6 +287,11 @@ export class DiverModel {
       else attach(waist, m, W(Math.cos(a) * 0.2, 1.1, Math.sin(a) * 0.16, 0, a, 0));
       this.layers.moss.push(m);
     }
+    // ---- fewer draw calls: merge each rigid attachment (the fish, bubbles, glass and water stay separate)
+    root.updateMatrixWorld(true);
+    mergeInto(helm, new Set<THREE.Object3D>([this.fish, ...this.bubbles, glass, water]));
+    mergeInto(cors, new Set());
+    root.traverse((o) => { if (o !== helm && o !== cors && (o as THREE.Group).isGroup && o.parent && (o.parent as THREE.Bone).isBone && !this.layers.feathers.includes(o) && !this.layers.moss.includes(o)) mergeInto(o, new Set<THREE.Object3D>(this.soles)); }); // the soles stay: the ground fit reads them
     // ---- animation
     this.mixer = new THREE.AnimationMixer(root);
     for (const clip of anims.animations) {

@@ -56,6 +56,7 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
   const onWheel = (e: WheelEvent) => { if (e.ctrlKey) e.preventDefault(); cam.zoom(e.deltaY * (e.ctrlKey ? 0.05 : 0.01)); };
   const keyCount = () => KEYS.filter((k) => s.odyssey.flags['key_' + k.id]).length;
   const readNotes = () => new Set(NOTES.filter((n) => s.odyssey.flags['read_' + n.id]).map((n) => n.id));
+  let stepDist = 0;
   let t = 0, dlg: DialogueRunner | null = null, reported = 0, panel: Panel = null, afterDlg: string[] = [];
   let cine: { kind: 'wake' | 'kindle'; t: number } | null = null, card: { title: string; sub: string; t: number; dur: number } | null = null;
   let litShown = 0, kindled = 1, showPortrait = 0, archiveSel: string | null = null;
@@ -241,6 +242,8 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
       const x0 = P.x, z0 = P.z;
       const ev = B().step(dt, mx, mz, !!D.Input.pressed['Space']);
       if (P.target && (mx || mz) && Math.hypot(P.x - x0, P.z - z0) < 1e-4) P.target = null; // walked into a wall
+      // footsteps: heavy lead boots; a hollow knock on planks, a gritty scuff on stone (docs/research/game-feel.md rule 2)
+      if (B().grounded && P.moving) { stepDist += Math.hypot(P.x - x0, P.z - z0); if (stepDist > 0.8) { stepDist = 0; const plank = P.y < 0.45 || P.z < -12.6 || (P.y > 3 && P.y < 4); D.audio.noise(0.07, plank ? 0.05 : 0.035, plank ? 380 : 900, 0.8, 'bandpass'); D.audio.tone(D.audio.midi(plank ? 40 : 33), 0.09, 'sine', plank ? 0.06 : 0.045, -30, 0); } }
       if (ev.jumped) { D.audio.tone(D.audio.midi(62), 0.16, 'triangle', 0.06, 180, 0); D.audio.noise(0.12, 0.05, 900, 0.8, 'bandpass'); }
       if (ev.recovered) { recoveries++; D.audio.noise(0.5, 0.12, 500, 0.6, 'bandpass'); P3().puff(P.x, P.y, P.z, 8); say(ev.recovered === 'fell' ? 'The tide sets you back on the stones.' : 'You squeeze free.', '#bfe6ff'); P.target = null; }
       if (ev.landed > 0) { P3().puff(P.x, P.y, P.z, 5 + Math.round(ev.landed * 6)); D.audio.noise(0.14, 0.05 + ev.landed * 0.08, 260, 0.7, 'lowpass'); }

@@ -65,7 +65,7 @@ export const A = {
 // ---------------------------------------------------------------- Kenney Castle Kit (geometry only, recoloured)
 let kitMat: THREE.MeshStandardMaterial | null = null;
 function castleMat() {
-  if (!kitMat) { const t = tex(castleMap, true); t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.magFilter = THREE.NearestFilter; t.flipY = false; kitMat = weather(new THREE.MeshStandardMaterial({ map: t, roughness: 0.68, metalness: 0.08, flatShading: false }), { grime: 0.45, moss: 0.35, wet: 0.34, scale: 2.2 }); }
+  if (!kitMat) { const t = tex(castleMap, true); t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.magFilter = THREE.NearestFilter; t.flipY = false; kitMat = weather(new THREE.MeshStandardMaterial({ map: t, color: new THREE.Color(1.55, 1.5, 1.6), roughness: 0.68, metalness: 0.08, flatShading: false }), { grime: 0.45, moss: 0.35, wet: 0.34, scale: 2.2 }); }
   return kitMat;
 }
 const glbCache = new Map<string, Promise<THREE.Object3D>>();
@@ -86,6 +86,9 @@ export function castlePiece(name: string): Promise<THREE.Object3D> {
   return p;
 }
 /** Place a clone of a Castle Kit piece once it loads. */
+/** every placement still loading (the plaza merges static pieces once they're all in) */
+export const castleLoads: Promise<unknown>[] = [];
 export function placeCastle(parent: THREE.Object3D, name: string, x: number, y: number, z: number, rotY = 0, sx = 1, sy = sx, sz = sx, onPlaced?: (o: THREE.Object3D) => void) {
-  return castlePiece(name).then((tpl) => { const o = tpl.clone(); o.position.set(x, y, z); o.rotation.y = rotY; o.scale.set(sx, sy, sz); parent.add(o); onPlaced?.(o); return o; }).catch((e) => { console.warn(e); return null; });
+  const p = castlePiece(name).then((tpl) => { const o = tpl.clone(); o.position.set(x, y, z); o.rotation.y = rotY; o.scale.set(sx, sy, sz); parent.add(o); onPlaced?.(o); return o; }).catch((e) => { console.warn(e); return null; });
+  castleLoads.push(p); return p;
 }

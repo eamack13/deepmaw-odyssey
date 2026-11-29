@@ -129,3 +129,17 @@ Players side with them through choices; the city changes accordingly (shops, amb
 At the start of every Facet, after the login, there is one moment where Wren looks at you and *knows*. It is earned by
 how you have treated her across loops, but it always happens, even if you were cruel, even if the Portrait is
 unrecognisable. The line changes with the relationship, but its meaning doesn't: *you are known, and you are wanted here.*
+
+## Voice sheets (docs/research/story-dialogue-romance.md, rule 3)
+
+Each line must sound like only one person could say it. Test: swap the speaker; if nobody would notice, rewrite.
+
+| Character | Sounds like | Rhythm | Says | Never says |
+|---|---|---|---|---|
+| **Wren Vane** | a tired keeper who's funnier than she lets on | short, flat sentences; one dry turn at the end | practical nouns (wick, lens, ledger, oil); "Don't make it weird." | how she feels; your name too often; anything about the ledger before she decides to |
+| **Cass Thorne** | a rival performing confidence | a boast, then a crack in it | what she's done ("Twice. The second time I was holding a sandwich."); "Diver" (as an insult, later as a name) | "I'm sorry"; that she was second; anything sincere without a joke in front of it |
+| **The Painter** | a charming portraitist who talks about you as a subject | long, curling sentences; asides in brackets | "darling", "the sitting", third person about you | a straight answer; their face |
+| **Mother Brine** | a market haggler from a future she won't describe | brisk, warm, interrupted by Mortimer | "sprat", "duckling", prices, "back when the tide turns" | dates; how she knows what you'll need |
+| **Pip** | a fussy engineer in love for sixty years | precise, lists, measurements | numbers, parts, "at the start, speed is everything" | that Bramble is forgetting |
+| **Bramble** | a gentle penguin losing nouns, keeping feelings | starts sentences she can't finish; lands on a feeling | "the thing, the—", Pip's name, the island | complaints |
+| **The Gardener** | an old turtle who has seen every loop | riddles that turn out to be literal | short paired clauses ("Glow buys company. Company makes glow.") | hurry |

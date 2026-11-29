@@ -734,10 +734,31 @@ design → real assets → honest player review with screenshots → done.
   `docs/research/BATCH-1-SUMMARY.md`.
 - **Implemented so far:** the permanent controls bar is gone; contextual hints appear only when needed and retire after
   you've done the thing twice (`engine/hints.ts`, unit-tested); lights are no longer created at runtime; point lights
-  cut from 15 to 6 (measured: plaza 552 draw calls, Studio Row 328, Market 306; the 250 budget still needs the plaza's
-  static meshes merged, next).
+  cut from 15 to 6.
+- **Performance pass (measured with `renderer.info`, Medium quality, including the shadow pass):**
+
+  | View | Draw calls before → after | Point lights |
+  |---|---|---|
+  | Lighthouse Plaza | 552 → 321 | 15 → 6 |
+  | Studio Row | 328 → 124 | 15 → 6 |
+  | The Market | 306 → 132 | 15 → 6 |
+
+  How: one shared material per Quaternius/Kenney material (so pieces from different files merge), a city-wide merge of
+  every static mesh by material signature once everything has loaded (895 meshes → 52), invisible hit-boxes for the
+  fountain and the Studio so their meshes can merge, and the Diver's bolts, boots and helmet merged per bone (99 → about
+  20 draw calls). The plaza is still over the 250 budget: the three old NPC figures and the glow sprites are what's
+  left; the NPC redesign replaces the figures.
 - **Cass Thorne** (was Cassius): name, pronouns, story bible and all dialogue updated; saves carry over.
 - **Ground shine** down about 25% (puddles keep their highlights).
-- **Next:** merge the plaza's static meshes (draw calls), footsteps and landing dip for the Diver, district ambience,
+- **Next:** footsteps and landing dip for the Diver, district ambience,
   honest doors, dialogue unit tests and voice sheets, then the character redesigns (Diver as one skinned model, Wren and
   Cass on the Quaternius base bodies), then Batch 2 research (Learn to Fly, tower defense, time loops, idle).
+
+### The plaza centre rebuild (in progress, 2026-11-29)
+You asked why the centre still looks bad: it was still the original blocky code-built houses, flat floor and box people.
+In progress: the west terrace rebuilt from the Quaternius village kit (done in source), real card-leaf trees in stone
+planters, benches round the fountain, string lights across the square, Quaternius crates and barrels instead of the
+black boxes, brighter castle arches, an iron balustrade along the open north shores, and a distant skyline of real
+houses half under water. Still being fixed: the dark ring and paths round the fountain don't render yet, and two paths
+point the wrong way. `play/` is the last fully tested build (the performance pass); the centre lands in it once its
+screenshots and tests pass.

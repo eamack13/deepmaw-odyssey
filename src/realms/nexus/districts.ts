@@ -10,6 +10,7 @@ import { mulberry32 } from '../../engine/rng';
 import * as K from './kit3d';
 import { A } from './assets3d';
 import type { Spot } from './plaza';
+import { broadleaf, instanceTrees } from '../irontide/war/trees';
 
 export interface DistrictCtx {
   scene: THREE.Scene; world: World; Y: number; quality: 'low' | 'medium' | 'high';
@@ -58,8 +59,15 @@ export function townhouse(parts: KitPart[], x: number, y: number, z: number, rot
   const top = storeys * STOREY;
   if (o.tower) put('qv', 'Roof_Tower_RoundTiles', 0, top, 0);
   else {
-    put('qv', `Roof_RoundTiles_${n === 2 ? 4 : n === 3 ? 6 : 8}x${D}`, 0, top, 0);
-    put('qv', `Roof_Front_Brick${W}`, 0, top, D / 2 - 0.3); put('qv', `Roof_Front_Brick${W}`, 0, top, -D / 2 + 0.3, Math.PI);
+    // the kit's round-tile roofs come as span×length: 4×{4,6,8}, 6×{6,8,10}, 8×{8,10}; turn the roof if only that fits
+    const ROOFS: Record<number, number[]> = { 4: [4, 6, 8], 6: [6, 8, 10], 8: [8, 10] };
+    if (ROOFS[W]?.includes(D)) {
+      put('qv', `Roof_RoundTiles_${W}x${D}`, 0, top, 0);
+      put('qv', `Roof_Front_Brick${W}`, 0, top, D / 2 - 0.3); put('qv', `Roof_Front_Brick${W}`, 0, top, -D / 2 + 0.3, Math.PI);
+    } else if (ROOFS[D]?.includes(W)) {
+      put('qv', `Roof_RoundTiles_${D}x${W}`, 0, top, 0, Math.PI / 2);
+      put('qv', `Roof_Front_Brick${D}`, W / 2 - 0.3, top, 0, Math.PI / 2); put('qv', `Roof_Front_Brick${D}`, -W / 2 + 0.3, top, 0, -Math.PI / 2);
+    }
     if (R() < 0.8) put('qv', R() < 0.5 ? 'Prop_Chimney' : 'Prop_Chimney2', (R() < 0.5 ? -1 : 1) * (n - 0.8), top + 0.6, -D / 2 + 1.4);
   }
   if (storeys > 1 && R() < 0.7) put('qv', R() < 0.5 ? 'Balcony_Simple_Straight' : 'Balcony_Cross_Straight', -n + 1 + 2 * door, STOREY, D / 2 - 0.85);
@@ -77,7 +85,7 @@ function wallLantern(c: DistrictCtx, parts: KitPart[], x: number, y: number, z: 
 }
 
 /** a quay railing of Quaternius ornamental iron, with a solid collision rail */
-function railing(c: DistrictCtx, parts: KitPart[], x0: number, z0: number, x1: number, z1: number) {
+export function railing(c: DistrictCtx, parts: KitPart[], x0: number, z0: number, x1: number, z1: number) {
   const len = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(len / 2)), ang = Math.atan2(-(z1 - z0), x1 - x0);
   for (let i = 0; i < n; i++) { const k = (i + 0.5) / n; parts.push({ pack: 'qv', name: 'Prop_MetalFence_Ornament', m: at(x0 + (x1 - x0) * k, c.Y, z0 + (z1 - z0) * k, ang, len / n / 2, 0.42, 1) }); }
   const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
@@ -136,7 +144,7 @@ export async function studioRow(c: DistrictCtx) {
 }
 
 /** a string of festoon lights between two points, sagging; cheap glow sprites */
-function festoon(c: DistrictCtx, a: THREE.Vector3, b: THREE.Vector3, n = 12, sag = 1.2) {
+export function festoon(c: DistrictCtx, a: THREE.Vector3, b: THREE.Vector3, n = 12, sag = 1.2) {
   const mat = K.M.glow(0xffc070, 0.8);
   for (let i = 1; i < n; i++) { const k = i / n, p = a.clone().lerp(b, k); p.y -= Math.sin(k * Math.PI) * sag; const s = new THREE.Sprite(mat); s.scale.setScalar(0.55); s.position.copy(p); c.scene.add(s); }
   const wire = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([a, a.clone().lerp(b, 0.5).add(new THREE.Vector3(0, -sag, 0)), b]), 12, 0.015, 3), K.M.iron()); c.scene.add(wire);
@@ -247,4 +255,86 @@ export async function archiveSteps(c: DistrictCtx) {
   for (const z of [-6.2, -0.8]) { parts.push({ pack: 'qp', name: 'Vase_2', m: at(-41.2, Y + 1.5, z, 0) }); c.world.box(-41.2, z, 0.8, 0.8, 0, Y + 2.1); }
   c.spots.push({ id: 'archive', kind: 'lm', pos: new THREE.Vector3(-42.3, Y + 1.5, -3.5), r: 1.7, label: 'The Archive' });
   const g = await mergeKit(parts, 'nexus'); g.name = 'archive'; c.scene.add(g);
+}
+
+// ---------------------------------------------------------------- the Lighthouse Plaza itself (Overhaul #1: "the centre must look the best")
+/** a bench (or anything long) at any angle gets a chain of small collision boxes along its length */
+function chainBox(c: DistrictCtx, x: number, z: number, rot: number, len: number, depth: number, h: number) {
+  const n = Math.max(1, Math.round(len / 0.6)), ax = Math.cos(rot), az = -Math.sin(rot);
+  for (let i = 0; i < n; i++) { const k = (i + 0.5) / n - 0.5; c.world.box(x + ax * k * len, z + az * k * len, Math.max(0.6, depth), Math.max(0.6, depth), 0, h); }
+}
+export async function plazaCore(c: DistrictCtx) {
+  const Y = c.Y, parts: KitPart[] = [], S = c.scene, F = new THREE.Vector3(0.5, Y, -2.8); // the fountain
+  // the west terrace, rebuilt from the village kit: three tall houses facing the fountain (collision: plaza.ts)
+  for (const [z, n, st, seed] of [[-8, 3, 4, 41], [0.6, 3, 3, 42], [5.6, 2, 3, 43]] as [number, number, number, number][]) {
+    townhouse(parts, -15.6, Y, z, Math.PI / 2, n, st, seed, { dn: 2 });
+    wallLantern(c, parts, -13.55, Y + 2.0, z + (n === 3 ? 1.6 : 1.1), Math.PI / 2);
+  }
+  // the floor gets a structure: a dark ring round the fountain and flagstone paths out to every district
+  const ringMat = A.alleyCobble(), edge = K.M.darkStone(); ringMat.color.setHex(0x8e7f9c); // darker and warmer than the plaza stone, so the ring and paths read
+  const ring = new THREE.Mesh(new THREE.RingGeometry(3.15, 5.0, 64), ringMat); ring.rotation.x = -Math.PI / 2; ring.position.set(F.x, Y + 0.035, F.z); ring.receiveShadow = true; S.add(ring);
+  const band = new THREE.Mesh(new THREE.RingGeometry(5.0, 5.28, 64), edge); band.rotation.x = -Math.PI / 2; band.position.set(F.x, Y + 0.04, F.z); band.receiveShadow = true; S.add(band);
+  const path = (x0: number, z0: number, x1: number, z1: number, w = 2.6) => {
+    const len = Math.hypot(x1 - x0, z1 - z0), ang = Math.atan2(x1 - x0, z1 - z0);
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, len), ringMat); m.rotation.set(-Math.PI / 2, 0, ang); m.position.set((x0 + x1) / 2, Y + 0.03, (z0 + z1) / 2); m.receiveShadow = true; S.add(m);
+    for (const sd of [-1, 1]) { const k = K.box(0.14, 0.05, len, edge); k.rotation.y = ang; k.position.set((x0 + x1) / 2 + Math.cos(ang) * sd * (w / 2), Y + 0.02, (z0 + z1) / 2 - Math.sin(ang) * sd * (w / 2)); S.add(k); }
+  };
+  path(F.x, F.z - 5.3, 0, -13.6);          // to the Lighthouse door
+  path(F.x, F.z + 5.3, 0.3, 10.9, 3.2);    // to the Salt Steps
+  path(F.x - 5.3, F.z, -11.0, -3.7);       // to Lantern Lane's arch
+  path(F.x + 5.3, F.z, 9.0, -1.6);         // to the Painter's Studio
+  path(F.x + 4.0, F.z - 3.6, 14.4, -6.9, 2.2); // to the canal bridge
+  // benches round the fountain, facing it
+  for (const a of [0.78, 2.36, 3.93, 5.5]) {
+    const bx = F.x + Math.cos(a) * 6.3, bz = F.z - Math.sin(a) * 6.3, face = Math.atan2(F.x - bx, F.z - bz);
+    parts.push({ pack: 'qp', name: 'Bench', m: at(bx, Y, bz, face) });
+    chainBox(c, bx, bz, face, 2.6, 0.55, Y + 0.5);
+  }
+  // planters with trees at the plaza's four corners, and flower pots at the doorsteps
+  // planters: a carved stone basin, soil, ivy, and a real (card-leaf) tree tinted to the night palette
+  const trees: THREE.Matrix4[] = [], tree = broadleaf(808);
+  (tree.leafMat as THREE.MeshStandardMaterial).color.setHex(0x8a9a86);
+  for (const [x, z] of [[-9.6, -8.6], [8.6, -7.8], [-8.4, 7.6], [9.2, 7.2]] as [number, number][]) {
+    const basin = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.82, 0.62, 20), edge); basin.position.set(x, Y + 0.31, z); basin.castShadow = basin.receiveShadow = true; S.add(basin);
+    const lip = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.07, 6, 24), edge); lip.rotation.x = Math.PI / 2; lip.position.set(x, Y + 0.62, z); S.add(lip);
+    const soil = new THREE.Mesh(new THREE.CircleGeometry(0.9, 20), new THREE.MeshStandardMaterial({ color: 0x1e1712, roughness: 1 })); soil.rotation.x = -Math.PI / 2; soil.position.set(x, Y + 0.58, z); S.add(soil);
+    parts.push({ pack: 'nature', name: 'plant_bushDetailed', m: at(x + 0.35, Y + 0.56, z + 0.25, 1, 1.4) });
+    parts.push({ pack: 'qv', name: 'Prop_Vine4', m: at(x, Y + 0.6, z + 0.96, 0, 0.7) });
+    trees.push(new THREE.Matrix4().compose(new THREE.Vector3(x, Y + 0.56, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), x * 0.7), new THREE.Vector3(5.2, 5.6, 5.2)));
+    c.world.box(x, z, 1.8, 1.8, 0, Y + 0.62); c.world.box(x, z, 0.5, 0.5, Y + 0.62, Y + 4.5);
+  }
+  S.add(instanceTrees(tree, trees, 9, c.quality !== 'low'));
+  for (const [x, z, f] of [[-12.9, -6.2, 'flower_redA'], [-12.9, -2.8, 'flower_purpleA'], [-12.9, 2.9, 'flower_yellowA'], [-12.9, 6.9, 'flower_redA']] as [number, number, string][]) {
+    parts.push({ pack: 'qp', name: 'Pot_1', m: at(x, Y, z, 0, 1.6) }); parts.push({ pack: 'nature', name: f, m: at(x, Y + 0.28, z, 0.5, 2.2) });
+    c.world.box(x, z, 0.8, 0.8, 0, Y + 0.6);
+  }
+  // street life against the walls
+  for (const [pack, name, x, z, r, bw, bd, h] of [
+    ['qp', 'Barrel', -12.8, 4.3, 0, 0.8, 0.8, 0.95], ['qp', 'Crate_Wooden', -12.85, -9.6, 0.2, 1.1, 1.1, 1.15],
+    ['town', 'cart-high', 7.6, 5.6, 2.2, 1.6, 1.6, 1.1],
+  ] as [string, string, number, number, number, number, number, number][]) {
+    parts.push({ pack, name, m: at(x, Y, z, r, pack === 'town' ? 2.2 : 1) }); c.world.box(x, z, bw, bd, 0, Y + h);
+  }
+  // string lights across the plaza, terrace to Studio and to the Lighthouse's flanks
+  for (const [ax, az, ay, bx, bz, by] of [[-13.7, -6.5, 5.4, 9.9, -3.2, 4.9], [-13.7, 2.5, 5.4, 9.9, 0.2, 4.9], [-13.7, -9.8, 5.6, -5.2, -14.2, 7.0], [9.9, -4.2, 5.0, 5.2, -14.2, 7.0]] as [number, number, number, number, number, number][]) festoon(c, new THREE.Vector3(ax, Y + ay, az), new THREE.Vector3(bx, Y + by, bz), 18, 1.3);
+  // an iron balustrade along the open north shores (no more stepping off into the sea by accident)
+  railing(c, parts, -14, -9.3, -9.3, -14);
+  railing(c, parts, 9.3, -14, 11.2, -12.1);
+  const g = await mergeKit(parts, 'nexus'); g.name = 'plazaCore'; S.add(g);
+}
+
+// ---------------------------------------------------------------- the drowned skyline: real houses half under water, far off
+export async function skyline(c: DistrictCtx) {
+  const parts: KitPart[] = [], R = mulberry32(5151);
+  const spots: [number, number, number][] = [];
+  for (let i = 0; i < 22; i++) {
+    const a = -Math.PI * 0.95 + (i / 22) * Math.PI * 1.15 + (R() - 0.5) * 0.08; // north-west round to north-east, behind the Lighthouse
+    const r = 70 + R() * 40; spots.push([Math.sin(a) * r, Math.cos(a) * r - 20, a]);
+  }
+  for (let i = 0; i < 10; i++) { const a = Math.PI * 0.35 + (i / 10) * Math.PI * 0.5; const r = 75 + R() * 30; spots.push([Math.sin(a) * r + 20, Math.cos(a) * r + 10, a]); } // south-east, past the Market
+  for (const [x, z] of spots) {
+    const n = R() < 0.5 ? 2 : 3, st = 2 + Math.floor(R() * 3), face = Math.atan2(-x, -z - 20);
+    townhouse(parts, x, -1.6 - R() * 1.5, z, face, n, st, 900 + Math.floor(R() * 999), { dn: 2, tower: R() < 0.2 });
+  }
+  const g = await mergeKit(parts, 'nexus', { shadows: false }); g.name = 'skyline'; c.scene.add(g);
 }

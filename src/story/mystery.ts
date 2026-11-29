@@ -26,7 +26,7 @@ export const MYSTERY: Record<string, Scene> = {
     id: 'wren_late_press', who: 'wren',
     lines: [
       { s: 'wren', t: 'Slip of the tongue. Don’t make it a thing.' },
-      { s: 'wren', t: '…Fine. Sometimes I remember a conversation before it happens. Not the words. The shape. This one was shaped like you asking, and me not knowing.' },
+      { s: 'wren', t: '…Fine. Sometimes I remember a conversation before it happens. Not the words. The shape. This one was you asking.' },
       { s: 'wren', t: 'I decided a long time ago that I’d rather recognise people on purpose than by accident. So: I’m choosing to. That’s all you get.' },
     ],
     next: 'wren_late_end',

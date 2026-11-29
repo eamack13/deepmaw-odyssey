@@ -58,7 +58,7 @@ export const CHAPTER4: Record<string, Scene> = {
     { s: 'gardener', t: 'Yes. Like that.' },
   ], next: 'gardener_rules' },
   gardener_rules: { id: 'gardener_rules', who: 'gardener', lines: [
-    { s: 'gardener', t: 'Glow buys company. Company makes glow. When you leave, you sleep here, and the Grotto keeps working, a little slower. When you come back, I will tell you what you dreamt.' },
+    { s: 'gardener', t: 'Glow buys company. Company makes glow. Sleep here when you go. When you wake, I’ll tell you what you dreamt.' },
     { s: 'sys', t: 'Click the pearl bed to make glow. Buy helpers on the right: they glow on their own, even while you are away (up to 12 hours). Catch golden pearls when they drift by. The Basin turns glow into pearls for every world.' },
   ] },
   gardener_idle: {

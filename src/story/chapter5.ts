@@ -16,7 +16,7 @@ export const CHAPTER5: Record<string, Scene> = {
     id: 'iron_arrive',
     lines: [
       { s: 'narr', t: 'You are in a cockpit the size of a chapel, flooded to the brim, and you are a fish again, and you are driving it.' },
-      { s: 'narr', t: 'It is a tank. It is the largest tank that was ever built, rusted to the colour of old blood, weeds trailing from its tracks, and it has been waiting a very long time for someone small and wet to drive it.' },
+      { s: 'narr', t: 'It is a tank: the largest ever built, rusted the colour of old blood, weed trailing from its tracks. It has waited a long time for someone small and wet to drive it.' },
       { s: 'narr', t: 'Someone has painted out every mark it ever had. Good.' },
       { s: 'gallow', t: '(over the radio, very loud) ATTENTION, UNIDENTIFIED BUCKET. This is Sergeant Gallow of the Kelpford Crab Column. You are in my mud.' },
       { s: 'gallow', t: 'Withdraw, or be pinched. Pinched SEVERELY.' },

@@ -78,7 +78,7 @@ export const CHAPTER2: Record<string, Scene> = {
     id: 'pip_first_flight', who: 'pip',
     lines: [
       { s: 'pip', t: (c) => `Ha! ${Math.floor(sky(c).best[0])} metres! Not bad for a fish. Not bad for a penguin, even.` },
-      { s: 'pip', t: 'The paper you brought back: bring it to the Hangar and I’ll make you something. A better ramp, to start. Speed is everything, at the beginning.' },
+      { s: 'pip', t: 'Bring that paper to the Hangar. I’ll build you a better ramp. At the start, speed is everything.' },
     ],
     fx: { aff: { pip: 3 }, flags: { pipFirstFlight: true } },
   },
@@ -89,7 +89,7 @@ export const CHAPTER2: Record<string, Scene> = {
       { s: 'pip', t: 'Things are coming up out of the sea. Crabs, eels, worse. Every night a few more. They’re after the eggs.' },
       { s: 'bramble', t: 'The eggs. Someone has to mind the eggs. I used to mind the eggs.' },
       { s: 'pip', t: 'You did, love. Best egg-minder on the cliff.' },
-      { s: 'pip', t: '{name}, the colony will fight, but they need someone at the front. Someone small and stubborn. Build towers on the stones; we’ll give you what we can.' },
+      { s: 'pip', t: 'The colony will fight, {name}. They need someone small and stubborn at the front. Build on the stones.' },
       { s: 'sys', t: 'Defend the Nests: click a stone to build a tower. Click a tower to upgrade or sell it. Click the sand to move your hero. Belly Flop and the Paper Plane strike are on the buttons (or keys 1 and 2).' },
     ],
     fx: { quests: { q_defend: 'active' }, flags: { pipNests: true } },
@@ -174,7 +174,7 @@ export const CHAPTER2: Record<string, Scene> = {
     fx: { lore: ['SKY-6'] },
   },
   fennimore_pun: { id: 'fennimore_pun', who: 'fennimore', lines: [
-    { s: 'fennimore', t: 'It’s— it’s a restaurant… for fish. As in, fish come here. To eat. Salad. As guests. Honoured guests. Please don’t tell anyone about the other sign.' },
+    { s: 'fennimore', t: 'It’s a restaurant. For fish. As guests! Honoured guests. Salad. Please don’t mention the other sign.' },
     { s: 'narr', t: 'There is no other sign. You check. There is a rectangle of paler felt where a sign used to be.' },
   ] },
   fennimore_salad: { id: 'fennimore_salad', who: 'fennimore', lines: [
@@ -323,9 +323,9 @@ export const CHAPTER2: Record<string, Scene> = {
   the_fold: {
     id: 'the_fold',
     lines: [
-      { s: 'narr', t: 'The Nexus has depth now. The promenade curves away from you in both directions and meets itself around the Lighthouse, which is enormous, and was always enormous, and you were only ever seeing one side of it.' },
+      { s: 'narr', t: 'The Nexus has depth now. The promenade curves away both ways and meets itself behind the Lighthouse, which was always this big. You only ever saw one side.' },
       { s: 'narr', t: 'The rain falls past you, not just down the screen of the world. It is colder like this. It is also more beautiful. Both are true.' },
-      { s: 'painter', t: '(from somewhere behind you, delighted) Oh, you’ve gone round. Everyone goes round eventually. It’s much harder to paint you from all sides, darling. I shall have to charge more.' },
+      { s: 'painter', t: '(behind you, delighted) Oh, you’ve gone round. Everyone does, eventually. All sides now, darling. I’ll have to charge more.' },
       { s: 'sys', t: 'The Nexus in 3D: click the street to walk there, click people and doors, or use A / D (W / S walks the way you’re facing). The camera follows on its own. Esc opens the menu, where you can switch the view back to 2D at any time.' },
     ],
     fx: { lore: ['GALLERY-3'], traits: { wonder: 2 }, history: ['#3a2a4a'] },

@@ -9,14 +9,21 @@ import type { DeepAPI } from '../deep/types';
 import type { GameState } from '../../state/gamestate';
 import { getGL, showGL, sizeGL } from '../../engine/gl';
 import { mulberry32 } from '../../engine/rng';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { World, type Block } from '../../engine/thirdPerson';
+import { placeKit } from '../../engine/kit';
 import * as K from './kit3d';
-import { A, placeCastle } from './assets3d';
+import { A, placeCastle, castleLoads } from './assets3d';
 import { goldenDinoFountain, animateFountain, type Fountain } from './landmarks';
 import { DiverModel, diverLook } from './diverModel';
-import { studioRow, market, harbour, archiveSteps, type DistrictCtx } from './districts';
+import { studioRow, market, harbour, archiveSteps, plazaCore, skyline, type DistrictCtx } from './districts';
 
 export const GROUND_Y = 0.6;
+/** materials that look identical merge together even when they were created separately (kit3d makes one per call) */
+function matSig(m: THREE.Material) {
+  const a = m as THREE.MeshStandardMaterial & { flatShading?: boolean };
+  return [m.type, a.color?.getHexString(), a.emissive?.getHexString(), a.emissiveIntensity, a.roughness, a.metalness, a.map?.uuid, a.normalMap?.uuid, a.roughnessMap?.uuid, a.flatShading, m.side, m.vertexColors, m.customProgramCacheKey?.() ?? '', a.envMapIntensity, m.opacity].join('/');
+}
 const ISLAND: [number, number][] = [[-14, -9], [-9, -14], [-5, -12.5], [5, -12.5], [9, -14], [15, -9], [16, 2], [12, 9], [3.6, 11], [3.6, 17.8], [-3.6, 17.8], [-3.6, 11], [-12, 9], [-14.2, 2], [-14.2, -9]];
 export interface Spot { id: string; kind: 'npc' | 'lm'; pos: THREE.Vector3; r: number; label: string; obj?: THREE.Object3D }
 export interface Pickup { id: string; kind: 'key'; pos: THREE.Vector3; obj: THREE.Object3D; hint: string }
@@ -100,6 +107,16 @@ export class Plaza {
   constructor(D: DeepAPI) { this.D = D; this.renderer = getGL().renderer; }
   show(on: boolean) { showGL(on); }
 
+  /** a Quaternius prop sized to an exact footprint and height (its collision is added by the caller) */
+  private prop(name: string, x: number, y: number, z: number, rot: number, w: number, h: number) {
+    const size: Record<string, [number, number]> = { Crate_Wooden: [1.1, 1.2], Barrel: [0.7, 0.9] }, [bw, bh] = size[name] ?? [1, 1];
+    void placeKit(this.scene, 'qp', name, 'nexus', x, y, z, rot, 1, (o) => o.scale.set(w / bw, h / bh, w / bw));
+  }
+  /** an invisible box that clicks resolve to (so the landmark's own meshes can be merged) */
+  private hitBox(x: number, y: number, z: number, w: number, h: number, d: number, id: string) {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ visible: false }));
+    m.position.set(x, y, z); Object.assign(m.userData, { kind: 'lm', id }); this.scene.add(m); this.pickables.push(m);
+  }
   /** solid collision + (optionally) a visible, walkable surface */
   private solid(cx: number, cz: number, w: number, d: number, y0: number, y1: number, mat?: THREE.Material | null, tag?: string): Block {
     const b = this.world.box(cx, cz, w, d, y0, y1, tag);
@@ -162,7 +179,7 @@ export class Plaza {
     this.fountain = goldenDinoFountain(); this.fountain.group.position.set(0.5, GROUND_Y, -2.8); S.add(this.fountain.group);
     for (const [cx, cz, w, d] of [[0.5, -0.2, 5.4, 0.5], [0.5, -5.4, 5.4, 0.5], [-2.1, -2.8, 0.5, 5.4], [3.1, -2.8, 0.5, 5.4]] as [number, number, number, number][]) this.world.box(cx, cz, w, d, 0, GROUND_Y + 0.72, 'rim');
     this.world.box(0.5, -2.8, 2.0, 2.0, 0, GROUND_Y + 1.14); this.world.box(0.5, -2.75, 1.4, 3.4, GROUND_Y + 1.14, GROUND_Y + 3.6);
-    this.fountain.group.traverse((o: THREE.Object3D) => { if ((o as THREE.Mesh).isMesh) { Object.assign(o.userData, { kind: 'lm', id: 'fountain' }); this.pickables.push(o); } });
+    this.hitBox(0.5, GROUND_Y + 2, -2.8, 6, 4.5, 6, 'fountain'); // one invisible hit-box: the fountain's meshes can then merge
     this.spots.push({ id: 'fountain', kind: 'lm', pos: new THREE.Vector3(0.5, GROUND_Y, 0.2), r: 1.6, label: 'The Golden Fountain', obj: this.fountain.group });
 
     // ---------- the Lighthouse of Vey
@@ -177,14 +194,14 @@ export class Plaza {
     // ---------- the Painter's Studio, with a porch roof you reach by jumping (crate → barrel → porch)
     this.studio = K.studio(); this.studio.group.position.set(13.2, GROUND_Y - 0.9, -1.5); this.studio.group.rotation.y = -Math.PI / 2; S.add(this.studio.group);
     this.world.box(13.2, -1.5, 6, 6, -1, 12); this.world.box(13.2, -1.5, 6, 6, 12, 60, 'barrier'); // its top can never be reached (no invisible ledges)
-    this.studio.group.traverse((o: THREE.Object3D) => { if ((o as THREE.Mesh).isMesh) { Object.assign(o.userData, { kind: 'lm', id: 'studio' }); this.pickables.push(o); } });
+    this.hitBox(13.2, GROUND_Y + 4, -1.5, 6.4, 8, 6.4, 'studio');
     const stSign = K.hangingSign('studio'); stSign.position.set(10, GROUND_Y + 4.2, -4.2); stSign.rotation.y = -Math.PI / 2; S.add(stSign); this.signs.push(stSign);
     const c2 = K.candles(3, 7); c2.position.set(9.9, GROUND_Y + 1.4, -2.6); S.add(c2); this.flames.push(...c2.userData.flames);
     this.spots.push({ id: 'studio', kind: 'lm', pos: new THREE.Vector3(9.2, GROUND_Y, 1.3), r: 2.2, label: 'The Painter’s Studio' });
     this.solid(9.8, -1.5, 1.2, 6.4, 2.75, 3.0, A.planks());
     for (const z of [-4.5, 1.5]) { const post = K.box(0.15, 2.3, 0.15, K.M.iron()); post.position.set(9.3, GROUND_Y + 1.1, z); S.add(post); this.world.box(9.3, z, 0.2, 0.2, 0, 2.75); }
-    const crA = K.crate(); crA.position.set(7.9, GROUND_Y, -3.9); S.add(crA); this.solid(7.9, -3.9, 0.8, 0.8, 0, GROUND_Y + 0.8, null);
-    const brl = K.barrel(); brl.position.set(8.7, GROUND_Y, -3.9); brl.scale.set(1.2, 1.8, 1.2); S.add(brl); this.solid(8.7, -3.9, 0.9, 0.9, 0, GROUND_Y + 1.6, null);
+    this.prop('Crate_Wooden', 7.9, GROUND_Y, -3.9, 0, 0.8, 0.8); this.solid(7.9, -3.9, 0.8, 0.8, 0, GROUND_Y + 0.8, null);
+    this.prop('Barrel', 8.7, GROUND_Y, -3.9, 0.4, 0.9, 1.6); this.solid(8.7, -3.9, 0.9, 0.9, 0, GROUND_Y + 1.6, null);
 
     // ---------- the west terrace, with an alley between its houses
     const terrace: [number, number, number, K.FacadeOpts][] = [
@@ -192,7 +209,8 @@ export class Plaza {
       [-16.2, 0.2, 4.8, { w: 4.8, d: 5, storeys: 4, roof: 'spire', seed: 2, lit: 0, tilt: -0.025 }],
       [-16.2, 5.4, 5, { w: 5, d: 5, storeys: 2, roof: 'gable', seed: 3, lit: 0, door: 1 }],
     ];
-    for (const [x, z, w, o] of terrace) { const hse = K.facadeHouse(o); hse.position.set(x, GROUND_Y - 0.9, z); hse.rotation.y = Math.PI / 2; S.add(hse); this.world.box(x, z, 5.2, w, -1, 14); this.world.box(x, z, 5.2, w, 14, 60, 'barrier'); }
+    void terrace; // the terrace's visuals are now Quaternius houses (districts.ts plazaCore); collision matches them
+    for (const [z, w, top] of [[-8, 6, 13.4], [0.6, 6, 10.3], [5.6, 4, 10.3]] as [number, number, number][]) { this.world.box(-16.2, z, 5.2, w, -1, GROUND_Y + top); this.world.box(-16.2, z, 5.2, w, GROUND_Y + top, 60, 'barrier'); }
     // Lantern Lane: the alley west from the plaza
     this.solid(-20.25, -3.7, 14.5, 2.6, -1.2, GROUND_Y, this.cobbleMat);
     const laneLamp = K.lampPost(true); laneLamp.position.set(-25.4, GROUND_Y, -4.75); S.add(laneLamp); this.world.box(-25.4, -4.75, 0.3, 0.3, 0, 9);
@@ -218,13 +236,13 @@ export class Plaza {
     this.solid(-35, -12.3, 2.6, 1.5, GROUND_Y + 3.05, GROUND_Y + 3.3, K.M.darkStone());
     const patina = A.patina();
     for (let k = 0; k < 6; k++) { const rail = K.box(0.05, 0.8, 0.05, patina); rail.position.set(-36.2 + k * 0.48, GROUND_Y + 3.7, -11.6); S.add(rail); }
-    const crB = K.crate(); crB.position.set(-35.9, GROUND_Y + 3.3, -12.6); crB.scale.set(1, 1.4, 1); S.add(crB); this.solid(-35.9, -12.6, 0.8, 0.8, GROUND_Y + 3.3, GROUND_Y + 4.42, null);
+    this.prop('Crate_Wooden', -35.9, GROUND_Y + 3.3, -12.6, 0, 0.8, 1.12); this.solid(-35.9, -12.6, 0.8, 0.8, GROUND_Y + 3.3, GROUND_Y + 4.42, null);
     // House E (east of the court, behind the terrace): reached by a plank bridge from D's roof
     const houseE = K.flatRoofHouse(6, 5.3, 5.6, 43); houseE.group.position.set(-27, GROUND_Y, -8.85); houseE.group.rotation.y = Math.PI / 2; S.add(houseE.group); this.world.box(-27, -8.85, 5.3, 6, -1, GROUND_Y + 5.6); houseE.roofTop.userData.kind = 'ground'; this.pickables.push(houseE.roofTop);
     this.solid(-29, -12.4, 0.9, 1.9, GROUND_Y + 5.35, GROUND_Y + 5.6, A.planks());
     // ...and back down: an awning, then a tall crate, into Lantern Lane (a loop)
     this.solid(-23.6, -5.6, 1.6, 1.0, GROUND_Y + 2.65, GROUND_Y + 2.9, A.planks());
-    const crC = K.crate(); crC.position.set(-22.4, GROUND_Y, -4.6); crC.scale.set(1, 1.6, 1); S.add(crC); this.solid(-22.4, -4.6, 0.8, 0.8, 0, GROUND_Y + 1.28, null);
+    this.prop('Crate_Wooden', -22.4, GROUND_Y, -4.6, 0.2, 0.8, 1.28); this.solid(-22.4, -4.6, 0.8, 0.8, 0, GROUND_Y + 1.28, null);
 
     // ---------- the stilt walkway behind the Lighthouse: Lantern Court round to the Sky Stair (a loop)
     const wood = A.planks();
@@ -235,7 +253,7 @@ export class Plaza {
     for (const [x, z, w, d] of [[-8.5, -30.05, 39, 0.06], [10.55, -21.3, 0.06, 17.4]] as [number, number, number, number][]) { const rope = K.box(w, 0.05, d, K.M.flat(0x7a6a4a)); rope.position.set(x, 1.3, z); S.add(rope); this.world.box(x, z, w, d, 0, 1.4); }
 
     // ---------- the far drowned city: glimpses of districts not yet reachable
-    for (let i = 0; i < 4; i++) { const hse = K.facadeHouse({ w: 4.5, d: 5, storeys: 3, roof: i % 2 ? 'gable' : 'spire', seed: 20 + i, lit: 0, tilt: (R() - 0.5) * 0.05 }); hse.position.set(68 + (i % 2) * 5, -0.9, -16 + i * 9); hse.rotation.y = -Math.PI / 2; S.add(hse); }
+    for (let i = 0; i < 4; i++) { R(); } // (the old block-house skyline is replaced by real houses: districts.ts skyline)
     S.add(K.distantCity(this.quality === 'low' ? 26 : 48, 62, 175, 7));
 
     // ---------- the Tide Gate
@@ -252,7 +270,7 @@ export class Plaza {
       const p = K.lampPost(false); p.position.set(x, GROUND_Y, z); p.rotation.y = rot; S.add(p); this.lampPosts.push(p); this.world.box(x, z, 0.3, 0.3, 0, 9);
     }
     for (const [x, z] of [[-12, 7.5], [11.5, 7.4]] as [number, number][]) { const b = K.bollard(); b.position.set(x, GROUND_Y, z); S.add(b); this.world.box(x, z, 0.4, 0.4, 0, GROUND_Y + 1); }
-    const cr1 = K.crate(); cr1.position.set(-11.4, GROUND_Y, 5.6); cr1.rotation.y = 0.3; S.add(cr1); this.solid(-11.4, 5.6, 0.85, 0.85, 0, GROUND_Y + 0.8, null);
+    this.prop('Crate_Wooden', -11.4, GROUND_Y, 5.6, 0.3, 0.85, 0.8); this.solid(-11.4, 5.6, 0.85, 0.85, 0, GROUND_Y + 0.8, null);
     const rc = K.ropeCoil(); rc.position.set(2.6, GROUND_Y - 0.48, 13.8); S.add(rc);
     const note = K.stoneNote(); note.position.set(1.8, GROUND_Y + 0.1, 9.6); note.name = 'note'; S.add(note);
     this.spots.push({ id: 'note', kind: 'lm', pos: new THREE.Vector3(1.8, GROUND_Y, 9.6), r: 1.4, label: 'A note under a stone', obj: note });
@@ -299,12 +317,55 @@ export class Plaza {
     void s;
   }
 
+  /**
+   * Merge every static, opaque, non-interactive mesh into one mesh per material (docs/research/threejs-art-performance.md:
+   * draw calls are the first budget). Anything that animates, swaps material, is clicked or is transparent stays as is.
+   */
+  private mergeStatics() {
+    const keep = new Set<THREE.Object3D>();
+    const keepTree = (o: THREE.Object3D | null | undefined) => o?.traverse((c) => keep.add(c));
+    // only what moves or is clicked stays separate; material *property* changes (lamps kindling) survive merging
+    [this.lh.beam, this.lh.group.getObjectByName('vane'), ...this.fountain.jets.flatMap((j) => j.drops), ...this.fountain.splashes, this.gate, this.skyStair, this.wren.group, this.painter.group, this.cassius.group, this.diver.group, this.diverModel?.group, this.beamPool, this.ripples, ...this.signs, ...this.seaweeds, ...this.mist, ...this.pickups.map((p) => p.obj)].forEach(keepTree);
+    this.pickables.forEach((o) => keep.add(o));
+    // meshes whose own material changes individually (lamp glass, the Lighthouse's lamp row and lantern)
+    for (const p of this.lampPosts) keepTree(p.userData.glass as THREE.Object3D);
+    this.lh.lamps.forEach(keepTree); keepTree(this.lh.lantern);
+    for (const d of this.dimPanes) keep.add(d.pane);
+    ['water', 'bell', 'note'].forEach((n) => keepTree(this.scene.getObjectByName(n)));
+    this.scene.traverse((o) => { if (o.name.startsWith('note:')) keepTree(o); });
+    this.scene.updateMatrixWorld(true);
+    const buckets = new Map<string, { mat: THREE.Material; cast: boolean; geos: THREE.BufferGeometry[]; meshes: THREE.Mesh[] }>();
+    this.scene.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh || keep.has(m) || (m as THREE.InstancedMesh).isInstancedMesh || (m as THREE.SkinnedMesh).isSkinnedMesh || Array.isArray(m.material)) return;
+      const mat = m.material as THREE.Material; if (mat.transparent || !m.visible) return;
+      let anc: THREE.Object3D | null = m.parent; let hidden = false; while (anc) { if (!anc.visible) hidden = true; anc = anc.parent; } if (hidden) return;
+      const g = (m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone());
+      for (const a of Object.keys(g.attributes)) if (!['position', 'normal', 'uv', 'color'].includes(a)) g.deleteAttribute(a);
+      g.clearGroups(); g.morphAttributes = {}; g.applyMatrix4(m.matrixWorld);
+      const key = matSig(mat) + '|' + Object.keys(g.attributes).sort().join(',') + '|' + m.castShadow;
+      let b = buckets.get(key); if (!b) { b = { mat, cast: m.castShadow, geos: [], meshes: [] }; buckets.set(key, b); }
+      b.geos.push(g); b.meshes.push(m);
+    });
+    let before = 0, after = 0;
+    for (const b of buckets.values()) {
+      if (b.meshes.length < 2) continue;
+      const geo = mergeGeometries(b.geos, false); if (!geo) continue;
+      before += b.meshes.length; after++;
+      for (const m of b.meshes) m.parent?.remove(m);
+      const merged = new THREE.Mesh(geo, b.mat); merged.castShadow = b.cast; merged.receiveShadow = true; merged.name = 'merged'; this.scene.add(merged);
+    }
+    this.mergedStats = { before, after };
+  }
+  mergedStats = { before: 0, after: 0 };
+
   /** the districts around the plaza (docs/nexus-layout.md); the kit pieces stream in, the collision is there at once */
   ready: Promise<unknown> = Promise.resolve();
   private buildDistricts() {
     const c: DistrictCtx = { scene: this.scene, world: this.world, Y: GROUND_Y, quality: this.quality, spots: this.spots, flames: this.flames, lampPosts: this.lampPosts,
       solid: (cx, cz, w, d, y0, y1, mat, tag) => this.solid(cx, cz, w, d, y0, y1, mat, tag) };
-    this.ready = Promise.all([studioRow(c), market(c), harbour(c), archiveSteps(c), this.diverModel?.loaded]).catch((e) => console.warn(String(e)));
+    this.ready = Promise.all([plazaCore(c), skyline(c), studioRow(c), market(c), harbour(c), archiveSteps(c), this.diverModel?.loaded]).catch((e) => console.warn(String(e)))
+      .then(() => Promise.all(castleLoads)).then(() => this.mergeStatics());
   }
 
   /** Kenney Castle Kit geometry (recoloured), kit-bashed into the district: arches, a harbour parapet, rocks, banners. */

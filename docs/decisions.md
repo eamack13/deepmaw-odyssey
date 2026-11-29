@@ -216,3 +216,10 @@ Every judgment call made without asking, and why. Newest at the bottom of each m
     affection carry over; every player-facing name, pronoun and the story bible changed.
 93. **Ground shine −25%** (Feedback #2 §2.5): cobble roughness +0.1 to +0.12, metalness down ~35%, wet patches smaller;
     the puddle meshes keep their mirror finish so highlights remain.
+94. **Six point lights in the Nexus** (Batch 1 research: every point light costs every lit pixel; adding one at runtime
+    recompiles shaders): the Lighthouse, the fountain, the shrine, Wren's lantern, the Market and the Archive. Lamp posts
+    and wall lanterns glow with emissive glass and sprites instead.
+95. **Merge by material signature, after everything loads** (`Plaza.mergeStatics`): anything that moves, is clicked, or
+    swaps its own material stays separate; landmarks are clicked through invisible hit-boxes so their meshes can merge.
+96. **Shared kit materials** (`engine/kit.ts`): one material per (pack family, material name, look), so identical
+    materials from different model files merge.
