@@ -27,7 +27,7 @@ Walk → meet someone → choose how to be → see it change the Portrait → br
   lamp posts and windows wake all down the street, and the beam swings out further than before.
 
 ## What changes after 1 hour and after 10 hours
-- **1 hour:** one lamp lit; the Sky Stair has wind on it; Cassius has moved to the Hall of Trophies; Mother Brine's
+- **1 hour:** one lamp lit; the Sky Stair has wind on it; Cass has moved to the Hall of Trophies; Mother Brine's
   jars are being opened; the Archive holds a dozen tablets with cross-references to chase; the Portrait has started
   to drift with your choices.
 - **10 hours (later milestones):** most lamps lit; districts open (the Rush, the Post Office, the Forge); the rain
@@ -45,7 +45,7 @@ Walk → meet someone → choose how to be → see it change the Portrait → br
 | Locked doors feel like walls | Each closed place shows a glimpse (a sky, smoke, a glowing well) and the lamp numeral that wakes it |
 
 ## QA challenge (answered)
-- *"Is the Cassius interception annoying on return visits?"* It fires once (`metCassius`).
+- *"Is the Cass interception annoying on return visits?"* It fires once (`metCass`).
 - *"Can you softlock the first lamp?"* No. If the Deep's Light were short, Wren sends you back through the Tide Gate
   with a clear instruction, and every boss and relic adds Light. Unit test: Chapter I with every choice reaches the lamp.
 - *"Does the first lamp change enough?"* Lamp posts along the promenade relight, more windows glow, the beam

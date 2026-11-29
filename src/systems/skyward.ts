@@ -75,7 +75,7 @@ export const ZONES: ZoneDef[] = [
     sky: ['#7d9ad8', '#d8b8d8', '#f0e0f0'], sea: ['#2e4f9a', '#0d1638'], boss: 'squid', unlock: { goal: 2 }, scouts: 2 },
   { i: 4, id: 'midnight', name: 'Over Midnight Hollow', sub: 'a night flight by lighthouse beam', goal: 1500, idea: 'night', ideaText: 'Night. Only the Lighthouse beam shows the way. Lights below the water are lying to you.',
     sky: ['#0b1030', '#1d2458', '#3a3a7a'], sea: ['#0b1030', '#03040e'], boss: 'lurker', unlock: { goal: 3, td: 1 }, part: 'beam', scouts: 3 },
-  { i: 5, id: 'ancient', name: 'Over the Ancient Deep', sub: 'a race against Cassius', goal: 2100, idea: 'rival', ideaText: 'Cassius has a plane too, of course. Beat him to the buoy. Something enormous moves below.',
+  { i: 5, id: 'ancient', name: 'Over the Ancient Deep', sub: 'a race against Cass', goal: 2100, idea: 'rival', ideaText: 'Cass has a plane too, of course. Beat her to the buoy. Something enormous moves below.',
     sky: ['#ff9a7a', '#ffcf9a', '#fff0d0'], sea: ['#5a2a4a', '#1a0812'], boss: 'leviathan', unlock: { goal: 4, td: 2 } },
 ];
 export const FAR_MULT = 2;

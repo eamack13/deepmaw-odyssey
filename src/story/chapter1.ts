@@ -38,7 +38,7 @@ export const CHAPTER1: Record<string, Scene> = {
     fx: { lore: ['LOG-0001'], flags: { readNoteD: true }, traits: { wonder: 1 } },
   },
 
-  // ---------------- Cassius ----------------
+  // ---------------- Cass ----------------
   cassius_meet: {
     id: 'cassius_meet', who: 'cassius',
     lines: [
@@ -63,7 +63,7 @@ export const CHAPTER1: Record<string, Scene> = {
   cassius_who: {
     id: 'cassius_who', who: 'cassius',
     lines: [
-      { s: 'cassius', t: 'Cassius Thorne. First diver to the bottom of the Kelp Cathedral. First to the Ancient Deep. First, generally.' },
+      { s: 'cassius', t: 'Cass Thorne. First diver to the bottom of the Kelp Cathedral. First to the Ancient Deep. First, generally.' },
       { s: 'cassius', t: 'Remember it this time.' },
     ],
     next: 'cassius_meet2',
@@ -82,7 +82,7 @@ export const CHAPTER1: Record<string, Scene> = {
       { s: 'cassius', t: 'The girl at the Lighthouse will want to see you. Everyone always wants to see you. It’s exhausting.' },
       { s: 'cassius', t: 'Go on. Straight up the promenade, you can’t miss it, it’s the enormous dying thing. I’ll be here, being first at things.' },
     ],
-    fx: { flags: { metCassius: true }, history: ['#9fb4ff'] },
+    fx: { flags: { metCass: true }, history: ['#9fb4ff'] },
   },
 
   // ---------------- Wren ----------------
@@ -291,7 +291,7 @@ export const CHAPTER1: Record<string, Scene> = {
         const opts = [
           'The beam reaches the Steps again. You did that. Don’t make it weird.',
           'Father kept a logbook. Every lamp you light, I find another page of it. I’m not reading them in order. I’m scared to.',
-          'Cassius came by. He says he lit a lamp once, “before it was cool.” Lamps have never been cool.',
+          'Cass came by. She says she lit a lamp once, “before it was cool.” Lamps have never been cool.',
           'If you see the Painter, don’t let them talk you into a second sitting. The second sitting is where they get you.',
         ];
         if (c.s.traits.sorrow > 3) opts.push('You look tired. Sit with me a minute. The lamps can wait a minute.');

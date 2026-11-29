@@ -8,7 +8,7 @@ registerQuests({
   q_defend: 'Defend the Shoreline Nests',
   q_lamp2: 'Bring Skyward’s light to Lamp II',
   q_lamp3: 'Light Lamp III',
-  q_race: 'Beat Cassius to the last buoy',
+  q_race: 'Beat Cass to the last buoy',
 });
 
 const sky = (c: Ctx) => c.s.sky;
@@ -209,7 +209,7 @@ export const CHAPTER2: Record<string, Scene> = {
     fx: { lore: ['SKY-5'], flags: { sawGrey: true }, traits: { guard: 1, wonder: 1 } },
   },
 
-  // ---------------- Cassius races you ----------------
+  // ---------------- Cass races you ----------------
   cassius_sky: {
     id: 'cassius_sky', who: 'cassius',
     lines: [
@@ -228,7 +228,7 @@ export const CHAPTER2: Record<string, Scene> = {
     { s: 'cassius', t: 'Just fly.' },
   ] },
   cassius_sky_won: { id: 'cassius_sky_won', who: 'cassius', lines: [
-    { s: 'narr', t: 'Cassius lands a long minute after you, very straight-backed, as though he meant to.' },
+    { s: 'narr', t: 'Cass lands a long minute after you, very straight-backed, as though she meant to.' },
     { s: 'cassius', t: 'Headwind.' },
     { s: 'cassius', t: '…Fine. The tooth is yours. I’ll tell the Hall of Trophies. They’ll be devastated. I’ll be fine.' },
   ], fx: { aff: { cassius: 6 }, quests: { q_race: 'done' }, lore: ['SKY-3'], tideMarks: 1 } },

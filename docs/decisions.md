@@ -197,3 +197,22 @@ Every judgment call made without asking, and why. Newest at the bottom of each m
 84. **Realistic trees are our own** (`war/trees.ts`): bark from ambientCG, painted leaf/needle cards, instanced per
     600 m chunk; the Kenney trees looked like toys next to the photo terrain.
 85. **Iron Tide (preview)** in the Nexus menu lets the owner play it while the story keeps the Iron Gate locked.
+86. **Nexus districts kit-bashed and merged per material** (`districts.ts`, `engine/kit.ts mergeKit`): a street of
+    Quaternius modules costs a handful of draw calls; collision boxes are written beside each piece, never derived from
+    the render meshes.
+87. **Townhouses on one side of each street only**, so the Lighthouse stays visible down Studio Row and across the Market.
+88. **Pier rails are 1.5 m (three ropes) and solid to that height**: the sweep bot jumped a 1 m rail and wedged itself on
+    the island's outer ledge. A taller, visible rail is honest; an invisible wall would not be.
+89. **The Diver is a rigged Quaternius base body with UAL clips** (rotation tracks only, so the clips fit this body), a
+    ground fit that keeps the lead soles on the floor, and a helmet that stays level on the corselet. The canvas suit is the
+    base body smoothed (Taubin, 40 passes) and loosened along its normals, so it reads as cloth, not muscle.
+90. **Portrait looks map to world time** (`diverLook`): feathers = Skyward, iron = Iron Tide, moss = the Grotto,
+    salt = the Deep × 0.12 + the Armada. The Deep's share is damped because every new save starts as nearly all Deep.
+91. **Research is blocked by the network** (2026-11-29): the protocol requires full sources and every research host
+    fails to resolve here; the request to allow them was rejected. Research files are not written from snippets; the
+    owner is asked (progress.md, NEEDS OWNER). Build work that doesn't depend on new research continues.
+92. **Cassius Thorne → Cass Thorne** (owner, Feedback #2): both love interests are women. Same role, arc, secret, voice
+    and recurring bit; Ilse's slow-burn romance is now with Cass. Internal ids stay `cassius` / `metCassius` so saves and
+    affection carry over; every player-facing name, pronoun and the story bible changed.
+93. **Ground shine −25%** (Feedback #2 §2.5): cobble roughness +0.1 to +0.12, metalness down ~35%, wet patches smaller;
+    the puddle meshes keep their mirror finish so highlights remain.

@@ -22,7 +22,7 @@ Upgrades also drive the **metamorphosis**, so every purchase moves the story and
 - **The beak.** You open the Hangar and your pilot has a beak. You didn't choose it. Bramble compliments it and asks who you are.
 - **Night over Midnight Hollow.** The screen goes dark; only the Lighthouse beam sweeps across. You realise the Lighthouse
   you've been relighting is the one lighting your way here. Lights low over the water are lures (the Lurker's).
-- **The race.** Cassius has a plane folded from a very expensive map. Beating him to the last buoy wins the Leviathan's tooth.
+- **The race.** Cass has a plane folded from a very expensive map. Beating her to the last buoy wins the Leviathan's tooth.
 - **"Thank you, {name}."** Bramble learns a new name for the first time in a year, because you saved the eggs.
 
 ## Each zone adds a new idea (not just distance)
@@ -33,7 +33,7 @@ Upgrades also drive the **metamorphosis**, so every purchase moves the story and
 | Kelp Cathedral | flocks to ride; kelp that reaches up and grabs |
 | Twilight Drop | storm fronts (headwind/tailwind, heavy rain); pale arms rise out of the water when you come close |
 | Midnight Hollow | night flight lit only by the Lighthouse beam; lying lights (lures) |
-| the Ancient Deep | a race against Cassius; the Leviathan's shape under everything |
+| the Ancient Deep | a race against Cass; the Leviathan's shape under everything |
 
 The old bosses' silhouettes move under the water in every zone (Snapjaw, the Matriarch, the Wyrm, the Pale Mother, the
 Lurker, the Leviathan): you are flying over the game you just finished.
@@ -55,7 +55,7 @@ Lamp III is close. Fennimore has told you most of his menu. You may have noticed
 
 ## After 10 hours
 Far marks on every zone; every defense map at three stars with Heroic and Iron badges; the Moth (the strangest craft);
-fully penguin; Cassius beaten. Later milestones carry Skyward forward: the plane flies into Iron Tide, the Armada and the
+fully penguin; Cass beaten. Later milestones carry Skyward forward: the plane flies into Iron Tide, the Armada and the
 Small World, and Facets (M11) will remix the zones with mutators.
 
 ## What would make it boring, and how it's prevented

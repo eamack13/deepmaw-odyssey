@@ -52,7 +52,7 @@ verdigris on the roofs, warmer sky. The palette itself is a progress bar.
   | Wren | narrow long coat, short shoulder cape, a blunt black bob with a fringe, the lantern held low | lantern amber |
   | the Painter | tall, with a wide flat-brimmed hat; the coat flares; the face is a smear of paint | the brush |
   | Mother Brine | a stout pyramid of shawls, with Mortimer the crab on one shoulder | — |
-  | Cassius | lean and upright, a long scarf trailing, his polished helmet under one arm | — |
+  | Cass Thorne | tall and sharp, a long wine scarf trailing, her polished helmet under one arm, a white streak in jaw-length black hair | — |
   | the Diver | a round glass helmet (the readable "head"), a heavy collar ring, boots | the air tank on the back |
 
 - **Props** use the same three shapes everywhere: the pointed arch, the riveted ring, the hanging lantern. Repetition makes it a place.

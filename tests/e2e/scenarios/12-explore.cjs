@@ -62,16 +62,18 @@ module.exports.run = async (g) => {
   // feet stand ON the ground: the model's lowest point is exactly at the floor (Owner Playtest Feedback #1, item 2)
   await R(g, 'r.debug.body.place(2, 5); r.debug.plaza.snapCamera();'); await g.advance(0.2);
   const feet = await g.eval(() => { const r = window.__odyssey.current, pz = r.debug.plaza, G = window.__odyssey; const n = G.renderEvery; G.renderEvery = 1; G.frame(1 / 60); G.renderEvery = n;
+    // the rigged Diver (diverModel.ts): its lead soles; the stand-in model if the rig hasn't loaded
+    const dm = pz.diverModel; if (dm && dm.ready) { dm.group.updateMatrixWorld(true); return { min: dm.group.position.y + dm.soleLow(), floor: r.debug.P.y, rig: true }; }
     const grp = pz.diver.group; grp.updateMatrixWorld(true); let min = 1e9; grp.traverse((m) => { if (m.isMesh) { m.geometry.computeBoundingBox(); const bb = m.geometry.boundingBox.clone().applyMatrix4(m.matrixWorld); min = Math.min(min, bb.min.y); } }); return { min, floor: r.debug.P.y }; });
-  assert(Math.abs(feet.min - feet.floor) < 0.02, 'the feet stand on the ground, not in it: ' + JSON.stringify(feet));
+  assert(feet.rig, 'the rigged Diver has loaded'); assert(Math.abs(feet.min - feet.floor) < 0.02, 'the feet stand on the ground, not in it: ' + JSON.stringify(feet));
   await R(g, 'r.debug.cam.yaw = -1.3; r.debug.cam.pitch = 0.05; r.debug.cam.dist = 4; r.debug.plaza.snapCamera();'); await g.advance(0.3); await g.shot('m7-00-feet-on-the-ground');
   await R(g, 'r.debug.cam.dist = 7.6;');
   // a jump off the island into the sea: the safety net puts you back on the last safe stones
-  await R(g, 'r.debug.body.place(14.4, -6.5); r.debug.cam.yaw = -Math.PI / 2;'); await g.advance(0.6);
+  await R(g, 'r.debug.body.place(7, -12.6); r.debug.cam.yaw = 0;'); // the north shore beside the Lighthouse (the east shore now has the canal bridge) await g.advance(0.6);
   const rec0 = await R(g, 'r.debug.recoveries');
   await g.page.keyboard.down('KeyW'); await g.page.keyboard.press('Space'); await g.advance(0.9); await g.page.keyboard.up('KeyW'); await g.advance(0.4);
   const back = await R(g, '({ x: r.debug.P.x, y: r.debug.P.y, z: r.debug.P.z, rec: r.debug.recoveries })');
-  assert(back.rec === rec0 + 1 && back.y > 0.5 && Math.hypot(back.x - 14.4, back.z + 6.5) < 2.5, 'a fall into the sea returns you to the last safe spot: ' + JSON.stringify(back));
+  assert(back.rec === rec0 + 1 && back.y > 0.5 && Math.hypot(back.x - 7, back.z + 12.6) < 2.5, 'a fall into the sea returns you to the last safe spot: ' + JSON.stringify(back));
 
   // walls stop you; steps you can walk up
   await R(g, 'r.debug.body.place(-28.6, -12.4, 0.6); r.debug.cam.yaw = 0;'); await g.advance(0.2);
@@ -81,7 +83,7 @@ module.exports.run = async (g) => {
   await g.shot('m7-02-outside-stair');
 
   // a Returned Key: walk into it
-  const key = await R(g, '(() => { const k = r.debug.plaza.pickups.find((p) => p.id === "k6"); return { x: k.pos.x, z: k.pos.z }; })()');
+  const key = await R(g, 'return (() => { const k = r.debug.plaza.pickups.find((p) => p.id === "k6"); return { x: k.pos.x, z: k.pos.z }; })()');
   await R(g, `r.debug.body.place(${key.x - 1.4}, ${key.z}); r.debug.cam.yaw = Math.PI / 2;`); await g.advance(0.2);
   await R(g, `r.debug.walkTo(${key.x}, ${key.z});`); await g.advance(1.2);
   assert(await R(g, 'S.odyssey.flags.key_k6 === true && r.debug.keyCount() === 1'), 'the key is collected and saved');

@@ -112,7 +112,7 @@ artefacts and future portals.
   - Pip and Bramble, and the metamorphosis as both a cultural and a religious controversy
   - sadness treated as weather
   - a hidden Ministry of Pleasant Weather (Bellweather) exporting storms, foreshadowed but not resolved
-- **Mother Brine** is from a future loop. **Cassius** is a loop *behind*, presenting the Diver's leftovers as his own
+- **Mother Brine** is from a future loop. **Cass** (formerly Cassius) is a loop *behind*, presenting the Diver's leftovers as her own
   firsts. Both are revealed later.
 - **The Leviathan's arena** is a lock sealing the Deep from the Nexus. The Leviathan may once have been a guardian or a Diver.
 - **Lore IDs** follow the Bible's style (`LOG-0001`, `HYMN-3:7`, `TAB-IV-12`, `POR-…`, `WAR-…`). Every entry cites

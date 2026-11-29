@@ -27,14 +27,19 @@ already started your portrait. And somewhere at the top of the Lighthouse a crys
 - **Reacts to the Portrait:** notices every change. "You've got more feather than fish in you lately." At high iron:
   "You're getting hard to read." At many cracks: she touches the canvas and says nothing.
 
-### Cassius Thorne, the rival diver (romance or rival path)
+### Cass Thorne, the rival diver (romance or rival path)
+(Owner Playtest Feedback #2: Cassius became Cass; both love interests are women. Same role, arc, secret and voice.)
 - **Want:** to be first. To find the bottom of everything before you do.
-- **Secret:** he is not ahead of you. He is *behind* you, a loop behind, finding your leftovers and pretending he got
-  there first, because he can't bear being second to someone who doesn't even remember winning.
+- **Secret:** she is not ahead of you. She is *behind* you, a loop behind, finding your leftovers and pretending she got
+  there first, because she can't bear being second to someone who doesn't even remember winning.
 - **Voice:** arrogant, quick, theatrical; wounded underneath. Calls you "Diver" like it's an insult, then like it's a name.
-- **Arc:** rival → grudging respect → the reveal of where his trophies really came from → loyalty in the end. He can be
-  romanced, or kept as the rival-who-becomes-family. If not romanced, he slowly falls for Captain Ilse Harrow.
-- **Recurring bit:** he always has a trophy "from before you were born" (the Leviathan's tooth, the First Page's twin…).
+  Never says what she feels; says what she's done instead ("I've beaten it. Twice."). Short boasts, then a crack.
+- **Look:** tall and sharp, a fitted dark diving coat with silver-blue piping, a scarf the colour of old wine, her own
+  brass helmet tucked under her arm (always polished, never dented: she's never been where the dents happen), a white
+  streak in black hair cut at the jaw.
+- **Arc:** rival → grudging respect → the reveal of where her trophies really came from → loyalty in the end. She can be
+  romanced, or kept as the rival-who-becomes-family. If not romanced, she slowly falls for Captain Ilse Harrow.
+- **Recurring bit:** she always has a trophy "from before you were born" (the Leviathan's tooth, the First Page's twin…).
 
 ### The Keeper, Wren's father (missing)
 - **Status:** whether he is alive is a story thread. Lamps relit reveal his logbook pages.
@@ -64,7 +69,7 @@ already started your portrait. And somewhere at the top of the Lighthouse a crys
 
 ### Captain Ilse Harrow, a commander in the Grey Armada
 - Iron-willed, grieving a ship she sent to the bottom. The ghost fleet at night is her crew.
-- Slowly falls for Cassius (a romance between two characters), and he for her; his bravado meets her grief.
+- Slowly falls for Cass (a romance between two characters), and Cass for her; Cass's bravado meets Ilse's grief.
 - **Arc:** command → confession → letting the ghost fleet go (a Seam into the Deep, where her sunken ship becomes a dive site).
 
 ### Sergeant Gallow, a crab tank commander in Iron Tide
@@ -81,8 +86,8 @@ already started your portrait. And somewhere at the top of the Lighthouse a crys
   sure you'd come back. The question stops being how to escape and becomes who you choose to be.
 
 ## Relationships between characters
-- Wren ↔ Cassius: childhood rivals; she is the only person he can't impress.
-- Cassius ↔ Ilse: the slow-burn romance between two characters.
+- Wren ↔ Cass: childhood rivals; Wren is the only person Cass can't impress.
+- Cass ↔ Ilse: the slow-burn romance between two characters.
 - Wren ↔ the Painter: the Painter painted Wren's mother. Wren hates the Studio.
 - Mother Brine ↔ the Keeper: she was his friend in the future (she knows how his story ends and won't say).
 - Pip ↔ Bramble: the love story that runs across every world.
@@ -98,23 +103,23 @@ Players side with them through choices; the city changes accordingly (shops, amb
 ## Ridiculous side stories (Yakuza-style)
 - Mortimer the crab is running for mayor. You are his campaign manager.
 - A pufferfish in Iron Tide is trying to become a flak tank and keeps inflating at the wrong moment.
-- Cassius has commissioned a heroic portrait of himself and the Painter keeps painting him slightly smaller.
+- Cass has commissioned a heroic portrait of herself and the Painter keeps painting her slightly smaller.
 - A penguin in Skyward has opened a "fish restaurant" and is extremely nervous whenever you visit.
 
 ## Chapter structure (fourteen lamps)
 
 | Lamp | Chapter | World | Beat |
 |---|---|---|---|
-| 1 | I. The Dying Light | the Deep (prologue) | You wake, meet Wren, Cassius, the Painter and Mother Brine; the Deep's light lights the first lamp. The Sky Stair opens. |
+| 1 | I. The Dying Light | the Deep (prologue) | You wake, meet Wren, Cass, the Painter and Mother Brine; the Deep's light lights the first lamp. The Sky Stair opens. |
 | 2 | II. The First Page | Skyward | You find the torn page that becomes your paper plane; meet Pip and Bramble; first metamorphosis stage. |
 | 3 | III. Wings or Fins | Skyward | Tower defense of the nests; the penguin is halfway; Wren notices you've changed. |
 | 4 | IV. While You Slept | the Grotto | The Gardener; the first dream; the Keeper's name (Aurel) is in a dream, called up a stair in a voice that sounds like Wren's, or yours. (The city first folds into 3D at the Iron Gate after Lamp III: "the Fold".) |
 | 5 | V. Iron Tide | Iron Tide | The Maus; Sergeant Gallow; the paper plane crosses into 3D. |
 | 6 | VI. The Deep Roots | the Grotto | The Long Sleep; the Painter's first ultimatum. |
 | 7 | VII. Mercy | Iron Tide | You spare Gallow's crew (or don't); the Tidebound make their case. |
-| 8 | VIII. The Rush | the Nexus | The city celebrates; the Rush opens; Cassius's trophies are exposed. |
+| 8 | VIII. The Rush | the Nexus | The city celebrates; the Rush opens; Cass's trophies are exposed. |
 | 9 | IX. Return to the Deep | the Deep / the Undertow | The sunken things; the Undertow; Ilse's ship found. |
-| 10 | X. The Grey Armada | the Armada | Captain Harrow; the ghost fleet; Cassius and Ilse. |
+| 10 | X. The Grey Armada | the Armada | Captain Harrow; the ghost fleet; Cass and Ilse. |
 | 11 | XI. The Small World | the Small World | The flower; seeing everything from above. |
 | 12 | XII. The Ledger | the Nexus | Wren's ledger of your names. |
 | 13 | XIII. The Refraction | the top of the Lighthouse | The crystal; the first Facet ends. |

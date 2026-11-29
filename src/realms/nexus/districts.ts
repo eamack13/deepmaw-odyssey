@@ -112,7 +112,7 @@ export async function studioRow(c: DistrictCtx) {
   for (const [x, n, st, seed] of row) {
     const h = townhouse(parts, x, Y, -1, Math.PI, n, st, seed);
     c.world.box(x, -1, h.W, h.D, -1, Y + h.top + 0.4); c.world.box(x, -1, h.W, h.D, Y + h.top + 0.4, 60, 'barrier');
-    wallLantern(c, parts, x + (n === 2 ? 1.2 : 1.8), Y + 1.7, -4.05, Math.PI, x === 29 || x === 48);
+    wallLantern(c, parts, x + (n === 2 ? 1.2 : 1.8), Y + 1.7, -4.05, Math.PI);
   }
   // the Tidewatch: a narrow tower closing the street's east end (its landmark)
   townhouse(parts, 59, Y, -8, -Math.PI / 2, 2, 4, 21, { dn: 2, tower: true });
@@ -176,7 +176,7 @@ export async function market(c: DistrictCtx) {
   // goods, against the stalls and walls
   const goods: [string, number, number, number][] = [
     ['Barrel_Apples', 26.6, 19.9, 0], ['FarmCrate_Apple', 29.4, 19.9, 0.2], ['Crate_Wooden', 33, 20.2, 0.1], ['Barrel', 36.6, 20, 0], ['Bag', 39.5, 20, 0.6],
-    ['Vase_2', 43, 20.2, 0], ['Barrel', 52.6, 19.9, 0], ['Crate_Metal', 27.8, 8.2, 0.3], ['Barrel_Apples', 32.0, 8.1, 0], ['Bucket_Wooden_1', 38, 8, 0],
+    ['Vase_2', 43, 20.2, 0], ['Barrel', 52.9, 19.5, 0], ['Crate_Metal', 27.8, 8.2, 0.3], ['Barrel_Apples', 32.0, 8.1, 0], ['Bucket_Wooden_1', 38, 8, 0],
     ['Crate_Wooden', 53, 9, 0.4], ['Chest_Wood', 53.1, 18, -Math.PI / 2],
   ];
   for (const [name, x, z, r] of goods) { parts.push({ pack: 'qp', name, m: at(x, Y, z, r) }); c.world.box(x, z, 1.1, 1.1, 0, Y + 1.1); }
@@ -194,4 +194,57 @@ export async function market(c: DistrictCtx) {
   const shutter = K.box(1.8, 1.05, 0.06, A.planks()); shutter.position.set(48, Y + 1.25, 19.05); c.scene.add(shutter);
   c.spots.push({ id: 'brine', kind: 'lm', pos: new THREE.Vector3(48, Y, 18.2), r: 1.5, label: 'Mother Brine’s stall' });
   const g = await mergeKit(parts, 'nexus'); g.name = 'market'; c.scene.add(g);
+}
+
+// ---------------------------------------------------------------- the Harbour (piers either side of the Salt Steps)
+/** a plank pier at sea level, on piles, with rope rails (solid) along the given edges */
+function pier(c: DistrictCtx, x0: number, x1: number, z0: number, z1: number, rails: [number, number, number, number][]) {
+  const DECK = 0.05, wood = A.planks();
+  c.solid((x0 + x1) / 2, (z0 + z1) / 2, x1 - x0, z1 - z0, -0.4, DECK, wood);
+  for (let x = x0 + 0.4; x < x1; x += 2.6) for (const z of [z0 + 0.25, z1 - 0.25]) { const p = K.box(0.24, 1.8, 0.24, wood); p.position.set(x, -1.0, z); c.scene.add(p); }
+  const rope = K.M.flat(0x7a6a4a);
+  for (const [ax, az, bx, bz] of rails) {
+    const len = Math.hypot(bx - ax, bz - az), alongX = Math.abs(bx - ax) > Math.abs(bz - az);
+    c.world.box((ax + bx) / 2, (az + bz) / 2, alongX ? len : 0.3, alongX ? 0.3 : len, -1, DECK + 1.55); // too tall to jump over
+    for (let k = 0; k <= Math.max(1, Math.round(len / 2.6)); k++) { const t = k / Math.max(1, Math.round(len / 2.6)); const post = K.box(0.14, 1.6, 0.14, wood); post.position.set(ax + (bx - ax) * t, DECK + 0.78, az + (bz - az) * t); c.scene.add(post); }
+    for (const h of [0.5, 0.98, 1.46]) { const r = K.box(alongX ? len : 0.04, 0.04, alongX ? 0.04 : len, rope); r.position.set((ax + bx) / 2, DECK + h, (az + bz) / 2); c.scene.add(r); }
+  }
+}
+export async function harbour(c: DistrictCtx) {
+  const DECK = 0.05;
+  // the east pier: from the Salt Steps to the Market's west quay (a loop: plaza → Studio Row → Market → pier → steps)
+  pier(c, 3.6, 22.4, 13.9, 16.1, [[4.2, 13.75, 23.8, 13.75], [4.2, 16.25, 23.8, 16.25]]);
+  for (let i = 0; i < 3; i++) c.solid(22.4 + 0.267 + i * 0.533, 15, 0.533, 2.2, -0.4, DECK + 0.14 * (i + 1), K.M.darkStone());
+  // the west pier: out to a T-head with a harbour cannon, crates, a lamp and moored boats
+  pier(c, -17.4, -3.6, 13.9, 16.1, [[-17.4, 13.75, -4.2, 13.75], [-17.4, 16.25, -4.2, 16.25]]);
+  pier(c, -21.4, -17.4, 12.3, 17.7, [[-21.55, 12.3, -21.55, 17.7], [-21.4, 12.15, -17.4, 12.15], [-21.4, 17.85, -17.4, 17.85], [-17.25, 12.15, -17.25, 13.75], [-17.25, 16.25, -17.25, 17.85]]);
+  placeKit(c.scene, 'qp', 'Chest_Wood', 'nexus', -20.5, DECK, 16.9, Math.PI / 2); c.world.box(-20.5, 16.9, 0.9, 1.4, 0, DECK + 0.75);
+  placeKit(c.scene, 'qp', 'Chain_Coil', 'nexus', -18.4, DECK, 17.1, 0.4);
+  placeKit(c.scene, 'pirate', 'crate', 'nexus', -20.6, DECK, 13.2, 0.3, 1.1); c.world.box(-20.6, 13.2, 1.1, 1.1, 0, DECK + 1.0);
+  placeKit(c.scene, 'pirate', 'barrel', 'nexus', -19.6, DECK, 12.9, 0, 1.1); c.world.box(-19.6, 12.9, 0.9, 0.9, 0, DECK + 1.0);
+  placeKit(c.scene, 'pirate', 'crate-bottles', 'nexus', 20.5, DECK, 14.4, 0.2, 0.9); c.world.box(20.5, 14.4, 0.9, 0.9, 0, DECK + 0.8);
+  // moored boats and, out in the water, an old wreck (seen from the piers, never reached)
+  placeKit(c.scene, 'pirate', 'boat-row-small', 'nexus', 9, -0.28, 17.8, 0.1, 1.4);
+  placeKit(c.scene, 'pirate', 'boat-row-large', 'nexus', 16, -0.28, 18.2, -0.15, 1.4);
+  placeKit(c.scene, 'pirate', 'boat-row-large', 'nexus', -19.4, -0.28, 20.2, 1.5, 1.4);
+  placeKit(c.scene, 'pirate', 'boat-row-small', 'nexus', -11, -0.28, 11.9, 3.0, 1.4);
+  placeKit(c.scene, 'pirate', 'ship-wreck', 'nexus', -34, -2.4, 38, 2.4, 1.6, (o) => { o.rotation.z = 0.22; });
+  // harbour lamps on piles beside the decks
+  for (const [x, z] of [[12, 16.65], [-12, 16.65], [-21.9, 13]] as [number, number][]) { const p = K.lampPost(false); p.position.set(x, DECK, z); c.scene.add(p); c.lampPosts.push(p); c.world.box(x, z, 0.3, 0.3, 0, 9); }
+}
+
+// ---------------------------------------------------------------- the Archive Steps (west, at the end of Lantern Lane's axis)
+export async function archiveSteps(c: DistrictCtx) {
+  const Y = c.Y, parts: KitPart[] = [], stone = K.M.darkStone();
+  // broad steps up from Lantern Court between its two west houses, to a landing before the Archive's doors
+  for (let i = 0; i < 6; i++) c.solid(-37.3 - i * 0.6, -3.5, 0.6, 6.6, -1.2, Y + 0.25 * (i + 1), stone);
+  c.solid(-42.1, -3.5, 3.0, 6.6, -1.2, Y + 1.5, A.alleyCobble());
+  for (const z of [-6.65, -0.35]) c.solid(-42.85, z, 1.5, 0.3, Y + 1.5, Y + 2.4, stone); // balustrade where the houses end
+  // the Archive: a tall brick-and-plaster house facing the lane, its round doors at the top of the steps
+  const h = townhouse(parts, -46.6, Y + 1.5, -3.5, Math.PI / 2, 3, 3, 77);
+  c.world.box(-46.6, -3.5, h.D, h.W, -1, Y + 1.5 + h.top + 0.4); c.world.box(-46.6, -3.5, h.D, h.W, Y + 1.5 + h.top + 0.4, 60, 'barrier');
+  wallLantern(c, parts, -43.55, Y + 3.2, -5.2, Math.PI / 2, true); wallLantern(c, parts, -43.55, Y + 3.2, -1.8, Math.PI / 2);
+  for (const z of [-6.2, -0.8]) { parts.push({ pack: 'qp', name: 'Vase_2', m: at(-41.2, Y + 1.5, z, 0) }); c.world.box(-41.2, z, 0.8, 0.8, 0, Y + 2.1); }
+  c.spots.push({ id: 'archive', kind: 'lm', pos: new THREE.Vector3(-42.3, Y + 1.5, -3.5), r: 1.7, label: 'The Archive' });
+  const g = await mergeKit(parts, 'nexus'); g.name = 'archive'; c.scene.add(g);
 }

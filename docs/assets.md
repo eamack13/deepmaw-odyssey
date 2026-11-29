@@ -91,7 +91,8 @@ textures graded toward the Nexus palette (desaturated, cooled toward violet, dar
 |---|---|---|---|
 | Medieval Village MegaKit — https://quaternius.com/packs/medievalvillagemegakit.html | 54 modules in `src/assets/models/qv/` (walls, windows, doors, balconies, roofs, stairs, chimneys, ivy, …), 2.9 MB; texture sets in `src/assets/textures/qv/` (brick, plaster, rock trim, round tiles, uneven brick, wood trim, metal ornaments, ivy), 1.4 MB | trim sheets graded to the Nexus palette; glass replaced by a candle-lit emissive pane; bound by material name in `engine/kit.ts` | Studio Row townhouses, the Market's façades, Archive Steps |
 | Fantasy Props MegaKit — https://quaternius.com/packs/fantasypropsmegakit.html | 48 props in `src/assets/models/qp/` (stalls, barrels, crates, sacks, lanterns, candles, books, potions, chests, banners, …), 3.2 MB; texture sets in `src/assets/textures/qp/`, 0.9 MB | graded the same way; banners tinted mourning wine | the Market, the Harbour, Studio Row |
-| Universal Base Characters, Universal Animation Library — quaternius.com | downloaded to scratch, not shipped yet | — | candidates for the Diver and NPC rigs (later) |
+| Universal Base Characters — https://quaternius.com/packs/universalbasecharacters.html (zip's `License_Standard.txt`: CC0 1.0) | `src/assets/models/char/body.glb` (the rigged male base body, 724 KB; no textures shipped) | geometry smoothed and loosened into a canvas suit in code; every material replaced (canvas, leather, brass, lead) | the Diver (`src/realms/nexus/diverModel.ts`) |
+| Universal Animation Library — https://quaternius.com/packs/universalanimationlibrary.html (zip's `License.txt`: CC0 1.0) | `src/assets/models/char/anims.glb`: 9 of its 43 clips (idle, walk, jog, jump start/loop/land, interact, talking idle, swim), skeleton only, 1.6 MB | rotation tracks only, so the clips fit the base body | the Diver's animation |
 
 ## Considered, not used
 

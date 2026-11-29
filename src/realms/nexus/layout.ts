@@ -32,7 +32,7 @@ export const LANDMARKS: Landmark[] = [
   { id: 'lighthouse', kind: 'lighthouse', x: LIGHTHOUSE_X, w: 300, h: 900, name: 'The Lighthouse', district: 'the Lighthouse' },
   { id: 'studio', kind: 'studio', x: 3620, w: 300, h: 330, name: 'The Painter’s Studio', district: 'Gallery Lane' },
   { id: 'wardrobe', kind: 'wardrobe', x: 3980, w: 200, h: 260, name: 'The Wardrobe', sub: 'Shuttered. Mannequins in the window wear your old fins.', needLamp: 3, district: 'Gallery Lane' },
-  { id: 'trophies', kind: 'trophies', x: 4300, w: 260, h: 310, name: 'The Hall of Trophies', sub: 'Behind the glass: the Leviathan’s tooth. Cassius says it’s his.', needLamp: 2, district: 'Gallery Lane' },
+  { id: 'trophies', kind: 'trophies', x: 4300, w: 260, h: 310, name: 'The Hall of Trophies', sub: 'Behind the glass: the Leviathan’s tooth. Cass says it’s hers.', needLamp: 2, district: 'Gallery Lane' },
   { id: 'skystair', kind: 'skystair', x: 4720, w: 240, h: 520, name: 'The Sky Stair', sub: 'A spiral stair into the clouds. The wind is dead.', needLamp: 1, portal: 'skyward', district: 'the High Quarter' },
   { id: 'forge', kind: 'forge', x: 5100, w: 260, h: 280, name: 'The Forge', sub: 'Cold. Someone has chalked “BACK AT LAMP IV” on the anvil.', needLamp: 4, district: 'the High Quarter' },
   { id: 'irongate', kind: 'irongate', x: 5420, w: 220, h: 340, name: 'The Iron Gate', sub: 'Through the bars: smoke, mud, and something enormous made of rust.', needLamp: 3, portal: 'irontide', district: 'the Far Quarters' },

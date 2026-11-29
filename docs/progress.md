@@ -629,3 +629,115 @@ double-click check passes). The new tank game is in it: from the Nexus menu choo
   `drive.usercontent.google.com`
 - **The OpenGameArt penguin and turtle** are `.blend` files only, and Blender isn't available here: either allow the
   Blender download, or upload glTF/GLB exports of them.
+
+## The Nexus districts and the new Diver (2026-11-29)
+
+### Districts built (from `docs/nexus-layout.md`), each committed on its own
+- **Studio Row** (done): a stone canal bridge east from the plaza, between the Painter's Studio and the Sky Stair, onto
+  a cobbled quay street. Six Quaternius townhouses (brick ground floors, plaster and timber upper storeys, shuttered
+  round windows, balconies, ivy, round-tile roofs, chimneys) line the south side, so the Lighthouse stays in view down
+  the street. The street ends at **the Tidewatch**, a narrow tower with a tide gauge marked in fourteen bands. Iron
+  railings along the water; lamp posts that light up as lamps are kindled. Screenshots: `docs/shots/nexus-studio-row*.png`,
+  `docs/shots/nexus-canal-bridge.png`.
+- **The Market** (done): through a passage in Studio Row and over a second bridge. A cobbled square with stalls and
+  carts, apples, crates, barrels, a potion seller's table with candles, a market well, festoon lights strung across the
+  square, banners, and a row of houses closing its south side. **Mother Brine's stall** is shuttered ("BACK WHEN THE
+  TIDE TURNS"), with a new note (MARKET-1) chalked on the shutter. Screenshots: `docs/shots/nexus-market*.png`.
+- Both pass the sweep-bot test: **0 stuck spots, 0 pockets** (two small traps the bot found were sealed).
+- **The Harbour** (done): plank piers on piles either side of the Salt Steps with 1.5 m rope rails; the east pier
+  loops from the Steps to the Market's west quay; the west pier ends at a T-head with crates, a chest, a lamp, moored
+  boats and a new note (HARBOUR-1); a wreck lies out in the water. Screenshots: `docs/shots/nexus-harbour-*.png`.
+- **The Archive Steps** (done): broad stone steps at the west end of Lantern Lane's axis up to the Archive's
+  lantern-lit door; E opens the Archive. Screenshot: `docs/shots/nexus-archive-steps.png`.
+- All four districts pass the sweep: 0 stuck spots, 0 pockets (11-plaza, 12-explore and 13-sweep all pass).
+
+### The Diver, rebuilt (your request)
+- A rigged **Quaternius Universal Base Character** animated with the **Universal Animation Library** (both CC0): idle,
+  walk, jog, jump (start, in the air, landing), talking idle. The base body is smoothed and loosened into a baggy
+  **worn canvas suit** (woven texture, stains, stitched repair patches), with **leather gloves**, tall **leather boots with
+  brass toe caps, brass bands and lead soles**, a **riveted brass corselet**, **lead weights** front and back, a belt and a knife.
+- The **helmet is bespoke**: a round polished brass bonnet with a bolted front port, grilled side ports, an air valve and
+  gooseneck, glass, **seawater inside**, rising bubbles, and **the fish swimming in it**, looking out of the front port.
+  The helmet stays level while the body moves, like a real one sitting on its corselet.
+- **It changes with the Portrait**, using the same numbers that paint it: **feathers** (Skyward) as a ruff and a plume,
+  **iron** (Iron Tide) as riveted plates and rust on the brass, **moss** (the Grotto) as patches and verdigris, **salt**
+  (the Deep, the Armada) as a white crust on the canvas, brass and lead. Suit, brass and fish colours come from the Portrait too.
+- The boots stand exactly on the floor (a ground fit; the test for feet on the ground now checks the new Diver).
+- Screenshots: `docs/shots/diver-front-side-back.png`, `diver-helmet.png`, `diver-portrait-looks.png`.
+- **Still to do (overhaul §3):** the helmet and corselet are separate rigid parts; the overhaul asks for one
+  coherent skinned model with no interpenetration, and a walk-cycle recording.
+
+## Owner Playtest Feedback #2 / Overhaul #1 (2026-11-29): checklist
+
+The top priority now (`docs/overhaul-1.md`; saved in `docs/feedback.md` and the prompt). Every item goes research →
+design → real assets → honest player review with screenshots → done.
+
+### 1. Research (docs/research/)
+- [ ] tower-defense.md · [ ] launch-upgrade.md · [ ] flight-and-tanks.md · [ ] hubs.md · [ ] game-feel.md · [ ] dialogue.md
+
+### 2. The Nexus: full redesign
+- [ ] Rewrite docs/nexus-layout.md for the whole city (top-down map, districts, loops, shortcuts, sightlines, moods, landmarks)
+- [x] Studio Row, the Market, the Harbour piers, the Archive Steps built with the new kits (first pass, this session)
+- [ ] Rebuild the plaza core and the Lantern Quarter with the kits; dense dressing (clutter, signs, lights, plants, life)
+- [ ] Doors: no gaps in frames; open doors lead into real interiors (shops, the Studio, the Archive, homes) or are boarded
+- [ ] Smooth blended animation for the player and NPCs (no snapping or sliding)
+- [ ] Ground: 25% less wet shine, keep puddle highlights
+- [ ] Zero stuck spots after every change
+
+### 3. Characters
+- [ ] The Diver: one coherent rigged model, seated helmet and collar, no clipping; Portrait add-ons that never clip; front/side/back + walk recording
+- [ ] Cassius Thorne → Cass Thorne (a woman); docs/story.md, all dialogue, the Ilse subplot
+- [ ] Wren and Cass: distinctive gothic designs on the Quaternius base characters (hair, outfits, faces)
+- [ ] All NPCs in one polished style
+
+### 4. Skyward: Learn to Fly rebuild
+- [ ] 2.5D/3D presentation (sky, clouds, water, light, shadows), animated penguin, good craft models, particles
+- [ ] Smoothed controls with ramp-up and an assist; forgiving, readable physics; every upgrade visible
+- [ ] Camera always frames the craft; fix the stuck state
+- [ ] First-flight tutorial; a run summary that says what to upgrade next
+- [ ] Pip and Bramble's dialogue rewritten
+
+### 5. Skyward: Tower Defense redesign
+- [ ] Shop info and range preview before buying; distinct readable towers; bestiary and next-wave preview
+- [ ] Escalating difficulty (new enemies per map, elites, bosses, Heroic/Iron); hero abilities, call-early bonus, fanfare, branching upgrades
+- [ ] A tutorial map
+
+### 6. Iron Tide polish
+- [ ] Bespoke Maus and better enemy tanks; better ground textures and an HDRI-style sky
+- [ ] 3D instanced grass with wind that tanks flatten into tracks
+- [ ] Destructible buildings (staged damage, rubble that stays)
+- [ ] Scope stable at every angle, with a test
+- [ ] Slower, weightier planes; smoothed input; optional mouse-aim; auto-level; HUD
+- [ ] Missiles: lock warning, working flares, no one-shot deaths, clear hit feedback
+
+## NEEDS OWNER
+- **Research sites are blocked, so the research protocol (`docs/research-protocol.md`) can't be followed yet.** This
+  environment's network only allows the asset hosts. Every research page fails to load (tested 2026-11-29:
+  gamedeveloper.com, gdcvault.com, en.wikipedia.org, reddit.com, threejs.org, developer.valvesoftware.com, pcgamer.com,
+  vice.com, uxdesign.cc, medium.com, maddymakesgames.com, steamcommunity.com, web.archive.org, youtube.com, eurogamer.net,
+  automaton-media.com, critpoints.net, aztez.com). I asked to add them to the environment's allowed hosts; the
+  environment service rejected the change. **What I need:** in claude.ai's environment settings for this repository,
+  either set network access to "unrestricted" for research sessions, or add at least: `www.gamedeveloper.com`,
+  `gamedeveloper.com`, `gdcvault.com`, `www.gdcvault.com`, `media.gdcvault.com`, `en.wikipedia.org`, `www.reddit.com`,
+  `old.reddit.com`, `threejs.org`, `discourse.threejs.org`, `developer.valvesoftware.com`, `maddymakesgames.com`,
+  `www.pcgamer.com`, `automaton-media.com`, `www.vice.com`, `wireframe.raspberrypi.com`, `uxdesign.cc`, `medium.com`,
+  `steamcommunity.com`, `web.archive.org`, `www.youtube.com`, `www.eurogamer.net`, `iwataasks.nintendo.com`,
+  `www.gdconf.com`, `critpoints.net`, `aztez.com`, `eieio.games`, `www.fortressofdoors.com`, `blog.runevision.com`.
+  Until then I'm doing the build work in overhaul-1.md that doesn't depend on new research, and I won't write
+  research files from search snippets.
+- ~~Poly Haven~~ and ~~Google Drive~~: now allowed and reachable (2026-11-29); used in the next asset passes.
+- ~~Blender~~: solved; `pip install bpy` works (Blender 5.3 headless), so the CC0 penguin can be converted.
+
+## Research and Batch 1 changes (2026-11-29)
+- **Research Batch 1 done** under the research protocol, reading full sources (blocked ones listed): onboarding/UI,
+  game feel, three.js performance, hub design, story/dialogue/romance. Summary and ranked changes:
+  `docs/research/BATCH-1-SUMMARY.md`.
+- **Implemented so far:** the permanent controls bar is gone; contextual hints appear only when needed and retire after
+  you've done the thing twice (`engine/hints.ts`, unit-tested); lights are no longer created at runtime; point lights
+  cut from 15 to 6 (measured: plaza 552 draw calls, Studio Row 328, Market 306; the 250 budget still needs the plaza's
+  static meshes merged, next).
+- **Cass Thorne** (was Cassius): name, pronouns, story bible and all dialogue updated; saves carry over.
+- **Ground shine** down about 25% (puddles keep their highlights).
+- **Next:** merge the plaza's static meshes (draw calls), footsteps and landing dip for the Diver, district ambience,
+  honest doors, dialogue unit tests and voice sheets, then the character redesigns (Diver as one skinned model, Wren and
+  Cass on the Quaternius base bodies), then Batch 2 research (Learn to Fly, tower defense, time loops, idle).

@@ -52,12 +52,12 @@ roughnessFactor *= mix(1.0 - ${wet.toFixed(2)}, 1.15, smoothstep(0.3, 0.7, n1));
 
 /** Materials built from the processed ambientCG textures. Each call returns a fresh material sharing textures. */
 export const A = {
-  /** the main plaza: Paving Stones 046, wet (low roughness, a little metal so puddle light reads) */
-  plazaCobble: () => weather(new THREE.MeshStandardMaterial({ map: tex(plazaC, true), normalMap: tex(plazaN, false), normalScale: new THREE.Vector2(1.1, 1.1), roughnessMap: tex(plazaR, false), roughness: 0.62, metalness: 0.16, color: 0xd8d0e8 }), { grime: 0.4, moss: 0.2, wet: 0.55 }),
+  /** the main plaza: Paving Stones 046, damp (25% less shine than the first pass, Overhaul #1 §2.5; the puddles stay glossy) */
+  plazaCobble: () => weather(new THREE.MeshStandardMaterial({ map: tex(plazaC, true), normalMap: tex(plazaN, false), normalScale: new THREE.Vector2(1.1, 1.1), roughnessMap: tex(plazaR, false), roughness: 0.72, metalness: 0.1, color: 0xd8d0e8 }), { grime: 0.4, moss: 0.2, wet: 0.42 }),
   /** alleys, the niche and Lantern Court: Paving Stones 151 */
-  alleyCobble: () => weather(new THREE.MeshStandardMaterial({ map: tex(alleyC, true), normalMap: tex(alleyN, false), roughness: 0.5, metalness: 0.14, color: 0xd0c8e0 }), { grime: 0.45, moss: 0.4, wet: 0.5, scale: 1.6 }),
+  alleyCobble: () => weather(new THREE.MeshStandardMaterial({ map: tex(alleyC, true), normalMap: tex(alleyN, false), roughness: 0.62, metalness: 0.09, color: 0xd0c8e0 }), { grime: 0.45, moss: 0.4, wet: 0.38, scale: 1.6 }),
   /** piers, walkways, the plank bridge: Planks 037 A */
-  planks: () => weather(new THREE.MeshStandardMaterial({ map: tex(plankC, true), normalMap: tex(plankN, false), roughness: 0.6, metalness: 0.05, color: 0xe0d8e0 }), { grime: 0.35, moss: 0.3, wet: 0.4, scale: 2 }),
+  planks: () => weather(new THREE.MeshStandardMaterial({ map: tex(plankC, true), normalMap: tex(plankN, false), roughness: 0.68, metalness: 0.04, color: 0xe0d8e0 }), { grime: 0.35, moss: 0.3, wet: 0.3, scale: 2 }),
   /** verdigris railings and gates: Metal 063 */
   patina: () => new THREE.MeshStandardMaterial({ map: tex(metalC, true), normalMap: tex(metalN, false), roughness: 0.45, metalness: 0.7, color: 0x9aa8a8 }),
 };
@@ -65,7 +65,7 @@ export const A = {
 // ---------------------------------------------------------------- Kenney Castle Kit (geometry only, recoloured)
 let kitMat: THREE.MeshStandardMaterial | null = null;
 function castleMat() {
-  if (!kitMat) { const t = tex(castleMap, true); t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.magFilter = THREE.NearestFilter; t.flipY = false; kitMat = weather(new THREE.MeshStandardMaterial({ map: t, roughness: 0.58, metalness: 0.12, flatShading: false }), { grime: 0.45, moss: 0.35, wet: 0.45, scale: 2.2 }); }
+  if (!kitMat) { const t = tex(castleMap, true); t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.magFilter = THREE.NearestFilter; t.flipY = false; kitMat = weather(new THREE.MeshStandardMaterial({ map: t, roughness: 0.68, metalness: 0.08, flatShading: false }), { grime: 0.45, moss: 0.35, wet: 0.34, scale: 2.2 }); }
   return kitMat;
 }
 const glbCache = new Map<string, Promise<THREE.Object3D>>();

@@ -53,7 +53,7 @@ module.exports.run = async (g) => {
   await g.eval(() => { window.__odyssey.current.debug.panel = null; });
   // click-to-walk via the real pointer
   const before = await R(g, '({x: r.debug.P.x, z: r.debug.P.z})');
-  await g.page.mouse.click(640, 520); await g.advance(1.5);
+  await g.page.mouse.click(640, 440); await g.advance(1.5); // a few metres ahead of the Diver (not at its feet)
   const after = await R(g, '({x: r.debug.P.x, z: r.debug.P.z})');
   assert(Math.hypot(after.x - before.x, after.z - before.z) > 0.5, 'clicking the cobbles walks the Diver there');
 };

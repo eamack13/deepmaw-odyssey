@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import type { Game } from '../../engine/game';
 import type { Realm, RealmResult } from '../../engine/realm';
+import { Hints } from '../../engine/hints';
 import type { CharId, GameState } from '../../state/gamestate';
 import { TRAIT_KEYS } from '../../state/gamestate';
 import { Plaza, GROUND_Y, NOTES, KEYS, type Spot } from './plaza';
@@ -61,6 +62,15 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
   const sky = { next: 7, flash: 0 };
   const P3 = () => plaza ??= new Plaza(D);
   const say = (text: string, col = '#fff4d6') => D.ui.showToast(text, col);
+  // contextual hints instead of a permanent controls bar (docs/research/onboarding-ui.md); the full list is in the menu
+  const free = () => !dlg && !panel && !cine && s.odyssey.flags.arrived === true;
+  const HK = () => D.Input.keys as Record<string, boolean>;
+  const hints = new Hints([
+    { id: 'walk', text: 'W A S D to walk', delay: 4, when: free, doing: () => P.moving },
+    { id: 'look', text: '← → turn the view · ↑ ↓ look up', delay: 25, when: free, doing: () => !!(HK()['ArrowLeft'] || HK()['ArrowRight'] || HK()['ArrowUp'] || HK()['ArrowDown'] || cam.dragging) },
+    { id: 'jump', text: 'Space to jump', delay: 45, when: free, doing: () => !!HK()['Space'] },
+    { id: 'menu', text: 'Esc opens the menu', delay: 120, when: free, doing: () => panel === 'menu' },
+  ], s.odyssey.flags as Record<string, unknown>);
 
   const EXTRA: Record<string, Scene> = {
     fountain: { id: 'fountain', lines: [
@@ -103,7 +113,7 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
   // ---------------- story routing (same rules as the 2D Nexus had) ----------------
   function sceneForNpc(id: CharId): string {
     const f = s.odyssey.flags, q = s.odyssey.quests, L = s.odyssey.lampsLit;
-    if (id === 'cassius') return f.metCassius ? 'cassius_idle' : 'cassius_meet';
+    if (id === 'cassius') return f.metCass ? 'cassius_idle' : 'cassius_meet';
     if (id === 'painter') return 'painter_idle';
     if (!f.metWren) return 'wren_meet';
     if (q.q_lamp === 'active') return canKindle(s) ? 'wren_lamp' : 'wren_lamp_short';
@@ -120,6 +130,7 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
       case 'note': startScene('note_d'); return;
       case 'fountain': startScene('fountain'); return;
       case 'tidewatch': startScene('tidewatch'); return;
+      case 'archive': panel = 'archive'; return;
       case 'brine': s.odyssey.flags.__closedText = 'Mother Brine’s stall is shuttered. Chalked on the boards: BACK WHEN THE TIDE TURNS. Under it, in another hand: she always says that.'; startScene('closed'); return;
       case 'bell': P3().ringBell(); D.audio.tone(D.audio.midi(45), 1.2, 'sine', 0.05, 0, 0); startScene('bell'); return;
       case 'tidegate': if (!f.sawTideGate) { startScene('tidegate_first'); afterDlg.push('__dive'); } else dive(); return;
@@ -172,7 +183,7 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
     id: 'nexus3d', dim: '3d', world: 'nexus',
     enter(state, from) {
       s = state; t = 0; dlg = null; panel = null; card = null; showPortrait = 0; afterDlg = [];
-      const pz = P3(); pz.quality = s.settings.quality; pz.build(s); pz.show(true); pz.snapCamera();
+      const pz = P3(); pz.quality = s.settings.quality; pz.build(s); pz.refreshDiver(s); pz.show(true); pz.snapCamera();
       for (const k of KEYS) if (s.odyssey.flags['key_' + k.id]) pz.hidePickup(k.id);
       pz.futureOpen = !futureLocked();
       D.cv.addEventListener('pointerdown', onDown); addEventListener('pointermove', onMove); addEventListener('pointerup', onUp); D.cv.addEventListener('wheel', onWheel, { passive: false });
@@ -212,6 +223,7 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
         return;
       }
       litShown = D.util.damp(litShown, s.odyssey.lampsLit, 3, dt);
+      hints.update(dt);
       if (dlg || panel) { P.moving = false; return; }
       // walking: WASD moves relative to the camera; arrows turn the camera; Space jumps; clicks set a target
       const K = D.Input.keys as Record<string, boolean>;
@@ -237,8 +249,8 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
       if (P.pending) { const sp = P3().spots.find((x) => x.id === P.pending); if (sp && Math.hypot(sp.pos.x - P.x, sp.pos.z - P.z) < sp.r + 0.4) { const id = P.pending; P.pending = null; P.target = null; interact(id); } }
       // the opening mystery takes shape once two clues are in hand
       if (t > 2.5 && !s.odyssey.quests.q_late && s.odyssey.flags.arrived && cluesFound(s).length >= 2) { s.odyssey.quests.q_late = 'active'; say('A question is forming. (Menu → The Mystery)', '#ffe28a'); game.markDirty(); }
-      // Cassius is waiting at the top of the Salt Steps
-      if (s.odyssey.flags.arrived && !s.odyssey.flags.metCassius && Math.hypot(P.x + 2.6, P.z - 9.8) < 3.4) startScene('cassius_meet');
+      // Cass is waiting at the top of the Salt Steps
+      if (s.odyssey.flags.arrived && !s.odyssey.flags.metCass && Math.hypot(P.x + 2.6, P.z - 9.8) < 3.4) startScene('cassius_meet');
     },
     render() {
       const ctx = D.ctx, V = D.V, pz = P3();
@@ -345,7 +357,7 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
     if (D.ui.button(V.w - 64, 14, 46, 40, '☰', { size: 18 })) panel = 'menu';
     // Returned Keys found, under the name plate
     const kc = keyCount(); if (kc) D.ui.txt(`Returned Keys  ${kc} / ${KEYS.length}`, 34, 96, 12, 'rgba(255,226,138,0.85)', 'left', FONT_M, 600);
-    if (s.time.total < 900 && !Object.values(s.odyssey.quests).includes('done')) D.ui.txt('WASD walk  ·  ← → turn  ·  ↑ ↓ look up and down  ·  scroll or + − zoom  ·  Space jump  ·  E talk', V.w / 2, V.h - 22, 13, 'rgba(241,230,208,0.55)', 'center', FONT_G, 500);
+    { const h = hints.current(); if (h && !dlg && !panel) { const c = D.ctx, w = 30 + h.text.length * 8.6; c.save(); c.globalAlpha = h.alpha; c.fillStyle = 'rgba(14,10,22,0.72)'; c.beginPath(); c.roundRect(V.w / 2 - w / 2, V.h - 52, w, 34, 17); c.fill(); c.strokeStyle = 'rgba(255,226,138,0.35)'; c.stroke(); D.ui.txt(h.text, V.w / 2, V.h - 35, 16, '#f4ead8', 'center', FONT_G, 600); c.restore(); } }
   }
   function closeBtn(x: number, y: number) { if (D.ui.button(x, y, 110, 40, 'Close', { size: 15 }) || D.hit('pause')) { panel = null; D.audio.musicSet(s.odyssey.lampsLit >= 1 ? ODYSSEY_MOODS.nexusLit : ODYSSEY_MOODS.nexus); } }
   function drawPanel() {

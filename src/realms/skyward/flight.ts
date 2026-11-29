@@ -345,7 +345,7 @@ export class FlightRun {
     if (this.rivalP) {
       const x = this.sx(this.rivalP.x), y = this.sy(this.rivalP.y);
       ctx.save(); ctx.translate(x, y); ctx.rotate(-0.05); ctx.scale(0.9, 0.9); drawCraft(D, 2, t, { morph: 0, rival: true }); ctx.restore();
-      D.ui.txt('Cassius', x, y - 34, 13, '#5a6a8a', 'center', D.util.FONT_U, 700);
+      D.ui.txt('Cass', x, y - 34, 13, '#5a6a8a', 'center', D.util.FONT_U, 700);
     }
     // splash droplets
     ctx.fillStyle = 'rgba(255,255,255,0.9)';

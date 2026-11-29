@@ -12,7 +12,7 @@ export interface CharDef {
 
 export const CHARS: Record<string, CharDef> = {
   wren: { id: 'wren', name: 'Wren Vane', title: "the Keeper's daughter", color: '#ffcf8a', romanceable: true, look: { kind: 'wren', h: 1.0, coat: '#1e1a2a', skin: '#e9ddd2', hair: '#14101a', accent: '#ffb35a' } },
-  cassius: { id: 'cassius', name: 'Cassius Thorne', title: 'a rival diver', color: '#c9d6ff', romanceable: true, look: { kind: 'cassius', h: 1.12, coat: '#22262e', skin: '#d8c8b8', hair: '#c8c2b8', accent: '#9fb4ff' } },
+  cassius: { id: 'cassius', name: 'Cass Thorne', title: 'a rival diver', color: '#c9d6ff', romanceable: true, look: { kind: 'cassius', h: 1.12, coat: '#22262e', skin: '#d8c8b8', hair: '#c8c2b8', accent: '#9fb4ff' } },
   painter: { id: 'painter', name: 'The Painter', title: 'painter of your Portrait', color: '#e8a0c8', romanceable: false, look: { kind: 'painter', h: 1.22, coat: '#2a1420', skin: '#d0c0d0', hair: '#0a0608', accent: '#e86aa0' } },
   brine: { id: 'brine', name: 'Mother Brine', title: 'the Market', color: '#9fe0c0', romanceable: false, look: { kind: 'brine', h: 0.9, coat: '#3a4a3a', skin: '#c8a888', hair: '#d8d0c0', accent: '#ff8a5c' } },
   keeper: { id: 'keeper', name: 'The Keeper', title: 'missing', color: '#fff1c8', romanceable: false, look: { kind: 'keeper', h: 1.08, coat: '#2a2418', skin: '#d8c8b0', hair: '#e8e0d0', accent: '#fff1c8' } },

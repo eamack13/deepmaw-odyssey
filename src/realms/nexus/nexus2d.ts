@@ -99,7 +99,7 @@ function nexusRealm(game: Game, view: '2d' | '3d'): Realm {
   function sceneForNpc(id: CharId): string {
     const f = s.odyssey.flags, q = s.odyssey.quests;
     switch (id) {
-      case 'cassius': return f.metCassius ? 'cassius_idle' : 'cassius_meet';
+      case 'cassius': return f.metCass ? 'cassius_idle' : 'cassius_meet';
       case 'wren':
         if (!f.metWren) return 'wren_meet';
         if (q.q_lamp === 'active') return canKindle(s) ? 'wren_lamp' : 'wren_lamp_short';
@@ -257,8 +257,8 @@ function nexusRealm(game: Game, view: '2d' | '3d'): Realm {
       P.x = D.util.clamp(P.x, 140, NEXUS_WIDTH - 60);
       // arrive at a target → interact
       if (pending && Math.abs(P.x - pending.x) < 72) { const tg = pending; pending = null; P.tx = null; interact(tg); }
-      // Cassius intercepts you on the way up from the Steps
-      if (s.odyssey.flags.arrived && !s.odyssey.flags.metCassius && P.x > 600 && P.x < 760) { P.face = 1; startScene('cassius_meet'); }
+      // Cass intercepts you on the way up from the Steps
+      if (s.odyssey.flags.arrived && !s.odyssey.flags.metCass && P.x > 600 && P.x < 760) { P.face = 1; startScene('cassius_meet'); }
       // camera: follow, and look up when near the Lighthouse (scale: you are small, it is not)
       camX = D.util.damp(camX, clampCam(P.x - V.w * 0.45 + P.face * 60), 4, dt);
       const centre = camX + V.w / 2, near = Math.max(0, 1 - Math.abs(centre - LIGHTHOUSE_X) / 1000);
