@@ -570,6 +570,8 @@ export async function lanternCourt(c: DistrictCtx) {
   add(texBox(10.4, Y + 1.25, 0.35, brick, { per: 1.6 }), -32, (Y - 1.25) / 2, 5.12);
   for (let k = 0; k < 9; k++) parts.push({ pack: 'graveyard', name: 'iron-fence-border', m: at(-36.5 + k * 1.125, Y + 0.2, 5.15, 0, 1.125, 1.1, 1) });
   c.world.box(-32, 4.8, 10.4, 0.5, 0, Y + 1.2);
+  c.world.box(-31.5, 4.15, 2.6, 0.9, 0, Y + 1.0); // the well stands close to the quay: no slot narrower than the Diver between them
+  parts.push({ pack: 'qp', name: 'Bucket_Wooden_1', m: at(-32.3, Y, 4.15, 0.4, 1) }, { pack: 'qp', name: 'Rope_3', m: at(-30.9, Y, 4.2, 1.1, 1) }); // what fills that slot: a spare bucket and the well rope
   const g = await mergeKit(parts, 'nexus'); g.name = 'lanternCourt'; S.add(g);
 }
 
