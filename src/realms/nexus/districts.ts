@@ -5,7 +5,7 @@
 // Axes as in plaza.ts: +x east, -z north (toward the Lighthouse), y up.
 import * as THREE from 'three';
 import type { World, Block } from '../../engine/thirdPerson';
-import { mergeKit, at, placeKit, type KitPart } from '../../engine/kit';
+import { mergeKit, at, placeKit, stoneMat, texBox, type KitPart } from '../../engine/kit';
 import { mulberry32 } from '../../engine/rng';
 import * as K from './kit3d';
 import { A } from './assets3d';
@@ -438,4 +438,166 @@ export async function studioInterior(c: DistrictCtx, portrait: HTMLCanvasElement
       block.y0 = open ? -20 : 0; block.y1 = open ? -19 : Y + 2.45;
     },
   };
+}
+
+
+// ---------------------------------------------------------------- Lantern Court (Owner Playtest Feedback #4)
+/** the trim sheet's bands (Quaternius RockTrim): flagstones on top, a smooth dressed slab in the middle, coursed blocks below */
+/** puddles: a thin glossy film the stones show through (never a black hole), and a faint damp darkening round it */
+export const PUDDLE = new THREE.MeshStandardMaterial({ color: 0x3a3850, roughness: 0.04, metalness: 0.35, envMapIntensity: 2.2, transparent: true, opacity: 0.62, depthWrite: false });
+const PUDDLE_HALO = new THREE.MeshStandardMaterial({ color: 0x2a2434, roughness: 0.25, transparent: true, opacity: 0.16, depthWrite: false });
+const FLAGS: [number, number] = [0.02, 0.31], SLAB: [number, number] = [0.34, 0.57], COURSE: [number, number] = [0.6, 0.98];
+
+/**
+ * A flat-roofed house of Quaternius modules (brick ground floor with a round door, plaster above, shuttered windows,
+ * corner posts, ivy) whose walkable roof is built by plaza.ts; a stone parapet runs round the roof. Front faces +z.
+ */
+function flatHouse(parts: KitPart[], x: number, y: number, z: number, rotY: number, W: number, Dd: number, H: number, seed: number) {
+  const R = mulberry32(seed), nW = Math.max(1, Math.round(W / 2)), sW = W / (2 * nW), nD = Math.max(1, Math.round(Dd / 2)), sD = Dd / (2 * nD), sy = H / (2 * STOREY);
+  const M = at(x, y, z, rotY);
+  const put = (pack: string, name: string, lx: number, ly: number, lz: number, r: number, sx: number, syy = sy) => parts.push({ pack, name, m: M.clone().multiply(at(lx, ly, lz, r, sx, syy, 1)) });
+  for (let st = 0; st < 2; st++) {
+    const ly = st * STOREY * sy, kind = st ? 'Plaster' : 'UnevenBrick';
+    for (const side of [0, 1, 2, 3]) { // front, right, back, left
+      const n = side % 2 ? nD : nW, sc = side % 2 ? sD : sW, half = side % 2 ? W / 2 : Dd / 2;
+      for (let j = 0; j < n; j++) {
+        const off = (-n + 1 + 2 * j) * sc, rot = [0, Math.PI / 2, Math.PI, -Math.PI / 2][side];
+        const [lx, lz] = side === 0 ? [off, half] : side === 1 ? [half, -off] : side === 2 ? [-off, -half] : [-half, off];
+        if (side === 0 && st === 0 && j === Math.floor(n / 2)) { put('qv', 'Wall_UnevenBrick_Door_Round', lx, ly, lz, rot, sc); put('qv', 'Door_2_Round', lx - 0.52 * sc, ly, lz - 0.12, rot, sc); continue; }
+        if (!st && side !== 0 && R() < 0.5) { put('qv', `Wall_${kind}_Straight`, lx, ly, lz, rot, sc); continue; }
+        if (st && R() < 0.3) { put('qv', 'Wall_Plaster_WoodGrid', lx, ly, lz, rot, sc); continue; }
+        put('qv', `Wall_${kind}_Window_Thin_Round`, lx, ly, lz, rot, sc); put('qv', 'Window_Thin_Round1', lx, ly, lz, rot, sc);
+        if (R() < 0.6) put('qv', 'WindowShutters_Thin_Round_Closed', lx, ly, lz, rot, sc);
+      }
+    }
+    for (const [cx, cz, r] of [[-W / 2, Dd / 2, 0], [W / 2, Dd / 2, Math.PI / 2], [W / 2, -Dd / 2, Math.PI], [-W / 2, -Dd / 2, -Math.PI / 2]] as [number, number, number][]) put('qv', 'Corner_Exterior_Brick', cx, ly, cz, r, 1);
+  }
+  // ivy down the front and one side
+  for (let k = 0; k < 2; k++) put('qv', k ? 'Prop_Vine4' : 'Prop_Vine2', (R() - 0.5) * W * 0.7, H * (0.55 + R() * 0.3), Dd / 2 + 0.05, 0, 1, 1);
+  // the parapet: dressed stone, low enough to step over at the stair and the bridge
+  for (const side of [0, 1, 2, 3]) {
+    const len = side % 2 ? Dd : W, n = Math.max(1, Math.round(len)), rot = [0, Math.PI / 2, Math.PI, -Math.PI / 2][side], half = side % 2 ? W / 2 : Dd / 2;
+    for (let j = 0; j < n; j++) { const off = -len / 2 + (j + 0.5) * (len / n); const [lx, lz] = side === 0 ? [off, half - 0.1] : side === 1 ? [half - 0.1, -off] : side === 2 ? [-off, -half + 0.1] : [-half + 0.1, off];
+      parts.push({ pack: 'graveyard', name: 'stone-wall', m: M.clone().multiply(at(lx, H + 0.1, lz, rot, len / n, 0.6, 1.2)) }); }
+  }
+}
+
+/** Lantern Court: the shrine "for someone missing", the two roof-garden houses, a worn path, curbs, gutters, a drain,
+ *  edged puddles, a bench and planters, the archway from the lane, and a quay with railings on the south edge. */
+export async function lanternCourt(c: DistrictCtx) {
+  const Y = c.Y, S = c.scene, parts: KitPart[] = [];
+  const stone = stoneMat('RockTrim', 0xd8d0e0), brick = stoneMat('Brick', 0xe0d8e4), dark = stoneMat('RockTrim', 0x8a8098), paving = stoneMat('RockTrim', 0x9a92a6);
+  const add = (m: THREE.Mesh, x: number, y: number, z: number, ry = 0) => { m.position.set(x, y, z); m.rotation.y = ry; S.add(m); return m; };
+  // ---- the two roof-garden houses (collision and walkable roofs: plaza.ts)
+  flatHouse(parts, -32, Y, -17, 0, 8, 8, 5.6, 41);
+  flatHouse(parts, -27, Y, -8.85, -Math.PI / 2, 6, 5.3, 5.6, 43);
+  // ---- the shrine: a carved stone plinth, pilasters and a pointed niche with a candle lantern; an offering ledge with
+  // candles, flowers and the note under glass. It faces the path (+z).
+  const SX = -33.2, SZ = -7.6;
+  add(texBox(2.6, 0.2, 2.0, stone, { per: 1.2, band: FLAGS }), SX, Y + 0.1, SZ);                       // the step
+  add(texBox(1.8, 0.85, 1.2, brick, { per: 1.6 }), SX, Y + 0.2 + 0.425, SZ - 0.1);                     // the plinth
+  add(texBox(2.0, 0.12, 1.45, stone, { per: 2, band: SLAB }), SX, Y + 1.11, SZ);                       // the offering ledge
+  add(texBox(1.9, 0.1, 0.1, dark, { per: 1, band: SLAB }), SX, Y + 0.24, SZ + 0.52);                   // a carved band
+  const niche = new THREE.Group(); niche.position.set(SX, Y + 1.17, SZ - 0.45); S.add(niche);
+  const back = texBox(1.4, 1.75, 0.3, brick, { per: 1.6 }); back.position.set(0, 0.875, -0.1); niche.add(back);
+  for (const sx of [-0.62, 0.62]) { const pil = texBox(0.22, 1.6, 0.36, stone, { per: 1, band: SLAB }); pil.position.set(sx, 0.8, 0.06); niche.add(pil);
+    const cap = texBox(0.3, 0.1, 0.42, dark, { per: 1, band: SLAB }); cap.position.set(sx, 1.64, 0.06); niche.add(cap); }
+  const arch = new THREE.Shape(); arch.moveTo(-0.73, 0); arch.lineTo(-0.73, 0.15); arch.quadraticCurveTo(-0.7, 0.75, 0, 1.05); arch.quadraticCurveTo(0.7, 0.75, 0.73, 0.15); arch.lineTo(0.73, 0); arch.lineTo(0.5, 0); arch.quadraticCurveTo(0.45, 0.55, 0, 0.8); arch.quadraticCurveTo(-0.45, 0.55, -0.5, 0); arch.closePath();
+  const ag = new THREE.ExtrudeGeometry(arch, { depth: 0.38, bevelEnabled: true, bevelSize: 0.02, bevelThickness: 0.02, bevelSegments: 1 }); ag.translate(0, 0, -0.13);
+  const auv = ag.getAttribute('uv') as THREE.BufferAttribute; for (let i = 0; i < auv.count; i++) { auv.setX(i, auv.getX(i) * 0.5); auv.setY(i, SLAB[0] + ((auv.getY(i) * 0.5) % 1 + 1) % 1 * (SLAB[1] - SLAB[0])); }
+  const am = new THREE.Mesh(ag, stone); am.position.y = 1.62; am.castShadow = true; niche.add(am);
+  const recess = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 2.3), new THREE.MeshStandardMaterial({ color: 0x1a1420, roughness: 1 })); recess.position.set(0, 1.15, 0.06); niche.add(recess);
+  const finial = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.32, 6), stone); finial.position.set(0, 2.85, 0.05); niche.add(finial);
+  parts.push({ pack: 'graveyard', name: 'lantern-candle', m: at(SX, Y + 1.25, SZ - 0.42, 0, 1.6) });
+  const lglow = new THREE.Sprite(K.M.glow(0xffb050, 0.85)); lglow.scale.set(0.7, 0.8, 1); lglow.position.set(SX, Y + 1.6, SZ - 0.4); S.add(lglow); c.flames.push(lglow);
+  // the offering ledge
+  parts.push({ pack: 'qp', name: 'CandleStick_Triple', m: at(SX - 0.62, Y + 1.17, SZ + 0.3, 0.3, 1) });
+  parts.push({ pack: 'graveyard', name: 'candle-multiple', m: at(SX + 0.7, Y + 1.17, SZ + 0.35, 0, 1.6) });
+  for (const [fx, fz] of [[SX - 0.6, SZ + 0.32], [SX + 0.7, SZ + 0.37]]) { const f = new THREE.Sprite(K.M.glow(0xffc070, 0.9)); f.scale.set(0.35, 0.45, 1); f.position.set(fx, Y + 1.62, fz); S.add(f); c.flames.push(f); }
+  parts.push({ pack: 'graveyard', name: 'urn-round', m: at(SX + 0.25, Y + 1.17, SZ + 0.42, 0, 1.3) });
+  parts.push({ pack: 'nature', name: 'flower_purpleA', m: at(SX + 0.25, Y + 1.38, SZ + 0.42, 0.4, 1.3) });
+  // the note, pinned under glass at the front of the ledge (the "note:lane" pickup's visual: plaza.ts keeps its glow)
+  const paper = document.createElement('canvas'); paper.width = 128; paper.height = 96; const pg = paper.getContext('2d')!;
+  pg.fillStyle = '#efe4cc'; pg.fillRect(0, 0, 128, 96); pg.strokeStyle = 'rgba(60,40,60,0.75)'; pg.lineWidth = 1.6; const RR = mulberry32(7);
+  for (let l = 0; l < 6; l++) { pg.beginPath(); let px = 10; pg.moveTo(px, 16 + l * 13); while (px < 112 - (l === 5 ? 50 : 0)) { px += 3 + RR() * 6; pg.lineTo(px, 16 + l * 13 + (RR() - 0.5) * 3); } pg.stroke(); }
+  const ptex = new THREE.CanvasTexture(paper); ptex.colorSpace = THREE.SRGBColorSpace;
+  const note = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.25), new THREE.MeshStandardMaterial({ map: ptex, roughness: 0.9, emissive: 0x2a2018, emissiveIntensity: 0.25 })); note.rotation.x = -Math.PI / 2 + 0.25; note.position.set(SX - 0.05, Y + 1.19, SZ + 0.48); S.add(note);
+  const glass = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.06, 0.32), new THREE.MeshPhysicalMaterial({ color: 0xd8e8ff, roughness: 0.05, transmission: 0.6, transparent: true, opacity: 0.35, metalness: 0 })); glass.rotation.x = 0.25; glass.position.set(SX - 0.05, Y + 1.21, SZ + 0.48); S.add(glass);
+  for (const sx of [-0.2, 0.2]) { const pin = new THREE.Mesh(new THREE.SphereGeometry(0.018, 6, 4), K.M.brass()); pin.position.set(SX - 0.05 + sx, Y + 1.25, SZ + 0.48); S.add(pin); }
+  c.world.box(SX, SZ, 2.6, 2.0, 0, Y + 0.3); c.world.box(SX, SZ - 0.1, 2.0, 1.45, 0, Y + 1.17); c.world.box(SX, SZ - 0.5, 1.5, 0.5, 0, Y + 4.1);
+  // flowers in stone urns either side (planters), and the lamp post on its own base
+  for (const sx of [-1.55, 1.55]) { parts.push({ pack: 'graveyard', name: 'urn-square', m: at(SX + sx, Y, SZ + 0.6, 0, 2.2) }); parts.push({ pack: 'nature', name: sx < 0 ? 'flower_redA' : 'flower_purpleA', m: at(SX + sx, Y + 0.5, SZ + 0.6, 0.6, 2.0) }); c.world.box(SX + sx, SZ + 0.6, 0.6, 0.6, 0, Y + 0.7); }
+  add(texBox(0.7, 0.35, 0.7, stone, { per: 1, band: SLAB }), -31.0, Y + 0.175, -8.6);
+  parts.push({ pack: 'graveyard', name: 'lightpost-single', m: at(-31.0, Y + 0.35, -8.6, -Math.PI / 2, 2.6) });
+  const lp = new THREE.Sprite(K.M.glow(0xffc880, 0.8)); lp.scale.set(1.2, 1.2, 1); lp.position.set(-31.0, Y + 3.45, -8.0); S.add(lp); c.flames.push(lp);
+  c.world.box(-31.0, -8.6, 0.7, 0.7, 0, Y + 3.6);
+  // ---- the ground: a worn flagstone path from the lane arch to the Archive Steps, a spur to the shrine and the well,
+  // stone curbs and a gutter along every house front, a drain, edged puddles
+  const flags = (x0: number, z0: number, x1: number, z1: number, w: number) => { // irregular flags along a line
+    const L = Math.hypot(x1 - x0, z1 - z0), n = Math.round(L / 0.9), ang = Math.atan2(z1 - z0, x1 - x0), R = mulberry32(Math.round(x0 * 13 + z0 * 7));
+    for (let i = 0; i < n; i++) for (let k = 0; k < Math.round(w / 0.8); k++) {
+      const nk = Math.round(w / 0.8), u = (i + 0.5) / n, px = x0 + (x1 - x0) * u, pz = z0 + (z1 - z0) * u, off = -w / 2 + (k + 0.5) * (w / nk);
+      // laid edge to edge with thin joints, a little worn and uneven: a path, not stepping stones
+      const f = texBox(L / n - 0.04 - R() * 0.03, 0.03 + R() * 0.015, w / nk - 0.04 - R() * 0.03, paving, { per: 2.5, band: SLAB }); f.position.set(px - Math.sin(ang) * off, Y + 0.012, pz + Math.cos(ang) * off); f.rotation.y = -ang + (R() - 0.5) * 0.03; f.castShadow = false; S.add(f);
+    }
+  };
+  flags(-36.6, -3.6, -28.4, -3.6, 2.4); flags(SX, -6.0, SX, -4.9, 1.6); flags(-31.6, -2.2, -31.6, 1.0, 1.6);
+  const curb = (x: number, z: number, w: number, d: number) => { add(texBox(w, 0.14, d, stone, { per: 1.5, band: SLAB }), x, Y + 0.07, z); };
+  const gutter = (x: number, z: number, w: number, d: number) => { const g = texBox(w, 0.02, d, dark, { per: 1.5, band: FLAGS }); g.position.set(x, Y + 0.005, z); g.castShadow = false; S.add(g); };
+  curb(-36.98, -6.8, 0.22, 11.2); gutter(-36.7, -6.8, 0.3, 11.2); curb(-36.98, 3.3, 0.22, 3.2); gutter(-36.7, 3.3, 0.3, 3.2); // west houses
+  curb(-29.55, -8.85, 0.22, 6.0); gutter(-29.85, -8.85, 0.3, 6.0);                                                              // house E
+  for (const [cx, w] of [[-35.6, 2.8], [-29.6, 1.6]] as [number, number][]) { curb(cx, -12.9, w, 0.22); gutter(cx, -12.62, w, 0.3); } // house D (either side of its stair)
+  // a drain where the gutters meet the path
+  const grate = new THREE.Group(); grate.position.set(-36.7, Y + 0.02, -2.2); S.add(grate); const iron = K.M.iron();
+  grate.add(Object.assign(new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.02, 0.6), new THREE.MeshStandardMaterial({ color: 0x050508, roughness: 1 })), {}));
+  for (let k = 0; k < 6; k++) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.035, 0.04), iron); b.position.set(0, 0.01, -0.25 + k * 0.1); grate.add(b); }
+  for (const sx of [-0.27, 0.27]) { const f = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.04, 0.64), iron); f.position.set(sx, 0.01, 0); grate.add(f); }
+  // puddles with ragged edges and a damp halo
+  const puddle = (x: number, z: number, rx: number, rz: number, seed: number) => {
+    const R = mulberry32(seed), sh = new THREE.Shape(), n = 14;
+    for (let i = 0; i <= n; i++) { const a = (i / n) * Math.PI * 2, r = 0.75 + R() * 0.35; const px = Math.cos(a) * rx * r, pz = Math.sin(a) * rz * r; if (i) sh.lineTo(px, pz); else sh.moveTo(px, pz); }
+    const geo = new THREE.ShapeGeometry(sh, 2);
+    const halo = new THREE.Mesh(geo, PUDDLE_HALO); halo.rotation.x = -Math.PI / 2; halo.scale.setScalar(1.3); halo.position.set(x, Y + 0.012, z); halo.receiveShadow = true; S.add(halo);
+    const water = new THREE.Mesh(geo, PUDDLE); water.rotation.x = -Math.PI / 2; water.position.set(x, Y + 0.016, z); water.receiveShadow = true; S.add(water);
+  };
+  puddle(-29.6, -0.4, 0.9, 0.55, 3); puddle(-35.2, 2.4, 0.7, 0.5, 9); puddle(-34.8, -10.6, 0.6, 0.45, 12);
+  // a bench by the well, facing the shrine (somewhere to sit with whoever is missing)
+  parts.push({ pack: 'qp', name: 'Bench', m: at(-34.6, Y, -0.9, Math.PI, 1) }); c.world.box(-34.6, -0.9, 2.0, 0.7, 0, Y + 0.5);
+  // ---- the archway from Lantern Lane (replaces the flat castle doorway; pier collision: plaza.ts)
+  archway(c, -27.5, -3.7, 1.8, 1.15, 1.2, 3.0);
+  // ---- the quay on the south edge: coping, a brick face down to the water, an iron railing
+  add(texBox(10.4, 0.2, 0.5, stone, { per: 2, band: SLAB }), -32, Y + 0.1, 4.8);
+  add(texBox(10.4, Y + 1.25, 0.35, brick, { per: 1.6 }), -32, (Y - 1.25) / 2, 5.12);
+  for (let k = 0; k < 9; k++) parts.push({ pack: 'graveyard', name: 'iron-fence-border', m: at(-36.5 + k * 1.125, Y + 0.2, 5.15, 0, 1.125, 1.1, 1) });
+  c.world.box(-32, 4.8, 10.4, 0.5, 0, Y + 1.2);
+  const g = await mergeKit(parts, 'nexus'); g.name = 'lanternCourt'; S.add(g);
+}
+
+/** The way down to the Tide Gate (Owner Playtest Feedback #4: "a dramatic approach"): lamp posts on the Salt Steps'
+ *  walls, lighting the steps down to the arch, and iron bollards where boats once tied up. */
+export async function saltSteps(c: DistrictCtx) {
+  const Y = c.Y, parts: KitPart[] = [];
+  for (const x of [-3.9, 3.9]) for (const z of [12.6, 17.6]) {
+    const top = Y + 0.37;
+    parts.push({ pack: 'graveyard', name: 'lightpost-single', m: at(x, top, z, x < 0 ? Math.PI / 2 : -Math.PI / 2, 2.4) });
+    const f = new THREE.Sprite(K.M.glow(0xffc880, 0.85)); f.scale.set(1.1, 1.1, 1); f.position.set(x + (x < 0 ? 0.7 : -0.7), top + 2.35, z); c.scene.add(f); c.flames.push(f);
+    c.world.box(x, z, 0.3, 0.3, 0, top + 3);
+  }
+  const g = await mergeKit(parts, 'nexus'); g.name = 'saltSteps'; c.scene.add(g);
+}
+
+/** A brick archway across an east–west lane: two piers (depth `px` along x, width `pz` along z, centred ±`dz` from the
+ *  lane's centre), a pointed brick head and a dressed-stone cap. Pier collision is the caller's; the head's is here. */
+export function archway(c: DistrictCtx, x: number, z: number, px: number, pz: number, dz: number, h: number) {
+  const Y = c.Y, S = c.scene, stone = stoneMat('RockTrim', 0xd8d0e0), brick = stoneMat('Brick', 0xe0d8e4);
+  const add = (m: THREE.Mesh, xx: number, y: number, zz: number) => { m.position.set(xx, y, zz); S.add(m); return m; };
+  for (const s2 of [-1, 1]) { add(texBox(px, h, pz, brick, { per: 1.6 }), x, Y + h / 2, z + s2 * dz); add(texBox(px + 0.15, 0.14, pz + 0.15, stone, { per: 1, band: SLAB }), x, Y + h + 0.05, z + s2 * dz); }
+  const inner = dz - pz / 2, outer = dz + pz / 2 + 0.05, rise = inner * 1.4;
+  const sh = new THREE.Shape(); sh.moveTo(-outer, 0); sh.lineTo(-inner, 0); sh.quadraticCurveTo(-inner, rise * 0.7, 0, rise); sh.quadraticCurveTo(inner, rise * 0.7, inner, 0); sh.lineTo(outer, 0); sh.lineTo(outer, rise + 0.45); sh.lineTo(-outer, rise + 0.45); sh.closePath();
+  const geo = new THREE.ExtrudeGeometry(sh, { depth: px, bevelEnabled: false }); geo.translate(0, 0, -px / 2);
+  const uv = geo.getAttribute('uv') as THREE.BufferAttribute; for (let i = 0; i < uv.count; i++) { uv.setX(i, uv.getX(i) / 1.6); uv.setY(i, uv.getY(i) / 1.6); }
+  const head = new THREE.Mesh(geo, brick); head.rotation.y = Math.PI / 2; head.position.set(x, Y + h + 0.12, z); head.castShadow = head.receiveShadow = true; S.add(head);
+  add(texBox(px + 0.2, 0.18, outer * 2 + 0.1, stone, { per: 1.2, band: SLAB }), x, Y + h + 0.12 + rise + 0.54, z);
+  add(texBox(0.3, 0.42, px + 0.1, stone, { per: 1, band: SLAB }), x, Y + h + 0.12 + rise + 0.1, z).rotation.y = Math.PI / 2;
+  c.world.box(x, z, px, outer * 2, Y + h + 0.1, Y + h + rise + 0.7);
 }

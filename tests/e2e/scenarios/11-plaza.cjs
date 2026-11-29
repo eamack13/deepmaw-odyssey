@@ -56,4 +56,11 @@ module.exports.run = async (g) => {
   await g.page.mouse.click(640, 440); await g.advance(1.5); // a few metres ahead of the Diver (not at its feet)
   const after = await R(g, '({x: r.debug.P.x, z: r.debug.P.z})');
   assert(Math.hypot(after.x - before.x, after.z - before.z) > 0.5, 'clicking the cobbles walks the Diver there');
+  // Owner Playtest Feedback #4: nothing floats or sinks. Every note on the ground sits on the floor beneath it (the
+  // shrine's note is under glass on the shrine, so it is checked against the ledge instead).
+  const notes = await g.eval(() => { const pz = window.__odyssey.current.debug.plaza, out = [];
+    pz.scene.traverse((o) => { if (o.name === 'note' || o.name.startsWith('note:')) { const p = o.getWorldPosition(o.position.clone()); out.push({ n: o.name, y: p.y, g: pz.world.groundAt(p.x, p.z, p.y + 0.6) }); } });
+    return out; });
+  assert(notes.length >= 8, `found the notes (${notes.length})`);
+  for (const n of notes) assert(n.g !== null && Math.abs(n.y - n.g) < (n.n === 'note:lane' ? 0.15 : 0.06), `${n.n} sits on what is under it (y ${n.y.toFixed(2)}, floor ${n.g === null ? 'none' : n.g.toFixed(2)})`);
 };

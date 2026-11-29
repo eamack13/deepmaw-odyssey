@@ -169,3 +169,27 @@ export async function mergeKit(parts: KitPart[], look: Look, o: { shadows?: bool
 export function at(x: number, y: number, z: number, rotY = 0, sx = 1, sy = sx, sz = sx) {
   return new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), rotY), new THREE.Vector3(sx, sy, sz));
 }
+
+const STONE = new Map<string, THREE.MeshStandardMaterial>();
+/** A material from one of the Quaternius village texture sets (tileable brick, plaster, the rock trim sheet), for
+ *  hand-built shapes that sit beside the kit pieces: shrines, curbs, quay walls. UVs are set per shape (see texBox). */
+export function stoneMat(set: 'Brick' | 'UnevenBrick' | 'RockTrim' | 'Plaster' | 'WoodTrim', tint = 0xffffff) {
+  const k = `${set}|${tint}`; let m = STONE.get(k);
+  if (!m) {
+    m = new THREE.MeshStandardMaterial({ map: qtex('qv', `${set}_color.jpg`, true), normalMap: qtex('qv', `${set}_normal.jpg`, false), roughness: 0.88, metalness: 0, color: tint });
+    const r = qtex('qv', `${set}_roughness.jpg`, false); if (r) m.roughnessMap = r;
+    STONE.set(k, m);
+  }
+  return m;
+}
+/** A box whose UVs tile the texture at `per` metres a tile (or, with `band`, squeeze v into one strip of a trim sheet). */
+export function texBox(w: number, h: number, d: number, mat: THREE.Material, o: { per?: number; band?: [number, number] } = {}) {
+  const g = new THREE.BoxGeometry(w, h, d), uv = g.getAttribute('uv') as THREE.BufferAttribute, per = o.per ?? 2;
+  const dims: [number, number][] = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
+  for (let f = 0; f < 6; f++) for (let i = 0; i < 4; i++) {
+    const k = f * 4 + i, [fu, fv] = dims[f];
+    uv.setX(k, uv.getX(k) * fu / per);
+    uv.setY(k, o.band ? o.band[0] + uv.getY(k) * (o.band[1] - o.band[0]) : uv.getY(k) * fv / per);
+  }
+  const m = new THREE.Mesh(g, mat); m.castShadow = true; m.receiveShadow = true; return m;
+}

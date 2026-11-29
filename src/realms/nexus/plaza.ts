@@ -11,14 +11,14 @@ import { getGL, showGL, sizeGL } from '../../engine/gl';
 import { mulberry32 } from '../../engine/rng';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { World, type Block } from '../../engine/thirdPerson';
-import { placeKit } from '../../engine/kit';
+import { placeKit, stoneMat, texBox } from '../../engine/kit';
 import * as K from './kit3d';
 import { A, placeCastle, castleLoads } from './assets3d';
 import { goldenDinoFountain, animateFountain, type Fountain } from './landmarks';
 import { DiverModel, diverLook } from './diverModel';
 import { PersonModel, LOOKS } from './personModel';
 import { portraitCanvas } from '../../portrait/portrait';
-import { studioRow, market, harbour, archiveSteps, plazaCore, skyline, studioInterior, type DistrictCtx } from './districts';
+import { studioRow, market, harbour, archiveSteps, plazaCore, skyline, studioInterior, lanternCourt, saltSteps, archway, PUDDLE, type DistrictCtx } from './districts';
 
 export const GROUND_Y = 0.6;
 /** the fountain's raised stone dais (Feedback #3: a framed centrepiece) */
@@ -47,7 +47,7 @@ export function groundY(x: number, z: number) { return baseGround(x, z) ?? GROUN
 
 /** Lore notes hidden around the district (lore ids in src/lore/entries.ts). */
 export const NOTES: { id: string; lore: string; pos: [number, number, number]; label: string }[] = [
-  { id: 'note:lane', lore: 'LANE-1', pos: [-31.5, GROUND_Y, -3], label: 'A note at the lantern shrine' },
+  { id: 'note:lane', lore: 'LANE-1', pos: [-33.2, GROUND_Y, -6.0], label: 'A note under glass at the lantern shrine' },
   { id: 'note:roof', lore: 'ROOF-1', pos: [-34, GROUND_Y + 5.6, -15.2], label: 'A note on the roof garden' },
   { id: 'note:niche', lore: 'NICHE-1', pos: [-20.8, GROUND_Y, -0.9], label: 'A note in the niche' },
   { id: 'note:wick', lore: 'WICK-1', pos: [-1.6, 0.5, -29.2], label: 'A note under the Wick Hall window' },
@@ -146,7 +146,9 @@ export class Plaza {
     S.environmentIntensity = 0.3;
     this.hemi = new THREE.HemisphereLight(0x6a5a9a, 0x0c0814, 0.95); S.add(this.hemi);
     this.moon = new THREE.DirectionalLight(0xa0a8ff, 0.6); this.moon.position.set(-30, 50, 20);
-    if (this.quality !== 'low') { this.moon.castShadow = true; this.moon.shadow.mapSize.set(1024, 1024); const c = this.moon.shadow.camera; c.left = -70; c.right = 70; c.top = 55; c.bottom = -55; c.far = 180; this.moon.shadow.mapSize.set(2048, 2048); this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFSoftShadowMap; }
+    if (this.quality !== 'low') { this.moon.castShadow = true; this.moon.shadow.mapSize.set(1024, 1024); const c = this.moon.shadow.camera; c.left = -70; c.right = 70; c.top = 55; c.bottom = -55; c.far = 180; this.moon.shadow.mapSize.set(2048, 2048); this.renderer.shadowMap.enabled = true;
+      // soft, never black (Owner Playtest Feedback #4): filtered edges, and moonlight shadows only dim what they fall on
+      this.renderer.shadowMap.type = THREE.PCFShadowMap; this.moon.shadow.radius = 3.5; this.moon.shadow.intensity = 0.55; this.moon.shadow.bias = -0.0004; this.moon.shadow.normalBias = 0.03; }
     S.add(this.moon);
     const skyC = document.createElement('canvas'); skyC.width = 4; skyC.height = 256; const sg = skyC.getContext('2d')!, gr = sg.createLinearGradient(0, 0, 0, 256);
     gr.addColorStop(0, '#040309'); gr.addColorStop(0.3, '#0c0818'); gr.addColorStop(0.47, '#1a1326'); gr.addColorStop(1, '#1a1326');
@@ -168,17 +170,20 @@ export class Plaza {
     // ---------- the plaza island, the Salt Steps, puddles, seaweed
     this.cobbleMat = A.alleyCobble();
     const shape = new THREE.Shape(); ISLAND.forEach(([x, z], i) => (i ? shape.lineTo(x, -z) : shape.moveTo(x, -z)));
-    const slab = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: 2.4, bevelEnabled: true, bevelSize: 0.3, bevelThickness: 0.2, bevelSegments: 1 }), K.M.darkStone());
+    const slabG = new THREE.ExtrudeGeometry(shape, { depth: 2.4, bevelEnabled: true, bevelSize: 0.3, bevelThickness: 0.2, bevelSegments: 1 });
+    { const u = slabG.getAttribute('uv') as THREE.BufferAttribute; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) / 1.8, u.getY(i) / 1.8); } // brick at its real size (Feedback #4: no flat walls)
+    const slab = new THREE.Mesh(slabG, stoneMat('Brick', 0xb8b0c4));
     slab.rotation.x = -Math.PI / 2; slab.position.y = GROUND_Y - 2.4; slab.receiveShadow = true; S.add(slab);
     const topG = new THREE.ShapeGeometry(shape); const uv = topG.getAttribute('uv') as THREE.BufferAttribute, pp = topG.getAttribute('position') as THREE.BufferAttribute;
     for (let i = 0; i < uv.count; i++) uv.setXY(i, pp.getX(i) / 4.2, pp.getY(i) / 4.2);
     const ground = new THREE.Mesh(topG, A.plazaCobble());
     ground.rotation.x = -Math.PI / 2; ground.position.y = GROUND_Y + 0.01; ground.receiveShadow = true; ground.userData.kind = 'ground';
     S.add(ground); this.pickables.push(ground);
-    for (let k = 0; k < 8; k++) { const st = K.box(7.2, 0.5, 0.95, K.M.darkStone(), 1.5); st.position.set(0, GROUND_Y - 0.25 - k * 0.16, 11.5 + k * 0.85); st.receiveShadow = true; st.userData.kind = 'ground'; S.add(st); this.pickables.push(st); }
+    for (let k = 0; k < 8; k++) { const st = texBox(7.2, 0.5, 0.95, stoneMat('RockTrim', 0xb8b0c8), { per: 1.6, band: [0.34, 0.57] }); st.position.set(0, GROUND_Y - 0.25 - k * 0.16, 11.5 + k * 0.85); st.receiveShadow = true; st.userData.kind = 'ground'; S.add(st); this.pickables.push(st); }
     // the Salt Steps' side walls, with a gap each side where the harbour piers meet the steps
-    for (const x of [-3.9, 3.9]) for (const [z0, z1] of [[10.35, 13.9], [16.1, 18.85]]) { const wall = K.box(0.6, 1.1, z1 - z0, K.M.darkStone()); wall.position.set(x, GROUND_Y - 0.3, (z0 + z1) / 2); S.add(wall); this.world.box(x, (z0 + z1) / 2, 0.6, z1 - z0, -1, GROUND_Y + 0.25); }
-    const pudMat = new THREE.MeshStandardMaterial({ color: 0x07060c, roughness: 0.02, metalness: 1, envMapIntensity: 1.6 });
+    for (const x of [-3.9, 3.9]) for (const [z0, z1] of [[10.35, 13.9], [16.1, 18.85]]) { const wall = texBox(0.6, 1.1, z1 - z0, stoneMat('Brick', 0xd0c8dc), { per: 1.6 }); wall.position.set(x, GROUND_Y - 0.3, (z0 + z1) / 2); S.add(wall);
+      const cope = texBox(0.75, 0.12, z1 - z0, stoneMat('RockTrim', 0xd0c8dc), { per: 1.5, band: [0.34, 0.57] }); cope.position.set(x, GROUND_Y + 0.31, (z0 + z1) / 2); S.add(cope); this.world.box(x, (z0 + z1) / 2, 0.6, z1 - z0, -1, GROUND_Y + 0.25); }
+    const pudMat = PUDDLE; // a glossy film, not a black mirror (Owner Playtest Feedback #4)
     for (const [x, z, sx, sz] of [[-4, 5.2, 3.2, 2], [-8.5, -4, 2, 1.4], [2, 7.9, 1.8, 1.2], [9, 4.4, 2.6, 1.5], [-1.5, -10.6, 2, 1.1], [-24, -3.7, 1.6, 0.8], [-32, 1, 2.2, 1.4]] as [number, number, number, number][]) {
       const p = new THREE.Mesh(new THREE.CircleGeometry(1, 10), pudMat); p.scale.set(sx, sz, 1); p.rotation.x = -Math.PI / 2; p.position.set(x, GROUND_Y + 0.02, z); S.add(p); this.puddles.push(p);
     }
@@ -221,29 +226,28 @@ export class Plaza {
     const laneLamp = K.lampPost(true); laneLamp.position.set(-25.4, GROUND_Y, -4.75); S.add(laneLamp); this.world.box(-25.4, -4.75, 0.3, 0.3, 0, 9);
     // the hidden niche: a lean-to room off the alley's south side, dark but for its candles
     this.solid(-20.75, -1.4, 3.1, 2.4, -1.2, GROUND_Y, this.cobbleMat);
-    const nicheMat = K.M.darkStone();
+    const nicheMat = stoneMat('Brick', 0xc0b8cc);
     for (const [cx, cz, w, d] of [[-22.15, -1.4, 0.3, 2.4], [-19.35, -1.4, 0.3, 2.4], [-20.75, -0.35, 3.1, 0.3], [-21.85, -2.55, 0.9, 0.3], [-19.65, -2.55, 0.9, 0.3]] as [number, number, number, number][]) this.solid(cx, cz, w, d, GROUND_Y, GROUND_Y + 2.5, nicheMat);
     this.solid(-20.75, -1.45, 3.4, 2.7, GROUND_Y + 2.5, GROUND_Y + 2.8, K.M.slate());
     const c3 = K.candles(4, 11); c3.position.set(-21.6, GROUND_Y, -0.8); S.add(c3); this.flames.push(...c3.userData.flames);
     // Lantern Court: a hidden square with a lantern shrine "for someone missing"
     this.solid(-32, -4, 10, 18, -1.2, GROUND_Y, this.cobbleMat);
-    const shrine = new THREE.Group(); const plinth = K.box(1.2, 1.1, 1.2, K.M.darkStone()); plinth.position.y = 0.55; shrine.add(plinth);
-    const shrineLamp = K.lampPost(true); shrineLamp.scale.setScalar(0.7); shrineLamp.position.set(-0.3, 1.1, 0); shrine.add(shrineLamp);
-    const c4 = K.candles(6, 13); c4.position.set(0, 1.1, 0.3); shrine.add(c4); this.flames.push(...c4.userData.flames);
-    shrine.position.set(-32, GROUND_Y, -2); S.add(shrine); this.world.box(-32, -2, 1.3, 1.3, 0, GROUND_Y + 1.1);
-    const shrineLight = new THREE.PointLight(0xffb060, 10, 12, 1.6); shrineLight.position.set(-32, GROUND_Y + 2.5, -2); S.add(shrineLight);
+    // the shrine itself is carved stone from kit pieces (districts.ts lanternCourt, Owner Playtest Feedback #4)
+    const shrineLight = new THREE.PointLight(0xffb060, 10, 12, 1.6); shrineLight.position.set(-33.2, GROUND_Y + 2.4, -6.4); S.add(shrineLight);
     for (let i = 0; i < 3; i++) { const tilt = (R() - 0.5) * 0.04; if (i === 1) continue; // the middle one gave way to the Archive Steps (districts.ts)
       void tilt; // the houses themselves are Quaternius townhouses now (districts.ts plazaCore): closed doors, no dark doorways
       this.world.box(-39.6, -9.5 + i * 6, 5, 6, -1, 14); this.world.box(-39.6, -9.5 + i * 6, 5, 6, 14, 60, 'barrier'); }
     // House D (north of the court): a roof garden, reached by an outside stair, a balcony and a crate
-    const houseD = K.flatRoofHouse(8, 8, 5.6, 41); houseD.group.position.set(-32, GROUND_Y, -17); S.add(houseD.group); this.world.box(-32, -17, 8, 8, -1, GROUND_Y + 5.6); houseD.roofTop.userData.kind = 'ground'; this.pickables.push(houseD.roofTop);
-    for (let i = 0; i < 7; i++) this.solid(-29.4 - i * 0.75, -12.4, 0.75, 1.2, GROUND_Y - 0.05, GROUND_Y + 0.45 + i * 0.45, K.M.darkStone()); // solid masonry: nothing to crawl under
-    this.solid(-35, -12.3, 2.6, 1.5, GROUND_Y + 3.05, GROUND_Y + 3.3, K.M.darkStone());
+    // houses D and E: their walls are Quaternius modules (districts.ts lanternCourt); only the walkable roofs live here
+    const roofOnly = (h: { group: THREE.Group; roofTop: THREE.Mesh }) => { for (const ch of [...h.group.children]) if (ch !== h.roofTop) h.group.remove(ch); };
+    const houseD = K.flatRoofHouse(8, 8, 5.6, 41); roofOnly(houseD); houseD.group.position.set(-32, GROUND_Y, -17); S.add(houseD.group); this.world.box(-32, -17, 8, 8, -1, GROUND_Y + 5.6); houseD.roofTop.userData.kind = 'ground'; this.pickables.push(houseD.roofTop);
+    for (let i = 0; i < 7; i++) this.solid(-29.4 - i * 0.75, -12.4, 0.75, 1.2, GROUND_Y - 0.05, GROUND_Y + 0.45 + i * 0.45, stoneMat('Brick', 0xc0b8cc)); // solid masonry: nothing to crawl under
+    this.solid(-35, -12.3, 2.6, 1.5, GROUND_Y + 3.05, GROUND_Y + 3.3, stoneMat('RockTrim', 0xc8c0d4));
     const patina = A.patina();
     for (let k = 0; k < 6; k++) { const rail = K.box(0.05, 0.8, 0.05, patina); rail.position.set(-36.2 + k * 0.48, GROUND_Y + 3.7, -11.6); S.add(rail); }
     this.prop('Crate_Wooden', -35.9, GROUND_Y + 3.3, -12.6, 0, 0.8, 1.12); this.solid(-35.9, -12.6, 0.8, 0.8, GROUND_Y + 3.3, GROUND_Y + 4.42, null);
     // House E (east of the court, behind the terrace): reached by a plank bridge from D's roof
-    const houseE = K.flatRoofHouse(6, 5.3, 5.6, 43); houseE.group.position.set(-27, GROUND_Y, -8.85); houseE.group.rotation.y = Math.PI / 2; S.add(houseE.group); this.world.box(-27, -8.85, 5.3, 6, -1, GROUND_Y + 5.6); houseE.roofTop.userData.kind = 'ground'; this.pickables.push(houseE.roofTop);
+    const houseE = K.flatRoofHouse(6, 5.3, 5.6, 43); roofOnly(houseE); houseE.group.position.set(-27, GROUND_Y, -8.85); houseE.group.rotation.y = Math.PI / 2; S.add(houseE.group); this.world.box(-27, -8.85, 5.3, 6, -1, GROUND_Y + 5.6); houseE.roofTop.userData.kind = 'ground'; this.pickables.push(houseE.roofTop);
     this.solid(-29, -12.4, 0.9, 1.9, GROUND_Y + 5.35, GROUND_Y + 5.6, A.planks());
     // ...and back down: an awning, then a tall crate, into Lantern Lane (a loop)
     this.solid(-23.6, -5.6, 1.6, 1.0, GROUND_Y + 2.65, GROUND_Y + 2.9, A.planks());
@@ -277,9 +281,9 @@ export class Plaza {
     for (const [x, z] of [[-12, 7.5], [11.5, 7.4]] as [number, number][]) { const b = K.bollard(); b.position.set(x, GROUND_Y, z); S.add(b); this.world.box(x, z, 0.4, 0.4, 0, GROUND_Y + 1); }
     this.prop('Crate_Wooden', -11.4, GROUND_Y, 5.6, 0.3, 0.85, 0.8); this.solid(-11.4, 5.6, 0.85, 0.85, 0, GROUND_Y + 0.8, null);
     const rc = K.ropeCoil(); rc.position.set(2.6, GROUND_Y - 0.48, 13.8); S.add(rc);
-    const note = K.stoneNote(); note.position.set(1.8, GROUND_Y + 0.1, 9.6); note.name = 'note'; S.add(note);
+    const note = K.stoneNote(); note.position.set(1.8, GROUND_Y, 9.6); note.name = 'note'; S.add(note);
     this.spots.push({ id: 'note', kind: 'lm', pos: new THREE.Vector3(1.8, GROUND_Y, 9.6), r: 1.4, label: 'A note under a stone', obj: note });
-    for (const n of NOTES) { const o = K.stoneNote(0xc8b8ff); o.position.set(n.pos[0], n.pos[1] + 0.1, n.pos[2]); o.name = n.id; S.add(o); this.spots.push({ id: n.id, kind: 'lm', pos: new THREE.Vector3(...n.pos), r: 1.2, label: n.label, obj: o }); }
+    for (const n of NOTES) { const o = n.id === 'note:lane' ? K.noteGlow(0xc8b8ff) : K.stoneNote(0xc8b8ff); if (n.id === 'note:lane') o.position.set(-33.25, GROUND_Y + 1.25, -7.1); else o.position.set(n.pos[0], n.pos[1], n.pos[2]); o.name = n.id; S.add(o); this.spots.push({ id: n.id, kind: 'lm', pos: new THREE.Vector3(...n.pos), r: 1.2, label: n.label, obj: o }); }
     for (const k of KEYS) { const o = K.returnedKey(); o.position.set(k.pos[0], k.pos[1] + 0.9, k.pos[2]); S.add(o); this.pickups.push({ id: k.id, kind: 'key', pos: new THREE.Vector3(...k.pos), obj: o, hint: k.hint }); }
     this.placeStairKey();
 
@@ -374,7 +378,7 @@ export class Plaza {
   private buildDistricts() {
     const c: DistrictCtx = { scene: this.scene, world: this.world, Y: GROUND_Y, quality: this.quality, spots: this.spots, flames: this.flames, lampPosts: this.lampPosts,
       solid: (cx, cz, w, d, y0, y1, mat, tag) => this.solid(cx, cz, w, d, y0, y1, mat, tag) };
-    this.ready = Promise.all([...this.people.map((p) => p.model.loaded), plazaCore(c, DAIS), skyline(c), studioInterior(c, this.portrait).then((d) => { this.studioDoor = d; }), studioRow(c), market(c), harbour(c), archiveSteps(c), this.diverModel?.loaded]).catch((e) => console.warn(String(e)))
+    this.ready = Promise.all([...this.people.map((p) => p.model.loaded), plazaCore(c, DAIS), skyline(c), studioInterior(c, this.portrait).then((d) => { this.studioDoor = d; }), studioRow(c), market(c), harbour(c), archiveSteps(c), lanternCourt(c), saltSteps(c), Promise.resolve(archway(c, -12.4, -3.7, 3.2, 0.75, 1.21, 3.2)), this.diverModel?.loaded]).catch((e) => console.warn(String(e)))
       .then(() => Promise.all(castleLoads)).then(() => this.mergeStatics());
   }
 
@@ -382,10 +386,10 @@ export class Plaza {
   private placeKit() {
     const S = this.scene, Y = GROUND_Y;
     // the arch over the mouth of Lantern Lane (opening ±0.25 of its width)
-    placeCastle(S, 'tower-square-arch', -12.4, Y, -3.7, 0, 3.4, 3.2, 3.4);
+    // (a brick archway: districts.ts archway, Owner Playtest Feedback #4)
     for (const dz of [-1.21, 1.21]) this.world.box(-12.4, -3.7 + dz, 3.2, 0.75, 0, Y + 3.2);
     // the Bell Without a Rope hangs in the arch; it rings before every Seam crossing (docs/core-canon.md)
-    const bell = new THREE.Group(); bell.position.set(-12.4, Y + 3.05, -3.7);
+    const bell = new THREE.Group(); bell.position.set(-12.4, Y + 3.55, -3.7);
     const brass = K.M.brass();
     const body = new THREE.Mesh(new THREE.LatheGeometry([[0.02, 0], [0.16, -0.02], [0.2, -0.18], [0.24, -0.42], [0.34, -0.56], [0.36, -0.6]].map(([r, y]) => new THREE.Vector2(r, y)), 12), brass);
     body.material.side = THREE.DoubleSide; bell.add(body);
@@ -393,7 +397,7 @@ export class Plaza {
     bell.name = 'bell'; S.add(bell);
     this.spots.push({ id: 'bell', kind: 'lm', pos: new THREE.Vector3(-12.4, Y, -3.7), r: 1.3, label: 'The Bell Without a Rope', obj: bell });
     // a ruined doorway where the lane opens into Lantern Court (opening ±0.18 of its width)
-    placeCastle(S, 'wall-doorway', -27.5 + 0.9 * 1.0, Y, -3.7, 0, 3.6, 3.3, 3.6);
+    // (the archway itself: districts.ts lanternCourt)
     for (const dz of [-1.2, 1.2]) this.world.box(-27.5, -3.7 + dz, 1.8, 1.15, 0, Y + 4.2);
     // a low crenellated harbour parapet along the south quay, either side of the Salt Steps
     const quay: [number, number, number, number][] = [[-12, 9, -3.6, 11], [3.6, 11, 12, 9]];
@@ -401,11 +405,13 @@ export class Plaza {
       const len = Math.hypot(x1 - x0, z1 - z0), n = Math.round(len / 1.6), ang = Math.atan2(-(z1 - z0), x1 - x0);
       for (let i = 0; i < n; i++) {
         const k = (i + 0.5) / n, x = x0 + (x1 - x0) * k, z = z0 + (z1 - z0) * k;
-        placeCastle(S, i % 3 === 2 ? 'wall-half' : 'wall', x, Y - 0.05, z - 0.35, ang + Math.PI / 2, 0.9, 0.62, len / n);
+        // brick with a dressed coping, every third bay a little lower (Feedback #4: real masonry, not flat kit walls)
+        const hh = i % 3 === 2 ? 0.55 : 0.75, seg = texBox(len / n + 0.02, hh, 0.55, stoneMat('Brick', 0xc0b8cc), { per: 1.6 }); seg.position.set(x, Y - 0.05 + hh / 2, z - 0.35); seg.rotation.y = ang; S.add(seg);
+        const cope = texBox(len / n + 0.04, 0.1, 0.68, stoneMat('RockTrim', 0xd0c8dc), { per: 1.5, band: [0.34, 0.57] }); cope.position.set(x, Y - 0.05 + hh + 0.05, z - 0.35); cope.rotation.y = ang; S.add(cope);
         this.world.box(x, z - 0.35, 1.2, 1.2, 0, Y + 0.8);
       }
     }
-    for (const [x, z] of [[-12, 9], [-3.6, 11], [3.6, 11], [12, 9]] as [number, number][]) { placeCastle(S, 'wall-pillar', x, Y - 0.05, z - 0.35, 0, 0.7, 0.85, 0.7); this.world.box(x, z - 0.35, 0.7, 0.7, 0, Y + 1.1); }
+    for (const [x, z] of [[-12, 9], [-3.6, 11], [3.6, 11], [12, 9]] as [number, number][]) { const pb = texBox(0.8, 1.15, 0.8, stoneMat('Brick', 0xc0b8cc), { per: 1.4 }); pb.position.set(x, Y - 0.05 + 0.575, z - 0.35); S.add(pb); const pc = texBox(0.95, 0.12, 0.95, stoneMat('RockTrim', 0xd0c8dc), { per: 1, band: [0.34, 0.57] }); pc.position.set(x, Y + 1.16, z - 0.35); S.add(pc); const ball = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 8), stoneMat('RockTrim', 0xd0c8dc)); ball.position.set(x, Y + 1.42, z - 0.35); ball.castShadow = true; S.add(ball); this.world.box(x, z - 0.35, 0.7, 0.7, 0, Y + 1.1); }
     // tumbled rocks at the waterline
     const R = mulberry32(77);
     for (let i = 0; i < ISLAND.length; i++) { const [x, z] = ISLAND[i]; if (Math.abs(x) < 4 && z > 10) continue; placeCastle(S, 'rocks-large', x * 1.04, -0.55, z * 1.04, R() * 6.28, 1.8 + R() * 1.6, 1 + R() * 0.8); }
@@ -424,8 +430,9 @@ export class Plaza {
     const S = this.scene, Y = GROUND_Y;
     // the Grotto Well
     const well = new THREE.Group();
-    const ring = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.15, 0.9, 12, 1, true), K.M.darkStone()); ring.position.y = 0.45; ring.material.side = THREE.DoubleSide; well.add(ring);
-    const lip = new THREE.Mesh(new THREE.TorusGeometry(1.08, 0.12, 5, 12), K.M.darkStone()); lip.rotation.x = Math.PI / 2; lip.position.y = 0.9; well.add(lip);
+    const ringG = new THREE.CylinderGeometry(1.05, 1.15, 0.9, 16, 1, true); { const u = ringG.getAttribute('uv') as THREE.BufferAttribute; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) * 3.6, u.getY(i) * 0.55); }
+    const ring = new THREE.Mesh(ringG, stoneMat('Brick', 0xc8c0d0)); ring.position.y = 0.45; ring.material.side = THREE.DoubleSide; well.add(ring);
+    const lip = new THREE.Mesh(new THREE.TorusGeometry(1.08, 0.13, 6, 24), stoneMat('RockTrim', 0xc8c0d4)); lip.rotation.x = Math.PI / 2; lip.position.y = 0.9; well.add(lip);
     const water = new THREE.Mesh(new THREE.CircleGeometry(1, 16), new THREE.MeshStandardMaterial({ color: 0x0a2a2a, emissive: 0x2fbfa0, emissiveIntensity: 0, roughness: 0.1 })); water.rotation.x = -Math.PI / 2; water.position.y = 0.2; water.name = 'wellWater'; well.add(water);
     const planks = A.planks();
     for (const sx of [-1, 1]) { const post = K.box(0.14, 1.9, 0.14, planks); post.position.set(sx * 1.05, 1.0, 0); well.add(post); }

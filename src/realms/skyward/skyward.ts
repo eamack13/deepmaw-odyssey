@@ -100,7 +100,7 @@ export function skywardRealm(game: Game): Realm {
   let pendingLaunch = -1;
   function endFlight() {
     const o = flight!.outcome!;
-    if (o.quit && o.stats.dist < 5) { mode = 'nest'; flight = null; music(); return; }
+    if (o.quit && o.stats.dist < 5) { mode = 'nest'; flight?.dispose(); flight = null; music(); return; }
     const before = { goal: sky().goal.slice(), scouted: MAPS.map((_, i) => mapScouted(sky(), i)), towers: TOWER_ORDER.map((id) => towerUnlocked(sky(), id)), zones: ZONES.map((_, i) => zoneOpen(sky(), i)) };
     const run = recordRun(s, o.stats, o.beatRival);
     const unlocks: string[] = [];
@@ -111,7 +111,7 @@ export function skywardRealm(game: Game): Realm {
     TOWER_ORDER.forEach((id, i) => { if (!before.towers[i] && towerUnlocked(sky(), id)) unlocks.push(`Tower parts found: ${TOWERS[id].name}`); });
     if (o.rival && s.odyssey.quests.q_race === 'active') queue.push(o.beatRival ? 'cassius_sky_won' : 'cassius_sky_lost');
     results = { run, zone: o.stats.zone, unlocks, stats: o.stats, next: recommendUpgrade(sky(), s.wallet.mats.paper || 0, totalRelics(s)) };
-    mode = 'results'; flight = null;
+    mode = 'results'; flight?.dispose(); flight = null;
     game.markDirty(); game.save(true);
   }
 
@@ -453,7 +453,7 @@ export function skywardRealm(game: Game): Realm {
   const realm: Realm & { debug: unknown } = {
     id: 'skyward', dim: '2d', world: 'skyward',
     enter(state, from) {
-      s = state; t = 0; mode = 'nest'; panel = null; dlg = null; flight = null; defense = null; results = null; queue.length = 0;
+      s = state; t = 0; mode = 'nest'; panel = null; dlg = null; flight?.dispose(); flight = null; defense = null; results = null; queue.length = 0;
       document.title = 'Deepmaw: Odyssey — Skyward';
       arriveT = from === 'nexus2d' || from === 'nexus3d' ? 0 : 99;
       s.odyssey.chapter = Math.max(s.odyssey.chapter, 2);
@@ -486,7 +486,7 @@ export function skywardRealm(game: Game): Realm {
         default: nestInput();
       }
     },
-    exit(): RealmResult { dlg = null; panel = null; flight = null; defense = null; return { data: { light: skyLight(s.sky) } }; },
+    exit(): RealmResult { dlg = null; panel = null; flight?.dispose(); flight = null; defense = null; return { data: { light: skyLight(s.sky) } }; },
     debug: null,
   };
   function nestInput() {

@@ -2,6 +2,8 @@
 // flat-shaded geometry. Every visible thing is built from these kits so the city reads as one place.
 // 1 unit = 1 metre. The Diver is ~1.8 m tall; the Lighthouse ~34 m.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { stoneMat, texBox } from '../../engine/kit';
 import { mulberry32 } from '../../engine/rng';
 
 const TAU = Math.PI * 2;
@@ -361,21 +363,53 @@ export function seaweed(n: number, seed: number) {
   for (let i = 0; i < n; i++) { const L = 0.6 + R() * 1.0; const geo = new THREE.PlaneGeometry(0.16, L, 1, 3); geo.translate(0, -L / 2, 0); const m = new THREE.Mesh(geo, mat); m.position.set((R() - 0.5) * 2, 0, (R() - 0.5) * 0.3); m.rotation.y = R() * Math.PI; g.add(m); }
   return g;
 }
-/** The Tide Gate: a pointed stone arch standing in the water, the Deep turning inside it. */
+/** The Tide Gate: a carved stone arch standing in the water, the Deep turning inside it (Owner Playtest Feedback #4:
+ *  "a dramatic frame"): stepped plinths, banded pillars with capitals, an arch of voussoirs with a brass keystone,
+ *  braziers burning on the plinths, and a carved plaque that says where it goes. */
 export function tideGate() {
   const g = new THREE.Group();
-  const outer = lancetGeo(5.4, 8.6);
-  const s = new THREE.Shape(); const op = outer.getAttribute('position') as THREE.BufferAttribute; void op;
-  // build the arch as two pillars and a pointed head from boxes and an extruded crown
-  for (const x of [-2.4, 2.4]) { const p = box(1.0, 6, 1.2, M.darkStone()); p.position.set(x, 3, 0); g.add(p); }
-  const crown = new THREE.Shape(); crown.moveTo(-2.9, 0); crown.quadraticCurveTo(-2.9, 3.2, 0, 4.4); crown.quadraticCurveTo(2.9, 3.2, 2.9, 0); crown.lineTo(1.9, 0); crown.quadraticCurveTo(1.9, 2.3, 0, 3.3); crown.quadraticCurveTo(-1.9, 2.3, -1.9, 0); crown.closePath();
-  const cg = new THREE.ExtrudeGeometry(crown, { depth: 1.2, bevelEnabled: false }); cg.translate(0, 0, -0.6);
-  const cm = new THREE.Mesh(cg, M.darkStone()); cm.position.y = 6; g.add(cm);
-  const key = box(0.7, 0.9, 1.3, M.brass()); key.position.set(0, 9.6, 0); g.add(key);
-  const portal = new THREE.Mesh(lancetGeo(3.8, 8.9), new THREE.MeshBasicMaterial({ map: portalTex(), transparent: true, opacity: 0.88, side: THREE.DoubleSide }));
-  portal.position.set(0, 0.2, 0); g.add(portal);
-  const glow = new THREE.Sprite(M.glow(0x7fe3ff, 0.55)); glow.scale.set(9, 9, 1); glow.position.y = 4; g.add(glow);
-  void s;
+  const stone = stoneMat('RockTrim', 0xc8c0d4), band: [number, number] = [0.34, 0.57], course: [number, number] = [0.6, 0.98];
+  const put = (m: THREE.Mesh, x: number, y: number, z: number) => { m.position.set(x, y, z); g.add(m); return m; };
+  for (const x of [-2.55, 2.55]) {
+    put(texBox(2.0, 0.6, 2.2, stone, { per: 1.5, band }), x, 0.3, 0);                 // the plinth, rising from the water
+    put(texBox(1.6, 0.35, 1.8, stone, { per: 1.5, band }), x, 0.78, 0);
+    for (let k = 0; k < 6; k++) put(texBox(1.1 - (k % 2) * 0.08, 0.92, 1.25 - (k % 2) * 0.08, stone, { per: 1.2, band: course }), x, 1.41 + k * 0.92, 0); // banded drums
+    put(texBox(1.45, 0.3, 1.6, stone, { per: 1.2, band }), x, 6.98, 0);              // the capital
+    put(texBox(1.25, 0.2, 1.4, stone, { per: 1.2, band }), x, 6.73, 0);
+    const basket = new THREE.Group(); basket.position.set(x, 0.6, 1.0); g.add(basket); // a brazier on the plinth's front step
+    const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.2, 0.3, 10, 1, true), new THREE.MeshStandardMaterial({ color: 0x5a3a2a, metalness: 0.7, roughness: 0.45, side: THREE.DoubleSide })); bowl.position.y = 0.9; basket.add(bowl);
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.08, 0.8, 6), M.iron()); stem.position.y = 0.4; basket.add(stem);
+    const fire = new THREE.Sprite(M.glow(0xff9040, 0.95)); fire.scale.set(0.9, 1.3, 1); fire.position.y = 1.35; fire.name = 'brazier'; basket.add(fire);
+  }
+  // the arch: wedge-shaped voussoirs round a pointed curve, from capital to capital
+  const vm = stoneMat('RockTrim', 0xb8b0c8);
+  // a two-centred pointed arch: each half is a circle centred under the other half (springing at x = ±2.55, y 7.13)
+  const A0 = 2.55, C0 = 0.9, RR = A0 + C0, th1 = Math.acos(-C0 / RR), pts: THREE.Vector2[] = [];
+  for (let i = 0; i <= 8; i++) { const th = Math.PI + (th1 - Math.PI) * (i / 8); pts.push(new THREE.Vector2(C0 + RR * Math.cos(th), 7.13 + RR * Math.sin(th))); }
+  for (let i = 7; i >= 0; i--) pts.push(new THREE.Vector2(-pts[i].x, pts[i].y));
+  for (let i = 0; i < 16; i++) { const a = pts[i], b = pts[i + 1], mid = a.clone().add(b).multiplyScalar(0.5), len = a.distanceTo(b);
+    const n = mid.clone().sub(new THREE.Vector2(mid.x < 0 ? C0 : -C0, 7.13)).normalize(); // outward, from this half's centre
+    const v = texBox(len + 0.06, 0.95, 1.2, vm, { per: 1, band }); v.position.set(mid.x + n.x * 0.47, mid.y + n.y * 0.47, 0); v.rotation.z = Math.atan2(b.y - a.y, b.x - a.x); g.add(v); }
+  const apex = pts[8];
+  const key = new THREE.Mesh(new THREE.BoxGeometry(0.8, 1.2, 1.4), M.brass()); key.position.set(0, apex.y + 0.45, 0); g.add(key);
+  const eye = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.05, 8, 20), M.brass()); eye.position.set(0, apex.y + 0.45, 0.72); g.add(eye);
+  // the plaque under the keystone (it faces the steps, +z)
+  const cv = document.createElement('canvas'); cv.width = 512; cv.height = 128; const c2 = cv.getContext('2d')!;
+  c2.fillStyle = '#4a4458'; c2.fillRect(0, 0, 512, 128); c2.strokeStyle = '#9a90a8'; c2.lineWidth = 6; c2.strokeRect(8, 8, 496, 112);
+  c2.font = 'bold 46px Georgia, serif'; c2.textAlign = 'center'; c2.fillStyle = '#1e1a26'; c2.fillText('THE TIDE GATE', 258, 62); c2.fillStyle = '#d8d0e4'; c2.fillText('THE TIDE GATE', 256, 60);
+  c2.font = 'italic 28px Georgia, serif'; c2.fillStyle = '#c9a24a'; c2.fillText('down into the Deep', 256, 100);
+  const pt = new THREE.CanvasTexture(cv); pt.colorSpace = THREE.SRGBColorSpace;
+  const plaque = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.65, 0.12), [M.darkStone(), M.darkStone(), M.darkStone(), M.darkStone(), new THREE.MeshStandardMaterial({ map: pt, roughness: 0.7 }), M.darkStone()]);
+  plaque.position.set(0, 7.6, 0.62); g.add(plaque);
+  // merge the dressed stone into two meshes (the gate is kept out of the city-wide merge because its portal turns)
+  for (const mat of [stone, vm]) {
+    const ms = g.children.filter((o) => (o as THREE.Mesh).isMesh && (o as THREE.Mesh).material === mat) as THREE.Mesh[];
+    const geos = ms.map((m) => { m.updateMatrix(); return m.geometry.clone().applyMatrix4(m.matrix); });
+    ms.forEach((m) => g.remove(m)); const one = new THREE.Mesh(mergeGeometries(geos, false)!, mat); one.castShadow = one.receiveShadow = true; g.add(one);
+  }
+  const portal = new THREE.Mesh(lancetGeo(3.9, 9.1), new THREE.MeshBasicMaterial({ map: portalTex(), transparent: true, opacity: 0.88, side: THREE.DoubleSide }));
+  portal.position.set(0, 0.6, 0); g.add(portal);
+  const glow = new THREE.Sprite(M.glow(0x7fe3ff, 0.55)); glow.scale.set(10, 10, 1); glow.position.y = 4.5; g.add(glow);
   g.userData.portal = portal;
   return g;
 }
@@ -491,17 +525,39 @@ export function diver() {
 
 /** The far drowned city: gothic silhouettes standing in the lagoon, a few windows still lit. */
 export function distantCity(n: number, rMin: number, rMax: number, seed: number) {
+  // Owner Playtest Feedback #4: no flat cutouts. Each far building has a real roofline (a gable, a stepped tower with a
+  // spire, or a parapet and chimneys), rows of windows (some lit), and a colour that fades with distance, so the city
+  // reads in layers. All merged: three draw calls for the lot.
   const g = new THREE.Group(), R = mulberry32(seed);
-  const mat = new THREE.MeshStandardMaterial({ color: 0x1a1424, roughness: 0.9, flatShading: true });
-  const winMat = new THREE.MeshBasicMaterial({ color: 0xffb060 });
+  const bodies: THREE.BufferGeometry[] = [], lit: THREE.Matrix4[] = [], dark: THREE.Matrix4[] = [];
+  const near = new THREE.Color(0x4a3e5a), far = new THREE.Color(0x1a1428);
+  const paint = (geo: THREE.BufferGeometry, c: THREE.Color) => { const n2 = geo.getAttribute('position').count, a = new Float32Array(n2 * 3); for (let i = 0; i < n2; i++) { a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; } geo.setAttribute('color', new THREE.BufferAttribute(a, 3)); return geo; };
+  const place = (geo: THREE.BufferGeometry, m: THREE.Matrix4, c: THREE.Color) => { const gg = geo.index ? geo.toNonIndexed() : geo; gg.applyMatrix4(m); gg.deleteAttribute('uv'); bodies.push(paint(gg, c)); };
+  const gable = (w: number, d: number, h: number) => { const sh = new THREE.Shape(); sh.moveTo(-w / 2 - 0.3, 0); sh.lineTo(0, h); sh.lineTo(w / 2 + 0.3, 0); sh.closePath(); const e = new THREE.ExtrudeGeometry(sh, { depth: d + 0.4, bevelEnabled: false }); e.translate(0, 0, -(d + 0.4) / 2); return e; };
   for (let i = 0; i < n; i++) {
-    const a = R() * TAU, r = rMin + R() * (rMax - rMin), h = 8 + R() * 24, w = 3 + R() * 5;
-    const b = new THREE.Group(); b.position.set(Math.cos(a) * r, -0.5, Math.sin(a) * r); b.rotation.y = R() * TAU; b.rotation.z = (R() - 0.5) * 0.08;
-    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, w * 0.8), mat); m.position.y = h / 2; b.add(m);
-    const top = R() < 0.5 ? new THREE.Mesh(new THREE.ConeGeometry(w * 0.6, h * 0.6, 4), mat) : new THREE.Mesh(new THREE.ConeGeometry(w * 0.2, h * 0.9, 6), mat);
-    top.position.y = h + (top.geometry as THREE.ConeGeometry).parameters.height / 2; top.rotation.y = Math.PI / 4; b.add(top);
-    for (let k = 0; k < 3; k++) if (R() < 0.4) { const wv = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.9), winMat); wv.position.set((R() - 0.5) * w * 0.6, 2 + R() * (h - 4), w * 0.41); b.add(wv); }
-    g.add(b);
+    const a = R() * TAU, r = rMin + R() * (rMax - rMin), k = (r - rMin) / (rMax - rMin);
+    const col = near.clone().lerp(far, k).multiplyScalar(0.85 + R() * 0.3);
+    const B = new THREE.Matrix4().compose(new THREE.Vector3(Math.cos(a) * r, -0.5, Math.sin(a) * r), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.atan2(-Math.cos(a), -Math.sin(a)) + (R() - 0.5) * 0.6, (R() - 0.5) * 0.06)), new THREE.Vector3(1, 1, 1));
+    const kind = R(), storeys = 2 + Math.floor(R() * 6), h = storeys * 3.2 + 1, w = 4 + R() * 5, d = w * (0.7 + R() * 0.4);
+    place(new THREE.BoxGeometry(w, h, d).translate(0, h / 2, 0), B, col);
+    place(new THREE.BoxGeometry(w + 0.5, 0.5, d + 0.5).translate(0, h, 0), B, col.clone().multiplyScalar(1.15)); // a cornice
+    if (kind < 0.45) place(gable(w, d, w * 0.75).translate(0, h, 0), B, col.clone().multiplyScalar(0.8));
+    else if (kind < 0.75) { // a stepped tower: a narrower storey, then a spire
+      const w2 = w * 0.55; place(new THREE.BoxGeometry(w2, 5, w2).translate(0, h + 2.5, 0), B, col);
+      place(new THREE.ConeGeometry(w2 * 0.75, w2 * 3, 4).rotateY(Math.PI / 4).translate(0, h + 5 + w2 * 1.5, 0), B, col.clone().multiplyScalar(0.8));
+    } else { for (let c2 = 0; c2 < 2; c2++) place(new THREE.BoxGeometry(0.8, 2.4, 0.8).translate((c2 ? 1 : -1) * w * 0.3, h + 1.2, (R() - 0.5) * d * 0.4), B, col); }
+    // windows on the face toward the city, storey by storey
+    const cols = Math.max(1, Math.floor(w / 1.7));
+    for (let s2 = 0; s2 < storeys; s2++) for (let c2 = 0; c2 < cols; c2++) {
+      const m = B.clone().multiply(new THREE.Matrix4().makeTranslation(-w / 2 + (c2 + 0.5) * (w / cols), 2 + s2 * 3.2, d / 2 + 0.03));
+      (R() < 0.3 + 0.12 * (1 - k) ? lit : dark).push(m);
+    }
+  }
+  const body = new THREE.Mesh(mergeGeometries(bodies, false)!, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, flatShading: true }));
+  g.add(body);
+  const winGeo = new THREE.PlaneGeometry(0.7, 1.3);
+  for (const [list, mat] of [[lit, new THREE.MeshBasicMaterial({ color: 0xffb466 })], [dark, new THREE.MeshBasicMaterial({ color: 0x0a0812 })]] as [THREE.Matrix4[], THREE.Material][]) {
+    const im = new THREE.InstancedMesh(winGeo, mat, list.length); list.forEach((m, i) => im.setMatrixAt(i, m)); im.instanceMatrix.needsUpdate = true; g.add(im);
   }
   return g;
 }
@@ -542,11 +598,15 @@ export function returnedKey() {
   return g;
 }
 /** A note weighted under a stone, glowing faintly until read. */
+/** A folded note on the ground, held down by a smooth pale pebble. The group's origin is the ground. */
 export function stoneNote(col = 0xff8aa0) {
   const g = new THREE.Group();
-  const stone = new THREE.Mesh(new THREE.DodecahedronGeometry(0.22, 0), M.darkStone()); stone.scale.y = 0.6; g.add(stone);
-  const paper = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.3), new THREE.MeshStandardMaterial({ color: 0xf0e6d0, emissive: 0x3a2a20, emissiveIntensity: 0.3, side: THREE.DoubleSide }));
-  paper.rotation.set(-Math.PI / 2, 0, 0.4); paper.position.set(0.12, -0.05, 0.05); g.add(paper);
-  const gl = new THREE.Sprite(M.glow(col, 0.5)); gl.scale.set(1.2, 1.2, 1); gl.name = 'glow'; g.add(gl);
+  const paper = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.3), new THREE.MeshStandardMaterial({ color: 0xf0e6d0, emissive: 0x3a2a20, emissiveIntensity: 0.3, roughness: 0.9 }));
+  paper.rotation.set(-Math.PI / 2, 0, 0.4); paper.position.set(0, 0.012, 0); paper.receiveShadow = true; g.add(paper);
+  const corner = new THREE.Mesh(new THREE.PlaneGeometry(0.12, 0.1), paper.material); corner.rotation.set(-Math.PI / 2 + 0.5, 0, 0.4); corner.position.set(0.16, 0.03, 0.07); g.add(corner);
+  const stone = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 8), new THREE.MeshStandardMaterial({ color: 0x9a94a8, roughness: 0.55 })); stone.scale.set(1.2, 0.45, 0.9); stone.position.set(-0.06, 0.05, -0.02); stone.castShadow = true; g.add(stone);
+  const gl = new THREE.Sprite(M.glow(col, 0.5)); gl.scale.set(1.2, 1.2, 1); gl.position.y = 0.15; gl.name = 'glow'; g.add(gl);
   return g;
 }
+/** Just the glow that marks an unread note (for notes that are part of a built prop, like the shrine's) */
+export function noteGlow(col = 0xff8aa0) { const g = new THREE.Group(); const gl = new THREE.Sprite(M.glow(col, 0.5)); gl.scale.set(0.9, 0.9, 1); gl.name = 'glow'; g.add(gl); return g; }

@@ -7,6 +7,8 @@ import { ZONES, FAR_MULT, planeStats, launchPlane, stepPlane, boostPlane, waterC
 import { mulberry32, hashString } from '../../engine/rng';
 import { totalRelics } from '../../systems/light';
 import { drawCraft, cloud, bossShadow, feltPanel } from './art';
+import { FlightScene3D } from './flight3d';
+import { clear2D } from '../../engine/gl';
 
 const TS = 2.6; // physics seconds per real second: flights last tens of seconds, not minutes
 const TAU = Math.PI * 2;
@@ -46,6 +48,9 @@ export class FlightRun {
   /** stall warning, 0..1 (rises as the angle of attack nears the stall), and how long the craft has been still */
   warn = 0; private stillT = 0; private lastX = 0; private stallHint = false;
   outcome: FlightOutcome | null = null;
+  /** draw the world in 3D (flight3d.ts); the 2D painting stays as the fallback */
+  use3d = true; private s3: FlightScene3D | null = null;
+  dispose() { this.s3?.hide(); this.s3?.dispose(); this.s3 = null; }
   readonly tier: number; readonly morph: number;
 
   constructor(private D: DeepAPI, private s: GameState, zone: number) {
@@ -268,6 +273,15 @@ export class FlightRun {
   render() {
     const D = this.D, ctx = D.ctx, V = D.V, Z = ZONES[this.zone], p = this.p, t = this.t, ppm = this.ppm, wy = this.waterY();
     const night = Z.idea === 'night';
+    // the 3D layer (overhaul §4): sky, sea, clouds, the cliff and ramp, the Lighthouse, buoys and the craft; the 2D layer
+    // keeps the gameplay pieces, pops and the HUD, mapped onto the same plane (flight3d.ts)
+    const gl = this.use3d;
+    if (gl) {
+      this.s3 ??= new FlightScene3D(Z, this.st.rampH, [Z.goal, Z.goal * FAR_MULT]);
+      this.s3.render({ camX: this.camX, ppm, Vw: V.w, Vh: V.h, wy, x: p.x, y: p.y, pitch: p.pitch, t, tier: this.tier, morph: this.morph, burning: this.burning, warn: this.warn, flying: this.phase !== 'splash' && this.phase !== 'done', quality: this.s.settings.quality, craftPx: 72 });
+      clear2D(ctx);
+    }
+    if (!gl) {
     // sky
     ctx.fillStyle = D.ui.grad(0, 0, 0, wy, [[0, Z.sky[0]], [0.7, Z.sky[1]], [1, Z.sky[2]]]); ctx.fillRect(0, 0, V.w, wy + 2);
     // the sun (or the moon)
@@ -309,6 +323,7 @@ export class FlightRun {
       const x = ((c.x - this.camX * c.k * ppm * 0.4) % (V.w + 400) + V.w + 400) % (V.w + 400) - 200;
       cloud(ctx, x, c.y * (wy / 600), c.r * (0.6 + c.k), night ? 'rgba(80,90,140,0.6)' : '#ffffff', night ? 'rgba(20,24,60,0.4)' : 'rgba(200,190,230,0.45)');
     }
+    } // (end of the 2D-only background)
     // storm clouds
     for (const s of this.storms) {
       const x0 = this.sx(s.x0), x1 = this.sx(s.x1);
@@ -320,16 +335,16 @@ export class FlightRun {
       D.ui.txt(s.wind < 0 ? '← headwind' : 'tailwind →', (x0 + x1) / 2, 120, 15, '#ffffff', 'center', D.util.FONT_U, 700, 0.8);
     }
     // the sea, and what moves below it
-    ctx.fillStyle = D.ui.grad(0, wy, 0, V.h, [[0, Z.sea[0]], [1, Z.sea[1]]]); ctx.fillRect(0, wy, V.w, V.h - wy);
+    if (!gl) { ctx.fillStyle = D.ui.grad(0, wy, 0, V.h, [[0, Z.sea[0]], [1, Z.sea[1]]]); ctx.fillRect(0, wy, V.w, V.h - wy); }
     ctx.save(); ctx.beginPath(); ctx.rect(0, wy + 4, V.w, V.h); ctx.clip();
     const bx = ((600 - this.camX * 0.5 * ppm) % (V.w + 1200) + V.w + 1200) % (V.w + 1200) - 300;
     bossShadow(D, Z.boss, bx, wy + 70, Z.boss === 'leviathan' ? 0.5 : 0.45, t, 0.55);
     ctx.restore();
-    ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.lineWidth = 2; ctx.beginPath();
-    for (let x = 0; x <= V.w; x += 12) { const wx = x / ppm + this.camX; const yy = wy + Math.sin(wx * 0.35 + t * 2) * 1.6; if (x) ctx.lineTo(x, yy); else ctx.moveTo(x, yy); } ctx.stroke();
+    if (!gl) { ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.lineWidth = 2; ctx.beginPath(); }
+    if (!gl) for (let x = 0; x <= V.w; x += 12) { const wx = x / ppm + this.camX; const yy = wy + Math.sin(wx * 0.35 + t * 2) * 1.6; if (x) ctx.lineTo(x, yy); else ctx.moveTo(x, yy); } if (!gl) ctx.stroke();
     // the cliff and the ramp
     const cx = this.sx(0);
-    if (cx > -400) {
+    if (!gl && cx > -400) {
       ctx.fillStyle = '#c8e8a0'; ctx.beginPath(); ctx.moveTo(cx - 6, this.sy(this.st.rampH - 3)); ctx.lineTo(cx - 900, this.sy(this.st.rampH - 3)); ctx.lineTo(cx - 900, wy + 4); ctx.lineTo(cx + 4, wy + 4); ctx.fill();
       ctx.fillStyle = '#e8c890'; ctx.fillRect(cx - 900, this.sy(this.st.rampH - 3), 900, 4);
       ctx.strokeStyle = '#a07a40'; ctx.lineWidth = Math.max(2, 0.8 * ppm); ctx.beginPath(); ctx.moveTo(this.sx(-26), this.sy(this.st.rampH + 7)); ctx.quadraticCurveTo(this.sx(-6), this.sy(this.st.rampH - 1), cx, this.sy(this.st.rampH)); ctx.stroke();
@@ -340,6 +355,7 @@ export class FlightRun {
       const x = this.sx(m);
       if (x < -60 || x > V.w + 60) continue;
       const by = wy + Math.sin(t * 2) * 2;
+      if (gl) { D.ui.txt(label, x, by - 74 * Math.min(1, ppm / 3 + 0.4), 13, night ? '#ffffff' : '#3a2a4a', 'center', D.util.FONT_U, 700); continue; } // the buoy itself is 3D
       ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(x - 10, by); ctx.lineTo(x + 10, by); ctx.lineTo(x + 5, by - 26); ctx.lineTo(x - 5, by - 26); ctx.fill();
       ctx.fillStyle = '#fff'; ctx.fillRect(x - 7, by - 16, 14, 5);
       ctx.strokeStyle = '#3a2a4a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x, by - 26); ctx.lineTo(x, by - 60); ctx.stroke();
@@ -412,7 +428,7 @@ export class FlightRun {
         ctx.globalAlpha = 1; }
       ctx.save(); ctx.translate(x, y); ctx.rotate(-p.pitch + Math.sin(t * 38) * 0.06 * this.warn); ctx.scale(1.15, 1.15);
       if (this.grab > 0) ctx.translate(Math.sin(t * 60) * 2, 0);
-      drawCraft(D, this.tier, t, { morph: this.morph, burning: this.burning });
+      if (!gl) drawCraft(D, this.tier, t, { morph: this.morph, burning: this.burning });
       ctx.restore();
       if (this.stalled && this.phase === 'fly') D.ui.txt('STALL', x, y - 40, 14, '#d8584a', 'center', D.util.FONT_U, 800, 0.6 + 0.4 * Math.sin(t * 20));
     }

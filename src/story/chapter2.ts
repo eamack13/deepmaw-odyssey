@@ -22,10 +22,10 @@ export const CHAPTER2: Record<string, Scene> = {
       { s: 'narr', t: 'You come out of the cloud onto a cliff top above a sea so blue it looks painted on. The grass is felt. The clouds have stitches.' },
       { s: 'narr', t: 'On a nail at the top of the stair, the torn page flutters. This time you can reach it.' },
       { s: 'narr', t: 'It is written in your handwriting. Most of it has run in the wet. One line hasn’t: FOLD ME.' },
-      { s: 'pip', t: 'Bramble! BRAMBLE! A fish has come up the stair!' },
-      { s: 'bramble', t: 'Oh, how lovely. Hello, dear. Have we met?' },
+      { s: 'pip', t: 'Bramble! BRAMBLE! A fish! Up the stair! Two hundred and twelve steps, and it walked them!' },
+      { s: 'bramble', t: 'Oh, how lovely. Hello, dear. Have we— have we met?' },
       { s: 'pip', t: '…No, love. Not yet.' },
-      { s: 'pip', t: 'Pip Featherstone. That’s my Bramble. Sixty years married, come the spring.' },
+      { s: 'pip', t: 'Pip Featherstone, engineer. That’s my Bramble. Sixty years married this spring. Fifty-nine and a half, she says.' },
     ],
     choices: [
       { t: '“What is this place?”', to: 'sky_place', fx: { aff: { pip: 3 }, traits: { wonder: 1 } } },
@@ -46,8 +46,8 @@ export const CHAPTER2: Record<string, Scene> = {
   sky_fly: {
     id: 'sky_fly', who: 'pip',
     lines: [
-      { s: 'pip', t: 'Ha! A fish who wants to fly. Well, you’ve come up the right stair. I’ve been building wings for sixty years.' },
-      { s: 'pip', t: 'Haven’t finished a pair yet. But I’ve been building them.' },
+      { s: 'pip', t: 'Ha! A fish who wants to fly. Right stair. I’ve built wings for sixty years. Four hundred and twelve pairs.' },
+      { s: 'pip', t: 'Finished? None of them. Yet.' },
     ],
     next: 'sky_fold',
   },
@@ -66,7 +66,7 @@ export const CHAPTER2: Record<string, Scene> = {
     lines: [
       { s: 'pip', t: 'Now then. That page in your fin. Paper that wants to be folded is paper that wants to fly. Give it here.' },
       { s: 'narr', t: 'His flippers are old and quick and certain. Seven folds. The First Page becomes a plane.' },
-      { s: 'pip', t: 'Off the ramp, glide as far as you can, and bring me back paper. Every scrap you bring, I’ll build you something better.' },
+      { s: 'pip', t: 'Off the ramp, glide as far as you can, bring me paper. Paper buys parts: ramp, wings, body, rocket. In that order, if you ask me.' },
       { s: 'pip', t: 'Mind you… wings change a body. Up here, they always do.' },
       { s: 'sys', t: 'Press FLY. Steer by moving the pointer above or below your plane (or W / S, ↑ / ↓). Circle the pointer around the plane to loop. Skim the water to skip like a stone. Reach the buoy to open the next launch site.' },
     ],
@@ -78,7 +78,7 @@ export const CHAPTER2: Record<string, Scene> = {
     id: 'pip_first_flight', who: 'pip',
     lines: [
       { s: 'pip', t: (c) => `Ha! ${Math.floor(sky(c).best[0])} metres! Not bad for a fish. Not bad for a penguin, even.` },
-      { s: 'pip', t: 'Bring that paper to the Hangar. I’ll build you a better ramp. At the start, speed is everything.' },
+      { s: 'pip', t: 'Bring that paper to the Hangar. Ramp first. At the start, speed is everything.' },
     ],
     fx: { aff: { pip: 3 }, flags: { pipFirstFlight: true } },
   },
@@ -86,8 +86,8 @@ export const CHAPTER2: Record<string, Scene> = {
     id: 'pip_nests', who: 'pip',
     lines: [
       { s: 'pip', t: 'You flew over the shoreline. Did you see them? Down on the sand?' },
-      { s: 'pip', t: 'Things are coming up out of the sea. Crabs, eels, worse. Every night a few more. They’re after the eggs.' },
-      { s: 'bramble', t: 'The eggs. Someone has to mind the eggs. I used to mind the eggs.' },
+      { s: 'pip', t: 'Things are coming up out of the sea. Crabs, eels, worse. Eleven last night. Nine the night before. They’re after the eggs.' },
+      { s: 'bramble', t: 'The eggs. Someone has to mind the— the round ones. I used to. I liked it.' },
       { s: 'pip', t: 'You did, love. Best egg-minder on the cliff.' },
       { s: 'pip', t: 'The colony will fight, {name}. They need someone small and stubborn at the front. Build on the stones.' },
       { s: 'sys', t: 'Defend the Nests: click a stone to build a tower. Click a tower to upgrade or sell it. Click the sand to move your hero. Belly Flop and the Paper Plane strike are on the buttons (or keys 1 and 2).' },
@@ -111,7 +111,7 @@ export const CHAPTER2: Record<string, Scene> = {
       { s: 'pip', t: 'Sky’s good today. The buoys are out. The terns are in a mood.', cond: (c) => !!sky(c).goal[0] },
       { s: 'pip', t: 'Two hundred and twenty metres to the first buoy. Fish have done stranger things. Not many.', cond: (c) => !sky(c).goal[0] },
       { s: 'pip', t: 'Each launch site down the coast flies over a different part of the old sea. You’ll see what lives under it, if you look.', cond: (c) => !!sky(c).goal[0] && !sky(c).goal[2] },
-      { s: 'pip', t: 'I’m building something in the shed. For Bramble and me. Never you mind what. It has wings.', cond: (c) => !!sky(c).goal[2] },
+      { s: 'pip', t: 'I’m building something in the shed. Two seats. Nine-metre span. Never you mind what for.', cond: (c) => !!sky(c).goal[2] },
       { s: 'pip', t: 'Bring the light home to your lighthouse, {name}. We can see it from here, you know. It looks lonely.', cond: (c) => c.s.odyssey.quests.q_lamp2 === 'active' || c.s.odyssey.quests.q_lamp3 === 'active' },
     ],
   },
@@ -129,7 +129,7 @@ export const CHAPTER2: Record<string, Scene> = {
   // ---------------- the metamorphosis ----------------
   morph_1: { id: 'morph_1', lines: [
     { s: 'narr', t: 'There is a feather on your dorsal fin. You did not put it there. It is very soft and entirely yours.' },
-    { s: 'pip', t: 'Ah. The first one’s always a surprise. Leave it be. It knows what it’s doing.' },
+    { s: 'pip', t: 'Ah. The first feather. Leave it be. Feathers know their business better than I do.' },
   ], fx: { history: ['#fffaf0'], traits: { wonder: 1 } } },
   morph_2: { id: 'morph_2', lines: [
     { s: 'narr', t: 'Your mouth has hardened at the edges into the beginning of a beak.' },

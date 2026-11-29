@@ -259,3 +259,20 @@ Every judgment call made without asking, and why. Newest at the bottom of each m
      no progress for 4 s.
 109. **Body and Glider upgrades were too weak** (+5% for the first Body level against the "every level ≥ +6%" rule):
      both now take 10% per level off drag (was 8% and 9%).
+110. **Feedback #4: no flat, untextured surfaces.** Hand-built shapes (shrine, curbs, quay walls, archways, the Tide Gate,
+     the Salt Steps, the island's sides, parapets, the well) use the Quaternius village textures through
+     `engine/kit.ts` `stoneMat()` and `texBox()`, which set UVs to real-world size (brick at ~1.6 m a tile) or squeeze
+     them into one band of the RockTrim trim sheet (dressed slab, flagstones, coursed blocks).
+111. **Lantern Court's roof-garden houses are kit houses with walkable roofs:** the Quaternius walls (scaled to the
+     5.6 m roof) live in `districts.ts` `flatHouse()`, the roofs and collision stay in plaza.ts. House E now faces the
+     court. The shrine moved north of the new path so the path runs clear from the lane arch to the Archive Steps.
+112. **Shadows are soft and never black:** PCF with radius 3.5 and `shadow.intensity` 0.55 for the moon. Puddles are a
+     thin glossy film the stones show through (the old black mirrors read as holes).
+113. **The far city is built, not cut out:** one merged mesh with gables, stepped towers with spires and chimneys,
+     colour fading with distance, and instanced windows (about a third lit). Windows keep normal fog so they never
+     float without their building.
+114. **The Tide Gate gets a frame and an approach without new walkable ground:** carved pillars, a two-centred arch of
+     voussoirs, a brass keystone, braziers, a plaque ("THE TIDE GATE · down into the Deep"), and lamp posts down the
+     Salt Steps. No stepping stones into the water: anything that looks walkable must be walkable.
+115. **Props sit on the ground, checked by test:** the note stones are pale pebbles on paper with their origin at the
+     floor; 11-plaza asserts every note is within 6 cm of the floor beneath it.
