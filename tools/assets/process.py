@@ -164,5 +164,37 @@ def quat_models():
             rgb.resize((256, 256), Image.LANCZOS).save(os.path.join(ROOT, 'src', 'assets', 'textures', 'qv', 'VineLeaf.png'), optimize=True)
         print(pack, 'textures', sum(os.path.getsize(os.path.join(dst, f)) for f in os.listdir(dst)) // 1024, 'KB')
 
-JOBS = {'iron-terrain': iron_terrain, 'iron-village': iron_village, 'kenney-models': kenney_models, 'quat-models': quat_models}
+CLIPS = ['Idle_Loop', 'Walk_Loop', 'Jog_Fwd_Loop', 'Jump_Start', 'Jump_Loop', 'Jump_Land', 'Interact', 'Idle_Talking_Loop', 'Swim_Fwd_Loop']
+def prune_anims(data, keep, out):
+    """keep only the skeleton and the named animation clips of a .glb (no meshes, skins or materials)"""
+    jl = struct.unpack('<I', data[12:16])[0]; j = json.loads(data[20:20 + jl]); bl = struct.unpack('<I', data[20 + jl:24 + jl])[0]; bin_ = data[28 + jl:28 + jl + bl]
+    j['animations'] = [a for a in j['animations'] if a['name'] in keep]
+    for n in j['nodes']: n.pop('mesh', None); n.pop('skin', None)
+    for k in ['meshes', 'skins', 'materials', 'textures', 'images', 'samplers']: j.pop(k, None)
+    SIZE = {5126: 4, 5123: 2, 5125: 4, 5121: 1, 5120: 1, 5122: 2}; N = {'SCALAR': 1, 'VEC2': 2, 'VEC3': 3, 'VEC4': 4, 'MAT4': 16}
+    used = sorted({i for a in j['animations'] for sm in a['samplers'] for i in (sm['input'], sm['output'])})
+    remap, accs, views, buf = {}, [], [], bytearray()
+    for i in used:
+        a = dict(j['accessors'][i]); bv = j['bufferViews'][a['bufferView']]; assert 'byteStride' not in bv
+        n = a['count'] * SIZE[a['componentType']] * N[a['type']]; off = bv.get('byteOffset', 0) + a.get('byteOffset', 0)
+        while len(buf) % 4: buf.append(0)
+        views.append({'buffer': 0, 'byteOffset': len(buf), 'byteLength': n}); buf += bin_[off:off + n]
+        a['bufferView'] = len(views) - 1; a.pop('byteOffset', None); remap[i] = len(accs); accs.append(a)
+    for a in j['animations']:
+        for sm in a['samplers']: sm['input'] = remap[sm['input']]; sm['output'] = remap[sm['output']]
+    j['accessors'] = accs; j['bufferViews'] = views; j['buffers'] = [{'byteLength': len(buf)}]
+    while len(buf) % 4: buf.append(0)
+    js = json.dumps(j, separators=(',', ':')).encode(); js += b' ' * ((4 - len(js) % 4) % 4)
+    glb = struct.pack('<III', 0x46546C67, 2, 12 + 8 + len(js) + 8 + len(buf)) + struct.pack('<II', len(js), 0x4E4F534A) + js + struct.pack('<II', len(buf), 0x004E4942) + bytes(buf)
+    open(out, 'wb').write(glb); return len(glb)
+
+def diver():
+    """the Diver: Quaternius Universal Base Character (rigged, CC0) and nine clips of the Universal Animation Library (CC0)"""
+    out = os.path.join(ROOT, 'src', 'assets', 'models', 'char'); os.makedirs(out, exist_ok=True)
+    z = zipfile.ZipFile(os.path.join(SRC, 'quat', 'universalbasecharacters', 'Universal_Base_Characters[Standard].zip'))
+    print('body', gltf_to_glb(z, 'Universal Base Characters[Standard]/Base Characters/Godot - UE/', 'Superhero_Male_FullBody', os.path.join(out, 'body.glb')) // 1024, 'KB')
+    z = zipfile.ZipFile(os.path.join(SRC, 'quat', 'universalanimationlibrary', 'Universal_Animation_Library[Standard].zip'))
+    print('anims', prune_anims(z.read('Universal Animation Library[Standard]/Unreal-Godot/UAL1_Standard.glb'), CLIPS, os.path.join(out, 'anims.glb')) // 1024, 'KB')
+
+JOBS = {'diver': diver, 'iron-terrain': iron_terrain, 'iron-village': iron_village, 'kenney-models': kenney_models, 'quat-models': quat_models}
 for j in sys.argv[2:]: JOBS[j]()

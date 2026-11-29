@@ -13,7 +13,7 @@ import { World, type Block } from '../../engine/thirdPerson';
 import * as K from './kit3d';
 import { A, placeCastle } from './assets3d';
 import { goldenDinoFountain, animateFountain, type Fountain } from './landmarks';
-import { studioRow, type DistrictCtx } from './districts';
+import { studioRow, market, type DistrictCtx } from './districts';
 
 export const GROUND_Y = 0.6;
 const ISLAND: [number, number][] = [[-14, -9], [-9, -14], [-5, -12.5], [5, -12.5], [9, -14], [15, -9], [16, 2], [12, 9], [3.6, 11], [3.6, 17.8], [-3.6, 17.8], [-3.6, 11], [-12, 9], [-14.2, 2], [-14.2, -9]];
@@ -39,6 +39,7 @@ export const NOTES: { id: string; lore: string; pos: [number, number, number]; l
   { id: 'note:roof', lore: 'ROOF-1', pos: [-34, GROUND_Y + 5.6, -15.2], label: 'A note on the roof garden' },
   { id: 'note:niche', lore: 'NICHE-1', pos: [-20.8, GROUND_Y, -0.9], label: 'A note in the niche' },
   { id: 'note:wick', lore: 'WICK-1', pos: [-1.6, 0.5, -29.2], label: 'A note under the Wick Hall window' },
+  { id: 'note:market', lore: 'MARKET-1', pos: [49.4, GROUND_Y, 18.3], label: 'A note chalked on a shutter' },
   { id: 'note:sketch', lore: 'SKETCH-1', pos: [9.7, 3.0, -0.8], label: 'A sketch, weighted under a stone' },
 ];
 export const KEYS: { id: string; pos: [number, number, number]; hint: string }[] = [
@@ -294,7 +295,7 @@ export class Plaza {
   private buildDistricts() {
     const c: DistrictCtx = { scene: this.scene, world: this.world, Y: GROUND_Y, quality: this.quality, spots: this.spots, flames: this.flames, lampPosts: this.lampPosts,
       solid: (cx, cz, w, d, y0, y1, mat, tag) => this.solid(cx, cz, w, d, y0, y1, mat, tag) };
-    this.ready = Promise.all([studioRow(c)]).catch((e) => console.warn(String(e)));
+    this.ready = Promise.all([studioRow(c), market(c)]).catch((e) => console.warn(String(e)));
   }
 
   /** Kenney Castle Kit geometry (recoloured), kit-bashed into the district: arches, a harbour parapet, rocks, banners. */

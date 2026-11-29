@@ -120,6 +120,7 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
       case 'note': startScene('note_d'); return;
       case 'fountain': startScene('fountain'); return;
       case 'tidewatch': startScene('tidewatch'); return;
+      case 'brine': s.odyssey.flags.__closedText = 'Mother Brine’s stall is shuttered. Chalked on the boards: BACK WHEN THE TIDE TURNS. Under it, in another hand: she always says that.'; startScene('closed'); return;
       case 'bell': P3().ringBell(); D.audio.tone(D.audio.midi(45), 1.2, 'sine', 0.05, 0, 0); startScene('bell'); return;
       case 'tidegate': if (!f.sawTideGate) { startScene('tidegate_first'); afterDlg.push('__dive'); } else dive(); return;
       case 'lighthouse': if (!f.metWren) { startScene('wren_meet'); return; } panel = 'lamp'; return;

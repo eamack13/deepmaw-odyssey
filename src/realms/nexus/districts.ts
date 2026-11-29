@@ -134,3 +134,64 @@ export async function studioRow(c: DistrictCtx) {
   }
   const g = await mergeKit(parts, 'nexus'); g.name = 'studioRow'; c.scene.add(g);
 }
+
+/** a string of festoon lights between two points, sagging; cheap glow sprites */
+function festoon(c: DistrictCtx, a: THREE.Vector3, b: THREE.Vector3, n = 12, sag = 1.2) {
+  const mat = K.M.glow(0xffc070, 0.8);
+  for (let i = 1; i < n; i++) { const k = i / n, p = a.clone().lerp(b, k); p.y -= Math.sin(k * Math.PI) * sag; const s = new THREE.Sprite(mat); s.scale.setScalar(0.55); s.position.copy(p); c.scene.add(s); }
+  const wire = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([a, a.clone().lerp(b, 0.5).add(new THREE.Vector3(0, -sag, 0)), b]), 12, 0.015, 3), K.M.iron()); c.scene.add(wire);
+}
+
+// ---------------------------------------------------------------- the Market (south-east, across the branch canal)
+export async function market(c: DistrictCtx) {
+  const Y = c.Y, parts: KitPart[] = [], R = mulberry32(808);
+  // the bridge from Studio Row's passage over the branch canal
+  bridge(c, 44, 4.5, 5.4, false);
+  c.solid(39, 17, 30, 20, -1.2, Y, A.plazaCobble());
+  // a row of houses closes the square's south side, fronts facing the market
+  const row: [number, number, number, number][] = [[26, 2, 2, 31], [31, 3, 3, 32], [36, 2, 3, 33], [41, 3, 2, 34], [46, 2, 3, 35], [51, 3, 3, 36]];
+  for (const [x, n, st, seed] of row) {
+    const h = townhouse(parts, x, Y, 24, Math.PI, n, st, seed);
+    c.world.box(x, 24, h.W, h.D, -1, Y + h.top + 0.4); c.world.box(x, 24, h.W, h.D, Y + h.top + 0.4, 60, 'barrier');
+    if (R() < 0.7) parts.push({ pack: 'qp', name: R() < 0.5 ? 'Banner_1' : 'Banner_2', m: at(x - (n === 2 ? 1.9 : 2.9), Y + 5.6, 20.85, Math.PI) });
+  }
+  // railings: the canal side (with the bridge gap), the east quay, the west quay (with the pier stair gap)
+  railing(c, parts, 24, 7, 42.4, 7); railing(c, parts, 45.6, 7, 54, 7);
+  railing(c, parts, 54, 7, 54, 21);
+  railing(c, parts, 24, 7, 24, 13.9); railing(c, parts, 24, 16.1, 24, 21);
+  lamp(c, 24.8, 7.8, 0); lamp(c, 53.2, 7.8, Math.PI);
+  // the market well at the centre of the square
+  placeKit(c.scene, 'town', 'fountain-round-detail', 'nexus', 37, Y, 14.5, 0, 2.4);
+  c.world.box(37, 14.5, 4.4, 4.4, 0, Y + 1.15);
+  const pool = new THREE.Mesh(new THREE.RingGeometry(1.05, 2.05, 28), new THREE.MeshStandardMaterial({ color: 0x0c1a22, roughness: 0.05, metalness: 0.8 })); pool.rotation.x = -Math.PI / 2; pool.position.set(37, Y + 0.95, 14.5); c.scene.add(pool);
+  // stalls: along the house fronts (between the doors) and along the canal railing
+  const stall = (pack: string, name: string, x: number, z: number, r: number, w: number, d: number, s = 1) => { parts.push({ pack, name, m: at(x, Y, z, r, s) }); c.world.box(x, z, w, d, 0, Y + 2.6); };
+  stall('qp', 'Stall_Empty', 28, 19.6, Math.PI, 2, 1.1);
+  stall('qp', 'Stall_Empty', 38, 19.6, Math.PI, 2, 1.1);
+  stall('qp', 'Stall_Empty', 48, 19.6, Math.PI, 2, 1.1); // Mother Brine's, shuttered
+  stall('qp', 'Stall_Cart_Empty', 29.5, 8.6, 0, 3.2, 1.2);
+  stall('qp', 'Stall_Cart_Empty', 35.5, 8.6, 0, 3.2, 1.2);
+  placeKit(c.scene, 'town', 'stall-red', 'nexus', 51.6, Y, 11.5, -Math.PI / 2, 2.1); c.world.box(51.6, 11.5, 2.2, 2.2, 0, Y + 2.6);
+  placeKit(c.scene, 'town', 'stall-green', 'nexus', 51.6, Y, 15.5, -Math.PI / 2, 2.1); c.world.box(51.6, 15.5, 2.2, 2.2, 0, Y + 2.6);
+  // goods, against the stalls and walls
+  const goods: [string, number, number, number][] = [
+    ['Barrel_Apples', 26.6, 19.9, 0], ['FarmCrate_Apple', 29.4, 19.9, 0.2], ['Crate_Wooden', 33, 20.2, 0.1], ['Barrel', 36.6, 20, 0], ['Bag', 39.5, 20, 0.6],
+    ['Vase_2', 43, 20.2, 0], ['Barrel', 52.6, 19.9, 0], ['Crate_Metal', 27.8, 8.2, 0.3], ['Barrel_Apples', 32.0, 8.1, 0], ['Bucket_Wooden_1', 38, 8, 0],
+    ['Crate_Wooden', 53, 9, 0.4], ['Chest_Wood', 53.1, 18, -Math.PI / 2],
+  ];
+  for (const [name, x, z, r] of goods) { parts.push({ pack: 'qp', name, m: at(x, Y, z, r) }); c.world.box(x, z, 1.1, 1.1, 0, Y + 1.1); }
+  // a potion seller's table, with candles
+  parts.push({ pack: 'qp', name: 'Table_Large', m: at(41.5, Y, 10.2, 0) }); c.world.box(41.5, 10.2, 2.9, 1.2, 0, Y + 0.85);
+  for (const [name, dx, dz] of [['Potion_1', -1, 0.1], ['Potion_2', -0.6, -0.15], ['Potion_4', -0.2, 0.15], ['Bottle_1', 0.3, 0], ['SmallBottles_1', 0.7, 0.1], ['CandleStick_Triple', 1.1, -0.2], ['Book_Stack_1', 0.2, -0.3]] as [string, number, number][]) parts.push({ pack: 'qp', name, m: at(41.5 + dx, Y + 0.81, 10.2 + dz, R() * 6) });
+  for (const [x, z] of [[33.5, 14.5], [40.5, 14.5]] as [number, number][]) {
+    parts.push({ pack: 'qp', name: 'CandleStick_Stand', m: at(x, Y, z, 0) }); c.world.box(x, z, 0.8, 0.8, 0, Y + 1.3);
+    const f = new THREE.Sprite(K.M.glow(0xffb050, 0.9)); f.scale.set(0.6, 0.8, 1); f.position.set(x, Y + 1.45, z); c.scene.add(f);
+  }
+  // festoon lights across the square, and one warm light at its heart
+  for (const [ax, az, bx, bz] of [[27, 20.8, 30, 7.3], [36, 20.8, 38, 7.3], [46, 20.8, 47, 7.3], [24.4, 12, 53.6, 17]] as [number, number, number, number][]) festoon(c, new THREE.Vector3(ax, Y + 4.6, az), new THREE.Vector3(bx, Y + 3.6, bz), 14, 1.1);
+  if (c.quality !== 'low') { const L = new THREE.PointLight(0xffb060, 16, 22, 1.6); L.position.set(37, Y + 4.5, 14); c.scene.add(L); }
+  // Mother Brine's stall: shuttered, a chalk line on the boards
+  const shutter = K.box(1.8, 1.05, 0.06, A.planks()); shutter.position.set(48, Y + 1.25, 19.05); c.scene.add(shutter);
+  c.spots.push({ id: 'brine', kind: 'lm', pos: new THREE.Vector3(48, Y, 18.2), r: 1.5, label: 'Mother Brine’s stall' });
+  const g = await mergeKit(parts, 'nexus'); g.name = 'market'; c.scene.add(g);
+}
