@@ -34,10 +34,10 @@ Ticked only when done, tested and screenshotted. Details live in the sections fu
 - [~] Draw-call budget ≤ 250 everywhere (plaza 321; districts done)
 
 **Skyward: Learn to Fly (overhaul §4, feedback #1 §4)**
-- [ ] 2.5D/3D presentation: sky, clouds, water, light, shadows; animated penguin (Blender headless works); craft models; particles
-- [ ] Smoothed controls with ramp-up and assist; forgiving, readable physics; visible upgrades
-- [ ] Camera always frames the craft; no stuck state
-- [ ] First-flight tutorial; run summary with what to upgrade
+- [~] 2.5D/3D presentation: `realms/skyward/flight3d.ts` written (sky dome, shader sea, clouds, cliff and ramp, the Lighthouse, buoys, five craft models, a fish-to-penguin pilot), not yet wired in; still: wire it, the Blender penguin, particles
+- [x] Smoothed controls with ramp-up and assist; forgiving, readable physics (stall warning, self-recovering stall, wind streaks show speed); every upgrade level ≥ +6% (unit-tested balance simulator)
+- [x] Camera always frames the craft (projected focus, zoom-to-fit, hard limit); no stuck state (e2e 14-flight: 8 random-input runs, 0 bad frames)
+- [x] First-flight tutorial (one ≤ 6-word prompt beside the craft, world slowed until you do it); run summary recommends the next upgrade with its effect
 - [ ] Pip and Bramble's dialogue rewritten (voice sheets)
 
 **Skyward: Tower Defense (overhaul §5)**

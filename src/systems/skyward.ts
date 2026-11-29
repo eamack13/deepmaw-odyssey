@@ -115,8 +115,8 @@ export function planeStats(sky: SkyState, relics = 0): PlaneStats {
     v0: 20 + 5 * L('ramp'),
     rampH: 18 + 3 * L('ramp'),
     liftK: (0.058 + 0.0095 * L('wings')) * (1 + relicBonus),
-    cd0: 0.004 * (1 - 0.08 * L('body')),
-    k: 0.016 * (1 - 0.09 * L('glider')),
+    cd0: 0.004 * (1 - 0.1 * L('body')),
+    k: 0.016 * (1 - 0.1 * L('glider')),
     stall: 0.32 + 0.04 * L('glider'),
     pitchRate: 1.9 + 0.25 * L('glider'),
     thrust: L('rocket') ? 6 + 3 * L('rocket') : 0,
@@ -155,9 +155,14 @@ export function stepPlane(p: Plane, st: PlaneStats, target: number, rocket: bool
   while (aoa < -Math.PI) aoa += Math.PI * 2;
   let cl = CL_SLOPE * aoa;
   const stall = Math.abs(aoa) > st.stall;
-  if (stall) cl = CL_SLOPE * st.stall * Math.sign(aoa) * Math.max(0.15, 1 - (Math.abs(aoa) - st.stall) * 3);
+  if (stall) {
+    cl = CL_SLOPE * st.stall * Math.sign(aoa) * Math.max(0.15, 1 - (Math.abs(aoa) - st.stall) * 3);
+    // a stalled wing weathervanes: the nose falls back toward the airflow by itself, so recovery is easy and quick
+    // (docs/research/launch-upgrade.md rule 5: a stall never ends a run by itself, recovery ≤ 1.5 s)
+    p.pitch -= Math.sign(aoa) * Math.min(Math.abs(aoa) - st.stall * 0.8, 1.6 * dt);
+  }
   const v2 = v * v;
-  const lift = st.liftK * cl * v2, drag = (st.cd0 + st.k * cl * cl) * v2 * (stall ? 1.8 : 1);
+  const lift = st.liftK * cl * v2, drag = (st.cd0 + st.k * cl * cl) * v2 * (stall ? 1.4 : 1);
   const ux = ax0 / v, uy = ay0 / v; // unit along airflow
   let fx = -drag * ux - lift * uy, fy = -drag * uy + lift * ux;
   fy -= G * (1 + env.heavy);
@@ -177,6 +182,13 @@ export function boostPlane(p: Plane, st: PlaneStats): boolean {
   p.boosts--;
   p.vx += Math.cos(p.pitch) * st.kick; p.vy += Math.sin(p.pitch) * st.kick;
   return true;
+}
+
+/** Angle of attack (radians) against the air: how close the wing is to stalling. */
+export function angleOfAttack(p: Plane, env: FlightEnv = CALM): number {
+  let a = p.pitch - Math.atan2(p.vy, p.vx - env.windX);
+  while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a += Math.PI * 2;
+  return a;
 }
 
 /** Water contact: a shallow, fast touch skips like a stone (twice at most); anything else is a splash. */
@@ -208,6 +220,21 @@ export function simulateGlide(st: PlaneStats, env: FlightEnv = CALM, maxT = 240)
     if (p.y <= 0) waterContact(p);
   }
   return { dist: p.x, maxH, topSpeed: top, t: p.t };
+}
+
+/** What to buy next (docs/research/launch-upgrade.md rule 12): the upgrade that adds the most distance per paper among
+ *  those you can afford now; if none is affordable, the cheapest one to save for. `gain` is the simulated extra distance. */
+export function recommendUpgrade(sky: SkyState, paper: number, relics = 0): { id: UpId; name: string; level: string; cost: number; gain: number; afford: boolean } | null {
+  const base = simulateGlide(planeStats(sky, relics)).dist;
+  let best: { id: UpId; name: string; level: string; cost: number; gain: number; afford: boolean } | null = null, bestScore = -Infinity;
+  for (const u of SKY_UPGRADES) {
+    const l = sky.up[u.id] || 0, cost = upCost(u.id, l); if (!Number.isFinite(cost)) continue;
+    const next = { ...sky, up: { ...sky.up, [u.id]: l + 1 } } as SkyState;
+    const gain = Math.max(0, simulateGlide(planeStats(next, relics)).dist / Math.max(1, base) - 1), afford = cost <= paper;
+    const score = afford ? 1e6 + gain / cost : -cost;
+    if (score > bestScore) { bestScore = score; best = { id: u.id, name: u.name, level: u.levels[l + 1] ?? u.name, cost, gain, afford }; }
+  }
+  return best;
 }
 
 // ---------------------------------------------------------------- payouts

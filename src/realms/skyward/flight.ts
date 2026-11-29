@@ -3,7 +3,7 @@
 // press and hold. Boosters: B or the BOOST button. Every zone adds a new idea (see ZONES in systems/skyward).
 import type { DeepAPI } from '../deep/types';
 import type { GameState } from '../../state/gamestate';
-import { ZONES, FAR_MULT, planeStats, launchPlane, stepPlane, boostPlane, waterContact, craftTier, morphStage, type Plane, type PlaneStats, type FlightEnv, type RunStats } from '../../systems/skyward';
+import { ZONES, FAR_MULT, planeStats, launchPlane, stepPlane, boostPlane, waterContact, craftTier, morphStage, autopilotPitch, angleOfAttack, type Plane, type PlaneStats, type FlightEnv, type RunStats } from '../../systems/skyward';
 import { mulberry32, hashString } from '../../engine/rng';
 import { totalRelics } from '../../systems/light';
 import { drawCraft, cloud, bossShadow, feltPanel } from './art';
@@ -39,6 +39,12 @@ export class FlightRun {
   private rivalP: { x: number; y: number } | null = null; private rivalDone = -1; private youDone = -1;
   private goalShown = false; private farShown = false;
   private lastMouse = { x: 0, y: 0 }; private mouseSteer = false;
+  /** the pilot's stick (-1..1): ramps up over 0.25 s and back over 0.15 s (docs/research/launch-upgrade.md rule 4) */
+  stick = 0;
+  /** assist: with no input the nose eases toward the best glide angle (on by default) */
+  assist = true;
+  /** stall warning, 0..1 (rises as the angle of attack nears the stall), and how long the craft has been still */
+  warn = 0; private stillT = 0; private lastX = 0; private stallHint = false;
   outcome: FlightOutcome | null = null;
   readonly tier: number; readonly morph: number;
 
@@ -78,8 +84,29 @@ export class FlightRun {
   private pop(text: string, col = '#3a2a4a', big = false) { this.pops.push({ text, x: this.p.x, y: this.p.y + 6, t: 0, col, big }); }
 
   // ---------------------------------------------------------------- update
+  /** the first-flight tutorial (docs/research/launch-upgrade.md rule 13): one prompt at a time, beside the craft;
+   *  the world slows while it waits, and moves on as soon as you do it (or after a few seconds) */
+  tut: { steps: { text: string; done: () => boolean; at: number }[]; i: number; t: number } | null = null;
+  private tutorial(dt: number): number {
+    const T = this.tut; if (!T || this.phase !== 'fly') return 1;
+    const st = T.steps[T.i]; if (!st) { this.tut = null; this.s.odyssey.flags.flyTutorial = true; return 1; }
+    if (this.p.t < st.at) return 1;
+    T.t += dt;
+    if (st.done() || T.t > 5) { T.i++; T.t = 0; this.D.audio.tone(this.D.audio.midi(79), 0.12, 'triangle', 0.05, 0, 0); return 1; }
+    return 0.3;
+  }
   update(dt: number) {
     const D = this.D, I = D.Input, p = this.p;
+    if (this.phase === 'fly' && !this.tut && !this.s.odyssey.flags.flyTutorial && this.s.sky.runs === 0) {
+      const K = () => D.Input.keys as Record<string, boolean>, up = () => !!(K()['ArrowUp'] || K()['KeyW']), down = () => !!(K()['ArrowDown'] || K()['KeyS']);
+      let glide = 0;
+      this.tut = { i: 0, t: 0, steps: [
+        { text: 'Hold ↑ to climb', at: 0.8, done: () => up() || this.mouseSteer },
+        { text: 'Let go to glide', at: 2.2, done: () => (glide = !up() && !down() ? glide + 1 : 0) > 40 },
+        { text: '↓ dives. Diving is speed', at: 5, done: () => down() || this.mouseSteer },
+      ] };
+    }
+    dt *= this.tutorial(dt);
     this.t += dt;
     for (const q of this.pops) q.t += dt;
     this.pops = this.pops.filter((q) => q.t < 1.4);
@@ -101,15 +128,30 @@ export class FlightRun {
     let key = 0;
     if (D.held('up')) key += 1;
     if (D.held('down')) key -= 1;
-    if (key) { this.target = p.pitch + key * 0.7; this.mouseSteer = false; }
+    // the stick ramps toward the key (no snapping), and the turn rate falls as the craft slows
+    const rampRate = key ? 4 : 6.7;
+    this.stick += Math.max(-rampRate * dt, Math.min(rampRate * dt, key - this.stick));
+    const speed = Math.hypot(p.vx, p.vy), speedK = D.util.clamp(speed / 22, 0.4, 1);
+    const maxW = 0.65 * speedK * (this.st.pitchRate / 1.9); // physics rad/s: about 97°/s on screen at full stick
+    const hPhys = dt * TS;
+    if (key || Math.abs(this.stick) > 0.02) { this.target = p.pitch + this.stick * maxW * hPhys; if (key) this.mouseSteer = false; }
     else if (this.mouseSteer && I.mouseMode !== false) {
       const sx = this.sx(p.x), sy = this.sy(p.y), dx = I.mx - sx, dy = -(I.my - sy);
       if (Math.hypot(dx, dy) > 34) {
         let d = Math.atan2(dy, dx) - p.pitch;
         while (d > Math.PI) d -= TAU; while (d < -Math.PI) d += TAU;
-        if (Math.abs(d) < 2.6) this.target = p.pitch + d;
+        if (Math.abs(d) < 2.6) { const w = D.util.clamp(d * 3, -maxW, maxW); this.target = p.pitch + w * hPhys; }
       }
+    } else if (this.assist) {
+      // assist: drift toward the best lift-to-drag angle, gently, never fighting the pilot
+      const best = autopilotPitch(p, this.st), d = best - this.target;
+      this.target += D.util.clamp(d, -0.35 * hPhys, 0.35 * hPhys);
     }
+    // the stall warning: rises as the wing nears the stall, before it happens (rule 5)
+    const aoa = angleOfAttack(p), near = Math.abs(aoa) / this.st.stall;
+    this.warn = D.util.damp(this.warn, near > 0.8 ? Math.min(1, (near - 0.8) / 0.2) : 0, 8, dt);
+    if (this.warn > 0.6 && !this.stallHint) { this.stallHint = true; this.pop(aoa > 0 ? 'nose down!' : 'nose up!', '#d8584a'); D.audio.tone(D.audio.midi(50), 0.25, 'sawtooth', 0.04, -10, 0); }
+    if (this.warn < 0.2) this.stallHint = false;
     const V = D.V;
     const inBoostBtn = I.mx > V.w - 190 && I.my > V.h - 96;
     const rocket = D.held('bite') || (I.mdown && !inBoostBtn);
@@ -152,12 +194,20 @@ export class FlightRun {
       this.rivalP.x = rt * sp; this.rivalP.y = Math.max(6, 46 + 30 * Math.sin(rt / 7) - rt * 0.1);
       if (this.rivalDone < 0 && this.rivalP.x >= Z.goal) this.rivalDone = rt;
     }
-    if (p.t > 230) { this.pop('the wind gives out', '#8a7a9a'); this.phase = 'splash'; this.endT = 0; p.alive = false; }
+    // no stuck state: a run always ends if the craft stops getting anywhere (rule 8)
+    if (p.x - this.lastX > 2) { this.lastX = p.x; this.stillT = 0; } else this.stillT += dt;
+    if (p.t > 230 || this.stillT > 4) { this.pop('the wind gives out', '#8a7a9a'); this.phase = 'splash'; this.endT = 0; p.alive = false; }
     // trail and camera
     this.trail.push({ x: p.x, y: p.y }); if (this.trail.length > 40) this.trail.shift();
-    const wantPpm = D.util.clamp((V.h * 0.5) / (Math.max(p.y, 10) + 22), 0.55, 7);
+    // the camera (docs/research/launch-upgrade.md rule 7): zoom-to-fit with height and speed, projected focus ahead,
+    // and a hard limit so the craft never leaves the middle 70% of the screen
+    const wy = this.waterY(), lead = D.util.clamp(p.vx * 0.6, 0, 60);
+    const wantPpm = D.util.clamp((V.h * 0.5) / (Math.max(p.y, 10) + 22 + lead * 0.3), 0.12, 7);
     this.ppm = D.util.damp(this.ppm, wantPpm, 2.2, dt);
-    this.camX = p.x - (V.w * 0.32) / this.ppm;
+    const maxPpm = (wy - V.h * 0.15) / Math.max(1, p.y); // the craft's height must fit below the top 15%
+    if (this.ppm > maxPpm) this.ppm = Math.max(0.05, maxPpm);
+    const fx = D.util.clamp(0.32 - (lead / 60) * 0.12, 0.18, 0.32); // faster → more room ahead
+    this.camX = p.x - (V.w * fx) / this.ppm;
   }
 
   private envAt(h: number): FlightEnv {
@@ -355,7 +405,12 @@ export class FlightRun {
       ctx.strokeStyle = night ? 'rgba(255,230,160,0.4)' : 'rgba(255,255,255,0.6)'; ctx.lineWidth = 2; ctx.beginPath();
       this.trail.forEach((q, i) => { const x = this.sx(q.x) - 20, y = this.sy(q.y); if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); }); ctx.stroke();
       const x = this.sx(p.x), y = this.sy(p.y);
-      ctx.save(); ctx.translate(x, y); ctx.rotate(-p.pitch); ctx.scale(1.15, 1.15);
+      // speed you can see: wind streaks thicken as you dive and thin as you climb (rule 6)
+      const spd = Math.hypot(p.vx, p.vy), streaks = Math.floor(D.util.clamp((spd - 16) / 4, 0, 10));
+      if (streaks) { ctx.strokeStyle = night ? 'rgba(255,240,210,0.35)' : 'rgba(255,255,255,0.55)'; ctx.lineWidth = 1.5; const ang = Math.atan2(p.vy, p.vx);
+        for (let i = 0; i < streaks; i++) { const ph = (t * (2 + spd / 20) + i * 0.37) % 1, off = ((i * 53) % 70) - 35, L = 20 + spd * 0.8; const bx = x - Math.cos(ang) * (40 + ph * 120) - Math.sin(ang) * off, by = y + Math.sin(ang) * (40 + ph * 120) - Math.cos(ang) * off; ctx.globalAlpha = 1 - ph; ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx - Math.cos(ang) * L, by + Math.sin(ang) * L); ctx.stroke(); }
+        ctx.globalAlpha = 1; }
+      ctx.save(); ctx.translate(x, y); ctx.rotate(-p.pitch + Math.sin(t * 38) * 0.06 * this.warn); ctx.scale(1.15, 1.15);
       if (this.grab > 0) ctx.translate(Math.sin(t * 60) * 2, 0);
       drawCraft(D, this.tier, t, { morph: this.morph, burning: this.burning });
       ctx.restore();
@@ -370,6 +425,14 @@ export class FlightRun {
     vg.addColorStop(0, 'rgba(128,128,136,0)'); vg.addColorStop(1, `rgba(128,128,136,${0.16 + 0.04 * Math.sin(t * 0.7)})`);
     ctx.fillStyle = vg; ctx.fillRect(0, 0, V.w, V.h);
     this.hud();
+    // the tutorial prompt, beside the craft
+    const T = this.tut, st = T && T.steps[T.i];
+    if (st && this.phase === 'fly' && p.t >= st.at) {
+      const x = this.sx(p.x) + 70, y = this.sy(p.y) - 70, a = Math.min(1, T!.t * 4);
+      ctx.font = `800 20px ${D.util.FONT_U}`; const w = ctx.measureText(st.text).width + 36;
+      ctx.globalAlpha = a; feltPanel(D, x, y - 24, w, 48); ctx.globalAlpha = 1;
+      D.ui.txt(st.text, x + w / 2, y, 20, '#3a2a4a', 'center', D.util.FONT_U, 800, a);
+    }
   }
 
   private nightCv: HTMLCanvasElement | null = null;

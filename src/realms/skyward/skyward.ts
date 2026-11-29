@@ -16,6 +16,7 @@ import { totalRelics } from '../../systems/light';
 import {
   ZONES, SKY_UPGRADES, CRAFTS, MORPH, FAR_MULT, upCost, craftTier, morphStage, zoneOpen, mapScouted, towerUnlocked, heroicOpen,
   skyLight, recordRun, recordDefense, planeStats, totalUpLevels, MAX_UP_LEVELS, type UpId, type DefMode,
+  recommendUpgrade,
 } from '../../systems/skyward';
 import { MAPS, TOWERS, TOWER_ORDER } from './defenseData';
 import { FlightRun } from './flight';
@@ -43,7 +44,7 @@ export function skywardRealm(game: Game): Realm {
   let defense: DefenseView | null = null;
   let defArgs: { map: number; mode: DefMode } | null = null;
   let lastZone = 0;
-  let results: { run: ReturnType<typeof recordRun>; zone: number; unlocks: string[]; stats: import('../../systems/skyward').RunStats } | null = null;
+  let results: { run: ReturnType<typeof recordRun>; zone: number; unlocks: string[]; stats: import('../../systems/skyward').RunStats; next: ReturnType<typeof recommendUpgrade> } | null = null;
 
   const say = (text: string, col = '#3a2a4a') => D.ui.showToast(text, col);
   const sky = () => s.sky;
@@ -109,7 +110,7 @@ export function skywardRealm(game: Game): Realm {
     MAPS.forEach((m, i) => { if (!before.scouted[i] && mapScouted(sky(), i)) unlocks.push(`Scouted from the air: ${m.name}`); });
     TOWER_ORDER.forEach((id, i) => { if (!before.towers[i] && towerUnlocked(sky(), id)) unlocks.push(`Tower parts found: ${TOWERS[id].name}`); });
     if (o.rival && s.odyssey.quests.q_race === 'active') queue.push(o.beatRival ? 'cassius_sky_won' : 'cassius_sky_lost');
-    results = { run, zone: o.stats.zone, unlocks, stats: o.stats };
+    results = { run, zone: o.stats.zone, unlocks, stats: o.stats, next: recommendUpgrade(sky(), s.wallet.mats.paper || 0, totalRelics(s)) };
     mode = 'results'; flight = null;
     game.markDirty(); game.save(true);
   }
@@ -393,7 +394,13 @@ export function skywardRealm(game: Game): Realm {
     D.ctx.fillStyle = 'rgba(200,140,90,0.5)'; D.ctx.fillRect(x + 60, yy - 10, w - 120, 2);
     D.ui.txt(`▤ ${p.paper} paper${p.pearls ? `   ·   ${p.pearls} pearls` : ''}`, V.w / 2, yy + 16, 22, '#3a4a6a', 'center', D.util.FONT_U, 800);
     yy += 50;
-    for (const u of r.unlocks.slice(0, 4)) { D.ui.txt(u, V.w / 2, yy, 15, '#d8584a', 'center', D.util.FONT_U, 800); yy += 24; }
+    for (const u of r.unlocks.slice(0, 3)) { D.ui.txt(u, V.w / 2, yy, 15, '#d8584a', 'center', D.util.FONT_U, 800); yy += 24; }
+    // what to buy next, and what it will do (rule 12)
+    if (r.next) {
+      const n = r.next, pct = Math.max(1, Math.round(n.gain * 100));
+      D.ui.txt(n.afford ? `Pip suggests: ${n.name} → ${n.level}  (▤ ${n.cost})` : `Save for: ${n.name} → ${n.level}  (▤ ${n.cost}, ${n.cost - (s.wallet.mats.paper || 0)} more)`, V.w / 2, yy + 4, 15, '#3a4a6a', 'center', D.util.FONT_U, 800);
+      D.ui.txt(`about ${pct}% further on the same flight`, V.w / 2, yy + 26, 13, '#5a4a6a', 'center', D.util.FONT_U, 600);
+    }
     const bw = 170, by = y + h - 84;
     if (puffButton(D, V.w / 2 - bw * 1.5 - 16, by, bw, 60, 'Fly again', { col: '#ff9a7a', size: 18, sub: 'Space' }) || D.hit('confirm')) { results = null; launch(lastZone); return; }
     if (puffButton(D, V.w / 2 - bw / 2, by, bw, 60, 'Hangar', { col: '#ffcf8a', size: 18, sub: 'H' }) || D.Input.pressed['KeyH']) { results = null; mode = 'nest'; panel = 'hangar'; music(); checkStory(); return; }

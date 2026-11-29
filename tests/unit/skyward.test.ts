@@ -137,3 +137,52 @@ describe('the Nest Defense', () => {
     expect([a.eggs, a.kills, a.shells, a.t]).toEqual([b.eggs, b.kills, b.shells, b.t]);
   });
 });
+
+/** Research Batch 2 (docs/research/launch-upgrade.md): the balance rules, checked by a simulated player. */
+describe('Skyward balance (launch-upgrade rules 1–3)', () => {
+  const cheapest = (s: ReturnType<typeof freshSky>) => { let best: UpId | null = null, bc = Infinity; for (const u of SKY_UPGRADES) { const c = upCost(u.id, s.up[u.id]); if (c < bc) { bc = c; best = u.id; } } return { best, bc }; };
+  const runPay = (s: ReturnType<typeof freshSky>) => { const g = simulateGlide(planeStats(s)); return payout({ dist: g.dist, maxH: g.maxH, topSpeed: g.topSpeed, style: 4, pickups: 3, pearls: 0, zone: 0 }).paper; };
+  it('rule 1: the first flight, with nothing bought, pays for an upgrade', () => {
+    const s = freshSky();
+    expect(runPay(s)).toBeGreaterThanOrEqual(cheapest(s).bc);
+  });
+  it('rule 2: something to buy after at least 80% of the first 20 runs, never 3 runs without', () => {
+    const s = freshSky(); let paper = 0, buys = 0, dry = 0, worstDry = 0;
+    for (let run = 0; run < 20; run++) {
+      paper += runPay(s); let bought = false;
+      for (;;) { const { best, bc } = cheapest(s); if (!best || bc > paper) break; paper -= bc; s.up[best]++; bought = true; }
+      if (bought) { buys++; dry = 0; } else worstDry = Math.max(worstDry, ++dry);
+    }
+    expect(buys / 20).toBeGreaterThanOrEqual(0.8);
+    expect(worstDry).toBeLessThan(3);
+  });
+  it('rule 3: every upgrade level adds at least 6% distance (on a mid-upgraded plane)', () => {
+    for (const u of SKY_UPGRADES) for (let l = 0; l < u.max; l++) {
+      const a = freshSky(), b = freshSky();
+      for (const k of SKY_UPGRADES) { a.up[k.id] = 2; b.up[k.id] = 2; }
+      a.up[u.id] = l; b.up[u.id] = l + 1;
+      const gain = simulateGlide(planeStats(b)).dist / simulateGlide(planeStats(a)).dist - 1;
+      expect(gain, `${u.id} level ${l + 1}`).toBeGreaterThanOrEqual(0.06);
+    }
+  });
+  it('rule 5: a stall recovers by itself within 1.5 s of letting go', () => {
+    const st = planeStats(freshSky()), p = launchPlane(st);
+    for (let i = 0; i < 60; i++) stepPlane(p, st, p.pitch + 0.5, false, CALM, 1 / 60); // haul the nose up into a stall
+    let t = 0; const aoa = () => p.pitch - Math.atan2(p.vy, p.vx);
+    let stalled = false; for (let i = 0; i < 120 && !stalled; i++) { stepPlane(p, st, p.pitch + 0.5, false, CALM, 1 / 60); stalled = Math.abs(aoa()) > st.stall; }
+    expect(stalled).toBe(true);
+    while (Math.abs(aoa()) > st.stall && t < 3) { stepPlane(p, st, p.pitch, false, CALM, 1 / 60); t += 1 / 60; }
+    expect(t).toBeLessThanOrEqual(1.5);
+  });
+});
+
+describe('Skyward run summary (launch-upgrade rule 12)', () => {
+  it('recommends an affordable upgrade that adds distance, or one to save for', async () => {
+    const { recommendUpgrade } = await import('../../src/systems/skyward');
+    const s = freshSky();
+    const r = recommendUpgrade(s, 100)!;
+    expect(r.afford).toBe(true); expect(r.cost).toBeLessThanOrEqual(100); expect(r.gain).toBeGreaterThan(0.05);
+    const poor = recommendUpgrade(s, 0)!;
+    expect(poor.afford).toBe(false); expect(poor.cost).toBeGreaterThan(0);
+  });
+});

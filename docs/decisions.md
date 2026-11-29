@@ -251,3 +251,11 @@ Every judgment call made without asking, and why. Newest at the bottom of each m
      The theme (rest and contentment) becomes the mechanic.
 107. **The Nest Defense keeps fixed build spots and five towers**, and gets a fixed tilted 3D camera with no scrolling
      (answering Doucet's "No 3D" argument without giving up light and depth).
+108. **Learn to Fly controls command a turn *rate*, not an angle.** The stick ramps in over 0.25 s and out over 0.15 s;
+     full stick turns about 97°/s on screen (it was about 280°/s), less at low speed; the glider upgrade raises it. With
+     no input, the assist eases the nose toward the best glide angle. A stalled wing weathervanes nose-down by itself
+     (recovery under 1.5 s, unit-tested), after a "nose down!" warning and a wobble. The camera hard-limits its zoom so
+     the craft never enters the top 15% of the screen, and leads further ahead at speed. A run ends if the craft makes
+     no progress for 4 s.
+109. **Body and Glider upgrades were too weak** (+5% for the first Body level against the "every level ≥ +6%" rule):
+     both now take 10% per level off drag (was 8% and 9%).
