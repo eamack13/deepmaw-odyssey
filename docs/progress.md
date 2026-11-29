@@ -3,7 +3,17 @@
 ## MASTER CHECKLIST (every open item from docs/feedback.md #1–#3 and docs/overhaul-1.md)
 Ticked only when done, tested and screenshotted. Details live in the sections further down.
 
-**Feedback #3 (top priority)**
+**Feedback #4 (top priority: Lantern Court and a city-wide pass; `docs/feedback.md`)**
+- [ ] 1. A carved stone shrine (plinth, niche, offering ledge, candles, a note under glass) from kit pieces; the lamp post on its own base
+- [ ] 2. Every large facade detailed (trim, cornices, pilasters, window frames, doors, ivy, grime, moss, texture variation, depth); no large flat untextured surface anywhere (the stone roof-garden houses first)
+- [ ] 3. Break up the empty cobble (curbs, steps, drains, gutters, worn paths, edged puddles, border stones, benches and planters with purpose), clear walking routes kept
+- [ ] 4. No floating or dropped props (the dark lump in front of the player); everything sits on the ground (an automated check)
+- [ ] 5. Soft shadows that match real objects; no hard black angular shapes
+- [ ] 6. Background buildings with depth, rooflines, lit windows and layering, not flat cutouts
+- [ ] 7. The blue portal (the Grotto Well) gets a dramatic frame and approach: arch, steps, lights, a sign of where it leads
+- [ ] City-wide eye-level pass: every district walked and screenshotted; placeholders and random clutter fixed
+
+**Feedback #3**
 - [x] Central plaza redesigned with intent: one avenue on the axis from the Salt Steps to the Lighthouse, the fountain moved onto it and framed on a dais with symmetric benches and trees, props only in vignettes (dock edge, flower seller, door pots), framed entrances, string lights and floor patches removed; checked at eye level (`docs/shots/plaza-*.png`)
 - [x] All of Cass's text is female (swept every scene, lore, the 2D Nexus and comments)
 - [x] Click/Space finishes a typing line instantly (tested in 12-explore), typing faster (75 chars/s), with a cue

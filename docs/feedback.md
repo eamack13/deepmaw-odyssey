@@ -229,3 +229,18 @@ When sections 2–6 are done (each with honest screenshots and recordings in doc
 - Dialogue bug: the intro still says "A man in a silver-black diving suit". Cass is now a woman; fix all of her text.
   Also, the dialogue box types out too slowly; let a click/space finish the line instantly.
 - Cass is still the old blocky figure; she needs her redesign.
+
+# Owner Playtest Feedback #4 (2026-11-29)
+
+Saved verbatim; every item is in the master checklist in `docs/progress.md`.
+
+The lantern shrine area (by the blue portal and the well) still looks bad:
+1. The shrine is a plain black box with a lamp post jammed into it. Replace it with a proper carved stone shrine (plinth, niche, offering ledge, candles, a note pinned under glass) built from kit pieces and props; the lamp post stands on its own base.
+2. The big building on the left is a flat dark wall. Give every large facade real detail: trim, cornices, pilasters, window frames, doors, ivy, grime and moss, texture variation, depth. No large flat untextured surfaces anywhere in the city.
+3. The ground is a huge empty cobble expanse. Break it up: curbs, steps, drains, gutters, worn paths, puddles with edges, border stones, benches and planters placed with purpose. Keep clear walking routes.
+4. Remove stray floating or dropped objects (the dark lump in front of the player). Every prop sits correctly on the ground.
+5. Fix hard black angular shadow shapes; soften shadows and make sure they match real objects.
+6. Background buildings must not look like flat cutouts: add depth, rooflines, lit windows, layering.
+7. The blue portal needs a dramatic frame and approach (an arch, steps, lights, a sign of where it leads).
+
+Then do a city-wide pass: walk every district at eye level, screenshot each one, and fix anything that looks like a placeholder or random clutter, at the quality bar of docs/overhaul-1.md.
