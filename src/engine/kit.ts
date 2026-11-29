@@ -6,6 +6,37 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
 const GLBS = import.meta.glob('../assets/models/*/*.glb', { query: '?url', import: 'default', eager: true }) as Record<string, string>;
 const MAPS = import.meta.glob('../assets/textures/kenney/*.png', { query: '?url', import: 'default', eager: true }) as Record<string, string>;
+const QTEX = import.meta.glob(['../assets/textures/qv/*', '../assets/textures/qp/*'], { query: '?url', import: 'default', eager: true }) as Record<string, string>;
+/** Quaternius megakits share trim-sheet texture sets; our recoloured copies are bound by material name */
+const QMAT: Record<string, { set: string; pack: 'qv' | 'qp'; orm?: boolean; rough?: boolean; normal?: boolean; tint?: number }> = {
+  MI_Brick: { set: 'Brick', pack: 'qv', rough: true, normal: true }, MI_Plaster: { set: 'Plaster', pack: 'qv', orm: true, normal: true },
+  MI_RockTrim: { set: 'RockTrim', pack: 'qv', orm: true, normal: true }, MI_RoundTiles: { set: 'RoundTiles', pack: 'qv', rough: true, normal: true },
+  MI_UnevenBrick: { set: 'UnevenBrick', pack: 'qv', rough: true, normal: true }, MI_WoodTrim: { set: 'WoodTrim', pack: 'qv', rough: true, normal: true },
+  MI_WoodTrim_Wear: { set: 'WoodTrim', pack: 'qv', rough: true, normal: true }, MI_MetalOrnaments: { set: 'MetalOrnaments', pack: 'qv', rough: true },
+  MI_Trim_Furniture: { set: 'Trim_Furniture', pack: 'qp', orm: true, normal: true }, MI_Trim_Metal: { set: 'Trim_Metal', pack: 'qp', orm: true, normal: true },
+  MI_Trim_Metal_Vertex: { set: 'Trim_Metal', pack: 'qp', orm: true, normal: true }, MI_Trim_Props: { set: 'Trim_Props', pack: 'qp', orm: true, normal: true },
+  MI_Trim_Props_Vertex: { set: 'Trim_Props', pack: 'qp', orm: true, normal: true }, MI_Trim_Cloth: { set: 'Trim_Cloth', pack: 'qp', orm: true, normal: true },
+  MI_Banner: { set: 'Trim_Cloth', pack: 'qp', orm: true, normal: true, tint: 0xb04050 },
+};
+function qtex(pack: string, file: string, srgb: boolean) {
+  const url = Object.entries(QTEX).find(([k]) => k.endsWith(`/${pack}/${file}`))?.[1]; if (!url) return null;
+  let t = mapCache.get(url); if (!t) { t = texLoader.load(url); t.flipY = false; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; if (srgb) t.colorSpace = THREE.SRGBColorSpace; mapCache.set(url, t); }
+  return t;
+}
+function quaternius(src: THREE.MeshStandardMaterial, hasVColor: boolean): THREE.Material {
+  const d = QMAT[src.name];
+  if (src.name === 'MI_WindowGlass') return new THREE.MeshStandardMaterial({ color: 0x2a2030, emissive: 0xffb060, emissiveIntensity: 0.25, roughness: 0.15, metalness: 0.3, transparent: true, opacity: 0.85 });
+  if (src.name === 'MI_Vine') return new THREE.MeshStandardMaterial({ map: qtex('qv', 'VineLeaf.png', true), alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.85, color: 0xb8c8b8 });
+  if (src.name === 'MI_Page_Empty') return new THREE.MeshStandardMaterial({ color: 0xc8b8a0, roughness: 0.9 });
+  if (!d) return new THREE.MeshStandardMaterial({ color: 0x4a4456, roughness: 0.8 });
+  const m = new THREE.MeshStandardMaterial({ map: qtex(d.pack, `${d.set}_color.jpg`, true), roughness: 1, metalness: d.orm ? 1 : 0, vertexColors: hasVColor && src.name.endsWith('_Vertex') });
+  const n = d.normal ? qtex(d.pack, `${d.set}_normal.jpg`, false) : null; if (n) m.normalMap = n;
+  if (d.orm) { const o = qtex(d.pack, `${d.set}_orm.jpg`, false); if (o) { m.roughnessMap = o; m.metalnessMap = o; m.aoMap = o; } }
+  else if (d.rough) { const r = qtex(d.pack, `${d.set}_roughness.jpg`, false); if (r) m.roughnessMap = r; m.roughness = 1; }
+  if (d.tint) m.color.setHex(d.tint);
+  m.name = src.name;
+  return m;
+}
 export type Look = 'nexus' | 'iron';
 
 const texLoader = new THREE.TextureLoader();
@@ -56,7 +87,8 @@ export function loadKit(pack: string, name: string, look: Look): Promise<THREE.O
         const src = m.material as THREE.MeshStandardMaterial;
         let out = mats.get(src);
         if (!out) {
-          if (sw) out = new THREE.MeshStandardMaterial({ map: sw, roughness: look === 'iron' ? 0.85 : 0.6, metalness: 0.05 });
+          if (pack === 'qv' || pack === 'qp') out = quaternius(src, !!m.geometry.getAttribute('color'));
+          else if (sw) out = new THREE.MeshStandardMaterial({ map: sw, roughness: look === 'iron' ? 0.85 : 0.6, metalness: 0.05 });
           else { const role = natureRole(src); out = new THREE.MeshStandardMaterial({ color: NATURE[look][role] ?? NATURE[look].other, roughness: role === 'rock' ? 0.9 : 0.8, flatShading: true }); out.name = role; }
           mats.set(src, out);
         }

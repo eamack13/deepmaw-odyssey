@@ -114,5 +114,55 @@ def kenney_models():
                 recolor_colormap(img, mode).quantize(64).save(p, optimize=True)
         print(pack, len(names.split()), 'models', total // 1024, 'KB', 'colormap' if cm else 'material colours')
 
-JOBS = {'iron-terrain': iron_terrain, 'iron-village': iron_village, 'kenney-models': kenney_models}
+import json, struct
+def gltf_to_glb(z, base, name, out):
+    """a .gltf + .bin from a Quaternius zip into one compact .glb, with its image references removed (the game binds
+    our recoloured textures by material name, so the pack's own PNGs are never shipped)"""
+    j = json.loads(z.read(base + name + '.gltf')); binname = j['buffers'][0]['uri']; data = z.read(base + binname)
+    j.pop('images', None); j.pop('textures', None); j.pop('samplers', None)
+    for m in j.get('materials', []):
+        pbr = m.get('pbrMetallicRoughness', {}); pbr.pop('baseColorTexture', None); pbr.pop('metallicRoughnessTexture', None)
+        m.pop('normalTexture', None); m.pop('occlusionTexture', None); m.pop('emissiveTexture', None)
+    j['buffers'] = [{'byteLength': len(data)}]
+    js = json.dumps(j, separators=(',', ':')).encode(); js += b' ' * ((4 - len(js) % 4) % 4); data += b'\0' * ((4 - len(data) % 4) % 4)
+    glb = struct.pack('<III', 0x46546C67, 2, 12 + 8 + len(js) + 8 + len(data)) + struct.pack('<II', len(js), 0x4E4F534A) + js + struct.pack('<II', len(data), 0x004E4942) + data
+    open(out, 'wb').write(glb); return len(glb)
+
+QV_PIECES = """Wall_Plaster_Straight Wall_Plaster_Window_Wide_Round Wall_Plaster_Window_Thin_Round Wall_Plaster_Door_Round Wall_Plaster_WoodGrid
+Wall_UnevenBrick_Straight Wall_UnevenBrick_Window_Wide_Round Wall_UnevenBrick_Window_Thin_Round Wall_UnevenBrick_Door_Round Wall_Arch Wall_BottomCover
+Corner_Exterior_Brick Corner_Exterior_Wood Window_Wide_Round1 Window_Thin_Round1 WindowShutters_Wide_Round_Open WindowShutters_Thin_Round_Closed WindowShutters_Wide_Round_Closed
+Door_1_Round Door_2_Round DoorFrame_Round_Brick Balcony_Cross_Straight Balcony_Simple_Straight Overhang_Plaster_Long Overhang_UnevenBrick_Long
+Roof_RoundTiles_4x4 Roof_RoundTiles_4x6 Roof_RoundTiles_4x8 Roof_RoundTiles_6x6 Roof_RoundTiles_6x8 Roof_RoundTiles_6x10 Roof_RoundTiles_8x8 Roof_RoundTiles_8x10 Roof_Tower_RoundTiles Roof_Dormer_RoundTile
+Roof_Front_Brick4 Roof_Front_Brick6 Roof_Front_Brick8 Prop_Chimney Prop_Chimney2 Prop_Vine1 Prop_Vine2 Prop_Vine4 Prop_Vine6 Prop_MetalFence_Ornament Prop_MetalFence_Simple Prop_Wagon Prop_Crate Prop_Support
+Stairs_Exterior_Straight Stairs_Exterior_Platform Floor_Brick Floor_UnevenBrick Floor_WoodDark""".split()
+QP_PIECES = """Barrel Barrel_Apples Bag Banner_1 Banner_2 Bench BookGroup_Medium_1 BookGroup_Small_2 Book_Stack_1 Bookcase_2 Bottle_1 Bucket_Wooden_1 CandleStick CandleStick_Stand CandleStick_Triple
+Cauldron Chain_Coil Chair_1 Chest_Wood Coin_Pile Crate_Wooden Crate_Metal FarmCrate_Apple FarmCrate_Empty Key_Gold Lantern_Wall Mug Pot_1 Potion_1 Potion_2 Potion_4 Pouch_Large Rope_1 Rope_3
+Scroll_1 Scroll_2 Shelf_Arch Shelf_Small_Bottles SmallBottles_1 Stall_Cart_Empty Stall_Empty Stool Table_Large Torch_Metal Vase_2 Vase_4 Vase_Rubble_Medium Workbench""".split()
+
+def quat_models():
+    for slug, zipname, base, pieces, pack, tex in [
+        ('medievalvillagemegakit', 'Medieval_Village_MegaKit[Standard].zip', 'Medieval Village MegaKit[Standard]/glTF/', QV_PIECES, 'qv',
+         ['Brick', 'Plaster', 'RedBrick', 'RockTrim', 'RoundTiles', 'UnevenBrick', 'WoodTrim', 'MetalOrnaments']),
+        ('fantasypropsmegakit', 'Fantasy_Props_MegaKit[Standard].zip', 'Exports/glTF/', QP_PIECES, 'qp', ['Trim_Props', 'Trim_Furniture', 'Trim_Metal', 'Trim_Cloth'])]:
+        z = zipfile.ZipFile(os.path.join(SRC, 'quat', slug, zipname)); out = os.path.join(ROOT, 'src', 'assets', 'models', pack); os.makedirs(out, exist_ok=True)
+        total = sum(gltf_to_glb(z, base, n, os.path.join(out, n + '.glb')) for n in pieces)
+        print(pack, len(pieces), 'models', total // 1024, 'KB')
+        # the shared texture sets, recoloured toward the Nexus palette (desaturated, cooled toward violet, darkened)
+        names = z.namelist()
+        def img(n): return Image.open(io.BytesIO(z.read(base + n))).convert('RGB')
+        for t in tex:
+            dst = os.path.join(ROOT, 'src', 'assets', 'textures', pack); os.makedirs(dst, exist_ok=True)
+            bc = f'T_{t}_BaseColor.png'
+            if base + bc in names:
+                g = grade(img(bc), 0.45, (0.92, 0.9, 1.04), 1.05, 0.78); g.resize((1024, 1024), Image.LANCZOS).save(os.path.join(dst, f'{t}_color.jpg'), 'JPEG', quality=80, optimize=True)
+            for kind, size in [('Normal', 1024), ('ORM', 512), ('Roughness', 512)]:
+                fn = f'T_{t}_{kind}.png'
+                if base + fn in names: img(fn).resize((size, size), Image.LANCZOS).save(os.path.join(dst, f'{t}_{kind.lower()}.jpg'), 'JPEG', quality=82, optimize=True)
+        if pack == 'qv':
+            leaf = Image.open(io.BytesIO(z.read(base + 'T_VineLeaf_png.png'))).convert('RGBA'); r, g2, b, a = leaf.split()
+            rgb = grade(Image.merge('RGB', (r, g2, b)), 0.55, (0.8, 0.95, 0.95), 1.0, 0.7); rgb.putalpha(a)
+            rgb.resize((256, 256), Image.LANCZOS).save(os.path.join(ROOT, 'src', 'assets', 'textures', 'qv', 'VineLeaf.png'), optimize=True)
+        print(pack, 'textures', sum(os.path.getsize(os.path.join(dst, f)) for f in os.listdir(dst)) // 1024, 'KB')
+
+JOBS = {'iron-terrain': iron_terrain, 'iron-village': iron_village, 'kenney-models': kenney_models, 'quat-models': quat_models}
 for j in sys.argv[2:]: JOBS[j]()

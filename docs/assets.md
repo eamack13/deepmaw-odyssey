@@ -79,11 +79,27 @@ kit page, and `License.txt` in each zip). Processed by `tools/assets/process.py`
 Our own (not third-party): the tanks, aircraft, houses, bridges and the realistic trees are authored in code.
 Total shipped assets: about 6.7 MB (play/DeepmawOdyssey.zip is 4.2 MB).
 
+## Quaternius megakits for the Nexus districts (2026-11-29)
+
+Licence checked on each live page the same day (quaternius.com pack pages link the CC0 1.0 deed,
+`creativecommons.org/publicdomain/zero/1.0`, and the itch.io pages say "CC0"). Fetched through itch.io by
+`tools/assets/fetch_itch.py` (it refuses a pack whose live page doesn't say CC0), processed by
+`tools/assets/process.py … quat-models`: glTF → GLB with the textures stripped out, and the shared trim-sheet
+textures graded toward the Nexus palette (desaturated, cooled toward violet, darkened) once, so every piece shares them.
+
+| Pack (source page) | Shipped | Recolour | Used for |
+|---|---|---|---|
+| Medieval Village MegaKit — https://quaternius.com/packs/medievalvillagemegakit.html | 54 modules in `src/assets/models/qv/` (walls, windows, doors, balconies, roofs, stairs, chimneys, ivy, …), 2.9 MB; texture sets in `src/assets/textures/qv/` (brick, plaster, rock trim, round tiles, uneven brick, wood trim, metal ornaments, ivy), 1.4 MB | trim sheets graded to the Nexus palette; glass replaced by a candle-lit emissive pane; bound by material name in `engine/kit.ts` | Studio Row townhouses, the Market's façades, Archive Steps |
+| Fantasy Props MegaKit — https://quaternius.com/packs/fantasypropsmegakit.html | 48 props in `src/assets/models/qp/` (stalls, barrels, crates, sacks, lanterns, candles, books, potions, chests, banners, …), 3.2 MB; texture sets in `src/assets/textures/qp/`, 0.9 MB | graded the same way; banners tinted mourning wine | the Market, the Harbour, Studio Row |
+| Universal Base Characters, Universal Animation Library — quaternius.com | downloaded to scratch, not shipped yet | — | candidates for the Diver and NPC rigs (later) |
+
 ## Considered, not used
 
 | Host | Status (2026-11-28) | Notes |
 |---|---|---|
-| quaternius.com | pages reachable; packs download through itch.io's script-driven flow | skipped, as agreed: not needed for this slice |
+| Quaternius packs hosted on Google Drive (Animated Tanks, Animated Dinosaurs, Animated Fish, Ultimate Modular Ruins, Ultimate Animated Animals, Pirate Kit, Farm Buildings) | drive.google.com and drive.usercontent.google.com are blocked by this environment's network | not fetched; the tanks are authored in code instead |
+| Poly Haven (polyhaven.com, api.polyhaven.com, dl.polyhaven.org, cdn.polyhaven.com) | blocked by this environment's network | not fetched; ambientCG covers the same materials |
+| OpenGameArt low-poly penguin and turtle | CC0 on the live pages, but `.blend` only; Blender isn't available here | not used yet (Skyward's penguin is drawn in code) |
 | poly.pizza | Cloudflare bot check (site-side, not our network) | skipped; it was only a Lighthouse reference, and the Lighthouse stays bespoke |
 | opengameart.org | reachable | licences vary per item; nothing needed yet |
 
