@@ -585,3 +585,47 @@ Iron Tide is a new game now (code in `src/realms/irontide/war/`). What you get:
   proper Maus silhouette); performance on a real MacBook isn't measured here (about 600 draw calls and 1M triangles
   per frame, which a Mac GPU should handle; the Quality setting thins trees and drops shadows); the AI drives
   straight at goals rather than along roads.
+
+## Where things stand (2026-11-29, saved before a usage limit)
+
+**Playable now:** `play/DeepmawOdyssey.zip` (8.6 MB; unzip and double-click `DeepmawOdyssey.html`, works offline; the
+double-click check passes). The new tank game is in it: from the Nexus menu choose **Iron Tide (preview)**.
+
+### Finished
+- **Iron Tide rebuilt** (real physics tanks, ballistics, ricochet, scope with range finder and drop marks, mines,
+  flares, a full 3D plane with CCIP bombs, missiles and dogfights, five missions, big generated valleys, realistic trees).
+- **The Nexus**: zero stuck spots and zero pockets in the sweep-bot test; feet on the ground; camera looks up.
+- **Transitions**: every crossing is its own transformation (documented in `docs/atmospheres.md`).
+- **Quaternius kits downloaded and ready** (CC0, checked on the live pages): Medieval Village MegaKit (54 building
+  modules) and Fantasy Props MegaKit (48 props), recoloured to the Nexus palette, logged in `docs/assets.md`, and
+  hooked into the model loader (`src/engine/kit.ts`). They are in the build but **not placed in the Nexus yet**.
+- **The Nexus district plan** is drawn in `docs/nexus-layout.md`.
+
+### Half-done
+- **Nexus districts** (asset-list step 1): plan written, kits ready; the building itself hasn't started.
+- **Iron Tide polish**: tanks are still fairly blocky; the AI drives straight at goals instead of using roads;
+  performance on a MacBook is unmeasured.
+- **Full test run**: unit tests and the Iron Tide, sweep and zip tests pass; the whole browser suite needs one more
+  complete run on this build.
+
+### Exact next steps (from `docs/asset-list-200.md`)
+1. **Build the Nexus districts** from `docs/nexus-layout.md`: a canal east of the plaza with two bridges; **Studio Row**
+   (Quaternius townhouses on the south side of a street, so the Lighthouse stays visible); **the Market** across the
+   second bridge (stalls, crates, barrels, lanterns, banners, Brine's shuttered stall); **the Harbour** piers either side
+   of the Salt Steps with Kenney Pirate boats, the east pier looping back to the Market; **Archive Steps** at the west end
+   of Lantern Lane's axis. Seal every collision box, keep the sweep test at 0 stuck / 0 pockets, take before/after
+   screenshots.
+2. **The bespoke Maus**: sloped armour plates, road wheels, segmented animated tracks, gun mantlet, hatches, bolts,
+   painted metal with rust, mud and decals. Then reshape the enemy tanks (the Quaternius tank pack can't be downloaded,
+   see below, so they're built in code).
+3. **The rest of the 200 assets**, area by area (the Nexus, Iron Tide, Skyward, the Grotto): re-check each licence on
+   its live page, recolour, log in `docs/assets.md`, before/after screenshots, and list any pack that can't be fetched.
+4. **Skyward visual overhaul** (feedback item 3): depth / 2.5D and a proper penguin model.
+
+### Hosts you still need to allow (or upload the files to `incoming/`)
+- **Poly Haven**: `polyhaven.com`, `api.polyhaven.com`, `dl.polyhaven.org`, `cdn.polyhaven.com`
+- **Google Drive** (the older Quaternius packs live there: Animated Tanks, Animated Dinosaurs, Animated Fish, Ultimate
+  Modular Ruins, Ultimate Animated Animals, Pirate Kit, Farm Buildings): `drive.google.com`,
+  `drive.usercontent.google.com`
+- **The OpenGameArt penguin and turtle** are `.blend` files only, and Blender isn't available here: either allow the
+  Blender download, or upload glTF/GLB exports of them.
