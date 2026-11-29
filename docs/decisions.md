@@ -230,3 +230,7 @@ Every judgment call made without asking, and why. Newest at the bottom of each m
     CC0 hairstyle rebound to the body's skeleton by bone name. Cass and Wren first; the old box figures stay invisible as
     click/facing stand-ins until each model loads.
 99. **Typing speed 75 characters/s** (was 52), and a "click or Space: show all" cue while a line types (Feedback #3).
+100. **Interiors live inside their buildings** (no separate interior scene): the village-kit house gets an open round
+     doorway, collision becomes four walls with a door gap and a ceiling block, and the room is furnished. The Studio's
+     door is a real hinged door, shut and solid until you've met the Painter (its locked scene stays true); the Archive
+     is always open. Each interior has one warm light (the Nexus now has 7 point lights; budget note in progress.md).

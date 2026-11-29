@@ -25,7 +25,7 @@ const STOREY = 3.12;
  * round-tile gable roof with brick gable ends and a chimney. Local frame: the front faces +z; `n` and `dn` are the
  * width and depth in modules.
  */
-export function townhouse(parts: KitPart[], x: number, y: number, z: number, rotY: number, n: number, storeys: number, seed: number, o: { dn?: number; tower?: boolean; door?: boolean } = {}) {
+export function townhouse(parts: KitPart[], x: number, y: number, z: number, rotY: number, n: number, storeys: number, seed: number, o: { dn?: number; tower?: boolean; door?: boolean; openDoor?: boolean } = {}) {
   const R = mulberry32(seed), dn = o.dn ?? 3, W = n * 2, D = dn * 2;
   const H = at(x, y, z, rotY);
   const put = (pack: string, name: string, lx: number, ly: number, lz: number, r = 0, s = 1) => parts.push({ pack, name, m: H.clone().multiply(at(lx, ly, lz, r, s)) });
@@ -37,7 +37,7 @@ export function townhouse(parts: KitPart[], x: number, y: number, z: number, rot
     // front
     for (let j = 0; j < n; j++) {
       const lx = -n + 1 + 2 * j;
-      if (low && j === door && o.door !== false) { put('qv', `Wall_${kind}_Door_Round`, lx, ly, D / 2); put('qv', R() < 0.5 ? 'Door_1_Round' : 'Door_2_Round', lx - 0.52, ly, D / 2 - 0.12); continue; }
+      if (low && j === door && o.door !== false) { put('qv', `Wall_${kind}_Door_Round`, lx, ly, D / 2); if (o.openDoor) put('qv', 'DoorFrame_Round_Brick', lx, ly, D / 2); else put('qv', R() < 0.5 ? 'Door_1_Round' : 'Door_2_Round', lx - 0.52, ly, D / 2 - 0.12); continue; }
       if (!low && timber && R() < 0.35) { put('qv', 'Wall_Plaster_WoodGrid', lx, ly, D / 2); continue; }
       const wide = !low && n > 2 && j === door;
       put('qv', `Wall_${kind}_Window_${wide ? 'Wide' : 'Thin'}_Round`, lx, ly, D / 2);
@@ -243,15 +243,40 @@ export async function harbour(c: DistrictCtx) {
 
 // ---------------------------------------------------------------- the Archive Steps (west, at the end of Lantern Lane's axis)
 export async function archiveSteps(c: DistrictCtx) {
-  const Y = c.Y, parts: KitPart[] = [], stone = K.M.darkStone();
+  const Y = c.Y, parts: KitPart[] = [], stone = K.M.darkStone(), S = c.scene;
   // broad steps up from Lantern Court between its two west houses, to a landing before the Archive's doors
   for (let i = 0; i < 6; i++) c.solid(-37.3 - i * 0.6, -3.5, 0.6, 6.6, -1.2, Y + 0.25 * (i + 1), stone);
   c.solid(-42.1, -3.5, 3.0, 6.6, -1.2, Y + 1.5, A.alleyCobble());
   for (const z of [-6.65, -0.35]) c.solid(-42.85, z, 1.5, 0.3, Y + 1.5, Y + 2.4, stone); // balustrade where the houses end
   // the Archive: a tall brick-and-plaster house facing the lane, its round doors at the top of the steps
-  const h = townhouse(parts, -46.6, Y + 1.5, -3.5, Math.PI / 2, 3, 3, 77);
-  c.world.box(-46.6, -3.5, h.D, h.W, -1, Y + 1.5 + h.top + 0.4); c.world.box(-46.6, -3.5, h.D, h.W, Y + 1.5 + h.top + 0.4, 60, 'barrier');
-  wallLantern(c, parts, -43.55, Y + 3.2, -5.2, Math.PI / 2, true); wallLantern(c, parts, -43.55, Y + 3.2, -1.8, Math.PI / 2);
+  townhouse(parts, -46.6, Y + 1.5, -3.5, Math.PI / 2, 3, 3, 77, { openDoor: true });
+  wallLantern(c, parts, -43.55, Y + 3.2, -5.2, Math.PI / 2); wallLantern(c, parts, -43.55, Y + 3.2, -1.8, Math.PI / 2);
+  // inside: a candle-lit library (an honest open door: you can walk in)
+  const FL = Y + 1.5, X0 = -49.6, X1 = -43.6, Z0 = -6.5, Z1 = -0.5, ZD = -3.5, T = 0.32;
+  c.world.box(X1 - T / 2, (Z0 + ZD - 0.75) / 2, T, ZD - 0.75 - Z0, -1, FL + 6.6);
+  c.world.box(X1 - T / 2, (ZD + 0.75 + Z1) / 2, T, Z1 - ZD - 0.75, -1, FL + 6.6);
+  c.world.box(X1 - T / 2, ZD, T, 1.5, FL + 2.45, FL + 6.6);
+  c.world.box(X0 + T / 2, (Z0 + Z1) / 2, T, Z1 - Z0, -1, FL + 6.6);
+  c.world.box((X0 + X1) / 2, Z0 + T / 2, X1 - X0, T, -1, FL + 6.6);
+  c.world.box((X0 + X1) / 2, Z1 - T / 2, X1 - X0, T, -1, FL + 6.6);
+  c.world.box((X0 + X1) / 2, (Z0 + Z1) / 2, X1 - X0, Z1 - Z0, FL + 3.1, 60, 'barrier');
+  c.solid((X0 + X1) / 2, (Z0 + Z1) / 2, X1 - X0 - 0.1, Z1 - Z0 - 0.1, -1.2, FL, null);
+  for (let i = 0; i < 3; i++) for (let k = 0; k < 3; k++) parts.push({ pack: 'qv', name: 'Floor_Brick', m: at(X0 + 1 + i * 2, FL + 0.02, Z0 + 1 + k * 2) });
+  // bookcases round the walls, a reading table, the lectern where the Archive is kept
+  for (const [x, z, r] of [[X0 + 0.58, Z0 + 1.45, Math.PI / 2], [X0 + 0.58, ZD, Math.PI / 2], [X0 + 0.58, Z1 - 1.45, Math.PI / 2], [X0 + 2.0, Z0 + 0.58, 0], [X0 + 3.7, Z0 + 0.58, 0], [X0 + 2.0, Z1 - 0.58, Math.PI], [X0 + 3.7, Z1 - 0.58, Math.PI]] as [number, number, number][]) {
+    parts.push({ pack: 'qp', name: 'Bookcase_2', m: at(x, FL + 0.02, z, r) });
+    const along = Math.abs(Math.sin(r)) > 0.5; c.world.box(x, z, along ? 0.5 : 1.5, along ? 1.5 : 0.5, 0, FL + 2.5);
+  }
+  parts.push({ pack: 'qp', name: 'Table_Large', m: at(X0 + 2.6, FL + 0.02, ZD, Math.PI / 2) }); c.world.box(X0 + 2.6, ZD, 1.1, 2.9, 0, FL + 0.82);
+  for (const [name, dx, dz] of [['BookGroup_Medium_1', 0, -0.9], ['Book_Stack_1', 0.2, -0.2], ['Scroll_2', -0.2, 0.3], ['CandleStick_Triple', 0, 0.9], ['BookGroup_Small_2', -0.25, -0.5]] as [string, number, number][]) parts.push({ pack: 'qp', name, m: at(X0 + 2.6 + dx, FL + 0.83, ZD + dz, Math.PI / 2) });
+  for (const z of [Z0 + 0.9, Z1 - 0.9]) { parts.push({ pack: 'qp', name: 'CandleStick_Stand', m: at(X1 - 0.8, FL + 0.02, z) }); c.world.box(X1 - 0.8, z, 0.6, 0.6, 0, FL + 1.3); const f = new THREE.Sprite(K.M.glow(0xffb050, 0.9)); f.position.set(X1 - 0.8, FL + 1.45, z); S.add(f); c.flames.push(f); }
+  const lect = new THREE.Group(), wood = new THREE.MeshStandardMaterial({ color: 0x4a3020, roughness: 0.7 });
+  const post = K.box(0.18, 1.0, 0.18, wood); post.position.y = 0.5; lect.add(post);
+  const desk = K.box(0.6, 0.06, 0.45, wood); desk.position.y = 1.08; desk.rotation.z = 0.35; lect.add(desk);
+  const book = K.box(0.48, 0.05, 0.34, new THREE.MeshStandardMaterial({ color: 0xc8b89a, emissive: 0x6a5030, emissiveIntensity: 0.3 })); book.position.set(0.01, 1.13, 0); book.rotation.z = 0.35; lect.add(book);
+  lect.position.set(X0 + 0.9 + 3.6, FL, ZD); S.add(lect); c.world.box(X0 + 4.5, ZD, 0.6, 0.6, 0, FL + 1.1);
+  c.spots.push({ id: 'archive', kind: 'lm', pos: new THREE.Vector3(X0 + 3.8, FL, ZD), r: 1.1, label: 'The Archive' });
+  if (c.quality !== 'low') { const L = new THREE.PointLight(0xffa060, 8, 7, 1.6); L.position.set(X0 + 3, FL + 2.5, ZD); S.add(L); }
   for (const z of [-6.2, -0.8]) { parts.push({ pack: 'qp', name: 'Vase_2', m: at(-41.2, Y + 1.5, z, 0) }); c.world.box(-41.2, z, 0.8, 0.8, 0, Y + 2.1); }
   c.spots.push({ id: 'archive', kind: 'lm', pos: new THREE.Vector3(-42.3, Y + 1.5, -3.5), r: 1.7, label: 'The Archive' });
   const g = await mergeKit(parts, 'nexus'); g.name = 'archive'; c.scene.add(g);
@@ -342,4 +367,68 @@ export async function skyline(c: DistrictCtx) {
     townhouse(parts, x, -1.6 - R() * 1.5, z, face, n, st, 900 + Math.floor(R() * 999), { dn: 2, tower: R() < 0.2 });
   }
   const g = await mergeKit(parts, 'nexus', { shadows: false }); g.name = 'skyline'; c.scene.add(g);
+}
+
+// ---------------------------------------------------------------- the Painter's Studio: a real room you walk into (Overhaul #1 §2.3)
+/**
+ * A two-storey studio from the village kit with an open round doorway facing the plaza. Inside: a wooden floor,
+ * the Portrait on its easel (lit), canvases against the walls, shelves of paint, a table of jars and brushes,
+ * candles, a stool. Collision is four walls with a doorway gap, a ceiling, and the furniture.
+ */
+export async function studioInterior(c: DistrictCtx, portrait: HTMLCanvasElement | null) {
+  const Y = c.Y, S = c.scene, parts: KitPart[] = [], X0 = 10.2, X1 = 16.2, Z0 = -4.5, Z1 = 1.5, ZD = -1.5, T = 0.32;
+  townhouse(parts, 13.2, Y, -1.5, -Math.PI / 2, 3, 2, 77, { dn: 3, openDoor: true });
+  // collision: walls (front wall split by the doorway), a ceiling, the floor
+  c.world.box(X0 + T / 2, (Z0 + ZD - 0.75) / 2, T, ZD - 0.75 - Z0, -1, Y + 6.6);
+  c.world.box(X0 + T / 2, (ZD + 0.75 + Z1) / 2, T, Z1 - ZD - 0.75, -1, Y + 6.6);
+  c.world.box(X0 + T / 2, ZD, T, 1.5, Y + 2.45, Y + 6.6); // over the door
+  c.world.box(X1 - T / 2, (Z0 + Z1) / 2, T, Z1 - Z0, -1, Y + 6.6);
+  c.world.box((X0 + X1) / 2, Z0 + T / 2, X1 - X0, T, -1, Y + 6.6);
+  c.world.box((X0 + X1) / 2, Z1 - T / 2, X1 - X0, T, -1, Y + 6.6);
+  c.world.box((X0 + X1) / 2, (Z0 + Z1) / 2, X1 - X0, Z1 - Z0, Y + 3.1, 60, 'barrier'); // ceiling and everything above
+  c.solid((X0 + X1) / 2, (Z0 + Z1) / 2, X1 - X0 - 0.1, Z1 - Z0 - 0.1, Y - 0.3, Y + 0.02, null);
+  for (let i = 0; i < 3; i++) for (let k = 0; k < 3; k++) parts.push({ pack: 'qv', name: 'Floor_WoodDark', m: at(X0 + 1 + i * 2, Y + 0.025, Z0 + 1 + k * 2) });
+  // the Portrait on its easel, facing the door, lit from above
+  const easel = new THREE.Group(), wood = new THREE.MeshStandardMaterial({ color: 0x5a3a24, roughness: 0.7 });
+  for (const sx of [-0.38, 0.38]) { const leg = K.box(0.05, 2.1, 0.05, wood); leg.position.set(sx, 1.05, 0); leg.rotation.z = -sx * 0.12; easel.add(leg); }
+  const back = K.box(0.05, 2.0, 0.05, wood); back.position.set(0, 1.0, -0.42); back.rotation.x = 0.22; easel.add(back);
+  const ledge = K.box(0.95, 0.05, 0.12, wood); ledge.position.set(0, 0.86, 0.04); easel.add(ledge);
+  const canvasTexture = portrait ? new THREE.CanvasTexture(portrait) : null; if (canvasTexture) canvasTexture.colorSpace = THREE.SRGBColorSpace;
+  const pic = new THREE.Mesh(new THREE.PlaneGeometry(0.88, 1.12), new THREE.MeshStandardMaterial({ map: canvasTexture, color: canvasTexture ? 0xffffff : 0x3a2a30, roughness: 0.8, emissive: 0x221510, emissiveIntensity: 0.4 }));
+  pic.position.set(0, 1.46, 0.08); pic.rotation.x = -0.08; pic.name = 'studioPortrait'; easel.add(pic);
+  const frame = K.box(0.96, 1.2, 0.04, new THREE.MeshStandardMaterial({ color: 0xb8913a, metalness: 0.8, roughness: 0.35 })); frame.position.set(0, 1.46, 0.06); frame.rotation.x = -0.08; easel.add(frame);
+  easel.position.set(14.9, Y, ZD); easel.rotation.y = -Math.PI / 2; S.add(easel);
+  c.world.box(14.9, ZD, 0.9, 1.1, 0, Y + 2.1);
+  c.spots.push({ id: 'studio', kind: 'lm', pos: new THREE.Vector3(13.9, Y, ZD), r: 1.3, label: 'The Painter’s Studio', obj: easel });
+  c.spots.push({ id: 'studio', kind: 'lm', pos: new THREE.Vector3(9.55, Y, ZD), r: 0.9, label: 'The Painter’s Studio' }); // at the door
+  // canvases leaning on the walls: unfinished studies in the Portrait's colours
+  const study = (seed: number) => { const t = new THREE.CanvasTexture((() => { const cv = document.createElement('canvas'); cv.width = 64; cv.height = 80; const g = cv.getContext('2d')!; let r = seed; const R = () => ((r = (r * 1664525 + 1013904223) >>> 0) / 4294967296); g.fillStyle = `hsl(${250 + R() * 60},30%,${18 + R() * 12}%)`; g.fillRect(0, 0, 64, 80); for (let i = 0; i < 14; i++) { g.fillStyle = `hsla(${[30, 190, 320, 45][i % 4] + R() * 20},60%,${40 + R() * 30}%,0.6)`; g.beginPath(); g.ellipse(R() * 64, R() * 80, 4 + R() * 14, 3 + R() * 10, R() * 3, 0, 6.3); g.fill(); } return cv; })()); t.colorSpace = THREE.SRGBColorSpace; return t; };
+  for (const [x, z, r, w, h, sd] of [[X1 - 0.45, Z0 + 0.9, -Math.PI / 2, 0.7, 0.9, 3], [X1 - 0.5, Z1 - 1.1, -Math.PI / 2, 0.9, 1.1, 5], [X0 + 2.2, Z0 + 0.42, 0, 0.6, 0.8, 7], [X0 + 3.4, Z1 - 0.42, Math.PI, 1.0, 0.7, 9]] as [number, number, number, number, number, number][]) {
+    const cv = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.04), [wood, wood, wood, wood, new THREE.MeshStandardMaterial({ map: study(sd), roughness: 0.9 }), wood]);
+    cv.position.set(x, Y + h / 2 + 0.02, z); cv.rotation.set(-0.12, r, 0); cv.castShadow = true; S.add(cv);
+  }
+  // furniture: shelves of paint, a table of jars and brushes, a stool, candles
+  const furn: [string, number, number, number, number, number, number][] = [
+    ['Bookcase_2', X0 + 4.9, Z0 + 0.32, 0, 1.5, 0.45, 2.5], ['Shelf_Small_Bottles', X0 + 1.4, Z0 + 0.2, 0, 0, 0, 0],
+    ['Table_Large', X0 + 3.6, Z1 - 0.75, Math.PI, 2.9, 1.1, 0.82], ['Stool', X0 + 3.1, Z1 - 1.6, 0.4, 0.5, 0.5, 0.6],
+    ['CandleStick_Stand', X1 - 0.75, ZD + 1.2, 0, 0.6, 0.6, 1.3], ['CandleStick_Stand', X1 - 0.75, ZD - 1.2, 0, 0.6, 0.6, 1.3],
+  ];
+  for (const [name, x, z, r, bw, bd, h] of furn) { parts.push({ pack: 'qp', name, m: at(x, Y + 0.02, z, r) }); if (bw > 0) c.world.box(x, z, bw, bd, 0, Y + h); }
+  parts.push({ pack: 'qp', name: 'Shelf_Small_Bottles', m: at(X0 + 1.4, Y + 1.6, Z0 + 0.2, 0) });
+  for (const [name, dx, dz] of [['Potion_2', -1.0, 0.1], ['Bottle_1', -0.7, -0.1], ['Vase_4', -0.2, 0.15], ['CandleStick_Triple', 0.4, 0], ['Scroll_1', 0.9, 0.1], ['Mug', 1.1, -0.15]] as [string, number, number][]) parts.push({ pack: 'qp', name, m: at(X0 + 3.6 + dx, Y + 0.83, Z1 - 0.75 + dz, 0.4) });
+  for (const z of [ZD + 1.2, ZD - 1.2]) { const f = new THREE.Sprite(K.M.glow(0xffb050, 0.9)); f.scale.set(0.5, 0.7, 1); f.position.set(X1 - 0.75, Y + 1.45, z); S.add(f); c.flames.push(f); }
+  if (c.quality !== 'low') { const L = new THREE.PointLight(0xffa060, 9, 7, 1.6); L.position.set(13.6, Y + 2.6, ZD); S.add(L); }
+  // the door: shut (and solid) until you've met the Painter, then it swings open into the room
+  const block = c.world.box(X0 + 0.16, ZD, 0.25, 1.5, 0, Y + 2.45, 'studioDoor');
+  const leaf = await placeKit(S, 'qv', 'Door_1_Round', 'nexus', 10.32, Y, -2.02, -Math.PI / 2);
+  let openK = 0;
+  const g = await mergeKit(parts, 'nexus'); g.name = 'studioInterior'; S.add(g);
+  return {
+    /** call every frame: the door eases open or shut, and its collision follows */
+    setOpen(open: boolean, dt: number) {
+      openK += ((open ? 1 : 0) - openK) * Math.min(1, dt * 3);
+      if (leaf) leaf.rotation.y = -Math.PI / 2 + openK * 1.75;
+      block.y0 = open ? -20 : 0; block.y1 = open ? -19 : Y + 2.45;
+    },
+  };
 }

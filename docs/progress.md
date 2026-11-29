@@ -16,7 +16,7 @@ Ticked only when done, tested and screenshotted. Details live in the sections fu
 
 **The Nexus (overhaul §2, feedback #1)**
 - [~] City layout redesign: districts built (Studio Row, Market, Harbour, Archive Steps); nexus-layout.md needs the whole-city map rewrite
-- [ ] Honest doors: enterable interiors (Studio, Archive, shops, homes) or boarded; no gaps in frames
+- [~] Honest doors: the Painter's Studio is a real room (a hinged door that opens once you've met the Painter; easel with the Portrait, canvases, paints, candles) and the Archive is a candle-lit library you walk into (lectern opens the Archive); house doors are closed wooden doors; still to do: shops and homes, boarding the dark doorways of the old Lantern Court houses
 - [ ] Smooth blended animation for player and NPCs (Diver done; NPCs pending)
 - [x] Ground shine −25%
 - [x] Zero stuck spots (sweep passes)

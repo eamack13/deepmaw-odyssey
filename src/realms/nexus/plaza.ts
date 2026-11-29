@@ -17,7 +17,8 @@ import { A, placeCastle, castleLoads } from './assets3d';
 import { goldenDinoFountain, animateFountain, type Fountain } from './landmarks';
 import { DiverModel, diverLook } from './diverModel';
 import { PersonModel, LOOKS } from './personModel';
-import { studioRow, market, harbour, archiveSteps, plazaCore, skyline, type DistrictCtx } from './districts';
+import { portraitCanvas } from '../../portrait/portrait';
+import { studioRow, market, harbour, archiveSteps, plazaCore, skyline, studioInterior, type DistrictCtx } from './districts';
 
 export const GROUND_Y = 0.6;
 /** the fountain's raised stone dais (Feedback #3: a framed centrepiece) */
@@ -75,6 +76,9 @@ export class Plaza {
   diver!: ReturnType<typeof K.diver>;
   /** the rigged, animated Diver (diverModel.ts); the simple one stands in until it has loaded */
   diverModel: DiverModel | null = null;
+  /** the Portrait as painted now (shown on the easel in the Studio) */
+  portrait: HTMLCanvasElement | null = null;
+  studioDoor: { setOpen(open: boolean, dt: number): void } | null = null;
   /** the rebuilt people (personModel.ts); the old figures stay as invisible stand-ins for clicks and facing */
   people: { model: PersonModel; fig: () => K.Figure; id: 'wren' | 'cassius' | 'painter' }[] = [];
   private lastP = new THREE.Vector3(); private speed = 0;
@@ -197,12 +201,8 @@ export class Plaza {
     const wick = K.lancetWindow(1.2, 2.2, true, 6); wick.position.set(0, GROUND_Y + 0.6, -25.6); wick.rotation.y = Math.PI; S.add(wick);
 
     // ---------- the Painter's Studio, with a porch roof you reach by jumping (crate → barrel → porch)
-    this.studio = K.studio(); this.studio.group.position.set(13.2, GROUND_Y - 0.9, -1.5); this.studio.group.rotation.y = -Math.PI / 2; S.add(this.studio.group);
-    this.world.box(13.2, -1.5, 6, 6, -1, 12); this.world.box(13.2, -1.5, 6, 6, 12, 60, 'barrier'); // its top can never be reached (no invisible ledges)
-    this.hitBox(13.2, GROUND_Y + 4, -1.5, 6.4, 8, 6.4, 'studio');
+    // (the Studio itself, an enterable room, is built in districts.ts studioInterior)
     const stSign = K.hangingSign('studio'); stSign.position.set(10, GROUND_Y + 4.2, -4.2); stSign.rotation.y = -Math.PI / 2; S.add(stSign); this.signs.push(stSign);
-    const c2 = K.candles(3, 7); c2.position.set(9.9, GROUND_Y + 1.4, -2.6); S.add(c2); this.flames.push(...c2.userData.flames);
-    this.spots.push({ id: 'studio', kind: 'lm', pos: new THREE.Vector3(9.2, GROUND_Y, 1.3), r: 2.2, label: 'The Painter’s Studio' });
     this.solid(9.8, -1.5, 1.2, 6.4, 2.75, 3.0, A.planks());
     for (const z of [-4.5, 1.5]) { const post = K.box(0.15, 2.3, 0.15, K.M.iron()); post.position.set(9.3, GROUND_Y + 1.1, z); S.add(post); this.world.box(9.3, z, 0.2, 0.2, 0, 2.75); }
     this.prop('Crate_Wooden', 7.9, GROUND_Y, -3.9, 0, 0.8, 0.8); this.solid(7.9, -3.9, 0.8, 0.8, 0, GROUND_Y + 0.8, null);
@@ -316,6 +316,7 @@ export class Plaza {
     this.beamPool.rotation.x = -Math.PI / 2; this.beamPool.position.y = GROUND_Y + 0.04; S.add(this.beamPool);
     this.placeKit();
     this.buildPortals();
+    try { this.portrait = portraitCanvas(s); } catch { this.portrait = null; }
     this.buildDistricts();
     // lamp posts glow (sprites + emissive glass) but own no real lights: six point lights is the Nexus budget
     // (docs/research/threejs-art-performance.md); the Lighthouse, the fountain, the shrine, Wren's lantern, the Market and the Archive
@@ -373,7 +374,7 @@ export class Plaza {
   private buildDistricts() {
     const c: DistrictCtx = { scene: this.scene, world: this.world, Y: GROUND_Y, quality: this.quality, spots: this.spots, flames: this.flames, lampPosts: this.lampPosts,
       solid: (cx, cz, w, d, y0, y1, mat, tag) => this.solid(cx, cz, w, d, y0, y1, mat, tag) };
-    this.ready = Promise.all([...this.people.map((p) => p.model.loaded), plazaCore(c, DAIS), skyline(c), studioRow(c), market(c), harbour(c), archiveSteps(c), this.diverModel?.loaded]).catch((e) => console.warn(String(e)))
+    this.ready = Promise.all([...this.people.map((p) => p.model.loaded), plazaCore(c, DAIS), skyline(c), studioInterior(c, this.portrait).then((d) => { this.studioDoor = d; }), studioRow(c), market(c), harbour(c), archiveSteps(c), this.diverModel?.loaded]).catch((e) => console.warn(String(e)))
       .then(() => Promise.all(castleLoads)).then(() => this.mergeStatics());
   }
 

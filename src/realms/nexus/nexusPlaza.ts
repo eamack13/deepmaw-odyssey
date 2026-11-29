@@ -241,6 +241,7 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
       }
       litShown = D.util.damp(litShown, s.odyssey.lampsLit, 3, dt);
       hints.update(dt);
+      P3().studioDoor?.setOpen(!!s.odyssey.flags.metPainter, dt);
       ambience(dt);
       if (dlg || panel) { P.moving = false; return; }
       // walking: WASD moves relative to the camera; arrows turn the camera; Space jumps; clicks set a target
