@@ -186,3 +186,30 @@ describe('Skyward run summary (launch-upgrade rule 12)', () => {
     expect(poor.afford).toBe(false); expect(poor.cost).toBeGreaterThan(0);
   });
 });
+
+describe('the Nest Defense, fair (docs/research/tower-defense.md)', () => {
+  it('rule 6: no lock-and-key: every enemy is hurt by at least three of the five towers', async () => {
+    const { dpsAgainst } = await import('../../src/realms/skyward/defenseSim');
+    const { TOWERS, TOWER_ORDER } = await import('../../src/realms/skyward/defenseData');
+    for (const e of Object.values(ENEMIES)) {
+      const n = TOWER_ORDER.filter((id) => [...TOWERS[id].levels, ...TOWERS[id].branches].some((L) => dpsAgainst(id, L, e) > 0)).length;
+      expect(n, e.name).toBeGreaterThanOrEqual(3);
+    }
+  });
+  it('rule 7: no dominant tower: on the maps a mixed build wins, spamming one tower loses at least once', () => {
+    const one = (mi: number, id: string) => { const g = new Defense(mi, 'normal', { morph: mi === 3 ? 3 : 1, towers: [id as never] }); let t = 0; while ((g.state === 'play' || g.state === 'ready') && t < 1500) { botTurn(g); g.step(1 / 30); t += 1 / 30; } return g; };
+    for (const id of ['coral', 'cannon', 'jelly', 'beam']) {
+      const results = [1, 2, 3].map((mi) => one(mi, id));
+      expect(results.some((g) => g.state === 'lost' || g.stars < 3), `${id} alone`).toBe(true);
+    }
+  }, 60000);
+  it('rule 11: a lost match can be retried from an earlier wave, with the towers you had then', () => {
+    const g = new Defense(1, 'normal', { morph: 1, towers: ['coral', 'cannon', 'jelly'] });
+    let t = 0; while (g.wave < 4 && t < 600) { botTurn(g); g.step(1 / 30); t += 1 / 30; }
+    const snap = g.snaps.find((x) => x.wave === 2)!;
+    const r = Defense.retryFrom(g, 2, { morph: 1, towers: ['coral', 'cannon', 'jelly'] });
+    expect(r.wave).toBe(2); expect(r.towers.length).toBe(snap.towers.length); expect(r.shells).toBe(snap.shells);
+    let u = 0; while ((r.state === 'play' || r.state === 'ready') && u < 1500) { botTurn(r); r.step(1 / 30); u += 1 / 30; }
+    expect(r.state).toBe('won');
+  }, 20000);
+});

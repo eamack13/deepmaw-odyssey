@@ -4,7 +4,10 @@ import { mulberry32 } from '../../engine/rng';
 
 export type Mode = 'normal' | 'heroic' | 'iron';
 export interface Enemy { id: number; def: EnemyDef; hp: number; maxHp: number; path: number; d: number; x: number; y: number; ang: number; slow: number; root: number; stun: number; burn: number; burnT: number; puff: number; shred: number; blocked: boolean; dead: boolean; leaked: boolean; hitT: number }
-export interface Tower { spot: number; type: TowerId; lvl: number; branch: -1 | 0 | 1; cd: number; ang: number; spent: number; aim: number }
+export type Prio = 'first' | 'strong' | 'close';
+export interface Tower { spot: number; type: TowerId; lvl: number; branch: -1 | 0 | 1; cd: number; ang: number; spent: number; aim: number; prio?: Prio }
+/** what to snapshot at the start of each wave, so a lost match can be retried from a few waves back */
+export interface WaveSnap { wave: number; shells: number; eggs: number; towers: Tower[] }
 export interface Shot { kind: 'dart' | 'pearl'; x: number; y: number; tx: number; ty: number; t: number; dur: number; target: number; dmg: number; splash: number; burn: number; magic: boolean; sx: number; sy: number }
 export interface Fx { kind: 'zap' | 'boom' | 'text' | 'root' | 'flop' | 'bomb' | 'plane' | 'puff'; x: number; y: number; t: number; dur: number; pts?: { x: number; y: number }[]; r?: number; text?: string; col?: string }
 export interface Hero { x: number; y: number; tx: number; ty: number; hp: number; maxHp: number; dmg: number; cd: number; dead: number; face: number; walk: number; flopCd: number; strikeCd: number; target: number | null; hurt: number }
@@ -29,6 +32,12 @@ export class Defense {
   nextIn = -1; // countdown to the next wave (-1: waiting for the player to start)
   state: 'ready' | 'play' | 'won' | 'lost' = 'ready';
   kills = 0; leaks = 0;
+  /** which enemies got through, for the loss summary */
+  leaksBy: Partial<Record<EnemyId, number>> = {};
+  /** the state at the start of every wave (docs/research/tower-defense.md rule 11: retry from wave N−2) */
+  snaps: WaveSnap[] = [];
+  /** the bonus window before the next wave; it never sends the wave by itself (rule 5) */
+  static readonly NEXT_WINDOW = 20;
   private spawnQ: { at: number; type: EnemyId; path: number }[] = [];
   private uid = 1;
   private R: () => number;
@@ -70,7 +79,7 @@ export class Defense {
     if (this.towerAt(spot) || !this.canBuild(type) || this.state === 'won' || this.state === 'lost') return false;
     const c = TOWERS[type].levels[0].cost;
     this.shells -= c;
-    this.towers.push({ spot, type, lvl: 0, branch: -1, cd: 0.3, ang: 0, spent: c, aim: 0 });
+    this.towers.push({ spot, type, lvl: 0, branch: -1, cd: 0.3, ang: 0, spent: c, aim: 0, prio: 'first' });
     return true;
   }
   upgradeCost(t: Tower, branch?: 0 | 1): number {
@@ -111,12 +120,14 @@ export class Defense {
   /** Call the next wave early: shells for every second you didn't wait. */
   callEarly(): number {
     if (this.state !== 'play' || this.nextIn < 0 || this.wave >= this.waves.length) return 0;
+    if (this.spawnQ.length) return 0;
     const bonus = Math.round(this.nextIn * 2);
     this.shells += bonus;
     this.launchWave();
     return bonus;
   }
   private launchWave() {
+    this.snaps.push({ wave: this.wave, shells: this.shells, eggs: this.eggs, towers: this.towers.map((t) => ({ ...t })) });
     const w = this.waves[this.wave++];
     this.waveT = 0; this.nextIn = -1;
     for (const g of w) for (let k = 0; k < g.n; k++) this.spawnQ.push({ at: this.t + g.delay + k * g.gap, type: g.type, path: Math.min(g.path, this.map.paths.length - 1) });
@@ -131,9 +142,9 @@ export class Defense {
     while (this.spawnQ.length && this.spawnQ[0].at <= this.t) { const q = this.spawnQ.shift()!; this.spawn(q.type, q.path); }
     // next wave timer: starts once this wave has finished spawning
     if (!this.spawnQ.length && this.wave < this.waves.length) {
-      if (this.nextIn < 0) this.nextIn = 14;
-      this.nextIn -= dt;
-      if (this.nextIn <= 0) this.launchWave();
+      // the next wave waits for the player; the window only sets the call-early bonus
+      if (this.nextIn < 0) this.nextIn = Defense.NEXT_WINDOW;
+      if (this.nextIn > 0) this.nextIn = Math.max(0, this.nextIn - dt);
     }
     this.stepHero(dt);
     this.stepEnemies(dt);
@@ -177,7 +188,7 @@ export class Defense {
       e.d += spd * dt;
       const p = pointAt(this.map.paths[e.path], e.d);
       e.x = p.x; e.y = p.y; e.ang = p.ang;
-      if (e.d >= this.pathLens[e.path]) { e.leaked = true; this.eggs -= e.def.eggs; this.leaks++; this.fx.push({ kind: 'text', x: this.map.nest[0], y: this.map.nest[1] - 40, t: 0, dur: 1.2, text: `-${e.def.eggs} egg${e.def.eggs > 1 ? 's' : ''}`, col: '#ff6a6a' }); }
+      if (e.d >= this.pathLens[e.path]) { e.leaked = true; this.eggs -= e.def.eggs; this.leaks++; this.leaksBy[e.def.id] = (this.leaksBy[e.def.id] ?? 0) + 1; this.fx.push({ kind: 'text', x: this.map.nest[0], y: this.map.nest[1] - 40, t: 0, dur: 1.2, text: `-${e.def.eggs} egg${e.def.eggs > 1 ? 's' : ''}`, col: '#ff6a6a' }); }
     }
   }
   private stepHero(dt: number) {
@@ -216,6 +227,8 @@ export class Defense {
       if (t.cd > 0) continue;
       const inRange = this.enemies.filter((e) => !e.dead && Math.hypot(e.x - sp.x, e.y - sp.y) < L.range).sort((a, b) => (b.d / this.pathLens[b.path]) - (a.d / this.pathLens[a.path]));
       if (!inRange.length) continue;
+      if (t.prio === 'strong') inRange.sort((a, b) => b.hp - a.hp);
+      else if (t.prio === 'close') inRange.sort((a, b) => Math.hypot(a.x - sp.x, a.y - sp.y) - Math.hypot(b.x - sp.x, b.y - sp.y));
       const tg = inRange[0];
       t.aim = Math.atan2(tg.y - sp.y, tg.x - sp.x);
       t.cd = L.rate;
@@ -262,7 +275,7 @@ export class Defense {
       if (k >= 1) {
         if (s.kind === 'dart') { if (e) { this.damage(e, s.dmg, false); if (s.burn) { e.burn = s.burn; e.burnT = 3; } } }
         else {
-          for (const o of this.enemies) if (!o.dead && Math.hypot(o.x - s.tx, o.y - s.ty) < s.splash + o.def.r) this.damage(o, s.dmg, false);
+          for (const o of this.enemies) if (!o.dead && !o.def.float && Math.hypot(o.x - s.tx, o.y - s.ty) < s.splash + o.def.r) this.damage(o, s.dmg, false); // pearls burst on the sand: floaters drift over
           this.fx.push({ kind: 'boom', x: s.tx, y: s.ty, t: 0, dur: 0.4, r: s.splash });
         }
       }
@@ -278,6 +291,17 @@ export class Defense {
     }
     this.fx = this.fx.filter((f) => f.t < f.dur);
   }
+  /** A fresh match that starts at the beginning of wave `k`, with the towers, shells and eggs you had then. */
+  static retryFrom(src: Defense, k: number, opts: { morph: number; towers: TowerId[]; seed?: number }): Defense {
+    const g = new Defense(src.map.i, src.mode, opts), snap = src.snaps.find((x) => x.wave === k) ?? src.snaps[0];
+    if (!snap) return g;
+    g.shells = snap.shells; g.eggs = snap.eggs; g.towers = snap.towers.map((t) => ({ ...t, cd: 0.3 }));
+    g.snaps = src.snaps.filter((x) => x.wave < snap.wave);
+    g.wave = snap.wave; g.state = snap.wave > 0 ? 'play' : 'ready'; g.nextIn = snap.wave > 0 ? 0 : -1;
+    return g;
+  }
+  /** Can the next wave be sent now (everything of this wave has spawned)? */
+  get canCallNext() { return this.state === 'play' && this.nextIn >= 0 && !this.spawnQ.length && this.wave < this.waves.length; }
   damage(e: Enemy, amt: number, magic: boolean, quiet = false) {
     if (e.dead) return;
     let red = magic ? e.def.mr : Math.max(0, e.def.armor - e.shred);
@@ -297,6 +321,7 @@ export class Defense {
 /** A bot that builds and upgrades sensibly. Used by unit tests and the e2e playthroughs. */
 export function botTurn(g: Defense, skill = 1) {
   if (g.state === 'ready') g.startWaves();
+  if (g.canCallNext && (g.nextIn <= Defense.NEXT_WINDOW - 14 || (!g.enemies.length && g.nextIn <= Defense.NEXT_WINDOW - 4))) g.callEarly(); // the bot: once the field is clear, or after 14 s (the old timer's pace)
   const h = g.hero;
   // the hero stands near the front enemy that is closest to the nest
   if (skill > 0 && h.dead <= 0) {
@@ -313,10 +338,27 @@ export function botTurn(g: Defense, skill = 1) {
   const want: TowerId[] = [];
   for (const id of g.allowed) want.push(id);
   const counts = (id: TowerId) => g.towers.filter((t) => t.type === id).length;
-  const type = want.filter((id) => id !== 'kelp' || counts('kelp') < 2).sort((a, b) => counts(a) - counts(b))[0];
+  // build what counters what is coming: the best damage against this wave and the next, a little spread between types
+  const coming = [...(g.waves[g.wave - 1] ?? []), ...(g.waves[g.wave] ?? []), ...(g.waves[g.wave + 1] ?? [])];
+  const score = (id: TowerId) => { const L = TOWERS[id].levels[0]; let v = 0; for (const grp of coming) v += grp.n * ENEMIES[grp.type].hp * Math.min(1, dpsAgainst(id, L, ENEMIES[grp.type]) / 20); return v / L.cost / (1 + counts(id) * 0.35) + (id === 'kelp' && counts('kelp') < 1 && coming.some((c) => ENEMIES[c.type].spd > 60) ? 50 : 0); };
+  const type = want.filter((id) => id !== 'kelp' || counts('kelp') < 2).sort((a, b) => score(b) - score(a))[0];
   // alternate: build when there's room, otherwise upgrade the cheapest tower
   const up = g.towers.filter((t) => isFinite(g.upgradeCost(t, 0))).sort((a, b) => g.upgradeCost(a, 0) - g.upgradeCost(b, 0))[0];
   if (empty.length && type && g.towers.length < Math.min(g.maxTowers, 4 + g.wave)) { if (g.canBuild(type)) g.build(empty[0], type); return; }
   if (up && g.shells >= g.upgradeCost(up, 0)) { g.upgrade(up, (up.spot % 2) as 0 | 1); return; }
   if (empty.length && type && g.canBuild(type) && g.towers.length < g.maxTowers) g.build(empty[0], type);
 }
+
+/** Damage per second one tower level deals to one enemy of a type (rule 1: a number in the shop, before you buy). */
+export function dpsAgainst(id: TowerId, L: TowerLevel, e: EnemyDef): number {
+  const red = L.magic ? e.mr : e.armor;
+  if (id === 'cannon' && e.float) return 0;
+  if (id === 'kelp') return e.float || e.boss ? 0 : (L.rootDps ?? 0) * (L.root ?? 1) / Math.max(0.1, L.rate);
+  if (id === 'beam') return L.dmg * (1 - red) * 0.35 * (L.beams ?? 1); // the beam crosses a walker about a third of the time
+  let per = L.dmg * (1 - red);
+  if (e.id === 'puffer' && !L.magic) per *= 0.55; // it puffs up against hard hits
+  const burn = L.burn ? L.burn * 3 / Math.max(L.rate, 3) : 0;
+  return per / Math.max(0.1, L.rate) + burn;
+}
+/** What does a tower level hit? (kelp's roots never catch floaters or bosses) */
+export function hitsWhat(id: TowerId): string { return id === 'kelp' ? 'slows walkers; floaters drift over' : id === 'cannon' ? 'walkers only: floaters drift over the splash' : 'walkers and floaters'; }

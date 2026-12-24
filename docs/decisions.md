@@ -276,3 +276,8 @@ Every judgment call made without asking, and why. Newest at the bottom of each m
      Salt Steps. No stepping stones into the water: anything that looks walkable must be walkable.
 115. **Props sit on the ground, checked by test:** the note stones are pale pebbles on paper with their origin at the
      floor; 11-plaza asserts every note is within 6 cm of the floor beneath it.
+116. **The Nest Defense never sends a wave by itself** (research rule 5): after a wave has spawned, a 20 s window counts
+     down only the call-early bonus; the next wave waits for the player, and the button pulses when the bonus is gone.
+117. **Counters, so no tower dominates** (unit-tested: each single tower fails to three-star at least one of maps 2–4,
+     a mixed build wins them all): urchins are heavily armoured (0.7), drift jellies resist stings (0.85), and pearls
+     burst on the sand so floaters drift over them. The bot builds what counters the coming waves.

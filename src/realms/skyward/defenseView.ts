@@ -3,7 +3,7 @@
 // hero's abilities, Space to start or call the next wave, F for double speed, Esc to give up.
 import type { DeepAPI } from '../deep/types';
 import type { GameState } from '../../state/gamestate';
-import { Defense, FLOP_CD, STRIKE_CD, type Mode, type Tower } from './defenseSim';
+import { Defense, FLOP_CD, STRIKE_CD, dpsAgainst, hitsWhat, type Mode, type Tower, type Prio } from './defenseSim';
 import { TOWERS, TOWER_ORDER, ENEMIES, pointAt, type TowerId } from './defenseData';
 import { towerUnlocked, morphStage } from '../../systems/skyward';
 import { drawPenguin, feltPanel, puffButton, drawCraft } from './art';
@@ -11,8 +11,13 @@ import { drawPenguin, feltPanel, puffButton, drawCraft } from './art';
 const TAU = Math.PI * 2;
 
 export class DefenseView {
-  readonly g: Defense;
+  g: Defense;
   speed = 1;
+  /** pause, and keep building (docs/research/tower-defense.md rule 4) */
+  paused = false;
+  /** the enemy whose stats are shown (rule 2) */
+  selEnemy: number | null = null;
+  private opts: { morph: number; towers: TowerId[]; seed: number };
   sel: { kind: 'spot' | 'tower'; i: number } | null = null;
   targeting = false;
   t = 0;
@@ -26,7 +31,8 @@ export class DefenseView {
   constructor(private D: DeepAPI, private s: GameState, map: number, mode: Mode) {
     this.morph = morphStage(s.sky);
     const towers = TOWER_ORDER.filter((id) => towerUnlocked(s.sky, id));
-    this.g = new Defense(map, mode, { morph: this.morph, towers, seed: s.portrait.seed + s.sky.defenses });
+    this.opts = { morph: this.morph, towers, seed: s.portrait.seed + s.sky.defenses };
+    this.g = new Defense(map, mode, this.opts);
     let seed = 7 + map * 101;
     const R = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
     for (let i = 0; i < 46; i++) this.decor.push({ x: R() * 1000, y: R() * 640, r: 4 + R() * 10, kind: Math.floor(R() * 4) });
@@ -41,6 +47,7 @@ export class DefenseView {
     this.t += dt;
     if (this.done) return;
     const g = this.g;
+    if (this.paused && g.state === 'play') return;
     let left = dt * this.speed;
     while (left > 1e-6) { const h = Math.min(1 / 60, left); g.step(h); left -= h; }
     if ((g.state === 'won' || g.state === 'lost') && !this.resultT) { this.resultT = 0.001; this.D.audio.SFX[g.state === 'won' ? 'victory' : 'death']?.(); }
@@ -309,7 +316,7 @@ export class DefenseView {
     if (spot === undefined) { this.sel = null; return; }
     const c = this.L(g.map.spots[spot][0], g.map.spots[spot][1]);
     const R = 72;
-    const opts: { label: string; sub: string; col: string; disabled: boolean; act: () => void; icon: TowerId | 'sell' | 'up' }[] = [];
+    const opts: { label: string; sub: string; col: string; disabled: boolean; act: () => void; icon: TowerId | 'sell' | 'up' | 'prio' }[] = [];
     if (this.sel.kind === 'spot') {
       for (const id of TOWER_ORDER) {
         const def = TOWERS[id], unlocked = g.allowed.includes(id), cost = def.levels[0].cost;
@@ -327,6 +334,12 @@ export class DefenseView {
       D.ui.txt(L.name, cx + 20, cy + 26, 16, '#3a2a4a', 'left', D.util.FONT_U, 800);
       D.ui.wrap(L.desc, cx + 20, cy + 50, cw - 40, 12.5, '#5a4a6a', 1.35);
     }
+    if (this.sel.kind === 'tower') { // the target-priority toggle
+      const tw = g.towers[this.sel.i], P: Prio[] = ['first', 'strong', 'close'], cur = tw.prio ?? 'first', label = { first: 'Target: first', strong: 'Target: strongest', close: 'Target: closest' }[cur];
+      if (tw.type !== 'beam' && tw.type !== 'kelp') opts.push({ label, sub: cur, col: '#8ab0e8', disabled: false, icon: 'prio', act: () => { tw.prio = P[(P.indexOf(cur) + 1) % 3]; D.audio.SFX.click(); } });
+      const L = g.level(tw); ctx.strokeStyle = 'rgba(58,42,74,0.55)'; ctx.setLineDash([8, 6]); ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(c.x, c.y, L.range * this.k, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
+    }
+    let hovered = -1;
     const n = opts.length, a0 = n === 1 ? -Math.PI / 2 : -Math.PI / 2 - (n - 1) * 0.38;
     opts.forEach((o, i) => {
       const a = n <= 2 ? -Math.PI / 2 + (i - (n - 1) / 2) * 1.1 : a0 + i * 0.76;
@@ -336,14 +349,28 @@ export class DefenseView {
       ctx.lineWidth = 3; ctx.strokeStyle = o.disabled ? '#c8c0c4' : o.col; ctx.stroke();
       this.icon(o.icon, bx, by - 5, o.disabled);
       D.ui.txt(o.sub, bx, by + 16, 12, o.disabled ? '#a098a0' : '#3a2a4a', 'center', D.util.FONT_U, 800);
-      if (hov) D.ui.txt(o.label, bx, by - 42, 14, '#3a2a4a', 'center', D.util.FONT_U, 800);
+      if (hov) { D.ui.txt(o.label, bx, by - 42, 14, '#3a2a4a', 'center', D.util.FONT_U, 800); hovered = i; }
       this.menuButtons.push({ x: bx, y: by, r: 30, act: o.act, disabled: o.disabled });
     });
+    // before you buy: the range on the map, damage per second against what's coming, and what it can hit (rule 1)
+    if (this.sel.kind === 'spot' && hovered >= 0 && opts[hovered].icon !== 'sell') {
+      const id = opts[hovered].icon as TowerId; if (!g.allowed.includes(id)) return;
+      const L = TOWERS[id].levels[0];
+      ctx.fillStyle = 'rgba(255,240,200,0.18)'; ctx.strokeStyle = TOWERS[id].col; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(c.x, c.y, (id === 'kelp' ? (L.slowR ?? L.range) : L.range) * this.k, 0, TAU); ctx.fill(); ctx.stroke();
+      const next = g.waves[Math.min(g.wave, g.waves.length - 1)] ?? [], kinds = [...new Set(next.map((q) => q.type))];
+      const cw = 320, chh = 104 + kinds.length * 18, cx = D.util.clamp(c.x - cw / 2, 10, D.V.w - cw - 10), cy = c.y + R + 40 + chh > D.V.h - 100 ? c.y - R - 60 - chh : c.y + R + 40;
+      feltPanel(D, cx, cy, cw, chh);
+      D.ui.txt(`${TOWERS[id].name}  ·  ${L.cost} shells`, cx + 18, cy + 24, 15, '#3a2a4a', 'left', D.util.FONT_U, 800);
+      D.ui.wrap(L.desc, cx + 18, cy + 46, cw - 36, 12, '#5a4a6a', 1.3);
+      D.ui.txt(`hits: ${hitsWhat(id)}`, cx + 18, cy + 76, 11.5, '#5a6a8a', 'left', D.util.FONT_U, 700);
+      D.ui.txt(g.wave < g.waves.length ? 'against the next wave:' : 'against this wave:', cx + 18, cy + 94, 11.5, '#8a7a8a', 'left', D.util.FONT_U, 700);
+      kinds.forEach((k2, j) => { const v = dpsAgainst(id, L, ENEMIES[k2]); D.ui.txt(`${ENEMIES[k2].name}`, cx + 28, cy + 112 + j * 18, 12.5, '#3a2a4a', 'left', D.util.FONT_U, 700); D.ui.txt(v > 0 ? `${v.toFixed(0)} damage/s` : id === 'kelp' && !ENEMIES[k2].float ? 'slows it' : 'can\'t hurt it', cx + cw - 20, cy + 112 + j * 18, 12.5, v > 0 ? '#3a6a4a' : '#b05a4a', 'right', D.util.FONT_U, 800); });
+    }
   }
-  private icon(id: TowerId | 'sell' | 'up', x: number, y: number, dim: boolean) {
+  private icon(id: TowerId | 'sell' | 'up' | 'prio', x: number, y: number, dim: boolean) {
     const ctx = this.D.ctx;
     ctx.save(); ctx.translate(x, y); ctx.globalAlpha = dim ? 0.4 : 1;
-    const col = id === 'sell' ? '#a08060' : id === 'up' ? '#ff8a5a' : TOWERS[id].col;
+    const col = id === 'sell' ? '#a08060' : id === 'up' ? '#ff8a5a' : id === 'prio' ? '#5a7ab0' : TOWERS[id].col;
     ctx.fillStyle = col; ctx.strokeStyle = col; ctx.lineWidth = 3; ctx.lineCap = 'round';
     switch (id) {
       case 'coral': ctx.beginPath(); ctx.moveTo(0, 8); ctx.lineTo(0, -8); ctx.moveTo(0, -2); ctx.lineTo(-6, -9); ctx.moveTo(0, 0); ctx.lineTo(6, -7); ctx.stroke(); break;
@@ -353,6 +380,7 @@ export class DefenseView {
       case 'beam': ctx.fillStyle = '#e8c84a'; ctx.beginPath(); ctx.moveTo(-5, 8); ctx.lineTo(-3, -8); ctx.lineTo(3, -8); ctx.lineTo(5, 8); ctx.fill(); break;
       case 'up': ctx.beginPath(); ctx.moveTo(-7, 3); ctx.lineTo(0, -7); ctx.lineTo(7, 3); ctx.stroke(); break;
       case 'sell': this.D.ui.txt('↺', 0, 0, 18, col, 'center', this.D.util.FONT_U, 800); break;
+      case 'prio': ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(0, 0, 8, 0, TAU); ctx.stroke(); ctx.beginPath(); ctx.arc(0, 0, 3, 0, TAU); ctx.fill(); break;
     }
     ctx.restore();
   }
@@ -371,7 +399,30 @@ export class DefenseView {
     D.ui.txt(g.mode === 'normal' ? g.map.name : `${g.mode === 'heroic' ? 'HEROIC' : 'IRON'} · ${g.map.name}`, 228, 60, 10.5, '#5a4a6a', 'left', D.util.FONT_U, 600);
     if (g.mode === 'iron') D.ui.txt(`towers ${g.towers.length}/${g.maxTowers}`, 24, 98, 13, '#3a2a4a', 'left', D.util.FONT_U, 700);
     // right: speed, quit
-    if (puffButton(D, V.w - 236, 18, 104, 50, this.speed === 1 ? '▶ 1×' : '▶▶ 2×', { size: 16, col: '#bfe6ff' }) || D.Input.pressed['KeyF']) this.speed = this.speed === 1 ? 2 : 1;
+    const sp = [0.5, 1, 2], spLabel = this.speed === 0.5 ? '½×' : this.speed === 1 ? '1×' : '2×';
+    if (puffButton(D, V.w - 236, 18, 104, 50, `▶ ${spLabel}`, { size: 16, col: '#bfe6ff', sub: 'F' }) || D.Input.pressed['KeyF']) this.speed = sp[(sp.indexOf(this.speed) + 1) % 3];
+    if (puffButton(D, V.w - 350, 18, 104, 50, this.paused ? 'Resume' : 'Pause', { size: 15, col: this.paused ? '#ffcf8a' : '#e8f0ff', sub: 'P' }) || D.Input.pressed['KeyP']) this.paused = !this.paused;
+    if (this.paused && g.state === 'play') { D.ui.txt('PAUSED: you can still build, upgrade and sell', V.w / 2, 104, 16, '#3a2a4a', 'center', D.util.FONT_U, 800); }
+    // the next wave, before you send it: who, how many, and what they shrug off (rule 3)
+    if (g.wave < g.waves.length && (g.state === 'ready' || g.canCallNext)) {
+      const groups = new Map<string, number>(); for (const q of g.waves[g.wave]) groups.set(q.type, (groups.get(q.type) ?? 0) + q.n);
+      const rows = [...groups.entries()], pw = 250, ph = 34 + rows.length * 22, px = V.w - pw - 16, py = V.h - 100 - ph;
+      feltPanel(D, px, py, pw, ph);
+      D.ui.txt(`wave ${g.wave + 1}: coming next`, px + 16, py + 20, 13, '#3a2a4a', 'left', D.util.FONT_U, 800);
+      rows.forEach(([id, n], j) => { const e = ENEMIES[id as keyof typeof ENEMIES], tr = [e.armor >= 0.5 ? 'armoured' : '', e.mr >= 0.5 ? 'resists stings' : '', e.float ? 'floats' : '', e.spd > 60 ? 'fast' : '', e.boss ? 'BOSS' : ''].filter(Boolean).join(', ');
+        D.ui.txt(`${e.name} ×${n}`, px + 16, py + 42 + j * 22, 12.5, '#3a2a4a', 'left', D.util.FONT_U, 700); D.ui.txt(tr, px + pw - 14, py + 42 + j * 22, 11, '#b05a4a', 'right', D.util.FONT_U, 700); });
+    }
+    // the enemy you clicked (rule 2)
+    const se = this.selEnemy !== null ? g.enemies.find((e) => e.id === this.selEnemy && !e.dead) : undefined;
+    if (this.selEnemy !== null && !se) this.selEnemy = null;
+    if (se) {
+      const e = se.def, px = V.w - 290, py = 82; feltPanel(D, px, py, 274, 120);
+      D.ui.txt(`${e.name}${e.boss ? '  (boss)' : ''}`, px + 16, py + 22, 15, '#3a2a4a', 'left', D.util.FONT_U, 800);
+      D.ui.txt(`health ${Math.ceil(se.hp)} / ${se.maxHp}   ·   speed ${e.spd}`, px + 16, py + 44, 12, '#3a2a4a', 'left', D.util.FONT_U, 700);
+      D.ui.txt(`armour ${Math.round(e.armor * 100)}%   ·   resists stings ${Math.round(e.mr * 100)}%${e.float ? '   ·   floats' : ''}`, px + 16, py + 62, 12, '#5a4a6a', 'left', D.util.FONT_U, 700);
+      D.ui.wrap(e.desc, px + 16, py + 84, 244, 11.5, '#5a4a6a', 1.3);
+      const sc = this.L(se.x, se.y); ctx.strokeStyle = '#d8584a'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(sc.x, sc.y - 6, (e.r + 10) * this.k, 0, TAU); ctx.stroke();
+    }
     if (puffButton(D, V.w - 122, 18, 104, 50, 'Give up', { size: 15, col: '#e8d8e0' })) { this.done = { stars: 0, quit: true }; }
     // hero abilities
     const h = g.hero;
@@ -386,7 +437,10 @@ export class DefenseView {
     else if (g.state === 'ready') D.ui.txt('Build towers on the stones, then press GO (or Space)', V.w / 2, V.h - 30, 15, '#3a2a4a', 'center', D.util.FONT_U, 700);
     // call the next wave
     if (g.state === 'ready' || (g.nextIn >= 0 && g.wave < g.waves.length)) {
-      if (puffButton(D, V.w - 196, V.h - 88, 180, 64, g.state === 'ready' ? 'GO!' : 'Next wave', { size: 18, col: '#ff9a7a', sub: g.state === 'ready' ? 'Space' : `+${Math.round(g.nextIn * 2)} shells · Space` }) || D.Input.pressed['Space']) {
+      const bonus = Math.round(g.nextIn * 2), pulse = g.state === 'play' && g.canCallNext && bonus === 0 ? 0.5 + 0.5 * Math.sin(this.t * 5) : 0;
+      if (pulse) { D.ui.glow(V.w - 106, V.h - 56, 110, '#ff9a7a', 0.25 + 0.25 * pulse); }
+      if (g.state === 'play' && !g.canCallNext) { /* the wave is still coming in */ }
+      else if (puffButton(D, V.w - 196, V.h - 88, 180, 64, g.state === 'ready' ? 'GO!' : 'Next wave', { size: 18, col: '#ff9a7a', sub: g.state === 'ready' ? 'Space' : bonus > 0 ? `early: +${bonus} shells · Space` : 'when you\'re ready · Space' }) || D.Input.pressed['Space']) {
         if (g.state === 'ready') g.startWaves(); else { const b = g.callEarly(); if (b) D.ui.showToast(`Called early: +${b} shells`, '#ffcf8a'); }
         D.audio.SFX.warn?.();
       }
@@ -404,6 +458,8 @@ export class DefenseView {
       if (this.targeting) { if (g.strike(lx, ly)) D.audio.SFX.dash(); this.targeting = false; continue; }
       // the wave flags
       if (g.state === 'ready' || g.nextIn >= 0) { const hitFlag = g.map.paths.some((p) => Math.hypot(lx - Math.max(36, p[0][0] + 70), ly - p[0][1]) < 30); if (hitFlag) { if (g.state === 'ready') g.startWaves(); else g.callEarly(); continue; } }
+      const hitE = g.enemies.filter((e) => !e.dead && Math.hypot(lx - e.x, ly - (e.y - (e.def.float ? 12 : 0))) < e.def.r + 10).sort((a, b) => Math.hypot(lx - a.x, ly - a.y) - Math.hypot(lx - b.x, ly - b.y))[0];
+      if (hitE) { this.selEnemy = this.selEnemy === hitE.id ? null : hitE.id; this.sel = null; D.audio.SFX.click(); continue; }
       const spot = g.map.spots.findIndex(([x, y]) => Math.hypot(lx - x, (ly - y) * 1.4) < 32);
       if (spot >= 0) {
         const ti = g.towers.findIndex((t) => t.spot === spot);
@@ -425,9 +481,18 @@ export class DefenseView {
     D.ui.txt(won ? 'The nests are safe!' : 'The eggs are taken…', V.w / 2, y + 50, 30, '#3a2a4a', 'center', D.util.FONT_U, 800);
     const st = g.stars;
     for (let i = 0; i < 3; i++) { const sx = V.w / 2 - 70 + i * 70, on = i < st; this.star(sx, y + 120, on ? 26 : 22, on); }
-    D.ui.txt(won ? `${g.eggs} of ${g.eggsMax} eggs saved · ${g.kills} driven off` : 'They will come again tomorrow night. So will you.', V.w / 2, y + 180, 15, '#5a4a6a', 'center', D.util.FONT_U, 600);
-    if (puffButton(D, V.w / 2 - 170, y + h - 80, 160, 56, 'Retry', { col: '#bfe6ff' })) this.done = { stars: st, quit: false, retry: true };
-    if (puffButton(D, V.w / 2 + 10, y + h - 80, 160, 56, 'Continue', { col: '#ffcf8a' }) || D.hit('confirm')) this.done = { stars: st, quit: false };
+    D.ui.txt(won ? `${g.eggs} of ${g.eggsMax} eggs saved · ${g.kills} driven off` : 'They will come again tomorrow night. So will you.', V.w / 2, y + 170, 15, '#5a4a6a', 'center', D.util.FONT_U, 600);
+    if (!won) { // what got through, and one thing that would stop it (rule 11)
+      const worst = (Object.entries(g.leaksBy) as [keyof typeof ENEMIES, number][]).sort((a, b) => b[1] - a[1])[0];
+      if (worst) { const e = ENEMIES[worst[0]], tip = e.armor >= 0.5 ? 'stings or the beam go through armour' : e.mr >= 0.5 ? 'coral darts work where stings don\'t' : e.float ? 'pearls can\'t reach floaters: try darts or stings' : e.spd > 60 ? 'kelp slows the fast ones' : e.boss ? 'save the Paper Strike for it' : 'more towers near the end of the path';
+        D.ui.txt(`Most got through: ${e.name} (${worst[1]}). Tip: ${tip}.`, V.w / 2, y + 196, 13, '#b05a4a', 'center', D.util.FONT_U, 700); }
+    }
+    const back = Math.max(0, g.wave - 3);
+    if (!won && g.snaps.length > 1 && puffButton(D, V.w / 2 - 260, y + h - 80, 170, 56, `From wave ${back + 1}`, { col: '#bfe6ff', size: 15, sub: 'your towers as they were' })) {
+      this.g = Defense.retryFrom(g, back, this.opts); this.resultT = 0; this.sel = null; this.selEnemy = null; D.Input.clicks.length = 0; return;
+    }
+    if (puffButton(D, won ? V.w / 2 - 170 : V.w / 2 - 80, y + h - 80, 160, 56, 'Retry', { col: '#bfe6ff', sub: won ? undefined : 'from the start' })) this.done = { stars: st, quit: false, retry: true };
+    if (puffButton(D, won ? V.w / 2 + 10 : V.w / 2 + 90, y + h - 80, 160, 56, 'Continue', { col: '#ffcf8a' }) || D.hit('confirm')) this.done = { stars: st, quit: false };
     D.Input.clicks.length = 0;
   }
   private star(x: number, y: number, r: number, on: boolean) {

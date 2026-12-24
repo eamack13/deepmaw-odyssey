@@ -9,8 +9,8 @@ export interface EnemyDef { id: EnemyId; name: string; hp: number; spd: number; 
 export const ENEMIES: Record<EnemyId, EnemyDef> = {
   crab: { id: 'crab', name: 'Shore Crab', hp: 32, spd: 42, armor: 0, mr: 0, bounty: 5, eggs: 1, r: 11, dps: 5, desc: 'Sideways and stubborn.' },
   eel: { id: 'eel', name: 'Sand Eel', hp: 36, spd: 92, armor: 0, mr: 0, bounty: 6, eggs: 1, r: 9, dps: 4, desc: 'Fast. Slow it down.' },
-  urchin: { id: 'urchin', name: 'Urchin', hp: 95, spd: 25, armor: 0.55, mr: 0, bounty: 10, eggs: 1, r: 12, dps: 9, desc: 'Armoured: shrugs off darts and pearls. Jellies sting through.' },
-  jelly: { id: 'jelly', name: 'Drift Jelly', hp: 62, spd: 34, armor: 0, mr: 0.4, bounty: 8, eggs: 1, r: 12, dps: 4, float: true, desc: 'Floats over kelp. Resists stings.' },
+  urchin: { id: 'urchin', name: 'Urchin', hp: 95, spd: 25, armor: 0.7, mr: 0, bounty: 10, eggs: 1, r: 12, dps: 9, desc: 'Heavily armoured: darts and pearls barely scratch it. Stings and the beam go through.' },
+  jelly: { id: 'jelly', name: 'Drift Jelly', hp: 62, spd: 34, armor: 0, mr: 0.85, bounty: 8, eggs: 1, r: 12, dps: 4, float: true, desc: 'Floats over kelp and pearl splashes. Shrugs off most stings: darts work.' },
   puffer: { id: 'puffer', name: 'Pufferfish', hp: 150, spd: 30, armor: 0.1, mr: 0.1, bounty: 13, eggs: 2, r: 13, dps: 8, desc: 'Puffs up when hit, armour for a moment.' },
   gulper: { id: 'gulper', name: 'Gulper', hp: 1100, spd: 19, armor: 0.25, mr: 0.25, bounty: 80, eggs: 5, r: 26, dps: 30, boss: true, desc: 'Mostly mouth.' },
   grey: { id: 'grey', name: '?', hp: 74, spd: 54, armor: 0.3, mr: 0.3, bounty: 9, eggs: 1, r: 11, dps: 10, desc: 'Grey. No face. They are always smiling, somehow.' },
@@ -30,7 +30,7 @@ export const TOWERS: Record<TowerId, TowerDef> = {
       { name: 'Staghorn', cost: 170, range: 165, rate: 0.55, dmg: 11, targets: 3, desc: 'Three darts at three targets.' }] },
   cannon: { id: 'cannon', name: 'Pearl Cannon', col: '#e8e0ff',
     levels: [
-      { name: 'Pearl Cannon', cost: 100, range: 150, rate: 2.4, dmg: 22, splash: 52, desc: 'Lobs pearls that splash.' },
+      { name: 'Pearl Cannon', cost: 100, range: 150, rate: 2.4, dmg: 22, splash: 52, desc: 'Lobs pearls that splash. They burst on the sand, so floaters drift over.' },
       { name: 'Pearl Cannon II', cost: 140, range: 160, rate: 2.2, dmg: 36, splash: 58, desc: 'Heavier pearls.' }],
     branches: [
       { name: 'Black Pearl', cost: 230, range: 175, rate: 3.2, dmg: 90, splash: 82, desc: 'A huge, slow pearl. Flattens crowds.' },
