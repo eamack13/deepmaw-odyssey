@@ -5,6 +5,8 @@ import { skyLight } from './skyward';
 import { grottoLight } from './grotto';
 import { ironLight } from './irontide';
 
+import { armadaLight } from './armada/state';
+import { smallLight } from './smallworld/state';
 export interface LampDef { n: number; world: WorldId | 'refraction' | 'none'; need: number; chapter: string; opens: string }
 
 /** Fourteen lamps. Twelve are lit through the worlds (two each), the 13th by the Refraction, the 14th never. */
@@ -35,6 +37,9 @@ export function worldLight(s: GameState, w: WorldId): number {
     case 'skyward': return skyLight(s.sky);
     case 'grotto': return grottoLight(s.grotto);
     case 'irontide': return ironLight(s.iron);
+    case 'armada': return armadaLight(s.armada);
+    case 'smallworld': return smallLight(s.small);
+    case 'refraction': return s.refraction.turned > 0 ? 1 : 0;
     default: return (s.odyssey.flags[`light_${w}`] as number) || 0;
   }
 }

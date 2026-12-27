@@ -361,3 +361,9 @@ for 3 s and measures kit triangles (20,604 today, 15,000 required), and prints w
 ## 129. Mother Brine keeps her stall
 - The 3D city had left her stall shuttered, though Chapter I says you meet her. She now stands behind an open counter with
   Mortimer on her shoulder, with her original scenes and her Market, and she calls out as you pass.
+
+## 130. Foundations for the last four worlds
+- The Rush, the Grey Armada, the Small World and the Refraction each have their own part of the save, a Light rule and a
+  registered realm, laid down before anyone builds them, so four builders never edit the same shared file.
+- New parts of the save need no version bump: `withDefaults` fills them, and a unit test loads an old save to prove it.
+- Nothing in the city leads to a world until it is built and tested.
