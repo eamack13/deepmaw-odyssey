@@ -40,7 +40,13 @@ export interface Terrain {
   forest: Float32Array; // N*N density 0..1
   /** splat weights per sample: dirt, rock, road, mud (grass is what is left) */
   splat: Float32Array;
+  /** walled and hedged fields on the flat ground outside the villages */
+  plots: Plot[];
+  /** a railway along the river's east bank, on the maps that have one */
+  rail: [number, number][];
 }
+/** a field: its centre, half-sizes, which way it lies, what grows there and what stands round it */
+export interface Plot { x: number; z: number; w: number; d: number; rot: number; crop: 'wheat' | 'plough' | 'pasture'; edge: 'hedge' | 'wall' | 'fence' }
 
 const smooth = (a: number, b: number, x: number) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 function distToPolyline(x: number, z: number, pl: [number, number][]) {
@@ -55,7 +61,7 @@ function distToPolyline(x: number, z: number, pl: [number, number][]) {
 
 const VILLAGE_NAMES = ['Kelpford', 'Barnacle Cross', 'Saltmarsh', 'Weedwater', 'Old Mill', 'Rustbridge', 'Shellbury', 'Lowtide'];
 
-export function generate(seed: number): Terrain {
+export function generate(seed: number, rails = false): Terrain {
   const R = mulberry(seed * 7919 + 13), noise = makeNoise(seed);
   // the river: a sine-ish meander across the map from north to south
   const river: [number, number][] = [];
@@ -144,8 +150,29 @@ export function generate(seed: number): Terrain {
       v.houses.push({ x, z, w: 7 + RV() * 5, d: 6 + RV() * 4, h: 4.5 + RV() * 3.5, rot: a + Math.PI / 2 + (RV() - 0.5) * 0.3, kind: Math.floor(RV() * 4), ruined: RV() < 0.25 });
     }
   }
-  return { seed, h, river, waterY, road: rd, villages, bridges, forest, splat };
+  // the railway: 82 m from the river's middle, where the valley floor is level; trees are cleared off the line
+  const rail: [number, number][] = [];
+  if (rails) for (let i = 2; i <= 46; i++) { const [ax, az] = river[i - 1], [bx, bz] = river[i + 1], L = Math.hypot(bx - ax, bz - az); rail.push([river[i][0] + ((bz - az) / L) * 82, river[i][1] - ((bx - ax) / L) * 82]); }
+  const T: Terrain = { seed, h, river, waterY, road: rd, villages, bridges, forest, splat, plots: [], rail };
+  // fields: round each village and along the road, wherever a rectangle of ground is dry, open and nearly level
+  const RP = mulberry(seed * 57 + 9), crops: Plot['crop'][] = ['wheat', 'plough', 'pasture'], edges: Plot['edge'][] = ['hedge', 'wall', 'fence'];
+  const corners = (p: Plot, m = 0): [number, number][] => [-1, 0, 1].flatMap((a) => [-1, 0, 1].map((b) => { const u = a * (p.w + m), v = b * (p.d + m); return [p.x + u * Math.cos(p.rot) + v * Math.sin(p.rot), p.z - u * Math.sin(p.rot) + v * Math.cos(p.rot)] as [number, number]; }));
+  for (let k = 0; k < 260 && T.plots.length < 18; k++) {
+    const v = villages[k % 4], a = RP() * 6.283, d = v.r + 45 + RP() * 190, i = Math.floor(RP() * 3);
+    const p: Plot = { x: v.x + Math.cos(a) * d, z: v.z + Math.sin(a) * d, w: 24 + RP() * 22, d: 18 + RP() * 16, rot: Math.round(RP() * 5) * 0.31 + v.x * 0.01, crop: crops[i], edge: edges[Math.floor(RP() * 3)] }, C = corners(p, 6), hs = C.map(([x, z]) => heightAt(T, x, z));
+    if (Math.max(...hs) - Math.min(...hs) > 9 || Math.min(...hs) < waterY + 2.5) continue;
+    if (C.some(([x, z]) => Math.max(Math.abs(x), Math.abs(z)) > HALF * 0.8 || distToPolyline(x, z, rd).d < 14 || (rails && distToPolyline(x, z, rail).d < 24) || forestAt(T, x, z) > 0.45 || villages.some((q) => Math.hypot(q.x - x, q.z - z) < q.r + 8))) continue;
+    if (T.plots.some((q) => Math.hypot(q.x - p.x, q.z - p.z) < Math.hypot(q.w, q.d) + Math.hypot(p.w, p.d) + 4)) continue;
+    T.plots.push(p);
+  }
+  for (let iz = 0; iz < N; iz++) for (let ix = 0; ix < N; ix++) {
+    const x = -HALF + ix * CELL, z = -HALF + iz * CELL, k = iz * N + ix; if (rails && forest[k] > 0) forest[k] *= smooth(9, 20, distToPolyline(x, z, rail).d);
+    for (const p of T.plots) if (Math.hypot(p.x - x, p.z - z) < p.w + p.d) { const [u, v] = inPlot(p, x, z); if (Math.max(Math.abs(u) - p.w, Math.abs(v) - p.d) < 10) forest[k] = 0; }
+  }
+  return T;
 }
+/** a point in a plot's own space: along its width, along its depth */
+export function inPlot(p: Plot, x: number, z: number): [number, number] { const dx = x - p.x, dz = z - p.z, c = Math.cos(p.rot), s = Math.sin(p.rot); return [dx * c - dz * s, dx * s + dz * c]; }
 
 /** terrain height at any x,z (bilinear) */
 export function heightAt(T: Terrain, x: number, z: number) {
