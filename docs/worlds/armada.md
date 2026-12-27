@@ -19,7 +19,7 @@ Chapters follow `src/systems/light.ts`: **IX. The Grey Armada** (lamp 9, Light 8
 | 1:00 | "Take her out, then." The camera pulls back to the ship camera. Hint: **W** *half ahead* | W, then A/D | orders, rudder (N1, N2) |
 | 1:30 | A floating mine line gives a reason to turn. The bow answers in 0.3 s; the rest follows | steers through a 120 m gap | weight, and that it's safe |
 | 2:10 | A practice hulk to port. The guns on that side swing round; the **splash zone** fills. Hint: **click** *when it's full* | one salvo; it lands 6 s later; the hulk rolls over | timing, not sums (N4) |
-| 2:50 | The lookout: "Smoke, green ninety!" One enemy cutter comes out of the fog (always within 25 s of the hulk sinking) | first real fight; it takes 4 salvos to sink and can't sink you (ship held at ≥ 25%) | closing pays (N10) |
+| 2:50 | The lookout: "Smoke, green ninety!" One enemy cutter comes out of the fog (always within 25 s of the hulk sinking) | first real fight; it takes 2–3 salvos to sink and can't sink you (ship held at ≥ 25%) | closing pays (N10) |
 | 4:20 | It goes down with its lamp still lit. A bell somewhere else answers it. Harrow counts under her breath | watches 3 s | the tone |
 | 4:40 | A shape in the fog four times your height: **the Mourning Flagship**, red banners. Fog closes. Mission chart opens | chooses the next mission | the goal |
 
@@ -124,7 +124,7 @@ Hull 1,000. Speeds: astern 4, half 11, full 19 m/s (faster than life on purpose)
 | 4 torpedoes | ±35° ahead | 24 s | 900 m | 32 m/s, visible track | 380 each |
 | Depth charges | ±40° astern | 10 s | 60 m | sinks 2 s | 300, radius 22 m |
 
-**Splash zone:** an oval on the water where the salvo would land *if the target holds course*, 26 m wide at 300 m and 60 m at 1,200 m. It fills over 1.2 s while the aim is steady: a filled zone has the small size, a rushed one is 1.8 times wider. No random element beyond where in the oval each shell falls, seeded.
+**Splash zone:** an oval on the water where the salvo would land *if the target holds course*, 26 m wide at 300 m and 60 m at 1,200 m. It fills over 1.2 s while the aim is steady: a filled zone has the small size, a rushed one is 1.8 times wider. No random element beyond where in the oval each shell falls, seeded. Expect 40–60% of shells to hit from a filled zone at 600 m, so: cutter 2–3 salvos, frigate 6–7, battleship 25 by guns alone (that's why you use torpedoes or the plane).
 
 ### Enemies: the Blackwater Line (crews of eels and rays; a rival fleet, not evil ones)
 
@@ -132,9 +132,9 @@ Hull 1,000. Speeds: astern 4, half 11, full 19 m/s (faster than life on purpose)
 |---|---|---|---|---|---|
 | **Cutter** | 240 | 24 | light guns, 60 per 4 s | fast: lead it or let it close | bow wave |
 | **Frigate** | 700 | 17 | broadside 6 × 28 per 8 s | cross its bow, not its side | guns swing 1.5 s before firing |
-| **Lancer** (torpedo boat) | 320 | 26 | 3 torpedoes, 300 each, per 20 s | turn toward the tracks and comb them | flare, then white tracks (≥ 5 s warning) |
+| **Lancer** (torpedo boat) | 320 | 26 | 3 torpedoes, 300 each, per 20 s, spread so that only one of a fan can hit | turn toward the tracks and comb them | flare, then white tracks (≥ 5 s warning) |
 | **Diver** (submarine) | 420 | 9 | 1 torpedo, 350, per 18 s | invisible except a thin wake; its air lasts 40 s, faster when pinged by charges; then it must surface for 15 s | a wake, a ping |
-| **Battleship** | 2,600 | 12 | 4 × 110 per 12 s, range 1,400 | can't be out-gunned: smoke, torpedoes, or the plane | turrets turn 3 s; shells whistle 1 s |
+| **Battleship** | 2,600 | 12 | 4 × 85 per 12 s, range 1,400 | can't be out-gunned: smoke, torpedoes, or the plane | turrets turn 3 s; shells whistle 1 s |
 | **Gull** (aircraft) | 60 | 70 | 1 bomb, 160 | your deck guns fire by themselves; the plane is the answer | siren |
 
 At most 2 enemies attack at once (Easy 1); others circle, keep pace and look good doing it (N6). No hit takes more than 35% of the player's hull.
@@ -175,9 +175,9 @@ All seas ≤ 2.4 km. Three landmarks in each, one always visible. The **encounte
 | Name brought home (each) | 1 | 6 |
 | First deck landing; the First Bell's wreck visited in the Deep | 1 each | 2 |
 
-Lamp IX (8) = missions 1–3 + the first landing + one name. Lamp X (20) = all eight missions + the landing + three names. No marks are ever needed.
+Lamp IX (8) = missions 1–4 and nothing else (the first landing and the first name make it 10). Lamp X (20) = all eight missions + the landing + three names. No marks are ever needed.
 
-**Names.** Six nameplates of the First Bell's crew. One is always given in the story of missions 3, 6 and 8; three lie in side scenes (a bottle in Open Water, one Mother Brine sells for 1 pearl and an apology, one in the wreck in the Deep). Each has a two-line story read by Harrow.
+**Names.** Six nameplates of the First Bell's crew. One is always given in the story of missions 3, 6 and 8 (that's enough for Lamp X); three lie in side scenes (a bottle in Open Water, one Mother Brine sells for 1 pearl and an apology, one in the wreck in the Deep). Each has a two-line story read by Harrow.
 
 **Salvage** (`wallet.mats.salvage`): 30 + 10 × mission number, +4 per ship, halves after the third win of the same mission. Fittings, 3 levels each, 40 / 90 / 160: *Rifled barrels* (range +10%), *Quick hands* (repair −15%), *Broad rudder* (half circle −1 s), *Deep tubes* (torpedo +5 m/s), *Thicker paper* (plane ink +10 s), *Louder horn* (nothing at all; it's just much louder). Each level shows on the model.
 
@@ -208,10 +208,10 @@ Scenes live in `src/story/chapter9.ts` and `chapter10.ts`. Lines ≤ 140 charact
 3. `armada_milk` (after 2). The supply boats' singing. "They sing because I once told them sound carries. I meant it as a warning."
 4. `cass_aboard` (before 3). Cass came as a stowaway: "I didn't stow away. I boarded. Quietly. In a barrel." ilse: "There is a stowaway in my pickles." Cass, to you: "She said *my pickles* like a court martial. Diver, I think I'm in trouble."
 5. `armada_lanterns` (in 3, over the ghost line). narr: *Forty-one lanterns. You can see the sea through the men holding them.* ilse: "Keep station. They like it when the line is straight." You: nothing. The hymn. (The leitmotif, whole, for the first time in a choir.)
-6. `lamp9`: Wren. "You smell of brass. And someone else's grief. Lamp nine. Don't drip on it."
+6. `armada_paper` (before 4). ilse: "A paper aircraft. I have filled in the form. Under *material* I wrote *yes*."
+7. `lamp9` (after 4): Wren. "You smell of brass. And someone else's grief. Lamp nine. Don't drip on it."
 
 **X. Salt and Medals**
-7. `armada_paper` (after 4). ilse: "A paper aircraft. I have filled in the form. Under *material* I wrote *yes*."
 8. `gallow_letter` (after 5). Gallow by radio: "TELL YOUR CAPTAIN I STILL HAVE HER SHELL IN MY WALL. IT IS A GOOD SHELL. SHE MAY HAVE IT BACK." ilse: "I aimed for the kettle." If Gallow wasn't spared, the letter is from his corporal, and it is only the shell.
 9. `harrow_hour` (in 6, at the place). The confession. ilse: "It was not a storm." / "I had a fever and a lamp. I spelled it out. FLOOD. HOLD. CLOSE. Three words." / "They answered: *Aye.* It is a very short word to be the last." Choice: "You gave the order." (honest; ilse +10) / "They chose to answer." (kind; ilse +8) / say nothing, and take the wheel (ilse +12). No choice loses anything.
 10. `cass_ilse_rail` (after 7; only if Cass isn't romanced by the player). Two silhouettes at the rail, seen from the bridge, not quite heard. Cass: "I've been to the bottom. Twice." ilse: "How was it?" Cass: "…Quiet. I hated it." They don't touch. The lantern between them does.
