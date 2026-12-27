@@ -15,6 +15,7 @@ import { CLUES, MYSTERY_QUESTION, THEORY_AT, cluesFound, canAskWren } from '../.
 import { SCENES } from './nexus2d';
 import { DialogueRunner, applyEffects, questName } from '../../story/dialogue';
 import { drawDialogue } from '../../story/dialogueView';
+import { MARKET, JAR_LINES } from '../../story/market';
 import { CHARS, relName } from '../../story/characters';
 import { levelOf } from '../../systems/account';
 import { canKindle, nextLamp, worldLight, LAMPS } from '../../systems/light';
@@ -29,7 +30,7 @@ import { ROMAN } from './draw';
 
 /** the first release keeps future worlds behind locked doors (docs/core-canon.md §5) */
 export const FIRST_RELEASE = true;
-type Panel = null | 'lamp' | 'studio' | 'archive' | 'menu' | 'mystery' | 'account' | 'wardrobe' | 'collections';
+type Panel = null | 'lamp' | 'studio' | 'archive' | 'menu' | 'mystery' | 'account' | 'wardrobe' | 'collections' | 'market';
 const QUEST_SPOT: Record<string, string> = { q_wren: 'wren', q_painter: 'studio', q_lamp: 'wren', q_sky: 'skystair', q_fly: 'skystair', q_defend: 'skystair', q_race: 'skystair', q_lamp2: 'wren', q_lamp3: 'wren', q_well: 'well', q_lamp4: 'wren', q_iron: 'irongate', q_lamp5: 'wren' };
 const AFTER_LAMP = ['', 'wren_after_lamp', 'wren_after_lamp2', 'wren_after_lamp3', 'wren_after_lamp4', 'wren_after_lamp5'];
 const BRASS = '#c9a24a', PARCH = '#f1e6d0', CANDLE = '#ffb35a';
@@ -74,18 +75,19 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
   }
   // barks: a short line as you pass someone you have met (docs/research/hub-design.md: people notice you); one at a time,
   // never the same line twice in a row, and each person waits a while before speaking again
-  const BARKS: Record<'wren' | 'cassius' | 'painter', (lit: number) => string[]> = {
+  const BARKS: Record<'wren' | 'cassius' | 'painter' | 'brine', (lit: number) => string[]> = {
     wren: (lit) => ['Oil, wick, lens. In that order.', 'You\'re dripping on my plaza.', 'The ledger doesn\'t balance itself. I checked.', ...(lit ? ['The beam reaches the Steps again. Huh.', lit > 1 ? 'Another lamp. Don\'t make it weird.' : 'One lamp. Don\'t make it weird.'] : ['Fourteen lamps. One wick. No pressure.'])],
     cassius: () => ['Down there twice. The second time I was bored.', 'Nice helmet. Mine\'s shinier. Not that it matters.', 'Still here, Diver? Me too. Coincidence.', 'I\'d race you to the Gate, but you\'d sulk.'],
     painter: () => ['Ah, the subject walks past (in better light, darling).', 'Hold that slouch. No, the other one.', 'The sitting is never really over, darling.', 'You\'ve changed since last time (the jaw, mostly).'],
+    brine: () => ['Pearls, duckling, pearls! They’re no good in a clam.', 'Mortimer says no. Mortimer always says no.', 'I’ve just the thing for you. Not today. But I’ve got it.', 'Mind the wet step, sprat. You’ll slip on it otherwise.'],
   };
   let bark: { id: string; text: string; t: number } | null = null, barkGap = 6;
-  const barkCd: Record<string, number> = { wren: 0, cassius: 0, painter: 0 }, barkLast: Record<string, string> = {};
+  const barkCd: Record<string, number> = { wren: 0, cassius: 0, painter: 0, brine: 0 }, barkLast: Record<string, string> = {};
   function barks(dt: number) {
     barkGap -= dt; for (const k in barkCd) barkCd[k] -= dt;
     if (bark && (bark.t += dt) > 4.2) bark = null;
     if (bark || barkGap > 0 || !free()) return;
-    for (const id of ['wren', 'cassius', 'painter'] as const) {
+    for (const id of ['wren', 'cassius', 'painter', 'brine'] as const) {
       const sp = P3().spots.find((x) => x.id === id); if (!sp || !s.rel[id]?.met || barkCd[id] > 0) continue;
       if (id === 'painter' && !s.odyssey.flags.metPainter) continue;
       const d = Math.hypot(sp.pos.x - P.x, sp.pos.z - P.z); if (d < 2.6 || d > 6.5) continue;
@@ -107,7 +109,7 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
   }
   let t = 0, dlg: DialogueRunner | null = null, reported = 0, panel: Panel = null, afterDlg: string[] = [];
   let cine: { kind: 'wake' | 'kindle'; t: number } | null = null, card: { title: string; sub: string; t: number; dur: number } | null = null;
-  let litShown = 0, kindled = 1, showPortrait = 0, archiveSel: string | null = null;
+  let jarCount = 0, litShown = 0, kindled = 1, showPortrait = 0, archiveSel: string | null = null;
   const sky = { next: 7, flash: 0 };
   const P3 = () => plaza ??= new Plaza(D);
   const say = (text: string, col = '#fff4d6') => D.ui.showToast(text, col);
@@ -155,7 +157,7 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
   }
   function flush() { if (!dlg) return; const m = dlg.report.messages; for (; reported < m.length; reported++) say(m[reported].text, m[reported].col); if (dlg.report.events.includes('showPortrait')) showPortrait = Math.max(showPortrait, 0.001); }
   function endDialogue() {
-    flush(); const ev = [...dlg!.report.events, ...afterDlg]; dlg = null; afterDlg = []; showPortrait = 0; game.markDirty(); game.save();
+    flush(); const ev = [...dlg!.report.events, ...afterDlg]; if (ev.includes('openMarket')) panel = 'market'; dlg = null; afterDlg = []; showPortrait = 0; game.markDirty(); game.save();
     for (const e of ev) { if (e === 'kindle') startKindle(); if (e === '__dive') dive(); if (e === '__sky') climb(); if (e === '__well') descend(); if (e === '__iron') toIron(); }
   }
 
@@ -164,6 +166,7 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
     const f = s.odyssey.flags, q = s.odyssey.quests, L = s.odyssey.lampsLit;
     if (id === 'cassius') return f.metCass ? 'cassius_idle' : 'cassius_meet';
     if (id === 'painter') return 'painter_idle';
+    if (id === 'brine') return f.metBrine ? 'brine_idle' : 'brine_meet';
     if (!f.metWren) return 'wren_meet';
     if (q.q_lamp === 'active') return canKindle(s) ? 'wren_lamp' : 'wren_lamp_short';
     for (const n of [1, 2, 3, 4]) if (L === n && canKindle(s) && SCENES['wren_lamp' + (n + 1)]) return 'wren_lamp' + (n + 1);
@@ -173,14 +176,13 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
   }
   function interact(id: string) {
     const f = s.odyssey.flags, q = s.odyssey.quests;
-    if (id === 'wren' || id === 'cassius' || id === 'painter') { faceTo(id); startScene(sceneForNpc(id as CharId)); return; }
+    if (id === 'wren' || id === 'cassius' || id === 'painter' || id === 'brine') { faceTo(id); startScene(sceneForNpc(id as CharId)); return; }
     if (id.startsWith('note:')) { readNote(id); return; }
     switch (id) {
       case 'note': startScene('note_d'); return;
       case 'fountain': startScene('fountain'); return;
       case 'tidewatch': startScene('tidewatch'); return;
       case 'archive': panel = 'archive'; return;
-      case 'brine': s.odyssey.flags.__closedText = 'Mother Brine’s stall is shuttered. Chalked on the boards: BACK WHEN THE TIDE TURNS. Under it, in another hand: she always says that.'; startScene('closed'); return;
       case 'bell': P3().ringBell(); D.audio.tone(D.audio.midi(45), 1.2, 'sine', 0.05, 0, 0); startScene('bell'); return;
       case 'tidegate': if (!f.sawTideGate) { startScene('tidegate_first'); afterDlg.push('__dive'); } else dive(); return;
       case 'lighthouse': if (!f.metWren) { startScene('wren_meet'); return; } panel = 'lamp'; return;
@@ -434,7 +436,7 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
     ctx.fillStyle = 'rgba(4,2,10,0.6)'; ctx.fillRect(0, 0, V.w, V.h);
     const w = Math.min(1000, V.w - 60), h = Math.min(620, V.h - 60), x = V.w / 2 - w / 2, y = V.h / 2 - h / 2;
     gothicPanel(D, x, y, w, h);
-    if (panel === 'studio') studioPanel(x, y, w, h); else if (panel === 'archive') archivePanel(x, y, w, h); else if (panel === 'mystery') mysteryPanel(x, y, w, h); else if (panel === 'account') { accountPanel(D, s, x, y, w, h); closeBtn(x + w - 140, y + h - 60); } else if (panel === 'collections') { collectionsPanel(D, s, x, y, w, h); closeBtn(x + w - 140, y + h - 60); } else menuPanel(x, y, w, h);
+    if (panel === 'studio') studioPanel(x, y, w, h); else if (panel === 'archive') archivePanel(x, y, w, h); else if (panel === 'mystery') mysteryPanel(x, y, w, h); else if (panel === 'market') marketPanel(x, y, w, h); else if (panel === 'account') { accountPanel(D, s, x, y, w, h); closeBtn(x + w - 140, y + h - 60); } else if (panel === 'collections') { collectionsPanel(D, s, x, y, w, h); closeBtn(x + w - 140, y + h - 60); } else menuPanel(x, y, w, h);
   }
   function lampPanel(x: number, y: number, w: number, h: number) {
     const ctx = D.ctx;
@@ -483,6 +485,31 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
     if (e) { if (!s.lore.read.includes(e.id)) s.lore.read.push(e.id); D.ui.txt(e.title, rx, y + 120, 26, PARCH, 'left', FONT_G, 700); D.ui.txt(`${e.id}  ·  ${e.src}`, rx, y + 150, 11, 'rgba(200,184,255,0.8)', 'left', FONT_M, 400); typeText(D, e.text, rx, y + 186, rw, 18, '#ece4f4', Infinity, FONT_G, 500, 1.5); }
     closeBtn(x + w - 140, y + h - 70);
   }
+  function marketPanel(x: number, y: number, w: number, h: number) {
+    D.ui.txt('Mother Brine’s Market', x + 30, y + 42, 30, '#9fe0c0', 'left', FONT_G, 700);
+    D.ui.txt('“Everything you’ll need, sprat.”  Mortimer watches your pearls.', x + 30, y + 74, 14, 'rgba(240,230,220,0.7)', 'left', FONT_G, 500);
+    D.ui.pearlCount(x + w - 30, y + 44, s.deep.pearls, 24, 'right');
+    MARKET.forEach((it, i) => {
+      const iy = y + 110 + i * 124, owned = it.once && !!s.odyssey.flags['bought_' + it.id];
+      D.ui.panel(x + 30, iy, w - 60, 116, 'rgba(30,24,40,0.8)', 'rgba(159,224,192,0.3)', 12);
+      D.ui.txt(it.name, x + 54, iy + 28, 19, '#f4eef8', 'left', FONT_G, 700);
+      D.ui.wrap(it.desc, x + 54, iy + 56, w - 330, 14, 'rgba(240,230,220,0.75)');
+      if (owned) D.ui.txt('OWNED', x + w - 70, iy + 58, 15, '#9fe0c0', 'right', D.util.FONT_U, 800);
+      else {
+        const afford = s.deep.pearls >= it.cost;
+        if (D.ui.button(x + w - 220, iy + 36, 160, 44, `${it.cost} pearls`, { primary: afford, disabled: !afford, size: 15 })) {
+          s.deep.pearls -= it.cost;
+          if (it.once) s.odyssey.flags['bought_' + it.id] = true;
+          const rep = applyEffects(s, it.fx);
+          rep.messages.forEach((m) => say(m.text, m.col));
+          if (it.id === 'jar') { say(JAR_LINES[jarCount++ % JAR_LINES.length], '#e8e0f0'); }
+          say(`Mother Brine: “${it.brine}”`, '#9fe0c0');
+          D.audio.SFX.buy(); game.markDirty(); game.save();
+        }
+      }
+    });
+    closeBtn(x + w - 140, y + h - 70);
+  }
   function mysteryPanel(x: number, y: number, w: number, h: number) {
     const found = cluesFound(s), ctx = D.ctx;
     D.ui.txt('The Mystery', x + 30, y + 42, 30, PARCH, 'left', FONT_G, 700);
@@ -514,16 +541,16 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
     row('The Lamp Room', () => { panel = 'lamp'; }, { disabled: !s.odyssey.flags.metWren });
     row('Dive into the Deep', () => { panel = null; dive(); });
     row('Iron Tide (preview)', () => { panel = null; s.iron.arrived = true; toll(); game.travel('irontide', undefined, { kind: 'rivet', fromCol: '#3a2a4a', toCol: '#5a4a36', world: 'irontide', label: 'Iron Tide (preview)', dur: 3.2, forms: ['diver', 'tank'], rim: '#ff8a4a' }); });
-    pair(`Level ${levelOf(s.account.xp).shown}`, () => { panel = 'account'; }, 'Collections', () => { panel = 'collections'; });
+    pair(`Account: ${levelOf(s.account.xp).shown}`, () => { panel = 'account'; }, 'Collections', () => { panel = 'collections'; });
     if (s.odyssey.lampsLit >= 7) row('The Post Office', () => openPostOffice(game));
     pair('Settings', () => game.openSettings(), 'Save codes', () => game.openSaveCodes());
     const rx = x + 360; let yy = y + 96;
     D.ui.txt('Controls', rx, yy, 12, 'rgba(201,162,74,0.85)', 'left', FONT_M, 600); yy += 24;
     for (const l of ['WASD: walk (relative to the camera)', '← →: turn the camera  ·  ↑ ↓: look up and down', 'Click and drag: turn the camera (optional)  ·  scroll or + −: zoom', 'Space: jump  ·  E or Enter: interact', 'Click the ground: walk there  ·  click a person: talk', '1 2 3: choose an answer  ·  Esc: this menu  ·  M: mute']) { D.ui.txt(l, rx, yy, 14, '#f4eef8'); yy += 22; }
     yy += 8; D.ui.txt(`Returned Keys: ${keyCount()} / ${KEYS.length}   ·   Notes found: ${readNotes().size} / ${NOTES.length}`, rx, yy, 13, 'rgba(255,226,138,0.85)', 'left', FONT_G, 600); yy += 10;
-    if (!(['wren', 'cassius', 'painter'] as CharId[]).some((id) => s.rel[id]?.met)) { closeBtn(x + w - 140, y + h - 70); return; }
+    if (!(['wren', 'cassius', 'painter', 'brine'] as CharId[]).some((id) => s.rel[id]?.met)) { closeBtn(x + w - 140, y + h - 70); return; }
     yy += 16; D.ui.txt('People', rx, yy, 12, 'rgba(201,162,74,0.85)', 'left', FONT_M, 600); yy += 24;
-    for (const id of ['wren', 'cassius', 'painter'] as CharId[]) if (s.rel[id]?.met) { D.ui.txt(`${CHARS[id].name} — ${relName(s, id)}`, rx, yy, 14, CHARS[id].color, 'left', FONT_G, 700); yy += 22; }
+    for (const id of ['wren', 'cassius', 'painter', 'brine'] as CharId[]) if (s.rel[id]?.met) { D.ui.txt(`${CHARS[id].name} — ${relName(s, id)}`, rx, yy, 14, CHARS[id].color, 'left', FONT_G, 700); yy += 22; }
     closeBtn(x + w - 140, y + h - 70);
   }
 

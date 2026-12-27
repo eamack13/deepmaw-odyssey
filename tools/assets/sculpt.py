@@ -18,18 +18,21 @@ def hexc(h):
     return np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4).astype(np.float32)
 
 # ---- shapes: each returns a function of points (N, 3) giving the distance to the surface
-def ball(c, r): c = V(*c); return lambda p: np.linalg.norm(p - c, axis=1) - r
+def bound(f, c, r):
+    """remember a sphere around a shape, so points far from it need not be measured"""
+    f.c, f.r = np.asarray(c, np.float32), float(r); return f
+def ball(c, r): c = V(*c); return bound(lambda p: np.linalg.norm(p - c, axis=1) - r, c, r)
 def egg(c, r):
     c, r = V(*c), V(*r)
     def f(p):
         q = p - c; k0 = np.linalg.norm(q / r, axis=1); k1 = np.linalg.norm(q / (r * r), axis=1)
         return np.where(k1 > 1e-6, k0 * (k0 - 1) / np.maximum(k1, 1e-6), -r.min())
-    return f
+    return bound(f, c, r.max())
 def limb(a, b, ra, rb):
     """a tapered capsule"""
     a, b = V(*a), V(*b); ab = b - a; L2 = float(ab @ ab) or 1e-6
     def f(p): t = np.clip((p - a) @ ab / L2, 0, 1); return np.linalg.norm(p - a - t[:, None] * ab, axis=1) - (ra + (rb - ra) * t)
-    return f
+    return bound(f, (a + b) / 2, L2 ** 0.5 / 2 + max(ra, rb))
 def tube(pts, rs, n=8):
     """a smooth curve (Catmull-Rom) of changing thickness"""
     pts = [V(*q) for q in pts]; rs = list(rs) if hasattr(rs, '__len__') else [rs] * len(pts); P, R = [], []
@@ -42,7 +45,7 @@ def tube(pts, rs, n=8):
         d = segs[0](p)
         for s in segs[1:]: d = np.minimum(d, s(p))
         return d
-    return f
+    Q = np.array(P); m = (Q.max(0) + Q.min(0)) / 2; return bound(f, m, np.linalg.norm(Q - m, axis=1).max() + max(R))
 def box(c, h, r=1.0):
     c, h = V(*c), V(*h) - r
     def f(p): q = np.abs(p - c) - h; return np.linalg.norm(np.maximum(q, 0), axis=1) + np.minimum(q.max(axis=1), 0) - r
@@ -107,13 +110,16 @@ class Part:
     def both(self, f, col, k=0.6, kc=None):
         """the shape and its mirror image across x"""
         self.add(f, col, k, kc); return self.add(lambda p: f(p * V(-1, 1, 1)), col, k, kc)
-    def field(self, p, colour=False):
+    def field(self, p, colour=False, far=2.0):
         d = np.full(len(p), 1e3, np.float32); c = np.zeros((len(p), 3), np.float32) if colour else None
         for op, f, col, k, kc in self.ops:
             if op == 'p':
                 if colour: h = np.clip(0.5 - f(p) / (2 * k), 0, 1)[:, None]; c = c * (1 - h) + tint(col, p) * h
                 continue
-            e = f(p)
+            if hasattr(f, 'r') and not colour:
+                e = np.linalg.norm(p - f.c, axis=1) - f.r; m = e < max(far, k + 0.5)
+                if m.any(): e[m] = f(p[m])
+            else: e = f(p)
             if op == '+':
                 h = np.clip(0.5 + 0.5 * (d - e) / k, 0, 1); d = d + (e - d) * h - k * h * (1 - h)
                 if colour: hc = np.clip(0.5 + (h - 0.5) * k / (kc or max(0.35, k * 0.35)), 0, 1)[:, None]; c = c * (1 - hc) + tint(col, p) * hc
@@ -172,7 +178,7 @@ def write(path, parts):
     solid = [p for p in parts if p.mat not in ('glass', 'glow')]
     def whole(p):
         d = np.full(len(p), 1e3, np.float32)
-        for q in solid: d = np.minimum(d, q.field(p))
+        for q in solid: d = np.minimum(d, q.field(p, far=10.0))
         return d
     buf = bytearray(); views, accs, meshes, nodes, tri = [], [], [], [{'name': 'root', 'children': []}], 0
     mats = sorted({p.mat for p in parts}); index = {}
@@ -191,8 +197,8 @@ def write(path, parts):
         ti = view(t.astype(np.uint16).tobytes(), 34963); accs.append({'bufferView': ti, 'componentType': 5123, 'count': t.size, 'type': 'SCALAR'}); k = len(accs)
         meshes.append({'primitives': [{'attributes': {'POSITION': k - 4, 'NORMAL': k - 3, 'COLOR_0': k - 2}, 'indices': k - 1, 'material': mats.index(p.mat)}]})
         par, _, nm = p.name.rpartition('/'); geo = {'mesh': len(meshes) - 1, 'translation': mid.tolist(), 'scale': [s] * 3}
-        if nm in index: nodes.append(geo); nodes[index[nm][0]]['children'].append(len(nodes) - 1); continue  # a second material on the same piece
-        pn, pa = index[par] if par else (0, V(0, 0, 0)); nodes.append({'name': nm, 'translation': (p.at - pa).tolist(), 'children': [len(nodes) + 1]}); index[nm] = (len(nodes) - 1, p.at); nodes[pn]['children'].append(len(nodes) - 1); nodes.append(geo)
+        if p.name in index: nodes.append(geo); nodes[index[p.name][0]]['children'].append(len(nodes) - 1); continue  # a second material on the same piece
+        pn, pa = index[par] if par else (0, V(0, 0, 0)); nodes.append({'name': nm, 'translation': (p.at - pa).tolist(), 'children': [len(nodes) + 1]}); index[p.name] = (len(nodes) - 1, p.at); nodes[pn]['children'].append(len(nodes) - 1); nodes.append(geo)
     while len(buf) % 4: buf.append(0)
     js = {'asset': {'version': '2.0', 'generator': 'deepmaw sculpt'}, 'extensionsUsed': ['KHR_mesh_quantization'], 'extensionsRequired': ['KHR_mesh_quantization'], 'scene': 0, 'scenes': [{'nodes': [0]}], 'nodes': nodes, 'meshes': meshes, 'materials': [{'name': m} for m in mats], 'accessors': accs, 'bufferViews': views, 'buffers': [{'byteLength': len(buf)}]}
     j = json.dumps(js, separators=(',', ':')).encode(); j += b' ' * (-len(j) % 4)

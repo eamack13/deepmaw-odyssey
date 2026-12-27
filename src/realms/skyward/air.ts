@@ -165,23 +165,28 @@ export interface Puff { x: number; y: number; z: number; w: number; cell: number
 /** Every cloud in the scene as one draw: billboards that carry baked light, painted with this sky's sun and shade. */
 export class Clouds {
   readonly mesh: THREE.Mesh; readonly u: U;
-  constructor(L: AirLook, puffs: Puff[]) {
+  /** `fixed`: these belong to one place (a storm front) and do not wrap round the camera; `lift` holds them at the top of the view */
+  constructor(L: AirLook, puffs: Puff[], fixed = false) {
     const g = new THREE.InstancedBufferGeometry(), q = new THREE.PlaneGeometry(1, 0.5); g.index = q.index; g.setAttribute('position', q.getAttribute('position')); g.setAttribute('uv', q.getAttribute('uv'));
     const list = [...puffs].sort((a, b) => a.z - b.z), n = list.length, at = new Float32Array(n * 4), k = new Float32Array(n * 4);
     list.forEach((c, i) => { at.set([c.x, c.y, c.z, c.w * (c.flip ? -1 : 1)], i * 4); k.set([c.cell, c.a, c.far, c.dark ?? 0], i * 4); });
     g.setAttribute('aAt', new THREE.InstancedBufferAttribute(at, 4)); g.setAttribute('aK', new THREE.InstancedBufferAttribute(k, 4)); g.instanceCount = n;
-    this.u = { ...skyUniforms(L), uAtlas: { value: cloudAtlas() }, uCam: { value: new THREE.Vector3() }, uLit: { value: hexCol(L.cloud.sun) }, uShade: { value: hexCol(L.cloud.shade) }, uSunCol: { value: hexCol(L.sunCol) }, uT: { value: 0 }, uHaze: { value: new THREE.Vector2(...L.haze) }, uAlpha: { value: L.cloud.alpha }, uFlash: { value: 0 }, uNight: { value: L.night } };
-    const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: this.u,
-      vertexShader: `attribute vec4 aAt, aK; uniform vec3 uCam; uniform float uT; varying vec2 vU; varying vec3 vK, vW; varying float vD;
+    this.u = { ...skyUniforms(L), uAtlas: { value: cloudAtlas() }, uCam: { value: new THREE.Vector3() }, uLit: { value: hexCol(L.cloud.sun) }, uShade: { value: hexCol(L.cloud.shade) }, uSunCol: { value: hexCol(L.sunCol) }, uT: { value: 0 }, uHaze: { value: new THREE.Vector2(...L.haze) }, uAlpha: { value: L.cloud.alpha }, uFlash: { value: 0 }, uLift: { value: 0 } };
+    const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: this.u, defines: fixed ? { FIXED: 1 } : {},
+      vertexShader: `attribute vec4 aAt, aK; uniform vec3 uCam; uniform float uT, uLift; varying vec2 vU; varying vec3 vK, vW; varying float vD;
         void main(){
           float w = abs(aAt.w), depth = uCam.z - aAt.z, span = max(900.0, depth * 1.9 + w * 2.0), drift = uT * (1.5 + aK.x * 0.3) * (aK.z > 0.5 ? 3.0 : 1.0);
+          #ifdef FIXED
+          float x = aAt.x + sin(uT * 0.3 + aAt.x) * 2.0, y = aAt.y + uLift;
+          #else
           float x = aAt.x + drift; x += span * floor((uCam.x - x) / span + 0.5); // each cloud wraps round the camera, always out of sight
           float y = aK.z > 0.5 ? uCam.y + aAt.y * depth : aAt.y;
+          #endif
           vec3 c = vec3(x, y + sin(uT * 0.2 + aAt.x) * w * 0.004, aAt.z); vec3 p = c + vec3(position.x * w, (position.y + 0.18) * w, 0.0); vW = p; vD = depth; vK = vec3(aK.y, aK.w, aK.z);
           vec2 u = aAt.w < 0.0 ? vec2(1.0 - uv.x, uv.y) : uv; vU = (vec2(mod(aK.x, 2.0), 3.0 - floor(aK.x / 2.0)) + clamp(u, 0.004, 0.996)) * vec2(0.5, 0.25);
           gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
         }`,
-      fragmentShader: `uniform sampler2D uAtlas; uniform vec3 uCam, uLit, uShade, uSunCol; uniform vec2 uHaze; uniform float uAlpha, uFlash, uNight; varying vec2 vU; varying vec3 vK, vW; varying float vD; ${SKY_GLSL}
+      fragmentShader: `uniform sampler2D uAtlas; uniform vec3 uCam, uLit, uShade, uSunCol; uniform vec2 uHaze; uniform float uAlpha, uFlash; varying vec2 vU; varying vec3 vK, vW; varying float vD; ${SKY_GLSL}
         void main(){
           vec4 t = texture2D(uAtlas, vU); float a = t.a * vK.x * uAlpha; if (a < 0.004) discard;
           vec3 d = normalize(vW - uCam); float s = max(dot(d, uSun), 0.0);
@@ -195,7 +200,7 @@ export class Clouds {
         }` });
     this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.renderOrder = -2;
   }
-  update(t: number, cam: THREE.Vector3, flash = 0) { this.u.uT.value = t; (this.u.uCam.value as THREE.Vector3).copy(cam); this.u.uFlash.value = flash; }
+  update(t: number, cam: THREE.Vector3, flash = 0, lift = 0) { this.u.uT.value = t; this.u.uLift.value = lift; (this.u.uCam.value as THREE.Vector3).copy(cam); this.u.uFlash.value = flash; }
 }
 
 /** The usual sky: heaps standing on the horizon, wisps above them, and a few clouds close enough to fly past. */

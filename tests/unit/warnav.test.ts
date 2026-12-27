@@ -1,6 +1,6 @@
 // The AI's way across the valley (lanes): every map can be crossed, on ground a tank can drive, and crews spread out.
 import { describe, expect, it } from 'vitest';
-import { generate, distToPolyline } from '../../src/realms/irontide/war/terrain';
+import { generate, distToPolyline, heightAt } from '../../src/realms/irontide/war/terrain';
 import { Nav, STEP } from '../../src/realms/irontide/war/nav';
 
 const SEEDS = [3, 11, 17, 23, 31, 41, 47, 53, 61, 71];
@@ -19,4 +19,14 @@ describe('the way across', () => {
     const plain = N.path(a[0], a[1], b[0], b[1]); expect(plain.filter((q) => distToPolyline(q[0], q[1], T.road).d < 25).length / plain.length).toBeGreaterThan(0.4);
   });
   it('is quick enough to plan in the middle of a battle', () => { const T = generate(11), N = new Nav(T), t = performance.now(); for (let i = 0; i < 10; i++) N.path(T.road[1][0], T.road[1][1], T.road[40][0], T.road[40][1], i); expect((performance.now() - t) / 10).toBeLessThan(40); });
+});
+describe('the fields and the railway', () => {
+  it.each(SEEDS)('map %i: fields lie clear of the road, the river and each other', (seed) => {
+    const T = generate(seed); expect(T.plots.length).toBeGreaterThanOrEqual(7);
+    for (const p of T.plots) { expect(distToPolyline(p.x, p.z, T.road).d).toBeGreaterThan(20); expect(distToPolyline(p.x, p.z, T.river).d).toBeGreaterThan(45); for (const q of T.plots) if (q !== p) expect(Math.hypot(q.x - p.x, q.z - p.z)).toBeGreaterThan(40); }
+  });
+  it('the railway runs the length of the valley, gently, on dry level ground', () => {
+    const T = generate(53, true); expect(T.rail.length).toBeGreaterThan(40);
+    for (let i = 1; i < T.rail.length - 1; i++) { const [a, b, c] = [T.rail[i - 1], T.rail[i], T.rail[i + 1]], y = heightAt(T, b[0], b[1]); let t = Math.atan2(c[0] - b[0], c[1] - b[1]) - Math.atan2(b[0] - a[0], b[1] - a[1]); t -= Math.round(t / 6.2832) * 6.2832; expect(Math.abs(t)).toBeLessThan(0.3); expect(y).toBeGreaterThan(T.waterY + 1); if (Math.abs(b[1]) < 800) expect(Math.abs(heightAt(T, c[0], c[1]) - y)).toBeLessThan(5); }
+  });
 });
