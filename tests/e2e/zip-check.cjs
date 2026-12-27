@@ -27,23 +27,28 @@ const { chromium } = require('playwright');
     JSON.stringify({ v: 3, created: now, lastPlayed: now, odyssey: { revealed: true, revealedAt: now, name: 'Ada', session: 1, chapter: 1, lampsLit: 0, flags: { arrived: true, metWren: true, metCassius: true }, quests: {}, nexusX: 0, lastRealm: 'nexus3d' } }));
   await page.goto(url, { timeout: 90000 }); // 12 MB and a 3D city: slow when the machine is busy
   await page.waitForFunction(() => window.__odyssey && window.__odyssey.current && window.__odyssey.current.id === 'nexus3d', null, { timeout: 60000 });
-  // let the asynchronous model loads finish
+  // let the asynchronous model loads finish and the scene settle: once loaded, the Nexus merges its static meshes, so the
+  // castle kit is measured in triangles (merging keeps those) and the mesh count must hold still for 3 s
   const report = await page.waitForFunction(() => {
     const pz = window.__odyssey.current.debug.plaza; if (!pz) return null;
     const maps = new Set(), meshes = [];
     pz.scene.traverse((o) => { if (o.isMesh) { meshes.push(o); const m = o.material; for (const k of ['map', 'normalMap', 'roughnessMap']) if (m && m[k] && m[k].image && m[k].image.src) maps.add(m[k]); } });
     const imgs = [...maps].map((t) => ({ src: t.image.src.slice(0, 22), ok: t.image.complete && t.image.naturalWidth > 0 }));
-    const kenney = meshes.filter((o) => o.material && o.material.map && o.material.map.image && o.material.map.image.naturalWidth === 512 && o.material.map.magFilter === 1003).length;
-    if (imgs.some((i) => !i.ok) || kenney < 30) return null;
-    return { images: imgs.length, notData: imgs.filter((i) => !i.src.startsWith('data:')).length, kenneyMeshes: kenney };
+    const kit = meshes.filter((o) => o.material && o.material.map && o.material.map.image && o.material.map.image.naturalWidth === 512 && o.material.map.magFilter === 1003);
+    const kitTriangles = Math.round(kit.reduce((n, o) => n + (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3 * (o.isInstancedMesh ? o.count : 1), 0));
+    const w = window.__zc || (window.__zc = { n: -1, since: 0, last: null }); if (w.n !== meshes.length) { w.n = meshes.length; w.since = performance.now(); }
+    w.last = { images: imgs.length, notLoaded: imgs.filter((i) => !i.ok).length, notData: imgs.filter((i) => !i.src.startsWith('data:')).length, meshes: meshes.length, kitTriangles };
+    if (w.last.notLoaded || kitTriangles < 15000 || performance.now() - w.since < 3000) return null;
+    return w.last;
   }, null, { timeout: 90000, polling: 500 }).then((h) => h.jsonValue()).catch(() => null);
+  const seen = await page.evaluate(() => window.__zc && window.__zc.last); // on a failure, what was there
   await page.waitForTimeout(1500);
   await page.screenshot({ path: path.resolve(__dirname, 'out', 'zip-double-click.png') });
   const outside = requests.filter((u) => u !== url && !u.startsWith('data:') && !u.startsWith('blob:'));
   await browser.close();
   fs.rmSync(dir, { recursive: true, force: true });
   const ok = report && report.notData === 0 && outside.length === 0 && problems.length === 0;
-  console.log(JSON.stringify({ zipMB: +(fs.statSync(zip).size / 1048576).toFixed(2), report, outside, problems }, null, 1));
+  console.log(JSON.stringify({ zipMB: +(fs.statSync(zip).size / 1048576).toFixed(2), report, seen, outside, problems }, null, 1));
   console.log(ok ? '  ✓ zip double-click check' : '  ✗ zip double-click check');
   process.exit(ok ? 0 : 1);
 })();

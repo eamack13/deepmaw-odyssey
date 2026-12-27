@@ -283,6 +283,7 @@ export class FlightRun {
       const reachTop = (r: Reach) => (r.kind === 'kelp' ? r.h * (0.55 + 0.45 * Math.sin(p.t * 0.9 + r.ph)) : r.h * r.rise);
       this.s3.reach(this.reaches, this.reaches.map(reachTop));
       this.s3.pickups(this.rings, this.scraps, t, this.camX + V.w / 2 / ppm, V.h / ppm / 2 / Math.tan(0.3316)); // half the 38° view
+      if (this.rivalP) this.s3.rival(this.rivalP.x, this.rivalP.y, 104 / ppm, t, 1 / 60);
       this.s3.render({ camX: this.camX, ppm, Vw: V.w, Vh: V.h, wy, x: p.x, y: p.y, pitch: p.pitch, t, tier: this.tier, morph: this.morph, burning: this.burning, warn: this.warn, flying: this.phase !== 'splash' && this.phase !== 'done', quality: this.s.settings.quality, craftPx: 108 });
       clear2D(ctx);
     }
@@ -416,8 +417,8 @@ export class FlightRun {
     // the rival
     if (this.rivalP) {
       const x = this.sx(this.rivalP.x), y = this.sy(this.rivalP.y);
-      ctx.save(); ctx.translate(x, y); ctx.rotate(-0.05); ctx.scale(0.9, 0.9); drawCraft(D, 2, t, { morph: 0, rival: true }); ctx.restore();
-      D.ui.txt('Cass', x, y - 34, 13, '#5a6a8a', 'center', D.util.FONT_U, 700);
+      if (!gl) { ctx.save(); ctx.translate(x, y); ctx.rotate(-0.05); ctx.scale(0.9, 0.9); drawCraft(D, 2, t, { morph: 0, rival: true }); ctx.restore(); }
+      D.ui.txt('Cass', x, y - (gl ? 74 : 34), 13, '#5a6a8a', 'center', D.util.FONT_U, 700);
     }
     // splash droplets
     ctx.fillStyle = 'rgba(255,255,255,0.9)';

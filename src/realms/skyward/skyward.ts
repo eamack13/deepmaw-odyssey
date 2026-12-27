@@ -3,6 +3,7 @@
 // From the Nest: FLY (launch-and-glide over the old sea), the HANGAR (upgrades; the metamorphosis),
 // DEFEND THE NESTS (tower defense), and the stair home to the Nexus.
 import { loadSky } from './skyModels';
+import { craftPortrait } from './craftPortrait';
 import { NestScene3D } from './nest3d';
 import { clear2D, showGL } from '../../engine/gl';
 import type { Game } from '../../engine/game';
@@ -338,7 +339,7 @@ export function skywardRealm(game: Game): Realm {
     // the craft and the pilot
     const lw = 280;
     D.ui.rr(x + 30, y + 96, lw, h - 130, 18); D.ctx.fillStyle = 'rgba(191,230,255,0.6)'; D.ctx.fill();
-    D.ctx.save(); D.ctx.translate(x + 30 + lw / 2, y + 220); D.ctx.scale(2.6, 2.6); drawCraft(D, craftTier(sk), t, { morph: morphStage(sk) }); D.ctx.restore();
+    D.ctx.drawImage(craftPortrait(craftTier(sk), morphStage(sk), t), x + 30 + lw / 2 - 135, y + 72, 270, 270); // 3D, turning slowly
     D.ui.txt(CRAFTS[craftTier(sk)], x + 30 + lw / 2, y + 310, 20, '#3a2a4a', 'center', D.util.FONT_U, 800);
     const m = morphStage(sk), nextM = MORPH[m + 1];
     D.ui.txt(`You: ${MORPH[m].name}`, x + 30 + lw / 2, y + 340, 15, '#5a4a6a', 'center', D.util.FONT_U, 700);

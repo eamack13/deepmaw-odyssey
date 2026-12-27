@@ -71,7 +71,7 @@ export class DefenseView {
     if (gl) {
       this.s3 ??= new DefenseScene3D(g, this.morph);
       const free = (i: number) => !g.towerAt(i), hot = this.sel?.kind === 'spot' ? this.sel.i : g.map.spots.findIndex(([x, y], i) => free(i) && this.hoverL(x, y, 30));
-      this.s3.render({ k, ox: this.ox, oy: this.oy, Vw: V.w, Vh: V.h, t, dt: this.paused ? 0 : Math.min(0.05, Math.max(0, t - this.lastT)) * this.speed, hot, quality: this.s.settings.quality }); this.lastT = t;
+      this.s3.render({ k, ox: this.ox, oy: this.oy, Vw: V.w, Vh: V.h, t, dt: this.paused ? 0 : Math.min(0.05, Math.max(0, t - this.lastT)) * this.speed, hot, quality: this.s.settings.quality, morph: this.morph, plane: (() => { const f = g.fx.find((q) => q.kind === 'plane' && q.t >= 0); if (!f) return null; const q = f.t / f.dur; return { x: -100 + q * 1200, y: f.y - 20 + q * 20 }; })() }); this.lastT = t;
       clear2D(ctx);
     } else { showGL(false); ctx.fillStyle = D.ui.grad(0, 0, 0, V.h, [[0, '#bfe6ff'], [1, '#fff2d8']]); ctx.fillRect(0, 0, V.w, V.h); }
     ctx.save(); ctx.translate(this.ox, this.oy); ctx.scale(k, k);
@@ -154,11 +154,11 @@ export class DefenseView {
       if (f.t < 0) { if (f.kind === 'bomb') { ctx.strokeStyle = 'rgba(216,88,74,0.6)'; ctx.lineWidth = 2; ctx.setLineDash([5, 5]); ctx.beginPath(); ctx.arc(f.x, f.y, f.r ?? 60, 0, TAU); ctx.stroke(); ctx.setLineDash([]); } continue; }
       switch (f.kind) {
         case 'zap': ctx.strokeStyle = `rgba(200,180,255,${1 - q})`; ctx.lineWidth = 3; ctx.beginPath(); f.pts!.forEach((p, i) => { const jx = i ? (Math.random() - 0.5) * 8 : 0; if (i) ctx.lineTo(p.x + jx, p.y + jx); else ctx.moveTo(p.x, p.y - 22); }); ctx.stroke(); break;
-        case 'boom': case 'bomb': ctx.fillStyle = `rgba(255,255,255,${0.7 * (1 - q)})`; ctx.beginPath(); ctx.arc(f.x, f.y, (f.r ?? 40) * (0.4 + q * 0.6), 0, TAU); ctx.fill(); ctx.strokeStyle = `rgba(255,200,150,${1 - q})`; ctx.lineWidth = 3; ctx.stroke(); break;
+        case 'boom': case 'bomb': ctx.fillStyle = `rgba(255,255,255,${(gl ? 0.16 : 0.7) * (1 - q)})`; ctx.beginPath(); ctx.arc(f.x, f.y, (f.r ?? 40) * (0.4 + q * 0.6), 0, TAU); ctx.fill(); ctx.strokeStyle = `rgba(255,200,150,${1 - q})`; ctx.lineWidth = 3; ctx.stroke(); break;
         case 'flop': ctx.strokeStyle = `rgba(120,200,255,${1 - q})`; ctx.lineWidth = 6; ctx.beginPath(); ctx.ellipse(f.x, f.y, (f.r ?? 80) * q, (f.r ?? 80) * q * 0.5, 0, 0, TAU); ctx.stroke(); break;
         case 'root': ctx.strokeStyle = 'rgba(60,140,70,0.8)'; ctx.lineWidth = 3; for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.moveTo(f.x - 12 + i * 8, f.y + 8); ctx.quadraticCurveTo(f.x - 16 + i * 10, f.y - 10, f.x - 8 + i * 6, f.y - 16 * Math.min(1, q * 4)); ctx.stroke(); } break;
         case 'text': D.ui.txt(f.text!, f.x, f.y - q * 30, 15, f.col ?? '#3a2a4a', 'center', D.util.FONT_U, 800, 1 - q); break;
-        case 'plane': { const px = -100 + q * 1200, py = f.y - 140 + q * 60; ctx.save(); ctx.translate(px, py); ctx.scale(1.4, 1.4); drawCraft(D, 0, t, { morph: this.morph }); ctx.restore(); break; }
+        case 'plane': { if (gl) break; const px = -100 + q * 1200, py = f.y - 140 + q * 60; ctx.save(); ctx.translate(px, py); ctx.scale(1.4, 1.4); drawCraft(D, 0, t, { morph: this.morph }); ctx.restore(); break; }
         case 'puff': break;
       }
     }

@@ -69,7 +69,7 @@ module.exports.run = async (g) => {
   for (let i = 0; i < 8; i++) { await g.advance(2.4); if (await R('!!r.debug.dlg')) { if (i === 2) await g.shot('m3-10-metamorphosis'); await runDialogue(g, [1]); } }
   assert(await R('S.sky.morphSeen') === 5, 'became a penguin');
   await g.advance(0.5); await g.shot('m3-11-nest-as-a-penguin');
-  // (flying every zone: 16-zones)
+  // (flying every zone: 16-zones and 17-zones-far)
   // (the Nest Defense has its own scenario: 15-nest-defense)
   // carry the light home
   await R('S.sky.goal = [true, true, true, true, true, true]; S.sky.far = [true, true, true, true, false, false]; S.sky.td.stars = [3, 3, 2, 1]');

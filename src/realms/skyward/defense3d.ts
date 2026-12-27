@@ -8,6 +8,7 @@ import { mulberry32 } from '../../engine/rng';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Defense, Enemy, Tower } from './defenseSim';
 import { distToPath, type EnemyId } from './defenseData';
+import { buildCraft, scarfT } from './flight3d';
 import { Rig, makeRig, makeProp, greyTint, tealTint } from './skyModels';
 import sandC from '../../assets/textures/sky/sand_color.jpg?url';
 import sandN from '../../assets/textures/sky/sand_normal.jpg?url';
@@ -244,7 +245,7 @@ export class DefenseScene3D {
     return b;
   }
 
-  render(o: { k: number; ox: number; oy: number; Vw: number; Vh: number; t: number; dt: number; hot: number; quality: 'low' | 'medium' | 'high' }) {
+  render(o: { k: number; ox: number; oy: number; Vw: number; Vh: number; t: number; dt: number; hot: number; quality: 'low' | 'medium' | 'high'; plane: { x: number; y: number } | null; morph: number }) {
     const { renderer } = getGL(); showGL(true); sizeGL(o.quality); uTime.value = o.t; this.frame++;
     renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; this.sun.castShadow = o.quality !== 'low';
     const g = this.g, cx = (o.Vw / 2 - o.ox) / o.k, cy = (o.Vh / 2 - o.oy) / o.k, hw = o.Vw / 2 / o.k, hh = o.Vh / 2 / o.k, c = this.cam;
@@ -281,7 +282,27 @@ export class DefenseScene3D {
     if (H) { H.group.visible = h.dead <= 0; const dx = h.tx - h.x, dy = h.ty - h.y, mv = Math.hypot(dx, dy) > 4 && h.target === null; H.group.position.set(h.x, Math.max(-6, groundY(h.x, h.y)), Z(h.y));
       const want = mv ? Math.atan2(dx, dy / SIN) : h.target !== null ? (h.face < 0 ? -Math.PI / 2 : Math.PI / 2) : -0.5; let d = want - this.heroYaw; while (d > Math.PI) d -= 6.2832; while (d < -Math.PI) d += 6.2832; this.heroYaw += d * Math.min(1, o.dt * 10); H.group.rotation.y = this.heroYaw;
       H.play(h.target !== null ? 'attack' : mv ? 'walk' : 'idle', mv ? 1.8 : 1); H.update(o.dt); }
+    this.effects(o.dt);
+    // the paper strike: your craft crossing overhead, its shadow running along the sand
+    if (o.plane && !this.plane) { this.plane = buildCraft(0, o.morph).g; this.plane.scale.setScalar(105); this.plane.traverse((q) => { q.castShadow = true; }); this.scene.add(this.plane); }
+    if (this.plane) { this.plane.visible = !!o.plane; if (o.plane) { this.plane.position.set(o.plane.x, 105, Z(o.plane.y) + 60); this.plane.rotation.set(0.2 + Math.sin(o.t * 5) * 0.06, 0, -0.06); scarfT.value = o.t; (this.plane.userData.rig as Rig | undefined)?.update(o.dt); } }
     renderer.render(this.scene, c);
+  }
+  private plane: THREE.Group | null = null;
+  /** bursts: a fixed pool of droplets, sand and sparks that fly out, slow in the air and fall */
+  private bits = Array.from({ length: 320 }, () => ({ x: 0, y: -99, z: 0, vx: 0, vy: 0, vz: 0, life: 0, max: 1, r: 1 })); private nextBit = 0; private seenFx = new WeakSet<object>();
+  private bitMesh = (() => { const m = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), mat(0xffffff, { roughness: 0.35, emissive: 0xffffff, emissiveIntensity: 0.12 }), 320); m.frustumCulled = false; m.castShadow = true; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); for (let i = 0; i < 320; i++) m.setColorAt(i, new THREE.Color(1, 1, 1)); this.scene.add(m); return m; })();
+  private burst(x: number, y: number, n: number, speed: number, size: number, cols: number[]) {
+    const c = new THREE.Color();
+    for (let i = 0; i < n; i++) { const k = this.nextBit, b = this.bits[k]; this.nextBit = (k + 1) % this.bits.length; const a = Math.random() * 6.283, u = 0.35 + Math.random() * 0.65; b.x = x; b.y = 6; b.z = Z(y); b.vx = Math.cos(a) * speed * u; b.vz = Math.sin(a) * speed * u; b.vy = speed * (0.7 + Math.random() * 1.1); b.max = b.life = 0.5 + Math.random() * 0.5; b.r = size * (0.5 + Math.random() * 0.8); this.bitMesh.setColorAt(k, c.setHex(cols[i % cols.length])); }
+    this.bitMesh.instanceColor!.needsUpdate = true;
+  }
+  private effects(dt: number) {
+    for (const f of this.g.fx) { if (f.t < 0 || this.seenFx.has(f)) continue; this.seenFx.add(f);
+      if (f.kind === 'bomb') this.burst(f.x, f.y, 46, 210, 5, [0xe8cfa0, 0xd8b880, 0xffffff, 0xffa050]); else if (f.kind === 'boom') this.burst(f.x, f.y, 16, 120, 3.4, [0xfff6ee, 0xe8cfa0, 0xffd8e4]); else if (f.kind === 'flop') this.burst(f.x, f.y, 34, 170, 4.2, [0xbfeaff, 0xffffff, 0x7fd0f0]); }
+    const M = new THREE.Matrix4(), drag = Math.exp(-2.4 * dt);
+    this.bits.forEach((b, i) => { if (b.life > 0) { b.life -= dt; b.vx *= drag; b.vz *= drag; b.vy = b.vy * drag - 420 * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; if (b.y < 2) { b.y = 2; b.vy *= -0.25; b.vx *= 0.6; b.vz *= 0.6; } } const s = b.life > 0 ? b.r * Math.min(1, (b.life / b.max) * 2.2) : 0; M.makeScale(s, s, s).setPosition(b.x, b.y, b.z); this.bitMesh.setMatrixAt(i, M); });
+    this.bitMesh.instanceMatrix.needsUpdate = true;
   }
   /** a retry swaps the simulation; the beach stays */
   setGame(g: Defense) { this.g = g; for (const b of this.bodies.values()) this.scene.remove(b.obj); this.bodies.clear(); for (const q of this.towers.values()) this.scene.remove(q.obj); this.towers.clear(); }

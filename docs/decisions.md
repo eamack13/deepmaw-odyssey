@@ -298,3 +298,8 @@ requested pitch is held within 72% of the stall angle, so holding ↑ simply cli
 The 3D Nest keeps the 2D layer's spots (Pip at 20% across, and so on) and finds the ground point under each one, so the
 clicks, hover labels and buttons work at any window size without a second layout to keep in step. In a conversation the
 camera moves in on the speaker, which replaces the small 2D portrait for penguins; people like Cass keep theirs.
+
+## 121. The zip check measures the settled scene
+The check asked for 30 separate castle-kit meshes, but the Nexus merges static meshes once everything has loaded (30+
+become 14), so it passed only when it happened to look before the merge. It now waits for the mesh count to hold still
+for 3 s and measures kit triangles (20,604 today, 15,000 required), and prints what it saw when it fails.

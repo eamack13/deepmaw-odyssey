@@ -9,6 +9,7 @@ import { mulberry32 } from '../../engine/rng';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { makeProp, makeRig, tealTint, type Rig } from './skyModels';
 import { instanceKit } from '../../engine/kit';
+import { LOOKS, PersonModel } from '../nexus/personModel';
 import grassC from '../../assets/textures/sky/grass_color.jpg?url';
 
 const FOV = 38;
@@ -72,7 +73,7 @@ export const scarfT = { value: 0 };
 const tri = (a: number[], b: number[], c: number[]) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([...a, ...b, ...c], 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0.5, 1], 2)); g.computeVertexNormals(); return g; };
 
 /** The craft, nose along +x, about 1 unit long; the pilot sits on top. Five tiers (CRAFTS in systems/skyward). */
-export function buildCraft(tier: number, morph: number): { g: THREE.Group; flame: THREE.Sprite } {
+export function buildCraft(tier: number, morph: number, dye?: [wing: number, trim: number]): { g: THREE.Group; flame: THREE.Sprite } {
   const g = new THREE.Group(), side = THREE.DoubleSide;
   const paper = new THREE.MeshStandardMaterial({ map: paperTexture(), roughness: 0.85, side, flatShading: true });
   const wood = new THREE.MeshStandardMaterial({ color: 0x9a6a3a, roughness: 0.7 });
@@ -93,7 +94,7 @@ export function buildCraft(tier: number, morph: number): { g: THREE.Group; flame
     for (let k = 1; k <= 4; k++) { const y0 = half * (0.97 - (k - 1) * 0.2425), y1 = half * (0.97 - k * 0.2425); wingShape.quadraticCurveTo(-0.2, (y0 + y1) / 2, -0.28, y1); } // scalloped trailing edge
     wingShape.closePath();
     const wingGeo = new THREE.ExtrudeGeometry(wingShape, { depth: 0.018, bevelEnabled: true, bevelSize: 0.008, bevelThickness: 0.008, bevelSegments: 1, curveSegments: 10 }); wingGeo.rotateX(Math.PI / 2);
-    const wt = wingTexture(wc, [0, 0xffe0a0, 0xd8584a, 0x3f8f98, 0xc890ff][tier], tier === 4);
+    const wt = wingTexture(dye ? dye[0] : wc, dye ? dye[1] : [0, 0xffe0a0, 0xd8584a, 0x3f8f98, 0xc890ff][tier], tier === 4);
     const wm = new THREE.MeshStandardMaterial({ map: wt, roughness: 0.75, side, emissive: tier === 4 ? 0x3a2060 : 0x000000, emissiveIntensity: 0.5 });
     for (const s of [1, -1]) { const w = new THREE.Mesh(wingGeo, wm); w.scale.z = s; w.position.y = 0.07; w.rotation.x = -s * 0.12; g.add(w);
       for (let k = 1; k <= 3; k++) { const rib = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.5, 6), wood); rib.rotation.z = Math.PI / 2; rib.position.set(-0.02, 0.085 + 0.12 * half * 0.27 * k, s * half * 0.27 * k); g.add(rib); }
@@ -158,7 +159,7 @@ export function skyAndSea(skyC: string[], seaC: string[], sunDir: THREE.Vector3,
           vec3 v = normalize(camPos - wp); float dist = length(camPos - wp); vec2 p = wp.xz;
           // four scales of the same wave map drifting different ways: chop, waves, swell, and the far shimmer
           vec3 c2 = texture2D(waves, p / 1900.0 + t * 0.0012).xyz, c3 = texture2D(waves, mat2(0.6, 0.8, -0.8, 0.6) * p / 5300.0).xyz;
-          p += (c2.xy - 0.5) * 150.0 + (c3.xy - 0.5) * 420.0; // bend the tiling, so it never lines up into rows from high above
+          p += (c2.xy - 0.5) * 45.0 + (c3.xy - 0.5) * 130.0; // bend the tiling, so it never lines up into rows from high above
           vec3 a = texture2D(waves, p / 23.0 + vec2(t * 0.035, t * 0.02)).xyz, b = texture2D(waves, mat2(0.8, -0.6, 0.6, 0.8) * p / 71.0 - vec2(t * 0.016, t * 0.011)).xyz;
           vec3 c1 = texture2D(waves, mat2(0.28, 0.96, -0.96, 0.28) * p / 260.0 + vec2(t * 0.006, -t * 0.004)).xyz;
           vec2 g = (a.xy - 0.5) * 0.5 + (b.xy - 0.5) * 0.7 + (c1.xy - 0.5) * 0.75 + (c2.xy - 0.5) * 0.5;
@@ -316,6 +317,17 @@ export class FlightScene3D {
     for (const r of rings) { if (r.taken) continue; Q.setFromEuler(E.set(0, 1.05 - Math.atan((r.x - cx) / D) + Math.sin(t * 1.6 + r.x) * 0.08, 0)); M.compose(P.set(r.x, r.y, 0), Q, one); if (r.lure) this.lures.setMatrixAt(b++, M); else this.rings.setMatrixAt(a++, M); }
     for (const s of scraps) { if (s.taken) continue; Q.setFromEuler(E.set(Math.sin(t * 2.2 + s.ph) * 0.7, Math.sin(t * 1.7 + s.ph * 2) * 0.8, Math.sin(t * 3 + s.ph) * 0.4)); M.compose(P.set(s.x, s.y + Math.sin(t * 2 + s.ph), 0), Q, one); this.paper.setMatrixAt(c++, M); }
     for (const [m, n] of [[this.rings, a], [this.lures, b], [this.paper, c]] as [THREE.InstancedMesh, number][]) { m.count = n; m.instanceMatrix.needsUpdate = true; }
+  }
+
+  /** Cass, standing on a midnight-blue glider like it is nothing */
+  private rivalG: THREE.Group | null = null; private rivalP: PersonModel | null = null;
+  rival(x: number, y: number, s: number, t: number, dt: number) {
+    if (!this.rivalG) {
+      this.rivalG = buildCraft(2, -1, [0x2f3f78, 0xe8ecff]).g; const c = new PersonModel({ ...LOOKS.cass, helmetUnderArm: false }, 'cass'); this.rivalP = c;
+      const h = new THREE.Group(); h.add(c.group); h.scale.setScalar(0.3); h.rotation.y = Math.PI / 2 - 0.5; h.position.set(-0.03, 0.08, 0); this.rivalG.add(h); this.scene.add(this.rivalG);
+    }
+    this.rivalG.scale.setScalar(s); this.rivalG.position.set(x, y, -3); this.rivalG.rotation.set(0.34 + Math.sin(t * 1.3) * 0.07, -0.18, 0.05 + Math.sin(t * 0.8) * 0.05);
+    if (this.rivalP!.ready) this.rivalP!.update(dt, false);
   }
 
   /** Draw the 3D layer for this frame. `px*` are the 2D layer's mapping, so both layers line up exactly. */
