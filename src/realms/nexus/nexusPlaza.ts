@@ -107,6 +107,7 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
     ctx.globalAlpha = a; ctx.font = `italic 500 17px ${FONT_G}`; ctx.fillStyle = CHARS[bark.id as CharId]?.color ?? PARCH; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
     ctx.fillText(shown, p.x - w / 2 + 14, p.y); ctx.globalAlpha = 1;
   }
+  let drawnAt = 0; // when the city was last drawn: its motion follows real time, whatever the screen's refresh rate
   let t = 0, dlg: DialogueRunner | null = null, reported = 0, panel: Panel = null, afterDlg: string[] = [];
   let cine: { kind: 'wake' | 'kindle'; t: number } | null = null, card: { title: string; sub: string; t: number; dur: number } | null = null;
   let jarCount = 0, litShown = 0, kindled = 1, showPortrait = 0, archiveSel: string | null = null;
@@ -327,7 +328,8 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
       if (dlg) { const who = dlg.scene.who ?? (dlg.line && dlg.line.s); const sp = who && pz.spots.find((x) => x.id === who); if (sp) { look = who === 'brine' ? new THREE.Vector3(48.1, 1.62 + GROUND_Y, 20.35) : new THREE.Vector3((sp.pos.x + P.x) / 2, 1.5, (sp.pos.z + P.z) / 2); camMode = 'talk'; } }
       const npcs = { wren: true, cassius: !f.chapter1Done || true, painter: !!f.metPainter };
       // waking: the Diver lies on the Salt Steps, then stands
-      pz.render({ camMode, talkWho: dlg ? (dlg.scene.who ?? (dlg.line && dlg.line.s)) ?? undefined : undefined, t, dt: 1 / 60, lit: litShown, px: P.x, py: P.y, pz: P.z, heading: P.heading, walk: P.walk, moving: P.moving, air: !P.grounded, look, camHigh, cam: cam.position(P.x, P.y, P.z), camLook: cam.lookAt(P.x, P.y, P.z), flash: sky.flash * flashOf(game), noteRead: !!f.readNoteD, readNotes: readNotes(), npcs });
+      const since = Math.max(0, Math.min(0.1, t - drawnAt)); drawnAt = t;
+      pz.render({ camMode, talkWho: dlg ? (dlg.scene.who ?? (dlg.line && dlg.line.s)) ?? undefined : undefined, t, dt: since, lit: litShown, px: P.x, py: P.y, pz: P.z, heading: P.heading, walk: P.walk, moving: P.moving, air: !P.grounded, look, camHigh, cam: cam.position(P.x, P.y, P.z), camLook: cam.lookAt(P.x, P.y, P.z), flash: sky.flash * flashOf(game), noteRead: !!f.readNoteD, readNotes: readNotes(), npcs });
       if (cine?.kind === 'wake') { const k = Math.max(0, Math.min(1, (cine.t - 6.2) / 1.4)); pz.diver.group.rotation.x = -(1 - D.util.easeOut(k)) * 1.45; pz.diver.group.position.y = P.y + (1 - k) * 0.25; } else pz.diver.group.rotation.x = 0;
       // the 2D canvas is a transparent layer for labels, HUD, dialogue and panels
       ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, D.cv.width, D.cv.height); ctx.restore();
