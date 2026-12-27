@@ -141,7 +141,7 @@ export const SCRIPTS: Record<MissionKind, Script> = {
   night: {
     setup(b) {
       const v = b.T.villages[2], { group, lamp } = makeLantern(), p = b.addProp({ name: 'The lantern', kind: 'lantern', x: v.x - 6, z: v.z + 14, size: [4.5, 12, 4.5], hp: b.heroic ? 2200 : 3600, armor: 40, team: 0, obj: group, rot: 0 }); p.lamp = lamp; b.W.beacon(p.pos.clone().setY(p.pos.y + 13.3));
-      b.objectives.push({ name: 'Lantern', pos: p.pos.clone(), r: 30, owner: 0, cap: 0, kind: 'site', prop: p }); b.need = b.heroic ? 6 : 4; b.waveT = 14; b.player.flares = 10;
+      b.objectives.push({ name: 'Lantern', pos: p.pos.clone(), r: 30, owner: 0, cap: 0, kind: 'site', prop: p }); b.need = b.heroic ? 6 : 4; b.waveT = 14; b.base = V(v.x + 34, v.z + 34, b); b.player.flares = 10;
       const q = b.player.body.chassis.position, s = V(v.x + 34, v.z + 34, b); q.set(s.x, s.y + 3, s.z); b.units.filter((u) => u.team === 0 && !u.player).forEach((u, i) => { const a = i * 2.1, w = V(v.x + Math.cos(a) * 46, v.z + Math.sin(a) * 46, b); u.body.chassis.position.set(w.x, w.y + 3, w.z); u.ai.hold = w; });
       b.say('Squint', 'Can’t see a thing. Fire at the flashes.');
     },

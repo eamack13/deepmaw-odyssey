@@ -89,7 +89,20 @@ export class BattleWorld {
     this.buildRocks();
     this.dressing = new Dressing(T, P, quality); S.add(this.dressing.group);
     if (mood.rain) this.buildRain(quality === 'low' ? 700 : 2200);
+    // night: lights that have to exist from the start (adding one mid-battle would rebuild every shader): the lantern, and two starshells
+    if (mood.sight < 300) { this.lamp = new THREE.PointLight(0xffc070, 0, 230, 1.6); S.add(this.lamp); for (let i = 0; i < 2; i++) { const l = new THREE.PointLight(0xfff0d8, 0, 420, 1.5); S.add(l); this.shells.push(l); } }
   }
+  private lamp: THREE.PointLight | null = null; private shells: THREE.PointLight[] = []; private glow: THREE.Sprite | null = null;
+  /** the lantern at p: the light it throws, and its glow in the haze */
+  beacon(p: THREE.Vector3) {
+    this.lamp?.position.copy(p); const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d')!, g = x.createRadialGradient(32, 32, 1, 32, 32, 32); g.addColorStop(0, 'rgba(255,214,140,0.9)'); g.addColorStop(0.25, 'rgba(255,180,90,0.32)'); g.addColorStop(1, 'rgba(255,150,60,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64);
+    this.glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); this.glow.position.copy(p); this.glow.scale.setScalar(26); this.scene.add(this.glow); this.beaconPower(1);
+  }
+  beaconPower(k: number) { if (this.lamp) this.lamp.intensity = 420 * k; if (this.glow) this.glow.material.opacity = k; }
+  /** starshells drifting down under their parachutes */
+  starlight(S: { pos: THREE.Vector3; life: number }[]) { this.shells.forEach((l, i) => { const s = S[i]; l.intensity = s ? 2600 * Math.min(1, s.life / 3) * (0.9 + 0.1 * Math.sin(s.life * 23)) : 0; if (s) l.position.copy(s.pos); }); }
+  /** the mist thins as the morning goes on */
+  setFog(k: number) { (this.scene.fog as THREE.FogExp2).density = this.mood.fog * (this.quality === 'low' ? 1.45 : 1) * k; }
   readonly dressing: Dressing;
 
   readonly road: THREE.DataTexture; readonly marks: Marks; readonly grass: Grass;
