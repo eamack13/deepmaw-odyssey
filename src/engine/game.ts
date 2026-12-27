@@ -6,6 +6,7 @@ import type { GameState, WorldId } from '../state/gamestate';
 import { loadState, storeState, exportCode, importCode } from '../state/save';
 import { freshState } from '../state/gamestate';
 import { Seam, type SeamStyle } from './seam';
+import { applyVolumes, flashOf, openSettings, shakeOf } from './settings';
 
 export type RealmFactory = (game: Game) => Realm;
 
@@ -50,6 +51,7 @@ export class Game {
         onEvent: (kind, data) => game.emit('deep:' + kind, data),
         openSaveCodes: () => game.openSaveCodes(),
         sessionNumber: () => game.state.odyssey.session,
+        feel: () => game.feel(),
       },
     });
     if (this.loadSource !== 'odyssey') this.save(true);
@@ -115,6 +117,10 @@ export class Game {
     this.save(true);
   }
 
+  /** how much shake and flash the player wants, 0..1 */
+  feel() { return { shake: shakeOf(this), flash: flashOf(this) }; }
+  openSettings(done?: () => void) { openSettings(this, done); }
+
   // ---------------- save codes (DOM overlay: real copy and paste) ----------------
   openSaveCodes() {
     const ov = document.getElementById('overlay')!;
@@ -168,7 +174,7 @@ export class Game {
   frame(dt: number) {
     this.t += dt;
     const D = this.deep;
-    D.audio.musicTick();
+    applyVolumes(this); D.audio.musicTick();
     const r = this.current!;
     // playtime per world feeds the Portrait
     const w: WorldId = r.world;
@@ -182,7 +188,7 @@ export class Game {
     if (!r.ownsInputFrame) {
       D.setView();
       D.ui.drawUIParts(dt);
-      D.ui.drawToasts(dt);
+      D.ui.drawToasts(dt, r.panelOpen);
       if (draw) D.endInputFrame();
     }
     this.saveT += dt;

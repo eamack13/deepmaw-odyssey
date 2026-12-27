@@ -530,7 +530,7 @@ export class Plaza {
   ringBell() { this.bellSwing = 1; }
   hidePickup(id: string) { const p = this.pickups.find((q) => q.id === id); if (p) p.obj.visible = false; }
 
-  render(o: { camMode?: 'talk' | 'kindle' | 'lamp'; talkWho?: string; t: number; dt: number; lit: number; px: number; py: number; pz: number; heading: number; walk: number; moving: boolean; air: boolean; look: THREE.Vector3 | null; camHigh: number; cam: [number, number, number]; camLook?: [number, number, number]; flash: number; noteRead: boolean; readNotes: Set<string>; npcs: { wren: boolean; painter: boolean; cassius: boolean } }) {
+  render(o: { camMode?: 'talk' | 'kindle' | 'lamp' | 'wardrobe'; talkWho?: string; t: number; dt: number; lit: number; px: number; py: number; pz: number; heading: number; walk: number; moving: boolean; air: boolean; look: THREE.Vector3 | null; camHigh: number; cam: [number, number, number]; camLook?: [number, number, number]; flash: number; noteRead: boolean; readNotes: Set<string>; npcs: { wren: boolean; painter: boolean; cassius: boolean } }) {
     const aspect = sizeGL(this.quality);
     if (this.camera.aspect !== aspect) { this.camera.aspect = aspect; this.camera.updateProjectionMatrix(); }
     const t = o.t, dt = o.dt;
@@ -588,6 +588,12 @@ export class Plaza {
     const look = o.look ? o.look.clone() : o.camLook ? new THREE.Vector3(...o.camLook) : new THREE.Vector3(o.px, o.py + 1.5, o.pz);
     if (o.camHigh > 0) { want.lerp(new THREE.Vector3(o.px * 0.5, 22, o.pz + 34), o.camHigh); look.lerp(new THREE.Vector3(0, 14, -12), o.camHigh); }
     if (o.camMode === 'talk' && o.look) want = new THREE.Vector3(o.look.x + 1.4, o.look.y + 0.9, o.look.z + 3.9);
+    // the Wardrobe: face to face with the Diver, who stands left of the card; walls pull the camera in
+    if (o.camMode === 'wardrobe') {
+      const f = new THREE.Vector3(Math.sin(o.heading), 0, Math.cos(o.heading)), side = new THREE.Vector3(f.z, 0, -f.x); let d = 3.6;
+      for (let k = 1.2; k < 3.6; k += 0.2) if (this.world.blocked(o.px + f.x * k, o.pz + f.z * k, o.py + 0.3, undefined, 'barrier')) { d = Math.max(1.4, k - 0.4); break; }
+      want = new THREE.Vector3(o.px + f.x * d, o.py + 1.35, o.pz + f.z * d); look.set(o.px, o.py + 1.0, o.pz).addScaledVector(side, 0.27 * d);
+    }
     if (o.camMode === 'kindle') want = new THREE.Vector3(-9, 6, 0);
     if (o.camMode === 'lamp') { const a = 2.2 + t * 0.05; want = new THREE.Vector3(Math.sin(a) * 9.5, 33.5, -19.5 + Math.cos(a) * 9.5); look.set(-1.5 + Math.cos(a) * 2, 31.2, -19.5 - Math.sin(a) * 2); }
     if (!o.camMode && o.camHigh <= 0) {
