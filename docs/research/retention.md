@@ -17,7 +17,7 @@ Method: `docs/research-protocol.md`. Everything below is from pages I opened; th
 
 ## Research log
 
-Searches run (six): self-determination theory in games; dark patterns talk; Stardew Valley maker interview; Civilization
+Searches run (seven): self-determination theory in games; dark patterns talk; Stardew Valley maker interview; Civilization
 "one more turn"; Destiny 2 burnout; returning after a break; Animal Crossing and Hades makers.
 
 | # | Query or lead followed | Why I followed it | Source opened (URL) | Tier | Key takeaway (own words) | New questions it raised |
@@ -41,7 +41,7 @@ Searches run (six): self-determination theory in games; dark patterns talk; Star
 ## Notes by source (source says → our reading)
 
 - **Rigby and Ryan:** say needs, not carrots. → *Ours:* each session should let you be good at something, choose something, and be known by someone.
-- **Hodent, against Morrison:** say never make absence cost. → *Ours:* the Grotto already caps nothing it takes; nothing in any world decays.
+- **Hodent, against Morrison:** say never make absence cost. → *Ours:* the Grotto pays for up to 12 hours away and takes nothing back; no world may ever decay while you are gone.
 - **Eguchi:** says show what's done. → *Ours:* watered things sparkle in the Small World; the Lighthouse shows its lamps from every world.
 - **Kasavin:** says make restarting a homecoming. → *Ours:* the first scene of a Facet names two things you did.
 - **Destiny players:** say coming back to a flood is worse than coming back to nothing. → *Ours:* after a break, one person, one sentence, one aim.
