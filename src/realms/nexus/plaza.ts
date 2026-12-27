@@ -590,7 +590,7 @@ export class Plaza {
     let want = new THREE.Vector3(...o.cam);
     const look = o.look ? o.look.clone() : o.camLook ? new THREE.Vector3(...o.camLook) : new THREE.Vector3(o.px, o.py + 1.5, o.pz);
     if (o.camHigh > 0) { want.lerp(new THREE.Vector3(o.px * 0.5, 22, o.pz + 34), o.camHigh); look.lerp(new THREE.Vector3(0, 14, -12), o.camHigh); }
-    if (o.camMode === 'talk' && o.look) want = o.talkWho === 'brine' ? new THREE.Vector3(o.look.x - 1.2, o.look.y + 0.5, o.look.z - 3.2) : new THREE.Vector3(o.look.x + 1.4, o.look.y + 0.9, o.look.z + 3.9);
+    if (o.camMode === 'talk' && o.look) want = o.talkWho === 'brine' ? new THREE.Vector3(o.px + 1.35, GROUND_Y + 1.95, o.pz - 1.1) : new THREE.Vector3(o.look.x + 1.4, o.look.y + 0.9, o.look.z + 3.9);
     // the Wardrobe: face to face with the Diver, who stands left of the card; walls pull the camera in
     if (o.camMode === 'wardrobe') {
       const f = new THREE.Vector3(Math.sin(o.heading), 0, Math.cos(o.heading)), side = new THREE.Vector3(f.z, 0, -f.x); let d = 3.6;
@@ -613,6 +613,15 @@ export class Plaza {
     if (this.diverModel?.ready) this.diverModel.group.visible = this.camPos.distanceTo(new THREE.Vector3(o.px, o.py + 1.5, o.pz)) > 0.85;
     this.rainMat.uniforms.uT.value = t; this.rainMat.uniforms.uC.value.copy(this.camPos);
     this.renderer.render(this.scene, this.camera);
+  }
+  /** the direction nearest `h` with three and a half clear, level metres in front: where the Wardrobe's camera can stand */
+  clearHeading(px: number, py: number, pz: number, h: number): number {
+    for (let i = 0; i < 24; i++) {
+      const a = h + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * (Math.PI / 12); let ok = true;
+      for (let k = 0.6; k <= 3.9 && ok; k += 0.3) { const x = px + Math.sin(a) * k, z = pz + Math.cos(a) * k, g = this.world.groundAt(x, z, py + 1.2); ok = g !== null && g - py < 0.12 && !this.world.blocked(x, z, py + 0.3, undefined, 'barrier'); }
+      if (ok) return a;
+    }
+    return h;
   }
   /** the suit follows the Portrait */
   refreshDiver(s: GameState) { this.diverModel?.setLook(diverLook(s)); }

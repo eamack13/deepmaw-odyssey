@@ -351,3 +351,13 @@ for 3 s and measures kit triangles (20,604 today, 15,000 required), and prints w
 - Music, sound effects, shake and flashes have separate sliders (page elements, so keyboard and trackpad both work).
   Calm motion always means no shake and at most 30% flashes. The Deep, the Nexus and the crossings obey them now.
 - A toast never covers an open panel: while one is open, toasts wait their turn along the bottom edge.
+
+## 128. Cosmetics are the only thing that can be traded
+- **The Wardrobe:** 24 colours for the suit, the helmet and the fish. Most cost Tide Marks and can be traded; a few are earned
+  (levels, skills) and cannot. What you wear goes over what the Portrait paints; feathers, rust, moss and salt still show.
+- **Trade Letters** open with Lamp VII, as the lamp table says. A copy of something you own arrives as half its price.
+- **Collections:** 28 ladders, 144 rungs, each worth experience. A rung earned stays earned in every Facet.
+
+## 129. Mother Brine keeps her stall
+- The 3D city had left her stall shuttered, though Chapter I says you meet her. She now stands behind an open counter with
+  Mortimer on her shoulder, with her original scenes and her Market, and she calls out as you pass.

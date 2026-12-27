@@ -17,6 +17,10 @@ module.exports.run = async (g) => {
   let v = await st(); assert(v.w.own.includes('s_oxblood') && v.w.wear.suit === 's_oxblood' && v.m === m0 - 2, 'bought and worn: ' + JSON.stringify(v)); assert(await suit() !== before, 'the Diver’s suit changed colour');
   await g.eval(() => { const o = window.__odyssey; Object.assign(o.state.wardrobe, { own: ['s_oxblood', 'm_silver', 'f_koi'], wear: { suit: 's_oxblood', metal: 'm_silver', fish: 'f_koi' } }); o.current.debug.plaza.refreshDiver(o.state); }); await g.advance(0.5); await g.shot('wardrobe-worn');
   await panel('collections'); await g.advance(0.2); await g.shot('collections'); v = await st(); assert(v.c.eaten === 4 && v.c.bosses === 3, 'ladders climbed: ' + JSON.stringify(v.c));
+  // Mother Brine is at her stall: you can meet her, and her Market sells things
+  await panel(null); await g.eval(() => { const o = window.__odyssey, d = o.current.debug; o.state.odyssey.flags.metBrine = true; o.state.deep.pearls = 500; d.body.place(48, 18.1); d.interact('brine'); }); await g.advance(2.5); await g.shot('brine-talk');
+  for (let i = 0; i < 6 && await g.eval(() => window.__odyssey.current.debug.panel) !== 'market'; i++) { await g.page.keyboard.press('Space'); await g.advance(0.3); }
+  assert(await g.eval(() => window.__odyssey.current.debug.panel) === 'market', 'Brine opens the Market'); await g.shot('brine-market');
   // a letter, by the real form
   await row(8); if (!(await g.page.locator('#po-seal').count())) throw new Error('the Post Office did not open from the menu');
   await g.page.selectOption('#po-item', 'f_koi'); await g.page.fill('#po-marks', '2'); await g.page.fill('#po-note', 'For the next one <3'); const m1 = (await st()).m; await g.page.click('#po-seal');

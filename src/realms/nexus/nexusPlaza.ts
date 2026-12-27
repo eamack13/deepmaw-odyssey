@@ -324,7 +324,7 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
       let camMode: 'talk' | 'kindle' | 'lamp' | 'wardrobe' | undefined;
       if (panel === 'lamp') camMode = 'lamp'; else if (panel === 'wardrobe') camMode = 'wardrobe';
       if (cine?.kind === 'kindle') { look = new THREE.Vector3(0, 28, -19.5); camMode = 'kindle'; }
-      if (dlg) { const who = dlg.scene.who ?? (dlg.line && dlg.line.s); const sp = who && pz.spots.find((x) => x.id === who); if (sp) { look = new THREE.Vector3((sp.pos.x + P.x) / 2, 1.5, (sp.pos.z + P.z) / 2); camMode = 'talk'; } }
+      if (dlg) { const who = dlg.scene.who ?? (dlg.line && dlg.line.s); const sp = who && pz.spots.find((x) => x.id === who); if (sp) { look = who === 'brine' ? new THREE.Vector3(48.1, 1.62 + GROUND_Y, 20.35) : new THREE.Vector3((sp.pos.x + P.x) / 2, 1.5, (sp.pos.z + P.z) / 2); camMode = 'talk'; } }
       const npcs = { wren: true, cassius: !f.chapter1Done || true, painter: !!f.metPainter };
       // waking: the Diver lies on the Salt Steps, then stands
       pz.render({ camMode, talkWho: dlg ? (dlg.scene.who ?? (dlg.line && dlg.line.s)) ?? undefined : undefined, t, dt: 1 / 60, lit: litShown, px: P.x, py: P.y, pz: P.z, heading: P.heading, walk: P.walk, moving: P.moving, air: !P.grounded, look, camHigh, cam: cam.position(P.x, P.y, P.z), camLook: cam.lookAt(P.x, P.y, P.z), flash: sky.flash * flashOf(game), noteRead: !!f.readNoteD, readNotes: readNotes(), npcs });
@@ -535,7 +535,7 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
     const row = (label: string, fn: () => void, o: { primary?: boolean; disabled?: boolean } = {}) => { if (D.ui.button(bx, by, bw, 44, label, { size: 15, ...o })) fn(); by += 54; };
     row('Resume', () => { panel = null; }, { primary: true });
     const pair = (a: string, fa: () => void, b: string, fb: () => void, offA = false) => { const half = bw / 2 - 5; if (D.ui.button(bx, by, half, 44, a, { size: 15, disabled: offA })) fa(); if (D.ui.button(bx + half + 10, by, half, 44, b, { size: 15 })) fb(); by += 54; };
-    pair('Portrait', () => { panel = 'studio'; }, 'Wardrobe', () => { panel = 'wardrobe'; P.heading = Math.atan2(cam.position(P.x, P.y, P.z)[0] - P.x, cam.position(P.x, P.y, P.z)[2] - P.z); }, !s.odyssey.flags.metPainter);
+    pair('Portrait', () => { panel = 'studio'; }, 'Wardrobe', () => { panel = 'wardrobe'; const c = cam.position(P.x, P.y, P.z); P.heading = P3().clearHeading(P.x, P.y, P.z, Math.atan2(c[0] - P.x, c[2] - P.z)); }, !s.odyssey.flags.metPainter);
     row('The Archive (lore)', () => { panel = 'archive'; });
     row(`The Mystery (${cluesFound(s).length}/${CLUES.length})`, () => { panel = 'mystery'; }, { disabled: !s.odyssey.flags.arrived });
     row('The Lamp Room', () => { panel = 'lamp'; }, { disabled: !s.odyssey.flags.metWren });
