@@ -32,6 +32,9 @@ function materials() {
   return mats = { plaster: m(plasterC, plasterN, 0xfff2dc), bricks: m(bricksC, bricksN, 0xe8d8cc), stone: m(stoneC, stoneN, 0xe8e2d4), worn: m(wornC, wornN, 0xf0ead8), roof: m(roofC, roofN, 0xf0e4d8, 0.85), timber: m(timberC, timberN, 0xd8c8b4), glass: new THREE.MeshStandardMaterial({ color: 0x2a343a, roughness: 0.12, metalness: 0.5, vertexColors: true }) };
 }
 
+/** lamps behind the glass, for the dark battles */
+export function windowGlow(k: number) { const g = materials().glass; g.emissive.setHex(0xffa24a); g.emissiveIntensity = k; }
+
 /** a flat piece of the house: an outline in its own plane, a frame to stand it up, and how thick it is */
 interface Slab { mat: Mat; poly: P2[]; m: THREE.Matrix4; thick: number; cell: number; part: 'wall' | 'roof' | 'trim' }
 interface Chunk { mat: Mat; geo: THREE.BufferGeometry; c: THREE.Vector3; r: number; part: Slab['part']; alive: boolean; host: number }
