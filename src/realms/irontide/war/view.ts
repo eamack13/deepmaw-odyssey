@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
 import type { DeepAPI } from '../../deep/types';
 import { getGL, sizeGL } from '../../../engine/gl';
+import { dropMarks, magnification, sightFov } from './scope';
 import { heightAt, N, HALF, SIZE } from './terrain';
 import { Battle3D, MAX_LIVES, PLANE_CD, type BattleInput } from './battle';
 import { leadPoint, PilotAssist } from './plane';
@@ -20,7 +21,7 @@ export class BattleView3D {
   throttle = 0.85; private assist = new PilotAssist(); private beepT = 0;
   private drag: { x: number; y: number; moved: boolean } | null = null; private lastDrag = false; private pending: { x: number; y: number }[] = [];
   private mm: HTMLCanvasElement;
-  private camPos = new THREE.Vector3(); private shake = 0;
+  private camPos = new THREE.Vector3(); private shake = 0; private shakeT = 0; calm = false;
   quality: 'low' | 'medium' | 'high' = 'medium';
   constructor(public D: DeepAPI, public b: Battle3D) {
     this.yaw = b.player.body.heading + Math.PI;
@@ -99,7 +100,7 @@ export class BattleView3D {
         // the gunner's sight: from the turret, looking where the camera looks
         // the sight sits just above the gun mantlet, clear of the turret roof
         u.model.group.updateMatrixWorld(true); const eye = u.model.gun.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0.9, 0)).addScaledVector(b.gunDir(u).setY(0).normalize(), 0.8);
-        cam.position.copy(eye); cam.fov = 14 / (1 + this.zoom * 2); cam.updateProjectionMatrix(); cam.lookAt(eye.clone().sub(dir));
+        cam.position.copy(eye); cam.fov = sightFov(this.zoom); cam.updateProjectionMatrix(); cam.lookAt(eye.clone().sub(dir));
         this.camPos.copy(eye);
       } else {
         let want = tgt.clone().addScaledVector(dir, this.dist);
@@ -113,7 +114,8 @@ export class BattleView3D {
         this.camPos.lerp(want, 1 - Math.exp(-dt * 10)); cam.position.copy(this.camPos);
         cam.fov = 58; cam.updateProjectionMatrix(); cam.lookAt(tgt.clone().addScaledVector(dir, -20).add(new THREE.Vector3(0, 2, 0)));
       }
-      if (this.shake > 0) { cam.position.x += (Math.random() - 0.5) * this.shake; cam.position.y += (Math.random() - 0.5) * this.shake; this.shake = Math.max(0, this.shake - dt * 2); }
+      // a knock: its square drives a smooth wobble that dies away; never in the sight, and off with reduced motion
+      if (this.shake > 0) { this.shakeT += dt * 26; const a = b.scope || this.calm ? 0 : Math.min(1, this.shake) ** 2 * 0.045, t = this.shakeT; cam.rotateX(Math.sin(t) * Math.sin(t * 0.37 + 1) * a); cam.rotateY(Math.sin(t * 0.83 + 2) * Math.sin(t * 0.29) * a); cam.rotateZ(Math.sin(t * 0.61 + 4) * a * 0.7); this.shake = Math.max(0, this.shake - dt * 1.6); }
       // the aim point: whatever is under the crosshair (or far away along the ray, above the horizon)
       const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(cam.quaternion), from = cam.position.clone().addScaledVector(fwd, b.scope ? 4 : this.dist * 0.6), to = cam.position.clone().addScaledVector(fwd, 3000);
       const hit = b.P.ray(new CANNON.Vec3(from.x, from.y, from.z), new CANNON.Vec3(to.x, to.y, to.z), u.body.chassis);
@@ -221,18 +223,14 @@ export class BattleView3D {
     const D = this.D, ctx = D.ctx, V = D.V, b = this.b, u = b.player, cx = V.w / 2, cy = V.h / 2, r = Math.min(V.w, V.h) * 0.46;
     ctx.save(); ctx.fillStyle = 'rgba(6,6,6,0.92)'; ctx.beginPath(); ctx.rect(0, 0, V.w, V.h); ctx.arc(cx, cy, r, 0, Math.PI * 2, true); ctx.fill('evenodd'); ctx.restore();
     const g = ctx.createRadialGradient(cx, cy, r * 0.8, cx, cy, r); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.65)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = 'rgba(20,20,20,0.95)'; ctx.lineWidth = 1.6;
+    ctx.strokeStyle = 'rgba(12,12,12,1)'; ctx.lineWidth = 1.6; ctx.shadowColor = 'rgba(255,250,225,0.75)'; ctx.shadowBlur = 3; // a pale edge: black marks still read over dark hills
     ctx.beginPath(); ctx.moveTo(cx - r, cy); ctx.lineTo(cx - 30, cy); ctx.moveTo(cx + 30, cy); ctx.lineTo(cx + r, cy); ctx.moveTo(cx, cy - r); ctx.lineTo(cx, cy - 30); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(cx - 10, cy); ctx.lineTo(cx, cy - 8); ctx.lineTo(cx + 10, cy); ctx.stroke();
     // gravity-drop marks: put the mark for a target's range on the target and fire
-    const v = u.st.shellV * (b.ammo === 'he' ? 0.85 : 1), half = Math.tan((this.camera.fov * Math.PI / 180) / 2), px = (V.h / 2) / half;
-    for (const R of [200, 400, 600, 800, 1000, 1200, 1500, 2000]) {
-      const th = Battle3D.solve(R, 0, v); if (th === null) continue; const y = cy + Math.tan(th) * px; if (y > cy + r - 10) break;
-      ctx.beginPath(); ctx.moveTo(cx - 8 - R / 100, y); ctx.lineTo(cx + 8 + R / 100, y); ctx.stroke();
-      D.ui.txt(String(R / 100), cx + 14 + R / 100, y + 1, 11, 'rgba(20,20,20,0.95)', 'left', FONT, 700);
-    }
+    const v = u.st.shellV * (b.ammo === 'he' ? 0.85 : 1);
+    for (const m of dropMarks(-this.pitch, v, 9.82, this.camera.fov, V.h, r - 10)) { const w = 8 + m.r / 100, y = cy + m.y; ctx.beginPath(); ctx.moveTo(cx - w, y); ctx.lineTo(cx + w, y); ctx.stroke(); D.ui.txt(String(m.r / 100), cx + w + 6, y + 1, 11, 'rgba(20,20,20,0.95)', 'left', FONT, 700); }
     D.ui.txt(this.range > 0 ? `RANGE ${Math.round(this.range)} m` : 'RANGE —', cx, cy + r * 0.72, 15, '#e8f0d8', 'center', FONT, 800);
-    D.ui.txt(`×${[4, 8, 12][Math.round(this.zoom * 1.5)] ?? 4}   ·   marks in hundreds of metres   ·   scroll to zoom`, cx, cy + r * 0.72 + 20, 11, 'rgba(232,240,216,0.7)', 'center', FONT, 600);
+    D.ui.txt(`×${magnification(this.zoom)}   ·   marks in hundreds of metres   ·   scroll to zoom`, cx, cy + r * 0.72 + 20, 11, 'rgba(232,240,216,0.7)', 'center', FONT, 600);
     const rl = u.reload / (u.st.reload * b.mods.reload); D.ui.txt(rl > 0 ? `reloading ${u.reload.toFixed(1)}` : 'READY', cx - r * 0.5, cy + r * 0.5, 14, rl > 0 ? '#ffb070' : '#9fe8a0', 'center', FONT, 800);
   }
   private planeHud() {

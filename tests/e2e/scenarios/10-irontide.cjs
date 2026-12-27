@@ -17,6 +17,7 @@ function seed() {
 }
 module.exports.options = { storage: { 'deepmaw.odyssey': JSON.stringify(seed()) } };
 
+const MOTION = [1030 / 800 * 1280 - 1280, 443 / 500 * 800]; // where the button sits in a 1280 × 800 window
 module.exports.run = async (g) => {
   const R = (expr) => g.eval(new Function('const r = window.__odyssey.current; const S = window.__odyssey.state; ' + (expr.includes(';') ? expr : 'return ' + expr + ';')));
   await g.eval(() => { window.__odyssey.renderEvery = 6; });
@@ -126,6 +127,14 @@ module.exports.run = async (g) => {
   await B('b.plane.a.pos.y = b.plane.a.pos.y - 9999;'); await g.advance(0.3);
   assert(await B('return !b.plane && !u.parked && b.state === "play";') && await B('return b.lives;') === lives, 'a plane crash returns you to the Maus without a reset');
   await g.shot('m6-08-back-in-the-maus');
+  // the sight is steady at every angle, above the horizon too, and a shot does not shake it
+  for (const pitch of [0.12, 0, -0.18, -0.4]) {
+    await B('b.scope = true; r.debug.view.pitch = ' + pitch + '; r.debug.view.zoom = 0; return 1;'); await g.advance(0.1);
+    const q = await R('return (() => { const v = r.debug.view, c = v.camera; v.render(1 / 60); const a = c.quaternion.toArray(); v.shake = 1; v.render(1 / 60); const b2 = c.quaternion.toArray(); return { d: Math.max(...a.map((x, i) => Math.abs(x - b2[i]))), up: c.getWorldDirection(c.position.clone()).y, aim: v.aim.toArray().every(Number.isFinite) }; })()');
+    assert(q.d < 1e-4 && q.aim && Math.abs(Math.asin(q.up) + pitch) < 0.01, 'the sight holds still and points where you aim at pitch ' + pitch + ': ' + JSON.stringify(q));
+    if (pitch === 0 || pitch === -0.18) await g.shot('m6-08b-scope' + (pitch ? '-up' : ''));
+  }
+  await B('b.scope = false; r.debug.view.pitch = 0.25; r.debug.view.render(1 / 60); return 1;');
   // the ground remembers: tracks are printed where tanks drove, the grass is up, and the view stays cheap to draw
   assert(await B('return b.W.marks.prints;') > 20, 'driving leaves track prints');
   const look = await R('r.debug.view.info()'); assert(look.calls < 550, 'a battle view stays under 550 draw calls: ' + look.calls);
@@ -156,6 +165,10 @@ module.exports.run = async (g) => {
   await g.eval(() => { window.__odyssey.renderEvery = 6; });
   await R('r.debug.goHome()'); await g.advance(2.5);
   assert(await g.realm() === 'nexus3d', 'back through the Gate to the 3D city');
+  // the menu's Motion button: click it, and it stays
+  await g.advance(3.5); await R('r.debug.panel = "menu"'); await g.advance(0.3); await g.shot('m6-12-menu-motion');
+  const calm = await R('S.settings.reducedMotion'); await g.page.mouse.click(...MOTION); await g.advance(0.3);
+  assert(await R('S.settings.reducedMotion') === !calm, 'the Motion button switches reduced motion'); await g.page.mouse.click(...MOTION); await g.advance(0.3); await R('r.debug.panel = null');
   await R('r.debug.talk("wren")');
   assert(await R('r.debug.dlg && r.debug.dlg.scene.id') === 'wren_lamp5', 'Wren offers Lamp V');
   await runDialogue(g); await g.advance(8.5);

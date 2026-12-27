@@ -20,8 +20,8 @@ always be enough.
 - [x] `docs/shots/skyward-3d-launch.png` shows a stall right off the ramp. A first launch shouldn't stall in the first 3 seconds (fixed: launch assist, decision 119; e2e 14 holds ↑ off the ramp)
 
 **Shared systems**
-- [ ] A failed save is silent. Warn the player, offer the save code and keep rotating backups
-- [ ] `settings.reducedMotion` exists but the new worlds never use it
+- [x] A failed save is silent. Warn the player, offer the save code and keep rotating backups (three, one every ten minutes; a damaged save loads the newest)
+- [~] `settings.reducedMotion` exists but the new worlds never use it (now in the Nexus pause menu, follows the computer's own setting on a fresh game; used by Iron Tide's shake and wind and the Seams; still: Skyward, the Grotto)
 
 ## Water (Skyward sea, Nexus harbour, Iron Tide rivers, later the Grey Armada)
 - Gerstner waves: rolling swells with sharp crests

@@ -8,6 +8,7 @@ export const LEGACY_KEY = 'deepmaw.v2';
 export interface KV {
   getItem(k: string): string | null;
   setItem(k: string, v: string): void;
+  removeItem?(k: string): void;
 }
 
 /**
@@ -54,7 +55,7 @@ export function migrate(raw: any): GameState {
 }
 
 /** Load the Odyssey save, or import the original game's save, or start fresh. */
-export function loadState(kv: KV, now = Date.now()): { state: GameState; source: 'odyssey' | 'legacy' | 'fresh' | 'corrupt' } {
+export function loadState(kv: KV, now = Date.now()): { state: GameState; source: 'odyssey' | 'legacy' | 'fresh' | 'corrupt' | 'backup' } {
   let raw: string | null = null;
   try { raw = kv.getItem(SAVE_KEY); } catch { raw = null; }
   if (raw) {
@@ -62,6 +63,8 @@ export function loadState(kv: KV, now = Date.now()): { state: GameState; source:
     // keep the unreadable save aside rather than losing it
     try { kv.setItem(SAVE_KEY + '.corrupt.' + now, raw); } catch { /* ignore */ }
   }
+  // unreadable or gone: the newest backup that still opens
+  for (const b of backups(kv)) { try { return { state: migrate(JSON.parse(b.data)), source: 'backup' }; } catch { /* try the one before */ } }
   let legacy: string | null = null;
   try { legacy = kv.getItem(LEGACY_KEY); } catch { legacy = null; }
   if (legacy) {
@@ -71,8 +74,28 @@ export function loadState(kv: KV, now = Date.now()): { state: GameState; source:
 }
 
 export function storeState(kv: KV, s: GameState, now = Date.now()) {
-  s.lastSeen = now;
-  try { kv.setItem(SAVE_KEY, JSON.stringify(s)); return true; } catch { return false; }
+  s.lastSeen = now; const data = JSON.stringify(s);
+  try { keepBackup(kv, now); } catch { /* a backup is a bonus: never let it stop the save */ }
+  try { kv.setItem(SAVE_KEY, data); return true; } catch { /* full, or blocked */ }
+  // out of room? the save itself matters more than its oldest backups
+  for (const b of backups(kv).reverse()) { try { kv.removeItem?.(b.key); kv.setItem(SAVE_KEY, data); return true; } catch { /* still no room */ } }
+  return false;
+}
+
+// ---------------- backups ----------------
+// Three, turned over: every ten minutes of play the last good save is set aside before it is written over.
+export const BACKUPS = 3, BACKUP_EVERY = 10 * 60 * 1000;
+/** the backups, newest first */
+export function backups(kv: KV): { key: string; at: number; data: string }[] {
+  const out: { key: string; at: number; data: string }[] = [];
+  for (let i = 0; i < BACKUPS; i++) { const key = `${SAVE_KEY}.bak.${i}`; try { const r = kv.getItem(key), m = r && /^(\d+)\|([^]*)$/.exec(r); if (m) out.push({ key, at: +m[1], data: m[2] }); } catch { /* skip */ } }
+  return out.sort((a, b) => b.at - a.at);
+}
+function keepBackup(kv: KV, now: number) {
+  const cur = kv.getItem(SAVE_KEY), have = backups(kv); if (!cur || (have[0] && now - have[0].at < BACKUP_EVERY && now >= have[0].at)) return;
+  JSON.parse(cur); // only a save that reads is worth keeping
+  const free = Array.from({ length: BACKUPS }, (_, i) => `${SAVE_KEY}.bak.${i}`).find((k) => !have.some((b) => b.key === k)) ?? have[have.length - 1].key;
+  kv.setItem(free, now + '|' + cur);
 }
 
 // ---------------- save codes ----------------

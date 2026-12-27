@@ -57,9 +57,9 @@ Reference while working on any area: [polish-notes.md](polish-notes.md) (the own
 - [x] 3D grass with wind and wildflowers, flattened into tracks that stay all battle (shots/irontide-tracks.png); trees with tapered tops and evenly lit leaves
 - [x] Destructible buildings: new half-timbered, brick, stone and shell-worn houses; a shell knocks out the wall it hits, what stood on it falls, and the rubble stays as cover (shots/irontide-house-*.png)
 - [x] The river (depth, current, shore foam), arched stone bridges, a smooth road, real boulders (shots/irontide-river.png)
-- [ ] Scope stable at every angle, with a test
-- [ ] Slower, weightier planes; smoothed input; mouse-aim mode; auto-level; HUD
-- [ ] Missiles: lock warning, working flares, no one-shot deaths, hit feedback
+- [x] Scope steady at every angle, above the horizon too; drop marks right uphill and downhill; zoom label fixed; tests fire shells through it (shots/irontide-scope.png)
+- [~] Slower, weightier planes ✓; smoothed input ✓; auto-level ✓; HUD ✓; still: the optional mouse-aim mode
+- [x] Missiles: lock warning, working flares, no one-shot deaths, hit feedback
 
 **Research (overhaul §1, research-protocol.md)**
 - [x] Batch 1 (onboarding, game feel, three.js, hubs, story) and its summary
@@ -800,7 +800,7 @@ design → real assets → honest player review with screenshots → done.
 - [ ] Bespoke Maus and better enemy tanks; better ground textures and an HDRI-style sky
 - [ ] 3D instanced grass with wind that tanks flatten into tracks
 - [ ] Destructible buildings (staged damage, rubble that stays)
-- [ ] Scope stable at every angle, with a test
+- [x] Scope steady at every angle, above the horizon too; drop marks right uphill and downhill; zoom label fixed; tests fire shells through it (shots/irontide-scope.png)
 - [ ] Slower, weightier planes; smoothed input; optional mouse-aim; auto-level; HUD
 - [ ] Missiles: lock warning, working flares, no one-shot deaths, clear hit feedback
 

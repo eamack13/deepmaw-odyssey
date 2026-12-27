@@ -35,6 +35,7 @@ export class Game {
     const loaded = loadState(localStorage);
     this.state = loaded.state;
     this.loadSource = loaded.source;
+    if (loaded.source === 'fresh' && typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches) this.state.settings.reducedMotion = true;
     const game = this;
     this.deep = createDeepLegacy({
       canvas,
@@ -87,8 +88,18 @@ export class Game {
   markDirty() { this.dirty = true; }
   save(force = false) {
     if (!force && !this.dirty) return;
-    this.dirty = false;
-    storeState(localStorage, this.state);
+    this.dirty = false; let ok = false;
+    try { ok = storeState(localStorage, this.state); } catch { /* storage switched off altogether */ }
+    this.saveWarning(ok);
+  }
+  private saveFails = 0; private warnOff = false;
+  /** a failed save is never silent: say so, once, with a way to keep the progress; it goes when saving works again */
+  private saveWarning(ok: boolean) {
+    if (ok) { if (this.saveFails) { this.saveFails = 0; this.warnOff = false; document.getElementById('savewarn')?.remove(); } return; }
+    this.dirty = true; if (++this.saveFails < 2 || this.warnOff || document.getElementById('savewarn')) return; // one miss may be a hiccup
+    const el = document.createElement('div'); el.id = 'savewarn'; el.setAttribute('role', 'alert');
+    el.innerHTML = '<span><b>Your progress isn’t being saved.</b> This browser is full or blocking storage. Copy a save code to keep it.</span><button class="primary">Get save code</button><button aria-label="Dismiss">Not now</button>';
+    const [code, no] = Array.from(el.querySelectorAll('button')); code.onclick = () => this.openSaveCodes(); no.onclick = () => { this.warnOff = true; el.remove(); }; document.body.appendChild(el);
   }
   newGame() {
     const keepSettings = this.state.settings;

@@ -509,7 +509,8 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
     row('Iron Tide (preview)', () => { panel = null; s.iron.arrived = true; toll(); game.travel('irontide', undefined, { kind: 'rivet', fromCol: '#3a2a4a', toCol: '#5a4a36', world: 'irontide', label: 'Iron Tide (preview)', dur: 3.2, forms: ['diver', 'tank'], rim: '#ff8a4a' }); });
     row('Save codes (export / import)', () => game.openSaveCodes());
     row(D.SAVE.muted ? 'Sound: off' : 'Sound: on', () => D.audio.setMuted(!D.SAVE.muted));
-    row(`Quality: ${s.settings.quality}`, () => { const q = ['low', 'medium', 'high'] as const; s.settings.quality = q[(q.indexOf(s.settings.quality) + 1) % 3]; game.markDirty(); });
+    const half = bw / 2 - 5; if (D.ui.button(bx + half + 10, by, half, 44, `Motion: ${s.settings.reducedMotion ? 'calm' : 'full'}`, { size: 14 })) { s.settings.reducedMotion = !s.settings.reducedMotion; game.markDirty(); }
+    if (D.ui.button(bx, by, half, 44, `Quality: ${s.settings.quality}`, { size: 14 })) { const q = ['low', 'medium', 'high'] as const; s.settings.quality = q[(q.indexOf(s.settings.quality) + 1) % 3]; game.markDirty(); }
     const rx = x + 360; let yy = y + 96;
     D.ui.txt('Controls', rx, yy, 12, 'rgba(201,162,74,0.85)', 'left', FONT_M, 600); yy += 24;
     for (const l of ['WASD: walk (relative to the camera)', '← →: turn the camera  ·  ↑ ↓: look up and down', 'Click and drag: turn the camera (optional)  ·  scroll or + −: zoom', 'Space: jump  ·  E or Enter: interact', 'Click the ground: walk there  ·  click a person: talk', '1 2 3: choose an answer  ·  Esc: this menu  ·  M: mute']) { D.ui.txt(l, rx, yy, 14, '#f4eef8'); yy += 22; }

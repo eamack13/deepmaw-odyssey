@@ -238,7 +238,7 @@ export class Seam {
       fx.setTransform(1, 0, 0, 1, 0, 0); fx.clearRect(0, 0, S, S); fx.setTransform(S * 0.8, 0, 0, S * 0.8, S / 2, S / 2);
       fx.fillStyle = '#0a0812'; drawForm(fx, form, this.t);
       const vis = Math.min(1, k / 0.1) * Math.min(1, (1 - k) / 0.14);
-      const shake = k > 0.3 && k < mid ? Math.pow((k - 0.3) / (mid - 0.3), 2) * H * 0.012 : 0;
+      const shake = k > 0.3 && k < mid ? Math.pow((k - 0.3) / (mid - 0.3), 2) * H * (this.game.state.settings.reducedMotion ? 0 : 0.012) : 0;
       const pulse = 1 + Math.max(0, 1 - Math.abs(k - mid) / 0.08) * 0.28;
       const size = H * 0.3 * pulse, sx = W / 2 - size / 2 + (Math.random() - 0.5) * shake, sy = H * 0.58 - size / 2 + (Math.random() - 0.5) * shake;
       ctx.save(); ctx.globalAlpha = vis; ctx.shadowColor = this.style.rim ?? '#fff1c8'; ctx.shadowBlur = H * 0.04;
