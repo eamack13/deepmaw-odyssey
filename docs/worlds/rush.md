@@ -150,7 +150,7 @@ The Rush opens with Lamp V ("someone has to be glad about something"). Files: `s
 3. `rush_pip_bramble` (5 rounds). Bramble wins at painting and doesn't remember the subject. She's painted the island. Pip doesn't say anything for a while. "It's to scale," he says.
 4. `cass_trophies` (after Lamp VII or 12 rounds). The trophy booth has your scratch marks on every one of Cass's cups. She sees you see. cass: "They were just lying there. In your… wake." / "Someone should've picked them up, Diver. You never did. You never looked back." Choice: "Keep them." (cassius +12, warmth +1) / "Win one with me." (cassius +14, mirth +1 → next round is a team game) / "They're mine." (guard +1; she puts them down, one by one, very straight). From here her cups have real dents. Sets `cassTrophiesKnown`.
 5. `mortimer_votes` (20 rounds). Election night. He loses by one vote. It was Mother Brine's. "He'd have hated it, sprat."
-6. `wren_rush` (after Lamp IX, once, dusk). Wren at the arch with her coat on. "I'm not staying. Which one has the least shouting?" The Sitting. She paints the lamp. She's good. "I've had the subject in front of me for thirty years." / "Don't hang it." (It's hung.)
+6. `wren_rush` (after Lamp IX, once, dusk). Wren at the arch with her coat on. "I'm not staying. Which one has the least shouting?" The Sitting. She paints the lamp. She's good. "I've had the subject in front of me my whole life." / "Don't hang it." (It's hung.)
 
 What persists into Facets: the paintings, one hat, and a line from whoever you beat last.
 
