@@ -55,7 +55,8 @@ Reference while working on any area: [polish-notes.md](polish-notes.md) (the own
 - [x] Smoke, fire and explosions from Kenney's CC0 shapes, pooled and drawn in five batches (shots/irontide-explosion.png)
 - [x] Bespoke detailed Maus and seven distinct tanks with links that really run round the wheels, chipped paint, rust and mud; ground that blends by height, with relief and wet mud; a photographed sky that lights everything (shots/irontide-maus.png, irontide-tanks.png)
 - [x] 3D grass with wind and wildflowers, flattened into tracks that stay all battle (shots/irontide-tracks.png); trees with tapered tops and evenly lit leaves
-- [ ] Destructible buildings with rubble that stays
+- [x] Destructible buildings: new half-timbered, brick, stone and shell-worn houses; a shell knocks out the wall it hits, what stood on it falls, and the rubble stays as cover (shots/irontide-house-*.png)
+- [x] The river (depth, current, shore foam), arched stone bridges, a smooth road, real boulders (shots/irontide-river.png)
 - [ ] Scope stable at every angle, with a test
 - [ ] Slower, weightier planes; smoothed input; mouse-aim mode; auto-level; HUD
 - [ ] Missiles: lock warning, working flares, no one-shot deaths, hit feedback

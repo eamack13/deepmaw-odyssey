@@ -322,3 +322,10 @@ for 3 s and measures kit triangles (20,604 today, 15,000 required), and prints w
 - **Tracks:** prints last the whole battle (the newest 6,000 pieces, about 1.8 km of driving in all) and flatten the grass.
 - **Sky:** the old sky skipped colour conversion and came out near black; it is now a CC0 photograph turned so that its sun
   is the one casting the shadows. The brighter sky needed dark edges on the plane's readouts.
+
+## 124. Houses break where they are hit
+- **How:** a house is a few plain meshes until the first blow; then its walls and roof are cut along Voronoi cells
+  (`war/buildings.ts`). A blow removes the cells near it, and anything they held up follows. Each piece's fall is worked out
+  once and played back by the graphics card, then joins a still heap, so a collapse costs a handful of draws.
+- **When it comes down:** when its strength is spent, or when less than half its walls stand. The rubble stays all battle
+  as low cover. A quarter of the houses start the battle already shelled.

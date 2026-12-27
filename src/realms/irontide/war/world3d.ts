@@ -2,12 +2,14 @@
 // (instanced, chunked, culled by distance; trees fall when a tank drives through them), villages with real collision,
 // bridges, rocks and props. Owner Playtest Feedback #1, item 1 ("not a grey blob with sticks").
 import * as THREE from 'three';
+import { mergeVertices, toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { getGL } from '../../../engine/gl';
 import { SIZE, N, CELL, HALF, heightAt, normalAt, mulberry, distToPolyline, type Terrain } from './terrain';
 import type { Physics } from './physics';
-import { makeHouse, makeBridge } from './models';
-import { instanceKit, placeKit } from '../../../engine/kit';
-import { Marks, Grass, FIELD } from './ground';
+import { makeBridge } from './models';
+import { Building } from './buildings';
+import { placeKit } from '../../../engine/kit';
+import { Marks, Grass, FIELD, ROAD, roadMap } from './ground';
 import { broadleaf, pine, instanceTrees, type TreeType } from './trees';
 import grassC from '../../../assets/textures/iron/grass_color.jpg?url';
 import grassN from '../../../assets/textures/iron/grass_normal.jpg?url';
@@ -32,7 +34,15 @@ export const HAZE = 0xb4bdc2;
 const SUN = new THREE.Vector3(450, 620, -640).normalize();
 
 export interface Tree { x: number; z: number; y: number; s: number; rot: number; down: number; chunk: number; type: number; idx: number }
-export interface House { x: number; z: number; w: number; d: number; h: number; rot: number; obj: THREE.Group; body: import('cannon-es').Body; hp: number; ruined: boolean; kind: number }
+export interface House { x: number; z: number; w: number; d: number; h: number; rot: number; obj: Building; body: import('cannon-es').Body; hp: number; ruined: boolean; kind: number }
+
+/** a boulder about a metre across: a rough ball split along a dozen flat faces, as rock breaks */
+function boulder(seed: number) {
+  const R = mulberry(seed * 77), g = mergeVertices(new THREE.IcosahedronGeometry(1, 3).deleteAttribute('uv').deleteAttribute('normal')), P = g.getAttribute('position') as THREE.BufferAttribute, d = new THREE.Vector3();
+  const cuts = Array.from({ length: 13 }, () => ({ n: new THREE.Vector3(R() * 2 - 1, R() * 1.7 - 0.7, R() * 2 - 1).normalize(), k: 0.36 + R() * 0.2 })), sx = 0.85 + R() * 0.4, sz = 0.85 + R() * 0.4;
+  for (let i = 0; i < P.count; i++) { d.fromBufferAttribute(P, i).normalize(); let r = 0.62; for (const c of cuts) { const q = d.dot(c.n); if (q > 0.05) r = Math.min(r, c.k / q); } r += Math.sin(d.x * 11 + seed) * Math.sin(d.y * 13) * Math.sin(d.z * 12 + seed) * 0.016; P.setXYZ(i, d.x * r * sx, d.y * r + 0.22, d.z * r * sz); }
+  return toCreasedNormals(g, 0.45);
+}
 
 export class BattleWorld {
   scene = new THREE.Scene();
@@ -42,7 +52,7 @@ export class BattleWorld {
   houses: House[] = [];
   private chunks: { g: THREE.Group; x: number; z: number; ims: THREE.InstancedMesh[][] }[] = [];
   water!: THREE.Mesh;
-  private waterNormal!: THREE.Texture;
+  private waterNormal!: THREE.Texture; private waterT = { value: 0 };
   constructor(public T: Terrain, public P: Physics, public quality: 'low' | 'medium' | 'high', calm = false) {
     const S = this.scene;
     S.background = new THREE.Color(HAZE);
@@ -71,18 +81,19 @@ export class BattleWorld {
       const c = this.sun.shadow.camera; c.left = -140; c.right = 140; c.top = 140; c.bottom = -140; c.near = 10; c.far = 2000; this.sun.shadow.bias = -0.0004; this.sun.shadow.normalBias = 0.25;
     }
     S.add(this.sun); S.add(this.sun.target);
+    this.road = new THREE.DataTexture(roadMap(T), ROAD, ROAD, THREE.RedFormat); this.road.magFilter = this.road.minFilter = THREE.LinearFilter; this.road.needsUpdate = true;
     this.buildTerrain();
     this.marks = new Marks(T).paint(); S.add(this.marks.mesh);
     for (const v of T.villages) for (const h of v.houses) this.marks.floor(h.x, h.z, h.w + 0.8, h.d + 0.8, h.rot);
-    this.grass = new Grass(T, this.marks, quality, calm); S.add(this.grass.group);
+    this.grass = new Grass(T, this.marks, quality, calm, this.road); S.add(this.grass.group);
     this.buildWater();
     this.buildBridges();
     this.buildVillages();
     void this.buildForests();
-    void this.buildRocks();
+    this.buildRocks();
   }
 
-  readonly marks: Marks; readonly grass: Grass;
+  readonly road: THREE.DataTexture; readonly marks: Marks; readonly grass: Grass;
   /** the sky lights the metal, the mud and the shade: the same picture, with the field below it, as image-based light */
   private lightFrom(sky: THREE.Mesh) {
     const m = (sky.material as THREE.ShaderMaterial).clone(), pm = new THREE.PMREMGenerator(getGL().renderer), s = new THREE.Scene(); m.uniforms.ground.value = 1; m.toneMapped = false;
@@ -96,14 +107,14 @@ export class BattleWorld {
     geo.setAttribute('splat', new THREE.Float32BufferAttribute(T.splat, 4));
     geo.computeVertexNormals();
     const low = this.quality === 'low', mat = new THREE.MeshStandardMaterial({ map: tex(grassC, true), roughness: 1, metalness: 0 });
-    const u: Record<string, THREE.IUniform> = { tDirt: { value: tex(dirtC, true) }, tMud: { value: tex(mudC, true) }, tRock: { value: tex(rockC, true) }, tGravel: { value: tex(gravelC, true) }, tMoss: { value: tex(mossC, true) } };
+    const u: Record<string, THREE.IUniform> = { tDirt: { value: tex(dirtC, true) }, tMud: { value: tex(mudC, true) }, tRock: { value: tex(rockC, true) }, tGravel: { value: tex(gravelC, true) }, tMoss: { value: tex(mossC, true) }, tRoad: { value: this.road } };
     if (!low) Object.assign(u, { nGrass: { value: tex(grassN, false) }, nDirt: { value: tex(dirtN, false) }, nMud: { value: tex(mudN, false) }, nRock: { value: tex(rockN, false) }, nGravel: { value: tex(gravelN, false) }, nMoss: { value: tex(mossN, false) } });
     mat.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, u);
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 splat; varying vec4 vSplat; varying vec3 vWP; varying vec3 vWN;')
         .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvSplat = splat; vWP = (modelMatrix * vec4(transformed, 1.0)).xyz; vWN = normalize(mat3(modelMatrix) * objectNormal);');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-uniform sampler2D tDirt; uniform sampler2D tMud; uniform sampler2D tRock; uniform sampler2D tGravel; uniform sampler2D tMoss;
+uniform sampler2D tDirt; uniform sampler2D tMud; uniform sampler2D tRock; uniform sampler2D tGravel; uniform sampler2D tMoss; uniform sampler2D tRoad;
 ${low ? '' : 'uniform sampler2D nGrass; uniform sampler2D nDirt; uniform sampler2D nMud; uniform sampler2D nRock; uniform sampler2D nGravel; uniform sampler2D nMoss;'}
 varying vec4 vSplat; varying vec3 vWP; varying vec3 vWN; float kMoss, kDirt, kMud, kRoad, kRock, gRough; vec3 rw; ${FIELD}
 float lum(vec3 c){ return dot(c, vec3(0.3, 0.6, 0.1)); }
@@ -114,7 +125,7 @@ float meet(float k, float top, float under){ return smoothstep(0.32, 0.68, k + (
 vec2 wp = vWP.xz; float away = length(vViewPosition);
 // two scales of the same texture, blended by a slow noise: no visible tiling at a kilometre
 float mv = vn(wp / 90.0) * 0.5 + vn(wp / 23.0) * 0.3 + vn(wp / 3.1) * 0.2, big = smoothstep(20.0, 160.0, away);
-vec3 grass = mix(texture2D(map, wp / 5.0).rgb, texture2D(map, mat2(0.8, 0.6, -0.6, 0.8) * wp / 43.0).rgb, 0.2 + big * 0.5) * fieldTint(wp);
+vec3 grass = mix(texture2D(map, wp / 5.0).rgb, texture2D(map, mat2(0.8, 0.6, -0.6, 0.8) * wp / 43.0).rgb * 0.5 + texture2D(map, mat2(0.28, -0.96, 0.96, 0.28) * wp / 101.0).rgb * 0.5, 0.25 + big * 0.7) * fieldTint(wp);
 vec3 moss = mix(texture2D(tMoss, wp / 4.6).rgb, texture2D(tMoss, wp / 27.0).rgb, big * 0.6) * vec3(0.72, 0.68, 0.5);
 float km = smoothstep(0.42, 0.62, vn(wp / 17.0) * 0.6 + vn(wp / 5.3) * 0.4); kMoss = mix(meet(km, lum(moss) * 2.0, lum(grass) * 2.0), 0.3 + km * 0.35, big);
 vec3 col = mix(grass, moss, kMoss * 0.85); float under = lum(col) * 2.2;
@@ -126,10 +137,10 @@ rw = pow(abs(vWN), vec3(4.0)); rw /= rw.x + rw.y + rw.z; vec3 rock = texture2D(t
 rock = mix(rock, (texture2D(tRock, vWP.zy / 61.0).rgb * rw.x + texture2D(tRock, wp / 61.0).rgb * rw.y + texture2D(tRock, vWP.xy / 61.0).rgb * rw.z), 0.25 + big * 0.35) * mix(vec3(0.72, 0.68, 0.62), vec3(1.05, 1.0, 0.95), mv);
 float kd = clamp(vSplat.x * 0.9 + (mv - 0.5) * 0.7, 0.0, 1.0); kDirt = mix(meet(kd, lum(dirt) * 2.2, under), smoothstep(0.1, 0.9, kd), big); col = mix(col, dirt, kDirt);
 kMud = meet(clamp(vSplat.w * 1.15 + (mv - 0.5) * 0.4, 0.0, 1.0), lum(mud) * 2.0, under); col = mix(col, mud, kMud);
-kRoad = meet(clamp(vSplat.z + (mv - 0.5) * 0.35, 0.0, 1.0), lum(gravel) * 1.8, under); col = mix(col, mix(gravel, dirt, 0.35 + 0.3 * vn(wp / 6.0)), kRoad);
+kRoad = meet(clamp(texture2D(tRoad, wp / ${SIZE.toFixed(1)} + 0.5).x * 1.15 + (mv - 0.5) * 0.4 - 0.05, 0.0, 1.0), lum(gravel) * 1.8, under); col = mix(col, mix(gravel, dirt, 0.35 + 0.3 * vn(wp / 6.0)), kRoad);
 kRock = meet(clamp(vSplat.y * 1.1 + (mv - 0.5) * 0.45, 0.0, 1.0), lum(rock) * 1.8, under); col = mix(col, rock, kRock);
 // wet mud shines, and lies in puddled patches
-float wet = kMud * smoothstep(0.45, 0.75, vn(wp / 4.0)) * (1.0 - kRoad) * (1.0 - kRock); col *= 1.0 - 0.45 * wet; gRough = mix(0.95, 0.28, wet);
+float wet = kMud * smoothstep(0.5, 0.85, vn(wp / 11.0) * 0.55 + vn(wp / 2.7) * 0.25 + (1.0 - lum(mud) * 3.5) * 0.25) * smoothstep(0.5, 1.0, vSplat.w) * (1.0 - kRoad) * (1.0 - kRock); col *= 1.0 - 0.3 * wet; gRough = mix(0.95, 0.28, wet);
 diffuseColor.rgb *= col;`)
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gRough;')
         .replace('#include <normal_fragment_maps>', low ? '' : `
@@ -144,7 +155,7 @@ normal = normalize((viewMatrix * vec4(normalize(vWN + dn), 0.0)).xyz);`);
   }
 
   private buildWater() {
-    const T = this.T, pts = T.river, w = 78, verts: number[] = [], idx: number[] = [];
+    const T = this.T, pts = T.river, w = 110, verts: number[] = [], idx: number[] = [];
     for (let i = 0; i < pts.length; i++) {
       const [x, z] = pts[i], [nx, nz] = pts[Math.min(pts.length - 1, i + 1)], [px, pz] = pts[Math.max(0, i - 1)];
       const dx = nx - px, dz = nz - pz, L2 = Math.hypot(dx, dz) || 1, ox = (-dz / L2) * w / 2, oz = (dx / L2) * w / 2;
@@ -152,16 +163,33 @@ normal = normalize((viewMatrix * vec4(normalize(vWN + dn), 0.0)).xyz);`);
       if (i) { const a = (i - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
     }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3)); g.setIndex(idx); g.computeVertexNormals();
-    // water: a rippling normal map (painted here), glossy, dark green-grey, reflecting the sky
-    const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d')!, img = x.createImageData(256, 256);
-    for (let j = 0; j < 256; j++) for (let i = 0; i < 256; i++) {
-      const u = (i / 256) * Math.PI * 2, v = (j / 256) * Math.PI * 2;
-      const dx = Math.cos(u * 3 + v) * 0.5 + Math.cos(u * 7 - v * 2) * 0.3 + Math.cos(u * 13 + v * 5) * 0.15, dz = Math.cos(v * 4 + u * 2) * 0.5 + Math.cos(v * 9 - u) * 0.3;
-      const o = (j * 256 + i) * 4; img.data[o] = 128 + dx * 60; img.data[o + 1] = 128 + dz * 60; img.data[o + 2] = 255; img.data[o + 3] = 255;
-    }
-    x.putImageData(img, 0, 0); this.waterNormal = new THREE.CanvasTexture(c); this.waterNormal.wrapS = this.waterNormal.wrapT = THREE.RepeatWrapping; this.waterNormal.repeat.set(6, 60);
-    this.water = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0x1e2c2a, roughness: 0.05, metalness: 0.7, normalMap: this.waterNormal, normalScale: new THREE.Vector2(0.6, 0.6), transparent: true, opacity: 0.92 }));
-    const uv: number[] = []; for (let i = 0; i < pts.length; i++) uv.push(0, i / pts.length, 1, i / pts.length); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    // the river: clear and brown over the shallows, dark green where it is deep, foam where it laps the bank and streaks on the
+    // current; it mirrors the sky more the flatter you look at it (docs/polish-notes.md, Water)
+    const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d')!, img = x.createImageData(256, 256), H = new Float32Array(65536), RW = mulberry(8), lat = Float32Array.from({ length: 4096 }, () => RW());
+    const nz = (u: number, v: number, f: number) => { const a = Math.floor(u * f), b = Math.floor(v * f), p = u * f - a, q = v * f - b, P = p * p * (3 - 2 * p), Q = q * q * (3 - 2 * q), g2 = (i: number, j2: number) => lat[(((j2 % f) + f) % f * 61 + ((i % f) + f) % f * 7 + f * 131) % 4096]; return (g2(a, b) * (1 - P) + g2(a + 1, b) * P) * (1 - Q) + (g2(a, b + 1) * (1 - P) + g2(a + 1, b + 1) * P) * Q; };
+    // choppy little crests: layered noise folded at its middle, bent by more noise so nothing lines up
+    for (let j2 = 0; j2 < 256; j2++) for (let i = 0; i < 256; i++) { let u = i / 256, v = j2 / 256, h = 0; const bu = nz(u, v, 4) * 0.12, bv = nz(v, u, 5) * 0.12; u += bu; v += bv; for (const [f, k] of [[5, 1], [11, 0.6], [23, 0.34], [47, 0.17]]) h += (1 - Math.abs(nz(u, v, f) * 2 - 1)) ** 1.6 * k; H[j2 * 256 + i] = h; }
+    for (let j2 = 0; j2 < 256; j2++) for (let i = 0; i < 256; i++) { const o = (j2 * 256 + i) * 4, q = (a: number, b: number) => H[((b + 256) % 256) * 256 + ((a + 256) % 256)]; img.data[o] = 128 + (q(i - 1, j2) - q(i + 1, j2)) * 330; img.data[o + 1] = 128 + (q(i, j2 - 1) - q(i, j2 + 1)) * 330; img.data[o + 2] = Math.min(255, Math.max(0, H[j2 * 256 + i] * 125)); img.data[o + 3] = 255; }
+    x.putImageData(img, 0, 0); this.waterNormal = new THREE.CanvasTexture(c); this.waterNormal.wrapS = this.waterNormal.wrapT = THREE.RepeatWrapping; this.waterNormal.anisotropy = 4;
+    const wm = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.08, metalness: 0, transparent: true, side: THREE.DoubleSide, envMapIntensity: 1.35 });
+    wm.onBeforeCompile = (sh) => {
+      Object.assign(sh.uniforms, { tLand: { value: this.grass.land }, tRip: { value: this.waterNormal }, uT: this.waterT, uY: { value: T.waterY } });
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 flow; varying vec2 vFlow; varying vec3 vWP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvFlow = flow; vWP = position;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+uniform highp sampler2D tLand; uniform sampler2D tRip; uniform float uT; uniform float uY; varying vec2 vFlow; varying vec3 vWP; float foam; vec2 rip;
+float bed(vec2 p){ vec2 g = (p + ${HALF.toFixed(1)}) / ${CELL.toFixed(5)}, f = fract(g); ivec2 c = ivec2(clamp(floor(g), 0.0, ${(N - 2).toFixed(1)}));
+  float a = texelFetch(tLand, c, 0).x, b = texelFetch(tLand, c + ivec2(1, 0), 0).x, d = texelFetch(tLand, c + ivec2(0, 1), 0).x, e = texelFetch(tLand, c + ivec2(1, 1), 0).x;
+  return f.x + f.y < 1.0 ? a + f.x * (b - a) + f.y * (d - a) : e + (1.0 - f.x) * (d - e) + (1.0 - f.y) * (b - e); }`)
+        .replace('#include <color_fragment>', `
+vec2 fl = normalize(vFlow), wq = vWP.xz; vec3 r1 = texture2D(tRip, wq / 15.0 - fl * uT * 0.055).xyz, r2 = texture2D(tRip, vec2(-wq.y, wq.x) / 7.3 - vec2(-fl.y, fl.x) * uT * 0.13).xyz;
+float deep = max(0.0, uY - bed(wq) + (r1.z - 0.4) * 0.12); rip = (r1.xy - 0.5) * 1.2 + (vec2(r2.y, -r2.x) + vec2(-0.5, 0.5)) * 0.9; rip *= mix(1.0, 0.3, smoothstep(60.0, 500.0, length(vViewPosition)));
+float lap = 0.5 + 0.5 * sin(uT * 1.3 + r2.z * 4.0), edge = 1.0 - smoothstep(0.03, 0.3 + 0.22 * lap, deep), streak = smoothstep(0.62, 0.9, r1.z * 0.7 + r2.z * 0.5) * smoothstep(1.8, 0.5, deep);
+foam = clamp(edge * (0.35 + 0.9 * r2.z) + streak * 0.35, 0.0, 0.85);
+vec3 wcol = mix(vec3(0.115, 0.10, 0.052), vec3(0.018, 0.042, 0.036), smoothstep(0.1, 2.4, deep)); diffuseColor.rgb = mix(wcol, vec3(0.62, 0.63, 0.58), foam); diffuseColor.a = max(smoothstep(0.0, 0.05, deep) * (1.0 - exp(-deep * 1.9 - 0.25)), foam * smoothstep(0.0, 0.04, deep));`)
+        .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(0.07, 0.8, foam);').replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(normalize(vec3(rip.x * 0.55, 1.0, rip.y * 0.55)), 0.0)).xyz);');
+    };
+    wm.customProgramCacheKey = () => 'iron-river'; const flow: number[] = []; for (let i = 0; i < pts.length; i++) { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], q = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; for (let k = 0; k < 2; k++) flow.push((b[0] - a[0]) / q, (b[1] - a[1]) / q); }
+    g.setAttribute('flow', new THREE.Float32BufferAttribute(flow, 2)); this.water = new THREE.Mesh(g, wm); this.water.renderOrder = 2; this.water.name = 'river';
     this.water.receiveShadow = true; this.scene.add(this.water);
   }
 
@@ -169,7 +197,7 @@ normal = normalize((viewMatrix * vec4(normalize(vWN + dn), 0.0)).xyz);`);
     for (const b of this.T.bridges) {
       const ax = b.x - Math.sin(b.rot) * b.len / 2, az = b.z - Math.cos(b.rot) * b.len / 2, bx2 = b.x + Math.sin(b.rot) * b.len / 2, bz = b.z + Math.cos(b.rot) * b.len / 2;
       const y = Math.max(heightAt(this.T, ax, az), heightAt(this.T, bx2, bz), this.T.waterY + 3) + 0.2;
-      const br = makeBridge(b.len + 20); br.position.set(b.x, y, b.z); br.rotation.y = b.rot; this.scene.add(br);
+      const br = makeBridge(b.len + 20, y - this.T.waterY + 5); br.position.set(b.x, y, b.z); br.rotation.y = b.rot; this.scene.add(br);
       this.P.box(b.x, y, b.z, 8, 0.8, b.len + 20, b.rot, 'bridge');
       for (const s of [-1, 1]) this.P.box(b.x + Math.cos(b.rot) * s * 3.9, y + 0.9, b.z - Math.sin(b.rot) * s * 3.9, 0.4, 1.0, b.len + 20, b.rot, 'rail');
     }
@@ -180,10 +208,11 @@ normal = normalize((viewMatrix * vec4(normalize(vWN + dn), 0.0)).xyz);`);
     for (const v of T.villages) {
       for (const hs of v.houses) {
         const y = heightAt(T, hs.x, hs.z);
-        const obj = makeHouse(hs.w, hs.d, hs.h, hs.kind, hs.ruined); obj.position.set(hs.x, y - 0.3, hs.z); obj.rotation.y = hs.rot; this.scene.add(obj);
+        const obj = new Building(hs.w, hs.d, hs.h, hs.kind, Math.round(hs.x * 13 + hs.z * 7)); obj.group.position.set(hs.x, y - 0.1, hs.z); obj.group.rotation.y = hs.rot; this.scene.add(obj.group);
+        if (hs.ruined) { const q = hs.kind % 2 ? 1 : -1; obj.hit(new THREE.Vector3(q * hs.w * 0.42, hs.h * 0.95, hs.d * 0.2), 2.7, 0.7, true); obj.hit(new THREE.Vector3(-q * hs.w * 0.1, hs.h * 1.1, -hs.d * 0.4), 2.2, 0.6, true); } // already shelled once
         const hb = hs.ruined ? hs.h * 0.7 : hs.h;
         const body = this.P.box(hs.x, y - 0.3 + hb / 2, hs.z, hs.w, hb, hs.d, hs.rot, 'house');
-        this.houses.push({ ...hs, obj, body, hp: hs.ruined ? 200 : 600 });
+        this.houses.push({ ...hs, obj, body, hp: hs.ruined ? 260 : 600, ruined: false });
       }
       // the square: a windmill on the edge (a landmark you can see from anywhere in the valley), a well, carts, stalls
       const R = mulberry(Math.round(v.x * 7 + v.z));
@@ -261,28 +290,39 @@ normal = normalize((viewMatrix * vec4(normalize(vWN + dn), 0.0)).xyz);`);
     return false;
   }
   private rocks: { x: number; z: number; r: number }[] = [];
-  private async buildRocks() {
-    const T = this.T, R = mulberry(T.seed * 53 + 1), names = ['rock_largeA', 'rock_largeC', 'rock_largeE', 'rock_tallB'], per: THREE.Matrix4[][] = names.map(() => []);
+  private buildRocks() {
+    const T = this.T, R = mulberry(T.seed * 53 + 1), shapes = [1, 2, 3, 4].map(boulder), per: THREE.Matrix4[][] = shapes.map(() => []);
     for (let i = 0; i < 260; i++) {
       const x = (R() - 0.5) * SIZE * 0.86, z = (R() - 0.5) * SIZE * 0.86, y = heightAt(T, x, z);
       if (y < T.waterY + 1 || distToPolyline(x, z, T.road).d < 15 || T.villages.some((v) => Math.hypot(v.x - x, v.z - z) < v.r + 20)) continue;
-      const s = 3 + R() * 6, k = Math.floor(R() * names.length), n = normalAt(T, x, z);
+      const s = 3 + R() * 6, k = Math.floor(R() * shapes.length), n = normalAt(T, x, z);
       const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(...n)).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), R() * 6.28));
       per[k].push(new THREE.Matrix4().compose(new THREE.Vector3(x, y - s * 0.15, z), q, new THREE.Vector3(s, s * (0.6 + R() * 0.6), s)));
       if (s > 4.5) { this.P.box(x, y + s * 0.3, z, s * 1.4, s * 0.9, s * 1.4, R() * 6, 'rock'); this.rocks.push({ x, z, r: s * 0.7 }); }
     }
-    for (let k = 0; k < names.length; k++) this.scene.add(await instanceKit('nature', names[k], 'iron', per[k], { vary: 0.12, seed: k }));
+    // the boulders wear the cliffs' own rock, projected from three sides, with moss and dust on top (no painted green caps)
+    const m = new THREE.MeshStandardMaterial({ roughness: 0.93, metalness: 0 });
+    m.onBeforeCompile = (sh) => {
+      Object.assign(sh.uniforms, { tRock: { value: tex(rockC, true) }, tMoss: { value: tex(mossC, true) } });
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRP; varying vec3 vRN;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRP = (instanceMatrix * vec4(position, 1.0)).xyz; vRN = normalize(mat3(instanceMatrix) * normal);');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D tRock; uniform sampler2D tMoss; varying vec3 vRP; varying vec3 vRN;').replace('#include <color_fragment>', `
+vec3 rw = pow(abs(normalize(vRN)), vec3(4.0)); rw /= rw.x + rw.y + rw.z; vec3 rk = texture2D(tRock, vRP.zy / 5.0).rgb * rw.x + texture2D(tRock, vRP.xz / 5.0).rgb * rw.y + texture2D(tRock, vRP.xy / 5.0).rgb * rw.z;
+vec3 ms = texture2D(tMoss, vRP.xz / 3.0).rgb; diffuseColor.rgb = mix(rk * 1.25, ms * vec3(0.6, 0.58, 0.42), smoothstep(0.55, 0.95, vRN.y + (dot(rk, vec3(0.33)) - 0.3) * 1.2) * 0.8);`);
+    };
+    m.customProgramCacheKey = () => 'iron-boulder';
+    shapes.forEach((g, k) => { const im = new THREE.InstancedMesh(g, m, per[k].length); per[k].forEach((q, n) => im.setMatrixAt(n, q)); im.castShadow = this.quality !== 'low'; im.receiveShadow = true; im.name = 'boulders'; this.scene.add(im); });
   }
 
   /** per frame: falling trees, the sun's shadow box follows the camera's target, distant chunks are culled */
   update(dt: number, cam: THREE.Camera, focus: THREE.Vector3) {
     this.sun.position.set(focus.x + 450, focus.y + 620, focus.z - 640); this.sun.target.position.copy(focus);
-    if (this.waterNormal) { this.waterNormal.offset.y -= dt * 0.012; this.waterNormal.offset.x += dt * 0.003; }
+    this.waterT.value += dt;
     for (const t of this.trees) if (t.down > 0 && t.down < 1) {
       t.down = Math.min(1, t.down + dt * (0.6 + t.down * 2.5));
       const ch = this.chunks[t.chunk]; if (!ch) continue;
       for (const im of ch.ims[t.type] ?? []) { im.setMatrixAt(t.idx, this.treeMatrix(t)); im.instanceMatrix.needsUpdate = true; }
     }
+    for (const h of this.houses) h.obj.step(dt);
     this.grass.update(dt, cam); if (!this.grass.group.visible) this.marks.follow(cam.position.x, cam.position.z);
     const cp = cam.position, far = this.quality === 'low' ? 1100 : 1800;
     for (const ch of this.chunks) ch.g.visible = Math.hypot(ch.x - cp.x, ch.z - cp.z) < far + 430;

@@ -12,9 +12,21 @@ export function groundAt(T: Terrain, x: number, z: number) {
   const fx = Math.max(0, Math.min(N - 1.001, (x + HALF) / CELL)), fz = Math.max(0, Math.min(N - 1.001, (z + HALF) / CELL)), i = Math.floor(fx), j = Math.floor(fz), u = fx - i, w = fz - j, H = T.h, o = j * N + i;
   return u + w < 1 ? H[o] + u * (H[o + 1] - H[o]) + w * (H[o + N] - H[o]) : H[o + N + 1] + (1 - u) * (H[o + N] - H[o + N + 1]) + (1 - w) * (H[o + 1] - H[o + N + 1]);
 }
-/** how much grass grows at a height sample, 0..1 */
+/** the road as a smooth line, not a staircase of height samples: 0..255 at every 2.3 m, for the ground and the grass alike */
+export const ROAD = 1024;
+export function roadMap(T: Terrain) {
+  const M = new Uint8Array(ROAD * ROAD), px = SIZE / ROAD, w = 9;
+  for (let i = 0; i < T.road.length - 1; i++) {
+    const [ax, az] = T.road[i], [bx, bz] = T.road[i + 1], dx = bx - ax, dz = bz - az, L = dx * dx + dz * dz || 1, lo = (v: number) => Math.max(0, Math.floor((v - w + HALF) / px)), hi = (v: number) => Math.min(ROAD - 1, Math.ceil((v + w + HALF) / px));
+    for (let j = lo(Math.min(az, bz)); j <= hi(Math.max(az, bz)); j++) for (let k = lo(Math.min(ax, bx)); k <= hi(Math.max(ax, bx)); k++) {
+      const x = (k + 0.5) * px - HALF, z = (j + 0.5) * px - HALF, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L)), d = Math.hypot(x - ax - dx * t, z - az - dz * t), v = Math.round(255 * Math.max(0, Math.min(1, (w - d) / 6))); if (v > M[j * ROAD + k]) M[j * ROAD + k] = v;
+    }
+  }
+  return M;
+}
+/** how much grass grows at a height sample, 0..1 (the road is cut out separately) */
 export function grassAt(T: Terrain, k: number) {
-  const s = T.splat, bare = Math.max(s[k * 4 + 1] * 1.6, s[k * 4 + 2] * 5, s[k * 4 + 3] * 0.75, s[k * 4] * 0.8);
+  const s = T.splat, bare = Math.max(s[k * 4 + 1] * 1.6, s[k * 4 + 3] * 0.75, s[k * 4] * 0.8);
   return T.h[k] < T.waterY + 0.6 ? 0 : Math.max(0, Math.min(1, 1 - bare));
 }
 
@@ -101,16 +113,16 @@ function patch(tufts: number, blades: number, w: number, bend: boolean, seed: nu
 export class Grass {
   readonly land: THREE.DataTexture; readonly group = new THREE.Group(); private layers: { mesh: THREE.Mesh; at: THREE.InstancedBufferAttribute; r0: number; r1: number }[] = [];
   private u: Record<string, THREE.IUniform>; private fr = new THREE.Frustum(); private pv = new THREE.Matrix4(); private box = new THREE.Box3();
-  constructor(private T: Terrain, private marks: Marks, quality: 'low' | 'medium' | 'high', calm: boolean) {
+  constructor(private T: Terrain, private marks: Marks, quality: 'low' | 'medium' | 'high', calm: boolean, road: THREE.Texture) {
     const d = new Float32Array(N * N * 4); for (let k = 0; k < N * N; k++) { const i = k % N, j = Math.floor(k / N), H = T.h; d[k * 4] = H[k]; d[k * 4 + 1] = (H[k - (i ? 1 : 0)] - H[k + (i < N - 1 ? 1 : 0)]) / (2 * CELL); d[k * 4 + 2] = (H[k - (j ? N : 0)] - H[k + (j < N - 1 ? N : 0)]) / (2 * CELL); d[k * 4 + 3] = grassAt(T, k); }
     const land = new THREE.DataTexture(d, N, N, THREE.RGBAFormat, THREE.FloatType); land.needsUpdate = true; this.land = land;
     const far = quality === 'low' ? 36 : quality === 'high' ? 88 : 62, near = quality === 'low' ? 0 : quality === 'high' ? 26 : 17;
-    this.u = { tLand: { value: land }, tMark: { value: marks.map }, uC: { value: marks.centre }, uT: { value: 0 }, uEye: { value: new THREE.Vector3() }, uFar: { value: far }, uWind: { value: calm ? 0.25 : 1 } };
+    this.u = { tRoad: { value: road }, tLand: { value: land }, tMark: { value: marks.map }, uC: { value: marks.centre }, uT: { value: 0 }, uEye: { value: new THREE.Vector3() }, uFar: { value: far }, uWind: { value: calm ? 0.25 : 1 } };
     const mat = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
     mat.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, this.u);
       sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
-attribute vec4 aA; attribute vec4 aB; attribute vec2 iTile; uniform highp sampler2D tLand; uniform sampler2D tMark; uniform vec2 uC; uniform float uT; uniform vec3 uEye; uniform float uFar; uniform float uWind; varying vec3 vCol; ${FIELD}
+attribute vec4 aA; attribute vec4 aB; attribute vec2 iTile; uniform highp sampler2D tLand; uniform sampler2D tMark; uniform sampler2D tRoad; uniform vec2 uC; uniform float uT; uniform vec3 uEye; uniform float uFar; uniform float uWind; varying vec3 vCol; ${FIELD}
 vec4 gLand; vec3 gPos; vec3 gNor;
 void blade(){
   vec2 tuft = iTile + aA.xy, g = (tuft + ${HALF.toFixed(1)}) / ${CELL.toFixed(5)}, f = fract(g); ivec2 c = ivec2(clamp(floor(g), 0.0, ${(N - 2).toFixed(1)}));
@@ -118,6 +130,7 @@ void blade(){
   float y = f.x + f.y < 1.0 ? a.x + f.x * (b.x - a.x) + f.y * (d.x - a.x) : e.x + (1.0 - f.x) * (d.x - e.x) + (1.0 - f.y) * (b.x - e.x);
   gLand = mix(mix(a, b, f.x), mix(d, e, f.x), f.y); float rnd = hsh(tuft * 7.31), t = aA.z;
   float dist = distance(tuft, uEye.xz), lush = 0.55 + 0.75 * vn(tuft / 9.0);
+  gLand.w *= 1.0 - smoothstep(0.12, 0.5, texture2D(tRoad, tuft / ${SIZE.toFixed(1)} + 0.5).x);
   float grow = smoothstep(rnd * 0.8, rnd * 0.8 + 0.2, gLand.w) * (1.0 - smoothstep(uFar * 0.6, uFar, dist + rnd * uFar * 0.18));
   vec2 muv = (tuft - uC) / ${SPAN.toFixed(1)} + 0.5; vec4 mk = texture2D(tMark, muv); if (muv.x < 0.0 || muv.y < 0.0 || muv.x > 1.0 || muv.y > 1.0) mk.x = 0.0;
   float h = 0.46 * aB.y * lush * grow; vec2 dir = vec2(sin(aB.x), cos(aB.x)), root = tuft + dir * aB.w * (1.0 + t);

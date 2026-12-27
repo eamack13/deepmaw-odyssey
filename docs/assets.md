@@ -62,8 +62,10 @@ kit page, and `License.txt` in each zip). Processed by `tools/assets/process.py`
 | `bark_*` | https://ambientcg.com/view?id=Bark014 | tree trunks |
 | `bricks_*` | https://ambientcg.com/view?id=Bricks105 | houses, chimneys |
 | `plaster_*` | https://ambientcg.com/view?id=PaintedPlaster017 | houses |
-| `roof_*` | https://ambientcg.com/view?id=RoofingTiles013A | roofs |
-| `siding_*` | https://ambientcg.com/view?id=WoodSiding008 | timber houses |
+| `roof_*` | https://ambientcg.com/view?id=RoofingTiles014A (muted, 2026-12-27) | roofs |
+| `stone_*` | https://ambientcg.com/view?id=Bricks076A (lightened, 2026-12-27) | stone houses, plinths, bridges |
+| `worn_*` | https://ambientcg.com/view?id=PaintedPlaster010 (muted, 2026-12-27) | shell-worn plaster over brick |
+| `timber_*` | https://ambientcg.com/view?id=Planks012 (2026-12-27) | beams, shutters, doors, floors |
 | `concrete_*` | https://ambientcg.com/view?id=Concrete034 | bridges |
 | `moss_*` | https://ambientcg.com/view?id=Ground037 (its own colours, 2026-12-27) | mossy patches between the grass |
 | `sky.webp` | https://ambientcg.com/view?id=DaySkyHDRI057B (upper half of the 4K tone-mapped picture, 2048 × 512, 2026-12-27) | the battle sky, and the light it casts on metal and mud |

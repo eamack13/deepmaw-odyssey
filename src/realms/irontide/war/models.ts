@@ -1,16 +1,12 @@
-// Iron Tide's authored models (Owner Playtest Feedback #1, item 1): aircraft, houses and bridges, built in code
+// Iron Tide's authored models (Owner Playtest Feedback #1, item 1): aircraft and bridges, built in code
 // and dressed in the graded CC0 photo textures (docs/assets.md), for a grounded War Thunder / World of Tanks look.
 // No insignia anywhere, ever (docs/core-canon.md): every mark is painted out.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import plasterC from '../../../assets/textures/iron/plaster_color.jpg?url';
-import plasterN from '../../../assets/textures/iron/plaster_normal.jpg?url';
-import bricksC from '../../../assets/textures/iron/bricks_color.jpg?url';
-import bricksN from '../../../assets/textures/iron/bricks_normal.jpg?url';
-import sidingC from '../../../assets/textures/iron/siding_color.jpg?url';
-import sidingN from '../../../assets/textures/iron/siding_normal.jpg?url';
-import roofC from '../../../assets/textures/iron/roof_color.jpg?url';
-import roofN from '../../../assets/textures/iron/roof_normal.jpg?url';
+import stoneC from '../../../assets/textures/iron/stone_color.jpg?url';
+import stoneN from '../../../assets/textures/iron/stone_normal.jpg?url';
+import gravelC from '../../../assets/textures/iron/gravel_color.jpg?url';
+import gravelN from '../../../assets/textures/iron/gravel_normal.jpg?url';
 import concreteC from '../../../assets/textures/iron/concrete_color.jpg?url';
 import concreteN from '../../../assets/textures/iron/concrete_normal.jpg?url';
 
@@ -77,54 +73,22 @@ export function makeMissile(): THREE.Group {
 }
 
 // ---------------------------------------------------------------- buildings
-const WALLS = () => [
-  new THREE.MeshStandardMaterial({ map: tex(plasterC, true), normalMap: tex(plasterN, false), roughness: 0.95 }),
-  new THREE.MeshStandardMaterial({ map: tex(bricksC, true), normalMap: tex(bricksN, false), roughness: 0.9 }),
-  new THREE.MeshStandardMaterial({ map: tex(sidingC, true), normalMap: tex(sidingN, false), roughness: 0.85 }),
-  new THREE.MeshStandardMaterial({ map: tex(plasterC, true), normalMap: tex(plasterN, false), color: 0xd8c8b0, roughness: 0.95 }),
-];
-let wallMats: THREE.MeshStandardMaterial[] | null = null, roofMat: THREE.MeshStandardMaterial | null = null, glassMat: THREE.MeshStandardMaterial | null = null, concMat: THREE.MeshStandardMaterial | null = null;
-export function concrete() { return concMat ??= new THREE.MeshStandardMaterial({ map: tex(concreteC, true), normalMap: tex(concreteN, false), roughness: 0.9 }); }
-const timber = new THREE.MeshStandardMaterial({ color: 0x3a2a1e, roughness: 0.9 });
-export function makeHouse(w: number, d: number, h: number, kind: number, ruined: boolean): THREE.Group {
-  wallMats ??= WALLS(); roofMat ??= new THREE.MeshStandardMaterial({ map: tex(roofC, true), normalMap: tex(roofN, false), roughness: 0.8 });
-  glassMat ??= new THREE.MeshStandardMaterial({ color: 0x1a1e22, roughness: 0.15, metalness: 0.6 });
-  const g = new THREE.Group(), wall = wallMats[kind % wallMats.length];
-  const hw = ruined ? h * 0.7 : h;
-  const body = bx(w, hw, d, wall, kind === 1 ? 2.2 : 3); body.position.y = hw / 2; g.add(body);
-  if (ruined) {
-    // a shelled ruin: broken gable stubs, rubble, a bare beam
-    for (const s of [-1, 1]) { const stub = bx(w * 0.4, h * 0.35, 0.4, wall, 3); stub.position.set(s * w * 0.28, hw + h * 0.17, s * d * 0.3); stub.rotation.z = s * 0.15; g.add(stub); }
-    for (let i = 0; i < 6; i++) { const rb = bx(0.6 + i * 0.1, 0.4, 0.5, wall, 1.5); rb.position.set((i - 3) * w * 0.12, 0.2, d / 2 + 0.6 + (i % 2) * 0.4); rb.rotation.y = i; g.add(rb); }
-    const beam = bx(0.25, 0.25, d * 1.1, timber, 1); beam.position.set(0, hw + 0.3, 0); beam.rotation.z = 0.3; g.add(beam);
-  } else {
-    // a gable roof with overhanging eaves
-    const rh = Math.min(w, d) * 0.45, ov = 0.4, rw = w + ov * 2, rd = d / 2 + ov;
-    const geo = new THREE.BufferGeometry();
-    const v = [-rw / 2, 0, -rd, rw / 2, 0, -rd, rw / 2, rh, 0, -rw / 2, rh, 0, -rw / 2, 0, rd, rw / 2, 0, rd, rw / 2, rh, 0, -rw / 2, rh, 0];
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
-    const sl = Math.hypot(rd, rh) / 2.5, ww = rw / 2.5;
-    geo.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, ww, 0, ww, sl, 0, sl, 0, 0, ww, 0, ww, sl, 0, sl], 2));
-    geo.setIndex([0, 2, 1, 0, 3, 2, 4, 5, 6, 4, 6, 7]); geo.computeVertexNormals();
-    const roof = mesh(geo, roofMat); roof.material = roofMat; (roof.material as THREE.Material).side = THREE.DoubleSide; roof.position.y = hw; g.add(roof);
-    // gable ends
-    for (const s of [-1, 1]) { const tri = new THREE.Shape(); tri.moveTo(-d / 2, 0); tri.lineTo(d / 2, 0); tri.lineTo(0, rh); tri.closePath(); const gm = mesh(new THREE.ShapeGeometry(tri), wall); gm.rotation.y = s * Math.PI / 2; gm.position.set(s * w / 2, hw, 0); g.add(gm); }
-    const ch = bx(0.7, rh + 1.2, 0.7, wallMats[1], 2); ch.position.set(w * 0.25, hw + (rh + 1.2) / 2, -d * 0.15); g.add(ch);
+let concMat: THREE.MeshStandardMaterial | null = null;
+let stoneM: THREE.MeshStandardMaterial | null = null, cobM: THREE.MeshStandardMaterial | null = null;
+const stone = () => stoneM ??= new THREE.MeshStandardMaterial({ map: tex(stoneC, true), normalMap: tex(stoneN, false), color: 0xe4dcc8, roughness: 0.93 }), cobble = () => cobM ??= new THREE.MeshStandardMaterial({ map: tex(gravelC, true), normalMap: tex(gravelN, false), color: 0xffffff, roughness: 0.95 });
+export function concrete() { return concMat ??= new THREE.MeshStandardMaterial({ map: tex(concreteC, true), normalMap: tex(concreteN, false), color: 0xb4aa98, roughness: 0.9 }); }
+/** a stone road bridge: three arches standing in the river, cutwaters, parapets with posts, a worn cobbled deck */
+export function makeBridge(len: number, drop: number): THREE.Group {
+  const g = new THREE.Group(), st = stone(), n = 3, pier = 4, span = (len * 0.72 - pier * (n - 1)) / n, x0 = -(span * n + pier * (n - 1)) / 2, spring = -drop * 0.55, rise = Math.min(span / 2, drop * 0.55 - 1.1);
+  const sh = new THREE.Shape(); sh.moveTo(-len / 2, 0.35); sh.lineTo(-len / 2, -drop); let x = x0; // the side, with the arches cut up into it
+  for (let i = 0; i < n; i++) { sh.lineTo(x, -drop); sh.lineTo(x, spring); for (let k = 1; k <= 14; k++) { const a = Math.PI * (1 - k / 14); sh.lineTo(x + span / 2 + Math.cos(a) * span / 2, spring + Math.sin(a) * rise); } sh.lineTo(x + span, -drop); x += span + pier; }
+  sh.lineTo(len / 2, -drop); sh.lineTo(len / 2, 0.35); sh.closePath();
+  const body = new THREE.ExtrudeGeometry(sh, { depth: 8, bevelEnabled: false }); body.translate(0, 0, -4); body.rotateY(Math.PI / 2); const uv = body.getAttribute('uv') as THREE.BufferAttribute; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / 3.2, uv.getY(i) / 3.2); g.add(mesh(body, st));
+  const deck = bx(7.2, 0.1, len, cobble(), 3); deck.position.y = 0.38; g.add(deck);
+  for (const s of [-1, 1]) {
+    const rail = bx(0.42, 0.85, len, st, 2.6), cap = bx(0.6, 0.16, len, concrete(), 2.6), band = bx(0.3, 0.3, len, concrete(), 2.6); rail.position.set(s * 3.85, 0.8, 0); cap.position.set(s * 3.85, 1.3, 0); band.position.set(s * 4.08, 0.12, 0); g.add(rail, cap, band);
+    for (let i = 0; i < n - 1; i++) { const z = x0 + span * (i + 1) + pier * (i + 0.5), cut = mesh(new THREE.CylinderGeometry(pier * 0.42, pier * 0.62, drop - 1.2, 4), st), top = mesh(new THREE.ConeGeometry(pier * 0.5, 1.0, 4), concrete()); cut.position.set(s * 4.2, -drop + (drop - 1.2) / 2, z); top.position.set(s * 4.2, -0.75, z); g.add(cut, top); }
+    for (const q of [-1, 1]) { const post = bx(0.9, 1.9, 0.9, st, 2.2), hat = mesh(new THREE.ConeGeometry(0.78, 0.55, 4).rotateY(Math.PI / 4), concrete()); post.position.set(s * 3.85, 0.95, q * (len / 2 - 0.45)); hat.position.set(s * 3.85, 2.15, q * (len / 2 - 0.45)); g.add(post, hat); }
   }
-  // windows and a door on the long sides
-  const nWin = Math.max(1, Math.floor(w / 2.6));
-  for (const s of [-1, 1]) for (let i = 0; i < nWin; i++) {
-    const x = -w / 2 + (i + 0.5) * (w / nWin);
-    if (s === 1 && i === Math.floor(nWin / 2)) { const door = bx(1.0, 2.0, 0.08, timber, 1); door.position.set(x, 1.0, s * (d / 2 + 0.03)); g.add(door); continue; }
-    for (const yy of hw > 5 ? [1.6, hw - 1.4] : [1.6]) { const win = bx(0.9, 1.2, 0.06, glassMat, 1); win.position.set(x, yy, s * (d / 2 + 0.03)); g.add(win); }
-  }
-  return mergeChildren(g), g; // one mesh a material: a village is a few dozen draws, not a thousand
-}
-
-export function makeBridge(len: number): THREE.Group {
-  const g = new THREE.Group(), c = concrete();
-  const deck = bx(8, 0.8, len, c, 3); deck.position.y = 0; g.add(deck);
-  for (const s of [-1, 1]) { const rail = bx(0.4, 1.0, len, c, 2); rail.position.set(s * 3.9, 0.9, 0); g.add(rail); }
-  for (const z of [-len / 3, len / 3]) { const pier = bx(3, 12, 3, c, 3); pier.position.set(0, -6.4, z); g.add(pier); }
-  return g;
+  mergeChildren(g); return g;
 }

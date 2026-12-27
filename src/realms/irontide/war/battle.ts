@@ -282,15 +282,19 @@ export class Battle3D {
       if (d < s.splash) this.damage(u, s.dmg * (s.kind === 'bomb' ? 1 : 0.5) * (1 - d / s.splash), s.owner);
     }
     if (big >= 1.5) this.W.knockTrees(at.x, at.z, s.splash * 0.6);
-    // houses near a heavy blast: damaged, then collapse into ruins
-    for (const h of this.W.houses) if (!h.ruined && Math.hypot(h.x - at.x, h.z - at.z) < Math.max(h.w, h.d) * 0.7 + s.splash * 0.4) { h.hp -= s.dmg * (s.kind === 'bomb' ? 2 : 0.6); if (h.hp <= 0) this.collapse(h); }
+    // houses: the blow takes out the wall it lands on; enough blows, or enough wall gone, and the rest comes down
+    for (const h of this.W.houses) if (!h.ruined && Math.hypot(h.x - at.x, h.z - at.z) < Math.hypot(h.w, h.d) / 2 + 1 + s.splash * 0.4) {
+      h.hp -= s.dmg * (s.kind === 'bomb' ? 2 : 0.6); const p = h.obj.group.worldToLocal(at.clone()), n = h.obj.hit(p, s.kind === 'bomb' ? 4 : 0.9 + Math.min(1.5, s.dmg / 260) + s.splash * 0.06, big);
+      if (n) for (let i = 0; i < 3; i++) this.fx.smoke(at.clone().add(new THREE.Vector3((this.R() - 0.5) * 3, this.R() * 2, (this.R() - 0.5) * 3)), false, 1.3);
+      if (h.hp <= 0 || h.obj.standing < 0.5) this.collapse(h, p);
+    }
     this.sound?.('boom', at, big);
   }
-  collapse(h: BattleWorld['houses'][number]) {
-    h.ruined = true; this.fx.explosion(new THREE.Vector3(h.x, heightAt(this.T, h.x, h.z) + h.h * 0.5, h.z), 3, true);
-    for (let i = 0; i < 4; i++) this.fx.smoke(new THREE.Vector3(h.x + (this.R() - 0.5) * h.w, heightAt(this.T, h.x, h.z) + 2, h.z + (this.R() - 0.5) * h.d), false, 2);
-    h.obj.scale.y = 0.35; h.obj.rotation.z = (this.R() - 0.5) * 0.1;
-    this.P.remove(h.body); h.body = this.P.box(h.x, heightAt(this.T, h.x, h.z) + h.h * 0.15, h.z, h.w, h.h * 0.3, h.d, h.rot, 'house');
+  collapse(h: BattleWorld['houses'][number], from = new THREE.Vector3(0, h.h * 0.4, 0)) {
+    h.ruined = true; h.obj.collapse(from, 0.8); const y = heightAt(this.T, h.x, h.z);
+    for (let i = 0; i < 9; i++) this.fx.smoke(new THREE.Vector3(h.x + (this.R() - 0.5) * h.w * 1.3, y + 0.8 + this.R() * h.h * 0.6, h.z + (this.R() - 0.5) * h.d * 1.3), false, 2.2);
+    this.sound?.('boom', new THREE.Vector3(h.x, y, h.z), 1.4); this.W.marks.press(h.x, h.z, Math.max(h.w, h.d) * 0.85, 0.94);
+    this.P.remove(h.body); h.body = this.P.box(h.x, y + h.h * 0.09, h.z, h.w * 0.9, h.h * 0.18, h.d * 0.9, h.rot, 'house'); // the rubble stays: low cover, too steep to drive over at speed
   }
 
   // ---------------------------------------------------------------- frames and steps
@@ -633,7 +637,7 @@ export class Battle3D {
     }
     return { throttle, steer, aim, fire: !!aim && u.reload <= 0, direct: false, flight: null, guns: false, bomb: false, missile: false };
   }
-  dispose() { this.fx.dispose(); this.W.marks.map.dispose(); this.W.grass.land.dispose(); this.scene.environment?.dispose(); for (const u of this.units) u.model.dispose(); this.scene.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.geometry?.dispose(); } }); }
+  dispose() { this.fx.dispose(); this.W.marks.map.dispose(); this.W.grass.land.dispose(); this.W.road.dispose(); this.scene.environment?.dispose(); for (const u of this.units) u.model.dispose(); this.scene.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.geometry?.dispose(); } }); }
 }
 
 const tmp = new THREE.Vector3();

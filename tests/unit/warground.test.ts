@@ -1,8 +1,8 @@
 // Iron Tide's ground and tanks (overhaul §6): grass where grass should be, tracks that press it flat, tanks built right.
 import { beforeAll, describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { generate, N, CELL, HALF, heightAt } from '../../src/realms/irontide/war/terrain';
-import { Marks, grassAt, groundAt } from '../../src/realms/irontide/war/ground';
+import { generate, N, CELL, HALF, SIZE, heightAt } from '../../src/realms/irontide/war/terrain';
+import { Marks, ROAD, grassAt, groundAt, roadMap } from '../../src/realms/irontide/war/ground';
 import { makeTank, tankSize, tankTracks, type TankKind } from '../../src/realms/irontide/war/tankModel';
 
 const T = generate(3), KINDS: TankKind[] = ['maus', 'minnow', 'crab', 'eel', 'octopus', 'puffer', 'squid', 'gallow'];
@@ -15,9 +15,14 @@ describe('the ground', () => {
       expect(groundAt(T, x, z)).toBeCloseTo(T.h[b * N + a], 2); expect(Math.abs(groundAt(T, x + 3, z + 4) - heightAt(T, x + 3, z + 4))).toBeLessThan(4);
     }
   });
-  it('grows no grass on the road, in the river or on bare rock, and plenty elsewhere', () => {
-    let grass = 0; for (let k = 0; k < N * N; k++) { const g = grassAt(T, k); if (T.splat[k * 4 + 2] > 0.5 || T.splat[k * 4 + 1] > 0.8 || T.h[k] < T.waterY) expect(g).toBe(0); if (g > 0.5) grass++; }
+  it('grows no grass in the river or on bare rock, and plenty elsewhere', () => {
+    let grass = 0; for (let k = 0; k < N * N; k++) { const g = grassAt(T, k); if (T.splat[k * 4 + 1] > 0.8 || T.h[k] < T.waterY) expect(g).toBe(0); if (g > 0.5) grass++; }
     expect(grass / (N * N)).toBeGreaterThan(0.3);
+  });
+  it('the road runs smoothly: solid along its whole line, gone 10 m to the side', () => {
+    const M = roadMap(T), at = (x: number, z: number) => M[Math.floor((z + HALF) / SIZE * ROAD) * ROAD + Math.floor((x + HALF) / SIZE * ROAD)];
+    for (let i = 0; i < T.road.length - 1; i++) for (let k = 0; k < 10; k++) { const [a, b] = [T.road[i], T.road[i + 1]], x = a[0] + (b[0] - a[0]) * k / 10, z = a[1] + (b[1] - a[1]) * k / 10; expect(at(x, z)).toBeGreaterThan(200); }
+    let n = 0; for (const v of M) if (v) n++; expect(n * (SIZE / ROAD) ** 2).toBeLessThan(T.road.length * 60 * 22);
   });
   it('a tank leaves a print every 0.6 m and flattens the grass under it only; the marks are still there when you come back', () => {
     const M = new Marks(T); M.follow(0, 0); const [tx, tw] = tankTracks('maus');
