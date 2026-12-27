@@ -312,3 +312,13 @@ for 3 s and measures kit triangles (20,604 today, 15,000 required), and prints w
 - **Fairness:** no hit takes more than 40% of your plane; missiles come at least 10 s apart with a beep, an arrow and a
   flares prompt; one fighter shoots at a time, in bursts; flak needs 5 s to find you and scatters when you turn.
 - **The rim:** near the mountains round the map the pilot turns back on their own ("Edge of the battle").
+
+## 123. Iron Tide's tanks and ground are built in code, lit by a photograph
+- **Tanks:** all eight are bespoke (`war/tankModel.ts`), not downloaded: each needs its own outline, moving links, a barrel
+  that recoils and one shared paint shader (camouflage, chips, rust, dust, mud), and none may carry an insignia. The physics
+  sizes and armour did not change, so the balance is the same. Links are drawn within 60 m and wheels within 140 m.
+- **Grass:** stood up by the graphics card in tiles round the camera, thinner on Medium, sparse on Low, nothing above 45 m.
+  Reduced motion calms the wind. It never grows on roads, floors, craters or rock.
+- **Tracks:** prints last the whole battle (the newest 6,000 pieces, about 1.8 km of driving in all) and flatten the grass.
+- **Sky:** the old sky skipped colour conversion and came out near black; it is now a CC0 photograph turned so that its sun
+  is the one casting the shadows. The brighter sky needed dark edges on the plane's readouts.

@@ -15,7 +15,7 @@ function foliageTexture(kind: 'leaf' | 'needle', seed: number) {
     for (let i = 0; i < 900; i++) {
       const a = R() * Math.PI * 2, r = Math.sqrt(R()) * 118, px = 128 + Math.cos(a) * r, py = 128 + Math.sin(a) * r * 0.9;
       const light = 0.55 + (1 - r / 118) * 0.1 + (128 - py) / 256 * 0.5 + (R() - 0.5) * 0.25;
-      const g = Math.round(70 + light * 70), rr = Math.round(g * (0.55 + R() * 0.15)), b = Math.round(g * (0.3 + R() * 0.1));
+      const g = Math.round(52 + light * 58), rr = Math.round(g * (0.74 + R() * 0.2)), b = Math.round(g * (0.34 + R() * 0.12));
       x.fillStyle = `rgb(${rr},${g},${b})`; x.save(); x.translate(px, py); x.rotate(R() * Math.PI); x.beginPath(); x.ellipse(0, 0, 5 + R() * 4, 2.4 + R() * 1.5, 0, 0, Math.PI * 2); x.fill(); x.restore();
     }
   } else {
@@ -23,7 +23,7 @@ function foliageTexture(kind: 'leaf' | 'needle', seed: number) {
     for (let k = 0; k < 9; k++) {
       const by = 20 + k * 26, len = 110 - Math.abs(k - 4) * 12;
       x.strokeStyle = 'rgb(60,45,30)'; x.lineWidth = 2; x.beginPath(); x.moveTo(128 - len, by); x.lineTo(128 + len, by + 6); x.stroke();
-      for (let i = 0; i < 160; i++) { const t = R() * 2 - 1, px = 128 + t * len, py = by + t * 3, ang = (R() - 0.5) * 1.6 + Math.PI / 2 * (R() < 0.5 ? 1 : -1), l = 8 + R() * 10; const g = Math.round(55 + R() * 45); x.strokeStyle = `rgb(${Math.round(g * 0.5)},${g},${Math.round(g * 0.42)})`; x.lineWidth = 1.4; x.beginPath(); x.moveTo(px, py); x.lineTo(px + Math.cos(ang) * l * 0.4, py + Math.sin(ang) * l); x.stroke(); }
+      for (let i = 0; i < 160; i++) { const t = R() * 2 - 1, px = 128 + t * len, py = by + t * 3, ang = (R() - 0.5) * 1.6 + Math.PI / 2 * (R() < 0.5 ? 1 : -1), l = 8 + R() * 10; const g = Math.round(52 + R() * 46); x.strokeStyle = `rgb(${Math.round(g * 0.68)},${g},${Math.round(g * 0.5)})`; x.lineWidth = 1.4; x.beginPath(); x.moveTo(px, py); x.lineTo(px + Math.cos(ang) * l * 0.4, py + Math.sin(ang) * l); x.stroke(); }
     }
   }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
@@ -43,6 +43,13 @@ function cylinder(r0: number, r1: number, h: number, from: THREE.Vector3, dir: T
 }
 const clean = (g: THREE.BufferGeometry) => { const n = g.index ? g.toNonIndexed() : g; for (const k of Object.keys(n.attributes)) if (!['position', 'normal', 'uv'].includes(k)) n.deleteAttribute(k); return n; };
 
+/** a card's two faces share one bent normal: without this the side turned from you is lit from behind and goes black */
+function leafMaterial(map: THREE.Texture, alphaTest: number, roughness: number) {
+  const m = new THREE.MeshStandardMaterial({ map, alphaTest, side: THREE.DoubleSide, roughness });
+  m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', 'float faceDirection = 1.0; vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;'); };
+  m.customProgramCacheKey = () => 'iron-leaf'; return m;
+}
+
 export interface TreeType { bark: THREE.BufferGeometry; leaves: THREE.BufferGeometry; barkMat: THREE.Material; leafMat: THREE.Material; height: number }
 let barkMat: THREE.MeshStandardMaterial | null = null;
 const L = new THREE.TextureLoader();
@@ -61,27 +68,27 @@ export function broadleaf(seed: number): TreeType {
     const n = new THREE.Vector3(R() * 2 - 1, R() * 2 - 1, R() * 2 - 1).normalize(), s = 0.22 + R() * 0.12;
     leaves.push(card(p, n, new THREE.Vector3(0, 1, 0), s, s, dir.clone().add(new THREE.Vector3(0, 0.4, 0)).normalize()));
   }
-  const leafMat = new THREE.MeshStandardMaterial({ map: foliageTexture('leaf', seed), alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.85 });
+  const leafMat = leafMaterial(foliageTexture('leaf', seed), 0.45, 0.85);
   return { bark: mergeGeometries(bark.map(clean))!, leaves: mergeGeometries(leaves.map(clean))!, barkMat, leafMat, height: 1 };
 }
 /** a pine: a straight trunk, tiers of drooping needle cards */
 export function pine(seed: number): TreeType {
   const R = mulberry(seed);
   barkMat ??= (() => { const m = new THREE.MeshStandardMaterial({ map: L.load(barkC), normalMap: L.load(barkN), roughness: 0.95 }); m.map!.colorSpace = THREE.SRGBColorSpace; m.map!.wrapS = m.map!.wrapT = THREE.RepeatWrapping; return m; })();
-  const bark = [cylinder(0.03, 0.008, 1, new THREE.Vector3(), new THREE.Vector3(0, 1, 0))], leaves: THREE.BufferGeometry[] = [];
-  const tiers = 7;
+  const bark = [cylinder(0.026, 0.003, 0.97, new THREE.Vector3(), new THREE.Vector3(0, 1, 0))], leaves: THREE.BufferGeometry[] = [];
+  const tiers = 11;
   for (let k = 0; k < tiers; k++) {
-    const y = 0.22 + (k / tiers) * 0.72, r = 0.26 * (1 - k / tiers) + 0.05, n = 7;
+    const q = k / (tiers - 1), y = 0.2 + q * 0.73, r = 0.27 * Math.pow(1 - q, 0.85) + 0.035 + R() * 0.02, n = k > 6 ? 4 : 6;
     for (let i = 0; i < n; i++) {
       const a = (i / n) * 6.28 + R() * 0.5 + k, out = new THREE.Vector3(Math.cos(a), 0, Math.sin(a));
       const p = new THREE.Vector3(0, y, 0).addScaledVector(out, r * 0.5), droop = new THREE.Vector3(0, 1, 0).applyAxisAngle(new THREE.Vector3(-out.z, 0, out.x), 1.25);
-      leaves.push(card(p, droop, out, r * 1.15, 0.14, out.clone().add(new THREE.Vector3(0, 0.6, 0)).normalize()));
+      leaves.push(card(p, droop, out, r * 1.15, 0.075 + 0.085 * (1 - q), out.clone().add(new THREE.Vector3(0, 0.6, 0)).normalize()));
     }
     // a flat card on top of each tier, so the tree reads from above as well
     const top = card(new THREE.Vector3(0, y + 0.02, 0), new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1), r * 1.6, r * 1.6, new THREE.Vector3(0, 1, 0));
     top.rotateY(R() * 6.28); leaves.push(top);
   }
-  const leafMat = new THREE.MeshStandardMaterial({ map: foliageTexture('needle', seed), alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.9 });
+  const leafMat = leafMaterial(foliageTexture('needle', seed), 0.4, 0.9);
   return { bark: mergeGeometries(bark.map(clean))!, leaves: mergeGeometries(leaves.map(clean))!, barkMat, leafMat, height: 1 };
 }
 

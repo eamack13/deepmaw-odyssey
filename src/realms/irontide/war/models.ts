@@ -1,10 +1,8 @@
-// Iron Tide's authored models (Owner Playtest Feedback #1, item 1): tanks, aircraft, houses and bridges, built in code
+// Iron Tide's authored models (Owner Playtest Feedback #1, item 1): aircraft, houses and bridges, built in code
 // and dressed in the graded CC0 photo textures (docs/assets.md), for a grounded War Thunder / World of Tanks look.
 // No insignia anywhere, ever (docs/core-canon.md): every mark is painted out.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import rustC from '../../../assets/textures/iron/rust_color.jpg?url';
-import rustN from '../../../assets/textures/iron/rust_normal.jpg?url';
 import plasterC from '../../../assets/textures/iron/plaster_color.jpg?url';
 import plasterN from '../../../assets/textures/iron/plaster_normal.jpg?url';
 import bricksC from '../../../assets/textures/iron/bricks_color.jpg?url';
@@ -28,77 +26,7 @@ function boxUV(g: THREE.BoxGeometry, w: number, h: number, d: number, tile: numb
 function mesh(g: THREE.BufferGeometry, m: THREE.Material) { const x = new THREE.Mesh(g, m); x.castShadow = x.receiveShadow = true; return x; }
 function bx(w: number, h: number, d: number, m: THREE.Material, tile = 2) { return mesh(boxUV(new THREE.BoxGeometry(w, h, d), w, h, d, tile), m); }
 
-// ---------------------------------------------------------------- tanks
-export type TankKind = 'maus' | 'minnow' | 'crab' | 'eel' | 'octopus' | 'puffer' | 'squid' | 'gallow';
-export interface TankModel { group: THREE.Group; hull: THREE.Group; turret: THREE.Group; gun: THREE.Group; muzzle: THREE.Object3D; wheels: THREE.Mesh[]; tracks: THREE.Mesh[]; paint: THREE.MeshStandardMaterial }
-
-const PAINT: Record<TankKind, number> = { maus: 0x9a6a48, minnow: 0x5f7a7e, crab: 0x7a7a62, eel: 0x6a7058, octopus: 0x7e7466, puffer: 0x6e6a5e, squid: 0x5e6656, gallow: 0x6e5048 };
-const SIZE: Record<TankKind, [number, number, number]> = { // length, width, hull height
-  maus: [10, 3.7, 2.1], minnow: [4.6, 2.4, 1.3], crab: [6.0, 2.9, 1.5], eel: [7.6, 3.1, 1.8], octopus: [7.0, 3.0, 1.6], puffer: [6.4, 3.0, 1.5], squid: [7.0, 3.2, 1.7], gallow: [8.6, 3.5, 2.0],
-};
-export function tankSize(k: TankKind) { return SIZE[k]; }
-
-/** a side profile extruded across the hull's width: sloped glacis front and rear */
-function hullShape(len: number, h: number, glacis: number, rear: number) {
-  const s = new THREE.Shape(), l = len / 2;
-  s.moveTo(-l, 0); s.lineTo(l, 0); s.lineTo(l + glacis * 0.15, h * 0.45); s.lineTo(l - glacis, h); s.lineTo(-l + rear, h); s.lineTo(-l - rear * 0.1, h * 0.5); s.closePath();
-  return s;
-}
-function extrudeX(shape: THREE.Shape, width: number, m: THREE.Material) {
-  const g = new THREE.ExtrudeGeometry(shape, { depth: width, bevelEnabled: true, bevelSize: 0.05, bevelThickness: 0.05, bevelSegments: 1 });
-  g.translate(0, 0, -width / 2); g.rotateY(Math.PI / 2); // shape x → world z (forward), extrusion → world x
-  const uv = g.getAttribute('uv') as THREE.BufferAttribute; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / 2.5, uv.getY(i) / 2.5);
-  return mesh(g, m);
-}
-
-export function makeTank(kind: TankKind): TankModel {
-  const [len, wid, hh] = SIZE[kind];
-  // the rust photo is dark (about a quarter grey): the paint colour is lifted so rust reads as wear, not as black
-  const lift = (hex: number, k: number) => new THREE.Color(hex).multiplyScalar(k);
-  const paint = new THREE.MeshStandardMaterial({ map: tex(rustC, true), normalMap: tex(rustN, false), color: lift(PAINT[kind], 2.4), roughness: 0.68, metalness: 0.18 });
-  const dark = new THREE.MeshStandardMaterial({ map: tex(rustC, true), normalMap: tex(rustN, false), color: lift(0x4a4440, 2.0), roughness: 0.9, metalness: 0.2 });
-  const steel = new THREE.MeshStandardMaterial({ color: 0x4a4844, roughness: 0.55, metalness: 0.7 });
-  const group = new THREE.Group(), hull = new THREE.Group(); group.add(hull);
-  const trackH = hh * 0.55, trackW = wid * 0.22, wheels: THREE.Mesh[] = [], tracks: THREE.Mesh[] = [];
-  // tracks and road wheels
-  for (const side of [-1, 1]) {
-    const tr = bx(trackW, trackH, len * 1.02, dark, 1); tr.position.set(side * (wid / 2 - trackW / 2), trackH / 2, 0); hull.add(tr); tracks.push(tr);
-    const nW = Math.max(4, Math.round(len / 1.1));
-    for (let i = 0; i < nW; i++) {
-      const wh = mesh(new THREE.CylinderGeometry(trackH * 0.38, trackH * 0.38, trackW * 0.5, 14), steel); wh.rotation.z = Math.PI / 2;
-      wh.position.set(side * (wid / 2 + 0.02), trackH * 0.42, -len / 2 + 0.6 + (i / (nW - 1)) * (len - 1.2)); hull.add(wh); wheels.push(wh);
-    }
-    const fender = bx(trackW * 1.1, 0.08, len * 1.04, paint, 2); fender.position.set(side * (wid / 2 - trackW / 2), trackH + 0.04, 0); hull.add(fender);
-  }
-  // the hull
-  const body = extrudeX(hullShape(len * 0.92, hh - trackH * 0.4, kind === 'maus' ? 1.6 : 1.1, 0.5), wid - trackW * 1.6, paint);
-  body.position.y = trackH * 0.4; hull.add(body);
-  // exhausts, tools, spare track links: the clutter that makes armour read at scale
-  for (const side of [-1, 1]) { const ex = mesh(new THREE.CylinderGeometry(0.1, 0.12, 0.5, 8), steel); ex.position.set(side * wid * 0.25, hh + 0.05, -len * 0.42); hull.add(ex); }
-  for (let i = 0; i < 4; i++) { const link = bx(wid * 0.18, 0.06, 0.3, dark, 1); link.position.set(-wid * 0.3 + i * wid * 0.2, hh * 0.9, len * 0.4); link.rotation.x = -0.5; hull.add(link); }
-  // the turret (or the casemate)
-  const turret = new THREE.Group(), gun = new THREE.Group(), muzzle = new THREE.Object3D();
-  const casemate = kind === 'eel', openTop = kind === 'octopus';
-  const tl = casemate ? len * 0.5 : len * (kind === 'maus' ? 0.48 : 0.42), tw = wid * (casemate ? 0.75 : 0.66), th = hh * (kind === 'maus' ? 0.75 : 0.62);
-  const ts = new THREE.Shape(); ts.moveTo(-tl / 2, 0); ts.lineTo(tl / 2, 0); ts.lineTo(tl / 2 - th * 0.55, th); ts.lineTo(-tl / 2 + th * 0.2, th); ts.closePath();
-  const tbody = extrudeX(ts, tw, paint); turret.add(tbody);
-  turret.position.set(0, hh, casemate ? len * 0.1 : -len * 0.04); hull.add(turret);
-  if (!openTop && !casemate) { const cup = mesh(new THREE.CylinderGeometry(0.32, 0.36, 0.3, 12), paint); cup.position.set(-tw * 0.22, th + 0.15, -tl * 0.2); turret.add(cup); }
-  const gunLen = { maus: 7.2, minnow: 2.6, crab: 3.6, eel: 6.4, octopus: 4.2, puffer: 3.0, squid: 4.6, gallow: 6.0 }[kind], cal = { maus: 0.2, minnow: 0.07, crab: 0.09, eel: 0.16, octopus: 0.26, puffer: 0.06, squid: 0.12, gallow: 0.17 }[kind];
-  gun.position.set(0, th * 0.5, tl / 2 - th * 0.3); turret.add(gun);
-  const mantlet = bx(tw * 0.35, th * 0.55, 0.5, paint, 1); mantlet.position.z = 0.15; gun.add(mantlet);
-  const barrels = kind === 'puffer' ? [-0.35, 0.35] : [0];
-  for (const ox of barrels) {
-    const barrel = mesh(new THREE.CylinderGeometry(cal, cal * 1.15, gunLen, 12), steel); barrel.rotation.x = Math.PI / 2; barrel.position.set(ox, 0, gunLen / 2 + 0.3); gun.add(barrel);
-    if (kind !== 'puffer' && kind !== 'minnow') { const brake = mesh(new THREE.CylinderGeometry(cal * 1.7, cal * 1.7, cal * 4, 10), steel); brake.rotation.x = Math.PI / 2; brake.position.set(ox, 0, gunLen + 0.3); gun.add(brake); }
-  }
-  muzzle.position.set(0, 0, gunLen + 0.5); gun.add(muzzle);
-  if (kind === 'squid') for (const side of [-1, 1]) for (let i = 0; i < 3; i++) { const sl = mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.35, 8), steel); sl.rotation.x = -0.6; sl.position.set(side * tw * 0.45, th * 0.7, tl * 0.1 - i * 0.18); turret.add(sl); }
-  if (kind === 'gallow') { const trim = new THREE.MeshStandardMaterial({ color: 0x8a2a20, roughness: 0.7, metalness: 0.3 }); const band = bx(tw * 1.02, 0.12, tl * 0.9, trim, 1); band.position.y = th * 0.6; turret.add(band); }
-  // merge each part's static meshes per material: ~8 draw calls per tank instead of ~35
-  mergeChildren(hull, turret); mergeChildren(turret, gun); mergeChildren(gun, muzzle);
-  return { group, hull, turret, gun, muzzle, wheels, tracks, paint };
-}
+export { makeTank, tankSize, tankTracks, type TankKind, type TankModel } from './tankModel';
 /** merge a group's direct mesh children by material (skipping the given child groups) */
 function mergeChildren(g: THREE.Object3D, ...keep: THREE.Object3D[]) {
   const by = new Map<THREE.Material, THREE.BufferGeometry[]>(), drop: THREE.Object3D[] = [];
@@ -157,6 +85,7 @@ const WALLS = () => [
 ];
 let wallMats: THREE.MeshStandardMaterial[] | null = null, roofMat: THREE.MeshStandardMaterial | null = null, glassMat: THREE.MeshStandardMaterial | null = null, concMat: THREE.MeshStandardMaterial | null = null;
 export function concrete() { return concMat ??= new THREE.MeshStandardMaterial({ map: tex(concreteC, true), normalMap: tex(concreteN, false), roughness: 0.9 }); }
+const timber = new THREE.MeshStandardMaterial({ color: 0x3a2a1e, roughness: 0.9 });
 export function makeHouse(w: number, d: number, h: number, kind: number, ruined: boolean): THREE.Group {
   wallMats ??= WALLS(); roofMat ??= new THREE.MeshStandardMaterial({ map: tex(roofC, true), normalMap: tex(roofN, false), roughness: 0.8 });
   glassMat ??= new THREE.MeshStandardMaterial({ color: 0x1a1e22, roughness: 0.15, metalness: 0.6 });
@@ -167,7 +96,7 @@ export function makeHouse(w: number, d: number, h: number, kind: number, ruined:
     // a shelled ruin: broken gable stubs, rubble, a bare beam
     for (const s of [-1, 1]) { const stub = bx(w * 0.4, h * 0.35, 0.4, wall, 3); stub.position.set(s * w * 0.28, hw + h * 0.17, s * d * 0.3); stub.rotation.z = s * 0.15; g.add(stub); }
     for (let i = 0; i < 6; i++) { const rb = bx(0.6 + i * 0.1, 0.4, 0.5, wall, 1.5); rb.position.set((i - 3) * w * 0.12, 0.2, d / 2 + 0.6 + (i % 2) * 0.4); rb.rotation.y = i; g.add(rb); }
-    const beam = bx(0.25, 0.25, d * 1.1, new THREE.MeshStandardMaterial({ color: 0x3a2a1e, roughness: 0.9 }), 1); beam.position.set(0, hw + 0.3, 0); beam.rotation.z = 0.3; g.add(beam);
+    const beam = bx(0.25, 0.25, d * 1.1, timber, 1); beam.position.set(0, hw + 0.3, 0); beam.rotation.z = 0.3; g.add(beam);
   } else {
     // a gable roof with overhanging eaves
     const rh = Math.min(w, d) * 0.45, ov = 0.4, rw = w + ov * 2, rd = d / 2 + ov;
@@ -186,10 +115,10 @@ export function makeHouse(w: number, d: number, h: number, kind: number, ruined:
   const nWin = Math.max(1, Math.floor(w / 2.6));
   for (const s of [-1, 1]) for (let i = 0; i < nWin; i++) {
     const x = -w / 2 + (i + 0.5) * (w / nWin);
-    if (s === 1 && i === Math.floor(nWin / 2)) { const door = bx(1.0, 2.0, 0.08, new THREE.MeshStandardMaterial({ color: 0x3a2a1e, roughness: 0.9 }), 1); door.position.set(x, 1.0, s * (d / 2 + 0.03)); g.add(door); continue; }
+    if (s === 1 && i === Math.floor(nWin / 2)) { const door = bx(1.0, 2.0, 0.08, timber, 1); door.position.set(x, 1.0, s * (d / 2 + 0.03)); g.add(door); continue; }
     for (const yy of hw > 5 ? [1.6, hw - 1.4] : [1.6]) { const win = bx(0.9, 1.2, 0.06, glassMat, 1); win.position.set(x, yy, s * (d / 2 + 0.03)); g.add(win); }
   }
-  return g;
+  return mergeChildren(g), g; // one mesh a material: a village is a few dozen draws, not a thousand
 }
 
 export function makeBridge(len: number): THREE.Group {

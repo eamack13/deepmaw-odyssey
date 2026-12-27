@@ -53,8 +53,8 @@ Reference while working on any area: [polish-notes.md](polish-notes.md) (the own
 **Iron Tide (overhaul §6, feedback #1 §3)**
 - [x] Smooth motion at any refresh rate (fixed 1/60 s steps, drawn in between); weighty self-levelling plane, Shift for free rolls; visible missiles with a beep, arrow and flares prompt; no one-hit deaths; fairer flak and fighters; the pilot turns back at the map's edge; the briefing clears when the fight starts (e2e 10, `warplane.test.ts`; shots/irontide-missile-warning.png)
 - [x] Smoke, fire and explosions from Kenney's CC0 shapes, pooled and drawn in five batches (shots/irontide-explosion.png)
-- [ ] Bespoke detailed Maus; better enemy tanks; better ground textures (Poly Haven now allowed) and an HDRI sky
-- [ ] 3D instanced grass with wind, flattened into tracks
+- [x] Bespoke detailed Maus and seven distinct tanks with links that really run round the wheels, chipped paint, rust and mud; ground that blends by height, with relief and wet mud; a photographed sky that lights everything (shots/irontide-maus.png, irontide-tanks.png)
+- [x] 3D grass with wind and wildflowers, flattened into tracks that stay all battle (shots/irontide-tracks.png); trees with tapered tops and evenly lit leaves
 - [ ] Destructible buildings with rubble that stays
 - [ ] Scope stable at every angle, with a test
 - [ ] Slower, weightier planes; smoothed input; mouse-aim mode; auto-level; HUD

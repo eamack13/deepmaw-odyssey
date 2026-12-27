@@ -37,7 +37,7 @@ export function irontideRealm(game: Game): Realm {
 
   function startBattle(i: number) {
     bi = i; view?.dispose(); battle?.dispose();
-    battle = new Battle3D(MISSIONS[i], s.iron.up, s.settings.quality);
+    battle = new Battle3D(MISSIONS[i], s.iron.up, s.settings.quality, s.settings.reducedMotion);
     view = new BattleView3D(D, battle); view.quality = s.settings.quality; briefT = 6; quitT = 0;
     mode = 'battle'; showGL(true); void morphStage;
     D.audio.musicSet(ODYSSEY_MOODS.ironBattle);

@@ -120,7 +120,7 @@ export class BattleView3D {
       if (hit.hasHit) { this.aim = new THREE.Vector3(hit.hitPointWorld.x, hit.hitPointWorld.y, hit.hitPointWorld.z); this.range = this.aim.distanceTo(cam.position); }
       else { this.aim = to; this.range = 0; }
     }
-    this.missileBeep(dt); b.fx.draw(cam.position);
+    this.missileBeep(dt); b.eye.copy(cam.position); b.fx.draw(cam.position);
     b.W.update(dt, cam, b.plane ? b.plane.a.pos : b.unitPos(b.player));
     R.render(b.scene, cam);
   }
@@ -150,6 +150,8 @@ export class BattleView3D {
     ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, D.cv.width, D.cv.height); ctx.restore(); D.setView();
     const txt = (s: string, x: number, y: number, size: number, col: string, align: CanvasTextAlign = 'left', w = 700) => D.ui.txt(s, x, y, size, col, align, FONT, w);
     const panel = (x: number, y: number, w: number, h: number) => { ctx.fillStyle = 'rgba(14,12,9,0.62)'; D.ui.rr(x, y, w, h, 8); ctx.fill(); ctx.strokeStyle = 'rgba(216,208,192,0.18)'; ctx.lineWidth = 1; ctx.stroke(); };
+    // everything drawn straight onto the world gets a dark edge, so it reads against bright cloud as well as dark hills
+    if (!b.scope || b.plane) { ctx.shadowColor = 'rgba(0,0,0,0.9)'; ctx.shadowBlur = 5; }
     // markers over units
     for (const e of b.units) {
       if (!e.alive || e.player) continue; const p = b.unitPos(e), d = p.distanceTo(this.camera.position); if (d > 1400) continue;
@@ -163,7 +165,7 @@ export class BattleView3D {
     for (const e of b.events) { if (!e.mine) continue; const pr = this.project(e.pos.clone().add(new THREE.Vector3(0, 6 + e.t * 4, 0))); const col = e.kind === 'ricochet' ? '#fff0a0' : e.kind === 'kill' || e.kind === 'planedown' ? '#ffb070' : e.kind === 'nopen' ? '#c8c0b0' : e.kind === 'cap' ? '#9ff8e8' : '#ffd8a0';
       if (e.kind === 'info') txt(e.text, V.w / 2, V.h * 0.3 - e.t * 6, 17, '#ffe8c0', 'center', 800); else if (pr.vis) txt(e.text, pr.x, pr.y, e.kind === 'kill' ? 20 : 15, col, 'center', 800); }
     if (b.plane) this.planeHud(); else if (b.scope && u.alive) this.scopeHud(); else this.tankCrosshair();
-    this.missileHud();
+    this.missileHud(); ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0;
     // top: the mission and objectives
     const K = b.def.kind; panel(V.w / 2 - 230, 10, 460, 64);
     txt(b.def.name.toUpperCase(), V.w / 2, 28, 15, '#e8dcc0', 'center', 800);
@@ -235,7 +237,7 @@ export class BattleView3D {
   }
   private planeHud() {
     const D = this.D, ctx = D.ctx, V = D.V, b = this.b, a = b.plane!.a, cx = V.w / 2, cy = V.h / 2;
-    const green = 'rgba(160,255,190,0.9)';
+    const green = 'rgba(150,255,180,1)';
     // the gun cross, where the nose points
     const nose = this.project(a.pos.clone().addScaledVector(a.forward(), 400)); if (nose.vis) { ctx.strokeStyle = green; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(nose.x, nose.y, 10, 0, Math.PI * 2); ctx.moveTo(nose.x - 22, nose.y); ctx.lineTo(nose.x - 10, nose.y); ctx.moveTo(nose.x + 10, nose.y); ctx.lineTo(nose.x + 22, nose.y); ctx.stroke(); }
     // lead circles: where to put the gun cross to hit each enemy fighter
@@ -257,7 +259,7 @@ export class BattleView3D {
     D.ui.txt(`plane ${Math.max(0, Math.round(a.hp))}%   ·   bombs ${a.bombs}   ·   missiles ${a.missiles}   ·   flares ${a.flares}`, cx, V.h - 96, 12, green, 'center', FONT, 700);
     if (b.groundWarning() !== null && Math.sin(b.t * 16) > -0.4) D.ui.txt('PULL UP', cx, cy + 74, 22, '#ff6a4a', 'center', FONT, 800);
     // a horizon bar that rolls with you
-    const roll = Math.atan2(-a.right().y, a.up().y); ctx.save(); ctx.translate(cx, cy); ctx.rotate(-roll); ctx.strokeStyle = 'rgba(160,255,190,0.4)'; ctx.beginPath(); ctx.moveTo(-160, 0); ctx.lineTo(-60, 0); ctx.moveTo(60, 0); ctx.lineTo(160, 0); ctx.stroke(); ctx.restore();
+    const roll = Math.atan2(-a.right().y, a.up().y); ctx.save(); ctx.translate(cx, cy); ctx.rotate(-roll); ctx.strokeStyle = 'rgba(150,255,180,0.65)'; ctx.beginPath(); ctx.moveTo(-160, 0); ctx.lineTo(-60, 0); ctx.moveTo(60, 0); ctx.lineTo(160, 0); ctx.stroke(); ctx.restore();
   }
   private minimap() {
     const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d')!, T = this.b.T, img = x.createImageData(256, 256);

@@ -6,7 +6,7 @@ import * as CANNON from 'cannon-es';
 import { generate, heightAt, normalAt, mulberry, distToPolyline, HALF, type Terrain } from './terrain';
 import { Physics, TankBody, GRAVITY, type TankSpec } from './physics';
 import { BattleWorld } from './world3d';
-import { makeTank, makeMissile, makePlane, tankSize, type TankKind, type TankModel, type PlaneModel } from './models';
+import { makeTank, makeMissile, makePlane, tankSize, tankTracks, type TankKind, type TankModel, type PlaneModel } from './models';
 import { Fx } from './fx';
 import { Aircraft, aiPilot, steerMissile, bombImpact, leadPoint, type Ctrl, type Missile } from './plane';
 
@@ -65,13 +65,13 @@ export class Battle3D {
   private bodyUnit = new Map<CANNON.Body, Unit>();
   private R: () => number;
   mods = { armor: 1, reload: 1, speed: 1 };
-  constructor(public def: MissionDef, upgrades: Record<string, number>, quality: 'low' | 'medium' | 'high') {
+  constructor(public def: MissionDef, upgrades: Record<string, number>, quality: 'low' | 'medium' | 'high', calm = false) {
     this.R = mulberry(def.seed * 97 + 5);
     this.T = generate(def.seed);
     this.P = new Physics(this.T);
-    this.W = new BattleWorld(this.T, this.P, quality);
+    this.W = new BattleWorld(this.T, this.P, quality, calm);
     this.scene = this.W.scene;
-    this.fx = new Fx(this.scene, this.T);
+    this.fx = new Fx(this.scene, this.T); this.fx.onCrater = (x, z, r) => this.W.marks.press(x, z, r * 0.9, 1);
     this.mods = { armor: 1 + (upgrades.plates ?? 0) * 0.12, reload: 1 - (upgrades.pump ?? 0) * 0.07, speed: 1 + (upgrades.engine ?? 0) * 0.08 };
     this.setup();
   }
@@ -111,7 +111,7 @@ export class Battle3D {
       this.objectives.push({ name: 'The bridge', pos: new THREE.Vector3(b.x, heightAt(T, b.x, b.z), b.z), r: 40, owner: 0, cap: 0, kind: 'bridge' });
       for (let i = 0; i < 4; i++) this.spawn(i % 2 ? 'eel' : 'crab', 1, near(this.roadAt(0.1), 100), 0);
     } else if (K === 'convoy') {
-      for (let i = 0; i < 4; i++) { const u = this.spawn('minnow', 0, this.roadAt(0.95 - i * 0.012), Math.PI); u.truck = true; u.st = { ...u.st, role: 'convoy' }; }
+      for (let i = 0; i < 4; i++) { const u = this.spawn('minnow', 0, this.roadAt(0.95 - i * 0.012), Math.PI); u.truck = true; this.scene.remove(u.model.group); u.model.dispose(); u.model = makeTank('minnow', true); this.scene.add(u.model.group); u.st = { ...u.st, role: 'convoy' }; }
       this.objectives.push({ name: V[0].name, pos: new THREE.Vector3(V[0].x, heightAt(T, V[0].x, V[0].z), V[0].z), r: 50, owner: 0, cap: 0, kind: 'destination' });
       for (const v of [V[2], V[1]]) for (let i = 0; i < 3; i++) { const u = this.spawn(i === 2 ? 'eel' : 'crab', 1, near(new THREE.Vector3(v.x, 0, v.z), 120), 0); u.ai.hold = new THREE.Vector3(v.x, 0, v.z); }
       for (let i = 0; i < 2; i++) this.spawnFighter(1);
@@ -164,7 +164,7 @@ export class Battle3D {
     dir.x += (this.R() - 0.5) * sp; dir.y += (this.R() - 0.5) * sp; dir.z += (this.R() - 0.5) * sp; dir.normalize();
     this.shells.push({ pos: mp.clone(), vel: dir.clone().multiplyScalar(v), team: u.team, dmg: u.st.dmg * (he ? 0.75 : 1), pen: he ? u.st.pen * 0.3 : u.st.pen, splash: he ? u.st.splash * 2.2 : u.st.splash, owner: u, life: 14, kind: u.st.role === 'flak' ? 'flak' : he ? 'he' : 'ap', bounced: 0 });
     const big = u.kind === 'maus' || u.kind === 'gallow' ? 1.6 : u.kind === 'puffer' ? 0.4 : 1;
-    this.fx.muzzle(mp, dir, big);
+    this.fx.muzzle(mp, dir, big); u.model.barrel.position.z = -Math.min(0.75, 0.25 + big * 0.2);
     // recoil: the hull rocks back
     const ch = u.body.chassis; ch.applyImpulse(new CANNON.Vec3(-dir.x * ch.mass * 0.6 * big, 0, -dir.z * ch.mass * 0.6 * big), new CANNON.Vec3(0, 1.2, 0));
     this.sound?.('fire', mp, big);
@@ -267,7 +267,7 @@ export class Battle3D {
   kill(u: Unit, by: Shell['owner']) {
     u.alive = false; u.hp = 0; u.wreckT = 0;
     const p = this.unitPos(u); this.fx.explosion(p.clone().add(new THREE.Vector3(0, 1.5, 0)), 2.4, false);
-    u.model.paint.color.multiplyScalar(0.3); u.model.turret.rotation.z = 0.15; u.model.turret.position.y += 0.15;
+    u.model.burn(1); u.model.turret.rotation.z = 0.15; u.model.turret.position.y += 0.15;
     this.tickets[u.team] -= u.truck ? 0 : 60;
     if (by === this.player || by === this.plane?.a) { this.kills++; this.event('kill', p, u.kind === 'gallow' ? 'Gallow’s crab is out!' : 'Knocked out', true); }
     if (u.kind === 'gallow') this.gallowDown = true;
@@ -296,6 +296,8 @@ export class Battle3D {
   // ---------------------------------------------------------------- frames and steps
   private acc = 0; private held = { fire: false, bomb: false, missile: false }; private poses = new WeakMap<object, Pose>();
   private missileMeshes: THREE.Group[] = [];
+  /** where the camera was last frame: links and wheels only turn on tanks close enough to see */
+  readonly eye = new THREE.Vector3();
   /** one drawn frame: the war runs in fixed 1/60 s steps whatever the screen's refresh rate, and what is drawn sits
    *  between the last two steps, so motion is smooth at 120 Hz and the same battle at 30. A press waits for the next step. */
   advance(dt: number, input: BattleInput) {
@@ -322,6 +324,7 @@ export class Battle3D {
     const back = (o: object, g: THREE.Object3D) => { const s = this.poses.get(o); if (!s || s.p.distanceToSquared(g.position) > 400) return null; g.position.lerpVectors(s.p, g.position, k); return s; }; // (a jump, like a respawn, is not smeared)
     const q = new THREE.Quaternion(), turn = (g: THREE.Object3D, s: Pose | null) => { if (s) { q.copy(g.quaternion); g.quaternion.slerpQuaternions(s.q, q, k); } };
     for (const u of this.units) { const s = back(u, u.model.group); turn(u.model.group, s); if (s) { let d = u.yaw - s.yaw; d -= Math.round(d / (Math.PI * 2)) * Math.PI * 2; u.model.turret.rotation.y = s.yaw + d * k; u.model.gun.rotation.x = -(s.pitch + (u.pitch - s.pitch) * k); } }
+    for (const u of this.units) { const d = u.model.group.position.distanceTo(this.eye), f = d > 140; u.model.far(d); if (!f) u.model.roll(); }
     for (const p of this.planes) turn(p.model.group, back(p.a, p.model.group)); if (this.plane) turn(this.plane.model.group, back(this.plane.a, this.plane.model.group));
     this.missiles.forEach((m, i) => { const g = this.missileMeshes[i] ??= (() => { const n = makeMissile(); this.scene.add(n); return n; })(); g.visible = true; g.position.copy(m.pos); back(m, g); g.lookAt(tmp.copy(g.position).add(m.vel)); });
     for (let i = this.missiles.length; i < this.missileMeshes.length; i++) this.missileMeshes[i].visible = false;
@@ -394,6 +397,9 @@ export class Battle3D {
       if (p.y < this.T.waterY - 3) this.kill(u, null);
     }
     this.P.step(dt);
+    for (const u of this.units) { const v = u.body.speed, t = u.body.yawRate * u.st.spec.wid * 0.4, R = u.model.run; R[0] += (v + t) * dt; R[1] += (v - t) * dt; u.model.barrel.position.z *= Math.exp(-dt * 4.5);
+      const c = u.body.chassis.position, f = u.body.forward(); if (!u.alive || u.parked || c.y - heightAt(this.T, c.x, c.z) > u.st.spec.hgt + 0.9) continue;
+      const [tx, tw] = tankTracks(u.kind), fl = Math.hypot(f.x, f.z) || 1, dx = f.x / fl, dz = f.z / fl, b = -u.st.spec.len * 0.3; for (const s of [-1, 1]) this.W.marks.roll(u.id + (s < 0 ? 'l' : 'r'), c.x + dx * b + dz * s * tx, c.z + dz * b - dx * s * tx, dx, dz, tw); } // each track runs at its own speed, so a turn on the spot counter-rotates them
     this.sync();
     this.stepShells(dt);
     this.stepMines(dt);
@@ -413,7 +419,7 @@ export class Battle3D {
       u.model.turret.rotation.y = u.yaw; u.model.gun.rotation.x = -u.pitch;
       const c = u.body.chassis; u.model.group.position.set(c.position.x, c.position.y, c.position.z); u.model.group.quaternion.set(c.quaternion.x, c.quaternion.y, c.quaternion.z, c.quaternion.w);
       u.model.group.position.y -= u.st.spec.hgt * 0.5 + 0.55;
-      const v = u.body.speed; for (const w of u.model.wheels) w.rotation.x += v * 0.03;
+      
     }
     for (const p of this.planes) { p.model.group.position.copy(p.a.pos); p.model.group.quaternion.copy(p.a.q); p.model.prop.rotation.z += 1.2; p.model.group.visible = p.a.alive; }
     if (this.plane) { this.plane.model.group.position.copy(this.plane.a.pos); this.plane.model.group.quaternion.copy(this.plane.a.q); this.plane.model.prop.rotation.z += 0.9 + this.plane.a.throttle; }
@@ -627,7 +633,7 @@ export class Battle3D {
     }
     return { throttle, steer, aim, fire: !!aim && u.reload <= 0, direct: false, flight: null, guns: false, bomb: false, missile: false };
   }
-  dispose() { this.fx.dispose(); this.scene.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.geometry?.dispose(); } }); }
+  dispose() { this.fx.dispose(); this.W.marks.map.dispose(); this.W.grass.land.dispose(); this.scene.environment?.dispose(); for (const u of this.units) u.model.dispose(); this.scene.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.geometry?.dispose(); } }); }
 }
 
 const tmp = new THREE.Vector3();

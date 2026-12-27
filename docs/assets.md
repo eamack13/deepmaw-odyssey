@@ -65,6 +65,8 @@ kit page, and `License.txt` in each zip). Processed by `tools/assets/process.py`
 | `roof_*` | https://ambientcg.com/view?id=RoofingTiles013A | roofs |
 | `siding_*` | https://ambientcg.com/view?id=WoodSiding008 | timber houses |
 | `concrete_*` | https://ambientcg.com/view?id=Concrete034 | bridges |
+| `moss_*` | https://ambientcg.com/view?id=Ground037 (its own colours, 2026-12-27) | mossy patches between the grass |
+| `sky.webp` | https://ambientcg.com/view?id=DaySkyHDRI057B (upper half of the 4K tone-mapped picture, 2048 × 512, 2026-12-27) | the battle sky, and the light it casts on metal and mud |
 
 ### Models (`src/assets/models/<pack>/`), Kenney, CC0 1.0: geometry unchanged, colours remapped per world
 | Pack (source page) | Models | Recolour | Used for |

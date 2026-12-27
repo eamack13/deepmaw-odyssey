@@ -126,6 +126,10 @@ module.exports.run = async (g) => {
   await B('b.plane.a.pos.y = b.plane.a.pos.y - 9999;'); await g.advance(0.3);
   assert(await B('return !b.plane && !u.parked && b.state === "play";') && await B('return b.lives;') === lives, 'a plane crash returns you to the Maus without a reset');
   await g.shot('m6-08-back-in-the-maus');
+  // the ground remembers: tracks are printed where tanks drove, the grass is up, and the view stays cheap to draw
+  assert(await B('return b.W.marks.prints;') > 20, 'driving leaves track prints');
+  const look = await R('r.debug.view.info()'); assert(look.calls < 550, 'a battle view stays under 550 draw calls: ' + look.calls);
+  assert(await B('return b.W.grass.group.visible && b.W.grass.group.children.some((m) => m.geometry.instanceCount > 5);'), 'grass stands round the camera');
   // the rest of the battle, flown by a bot pilot (fast, without drawing every frame)
   await R('r.debug.battle.tickets[1] = 40;');
   for (let i = 0; i < 40 && (await R('r.debug.mode')) === 'battle'; i++) { await R('r.debug.fastForward(15)'); await g.advance(0.05); }

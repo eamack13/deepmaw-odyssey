@@ -96,7 +96,7 @@ export class Fx {
   private map: THREE.Texture; private smokes: Puffs; private glows: Puffs;
   private bits = Array.from({ length: MAX_DEBRIS }, () => ({ p: new THREE.Vector3(), v: new THREE.Vector3(), r: new THREE.Vector3(), w: new THREE.Vector3(), s: 1, life: 0 })); private nextBit = 0;
   private bitMesh: THREE.InstancedMesh;
-  private craterMesh: THREE.InstancedMesh; private nextCrater = 0;
+  private craterMesh: THREE.InstancedMesh; private nextCrater = 0; onCrater?: (x: number, z: number, r: number) => void;
   private lights: { l: THREE.PointLight; life: number }[] = [];
   private tr = Array.from({ length: MAX_TRACERS }, () => ({ a: new THREE.Vector3(), b: new THREE.Vector3(), c: new THREE.Color(), life: 0 })); private nextTr = 0;
   private trMesh: THREE.LineSegments;
@@ -144,7 +144,7 @@ export class Fx {
     if (dirt && pos.y - heightAt(this.T, pos.x, pos.z) < 1.5) this.crater(pos.x, pos.z, 1.5 + size * 1.2);
   }
   /** a scorch on the ground, lying along the slope */
-  crater(x: number, z: number, r: number) {
+  crater(x: number, z: number, r: number) { this.onCrater?.(x, z, r);
     const i = this.nextCrater; this.nextCrater = (i + 1) % MAX_CRATERS; const n = normalAt(this.T, x, z);
     Q.setFromUnitVectors(UP, tv.set(n[0], n[1], n[2])); M.compose(tv.set(x + n[0] * 0.08, heightAt(this.T, x, z) + 0.08, z + n[2] * 0.08), Q, SC.setScalar(r * 1.25));
     this.craterMesh.setMatrixAt(i, M); this.craterMesh.instanceMatrix.needsUpdate = true;
