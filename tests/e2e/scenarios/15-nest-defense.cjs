@@ -33,7 +33,7 @@ module.exports.run = async (g) => {
   await g.eval(() => { window.__odyssey.renderEvery = 1; });
   await g.page.keyboard.press('Enter'); await g.advance(0.3);
   assert(await R('r.debug.mode') === 'nest', 'Continue returns to the Nest');
-  assert(await R('return document.getElementById("gl").style.display;') === 'none', 'the beach is put away at the Nest');
+  assert(!(await R('r.debug.defense')) && await R('return document.getElementById("gl").style.display;') === 'block', 'the beach is put away and the Nest is drawn');
 
   // a second board in the same session: its penguins once cast shadows but were not drawn
   await start(3); const p3 = await heroPixels(); assert(p3 > 200, 'the hero is drawn on the second board: ' + p3 + ' pixels');

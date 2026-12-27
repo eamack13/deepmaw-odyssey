@@ -16,7 +16,7 @@ export function loadSky(name: string): Promise<GLTF> {
         const m = o as THREE.Mesh; if (!m.isMesh) return; m.userData.shared = true; // cached: scenes must not dispose it
         m.castShadow = m.receiveShadow = true; m.frustumCulled = false;
         // plain standard materials: the exporter's "physical" ones cost more, and stopped drawing in a second scene
-        const plain = (q: THREE.Material) => { const x = q as THREE.MeshStandardMaterial; return new THREE.MeshStandardMaterial({ name: x.name, color: x.color, map: x.map, normalMap: x.normalMap, emissive: x.emissive, emissiveMap: x.emissiveMap, vertexColors: x.vertexColors, side: x.side, roughness: 0.75 }); };
+        const plain = (q: THREE.Material) => { const x = q as THREE.MeshStandardMaterial; if (x.map) { x.map.magFilter = THREE.LinearFilter; x.map.minFilter = THREE.LinearMipmapLinearFilter; x.map.anisotropy = 4; x.map.needsUpdate = true; } return new THREE.MeshStandardMaterial({ name: x.name, color: x.color, map: x.map, normalMap: x.normalMap, emissive: x.emissive, emissiveMap: x.emissiveMap, vertexColors: x.vertexColors, side: x.side, roughness: 0.75 }); };
         m.material = Array.isArray(m.material) ? m.material.map(plain) : plain(m.material);
       });
       return g;

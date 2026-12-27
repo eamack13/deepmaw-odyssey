@@ -25,7 +25,7 @@ const { chromium } = require('playwright');
   const now = Date.now();
   await page.addInitScript((save) => { if (!localStorage.getItem('deepmaw.odyssey')) localStorage.setItem('deepmaw.odyssey', save); },
     JSON.stringify({ v: 3, created: now, lastPlayed: now, odyssey: { revealed: true, revealedAt: now, name: 'Ada', session: 1, chapter: 1, lampsLit: 0, flags: { arrived: true, metWren: true, metCassius: true }, quests: {}, nexusX: 0, lastRealm: 'nexus3d' } }));
-  await page.goto(url);
+  await page.goto(url, { timeout: 90000 }); // 12 MB and a 3D city: slow when the machine is busy
   await page.waitForFunction(() => window.__odyssey && window.__odyssey.current && window.__odyssey.current.id === 'nexus3d', null, { timeout: 60000 });
   // let the asynchronous model loads finish
   const report = await page.waitForFunction(() => {

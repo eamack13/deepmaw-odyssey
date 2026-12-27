@@ -42,12 +42,15 @@ async function openGame(browser, opts = {}) {
   await page.evaluate(() => { window.__odyssey.autoLoop = false; });
   const api = {
     page, context, errors,
-    /** advance the game by `seconds` of game time at 60 fps */
+    /** advance the game by `seconds` of game time at 60 fps. Every step is simulated; on waits of half a second or more only
+     *  one frame in ten is drawn (the software renderer is slow, and input is held until a drawn frame reads it) */
     async advance(seconds, perFrame) {
       await page.evaluate(({ n, perFrame }) => {
         const g = window.__odyssey;
         const fn = perFrame ? new Function('g', 'D', 'i', perFrame) : null;
+        const every = g.renderEvery; if (every <= 1 && n >= 30) g.renderEvery = 10;
         for (let i = 0; i < n; i++) { if (fn) fn(g, g.deep, i); g.frame(1 / 60); }
+        if (every <= 1) g.renderEvery = every;
       }, { n: Math.round(seconds * 60), perFrame: perFrame || null });
     },
     async eval(fn, arg) { return page.evaluate(fn, arg); },
@@ -75,16 +78,18 @@ module.exports = { launch, openGame, assert, Fail, OUT, ROOT };
 
 /** Play through the current Nexus dialogue: clicks to advance, picks `choices[i]` (or 0) at each choice. */
 async function runDialogue(g, choices = [], maxSteps = 200) {
+  const every = await g.eval(() => { const G = window.__odyssey, e = G.renderEvery; if (e <= 1) G.renderEvery = 3; return e; }); // one drawn frame per 3-frame step
+  const done = (v) => g.eval((e) => { window.__odyssey.renderEvery = e; }, every).then(() => v);
   let ci = 0;
   for (let i = 0; i < maxSteps; i++) {
     const st = await g.eval(() => { const r = window.__odyssey.current; const d = r.debug && r.debug.dlg; return d ? { on: true, choosing: d.choosing } : { on: false }; });
-    if (!st.on) return true;
+    if (!st.on) return done(true);
     if (st.choosing) { const k = (choices[ci++] ?? 0) + 1; await g.page.keyboard.press('Digit' + k); }
     else await g.page.keyboard.press('Space');
     await g.advance(0.05);
     await g.page.keyboard.press('Space'); // first press completes the typewriter, second advances
     await g.advance(0.05);
   }
-  return false;
+  return done(false);
 }
 module.exports.runDialogue = runDialogue;

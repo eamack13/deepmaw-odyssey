@@ -3,6 +3,8 @@
 // From the Nest: FLY (launch-and-glide over the old sea), the HANGAR (upgrades; the metamorphosis),
 // DEFEND THE NESTS (tower defense), and the stair home to the Nexus.
 import { loadSky } from './skyModels';
+import { NestScene3D } from './nest3d';
+import { clear2D, showGL } from '../../engine/gl';
 import type { Game } from '../../engine/game';
 import type { Realm, RealmResult } from '../../engine/realm';
 import type { CharId, GameState } from '../../state/gamestate';
@@ -152,8 +154,16 @@ export function skywardRealm(game: Game): Realm {
     if (!s.odyssey.flags.sawGrey || (t % 47) < 9) out.push({ id: 'grey', x: V.w * 0.93, y: gy - 30, w: 44, h: 70, label: '…' });
     return out;
   }
+  let nest3: NestScene3D | null = null, nestT = 0; const use3d = true;
   function nestRender() {
     const V = D.V, ctx = D.ctx, hz = horizon();
+    const three = use3d; // the 3D Nest (nest3d.ts); the painted one below stays as the fallback
+    if (three) {
+      nest3 ??= new NestScene3D();
+      const sp = dlg?.line && !dlg.choosing ? dlg.line.s : null, on = sp === 'you' ? 'hero' : sp && ['pip', 'bramble', 'fennimore'].includes(sp) ? sp : null;
+      nest3.render({ Vw: V.w, Vh: V.h, t, dt: Math.min(0.05, Math.max(0, t - nestT)), tier: craftTier(sky()), morph: morphStage(sky()), goals: sky().goal, spots: spots(), speaker: on, talking: !!dlg && dlg.shown < dlg.text().length, hover: !dlg && !panel ? hoverSpot()?.id ?? null : null, quality: s.settings.quality });
+      nestT = t; clear2D(ctx);
+    } else { showGL(false);
     // sky: cotton-candy blue into cream haze, a huge soft sun, slow god rays (docs/art-direction.md: Skyward)
     ctx.fillStyle = D.ui.grad(0, 0, 0, hz, [[0, '#6fbff5'], [0.45, '#a8dcff'], [0.8, '#d8f0ff'], [1, '#fff2d8']]); ctx.fillRect(0, 0, V.w, hz + 2);
     const sx = V.w * 0.7, sy = hz * 0.35;
@@ -226,20 +236,24 @@ export function skywardRealm(game: Game): Realm {
     D.ui.txt('fine fish restaurant', fx, fy - 24, 10, '#5a3a2a', 'center', D.util.FONT_U, 700);
     // the colony, waving in unison (a little too long)
     for (let i = 0; i < 4; i++) drawPenguin(D, 'crowd', V.w * 0.36 + i * 34, gy - 50 - (i % 2) * 8, { t: 0, scale: 0.55, flap: -1.1 + Math.sin(t * 5) * 0.5 });
+    } // (end of the painted Nest)
     // the people
     const hot = hoverSpot();
     for (const sp of spots()) {
-      if (sp.id === 'grey') { ctx.globalAlpha = 0.55 + 0.2 * Math.sin(t); drawPenguin(D, 'grey', sp.x, sp.y, { t, scale: 0.75, face: 1, flap: -1.1 + Math.sin(t * 5) * 0.5 }); ctx.globalAlpha = 1; }
+      if (three) { /* drawn by nest3d */ }
+      else if (sp.id === 'grey') { ctx.globalAlpha = 0.55 + 0.2 * Math.sin(t); drawPenguin(D, 'grey', sp.x, sp.y, { t, scale: 0.75, face: 1, flap: -1.1 + Math.sin(t * 5) * 0.5 }); ctx.globalAlpha = 1; }
       else drawPenguin(D, sp.id as PenguinKind, sp.x, sp.y, { t, scale: 0.95, face: sp.id === 'bramble' ? -1 : 1, talk: dlg?.line?.s === sp.id ? 1 : 0 });
       if (!dlg && sp.id !== 'grey' && !s.rel[sp.id as CharId]?.met) D.ui.glow(sp.x, sp.y - 90, 14, '#ffcf4a', 0.5 + 0.4 * Math.sin(t * 4));
       if (hot === sp && !dlg && !panel) { const w = 130; D.ui.rr(sp.x - w / 2, sp.y - sp.h - 46, w, 28, 14); ctx.fillStyle = 'rgba(255,250,240,0.95)'; ctx.fill(); D.ui.txt(sp.label, sp.x, sp.y - sp.h - 32, 14, '#3a2a4a', 'center', D.util.FONT_U, 800); }
     }
     // you
-    ctx.save(); ctx.translate(V.w * 0.42, gy + 40);
+    if (!three) {
+    ctx.save(); ctx.translate(V.w * 0.42, V.h - 110);
     const m = morphStage(sky());
     if (m >= 4) drawPenguin(D, 'hero', 0, 0, { t, scale: 1, morph: m });
     else { ctx.translate(0, -30 + Math.sin(t * 2) * 3); drawPilot(D, m, t, 26); D.ui.txt('(you, in a puddle)', 0, 58, 11, '#3a5a4a', 'center', D.util.FONT_U, 600, 0.6); ctx.fillStyle = 'rgba(120,200,240,0.35)'; ctx.beginPath(); ctx.ellipse(0, 36, 40, 9, 0, 0, Math.PI * 2); ctx.fill(); }
     ctx.restore();
+    }
     // arrival: the rain stops mid-air and turns to sunlight
     if (arriveT < 3.5) {
       const k = arriveT / 3.5;
@@ -425,14 +439,15 @@ export function skywardRealm(game: Game): Realm {
     feltPanel(D, bx, by, bw, bh);
     const sp = line.s;
     let tx = bx + 32, tw = bw - 64;
+    const inScene = use3d && (sp === 'you' || CHARS[sp]?.look.kind === 'penguin'); // the camera frames them; no small portrait
     if (sp !== 'narr' && sp !== 'sys') {
-      ctx.save(); ctx.beginPath(); ctx.rect(bx + 14, by + 8, 140, bh - 16); ctx.clip();
+      if (!inScene) { ctx.save(); ctx.beginPath(); ctx.rect(bx + 14, by + 8, 140, bh - 16); ctx.clip();
       const talk = d.shown < d.text().length ? 1 : 0;
       if (sp === 'you') { ctx.translate(bx + 84, by + 90); drawPilot(D, morphStage(sky()), t, 30); }
       else if (CHARS[sp]?.look.kind === 'penguin') drawPenguin(D, sp as PenguinKind, bx + 84, by + bh + 20, { t, scale: 1.9, talk });
       else if (CHARS[sp]) drawPerson(D, CHARS[sp], bx + 84, by + bh + 62, { face: 1, t, scale: 1.75, talk });
       ctx.restore();
-      tx = bx + 176; tw = bw - 206;
+      tx = bx + 176; tw = bw - 206; }
       const nm = sp === 'you' ? (s.odyssey.name || 'You') : CHARS[sp]?.name ?? sp;
       D.ui.txt(nm, tx, by + 30, 19, darker(CHARS[sp]?.color ?? '#3a2a4a') === '#3a2a4a' ? '#3a2a4a' : '#3a2a4a', 'left', D.util.FONT_U, 800);
       if (sp !== 'you' && CHARS[sp]) { ctx.font = `800 19px ${D.util.FONT_U}`; D.ui.txt(relName(s, sp as CharId), tx + ctx.measureText(nm).width + 14, by + 31, 11, '#8a7a8a', 'left', D.util.FONT_U, 700); }
@@ -488,7 +503,7 @@ export function skywardRealm(game: Game): Realm {
         default: nestInput();
       }
     },
-    exit(): RealmResult { dlg = null; panel = null; flight?.dispose(); flight = null; defense?.dispose(); defense = null; return { data: { light: skyLight(s.sky) } }; },
+    exit(): RealmResult { dlg = null; panel = null; flight?.dispose(); flight = null; defense?.dispose(); defense = null; nest3?.dispose(); nest3 = null; return { data: { light: skyLight(s.sky) } }; },
     debug: null,
   };
   function nestInput() {
@@ -501,7 +516,7 @@ export function skywardRealm(game: Game): Realm {
 
   realm.debug = {
     get mode() { return mode; }, get panel() { return panel; }, set panel(p: Panel) { panel = p; }, get dlg() { return dlg; }, get flight() { return flight; }, get defense() { return defense; }, get results() { return results; },
-    launch, startDefense, startScene, checkStory, get queue() { return queue; },
+    launch, startDefense, startScene, sceneFor, checkStory, get queue() { return queue; },
     bot() { if (defense && !defense.done) botTurn(defense.g); },
     finishResults() { if (mode === 'results') { results = null; mode = 'nest'; checkStory(); } },
   };

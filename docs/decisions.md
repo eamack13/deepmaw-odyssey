@@ -293,3 +293,8 @@ board opened in a session. `15-nest-defense` checks that by counting the hero's 
 Confirmed the owner's note: holding ↑ off the ramp stalled the wing at once. For the first 3 seconds of a flight the
 requested pitch is held within 72% of the stall angle, so holding ↑ simply climbs. After that a stall is yours to manage
 (it still recovers by itself). e2e 14 holds ↑ from the ramp and checks for zero stalls and zero warnings.
+
+## 120. The Nest is laid out by casting its old screen positions onto the ground
+The 3D Nest keeps the 2D layer's spots (Pip at 20% across, and so on) and finds the ground point under each one, so the
+clicks, hover labels and buttons work at any window size without a second layout to keep in step. In a conversation the
+camera moves in on the speaker, which replaces the small 2D portrait for penguins; people like Cass keep theirs.

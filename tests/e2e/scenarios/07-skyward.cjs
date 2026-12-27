@@ -69,26 +69,7 @@ module.exports.run = async (g) => {
   for (let i = 0; i < 8; i++) { await g.advance(2.4); if (await R('!!r.debug.dlg')) { if (i === 2) await g.shot('m3-10-metamorphosis'); await runDialogue(g, [1]); } }
   assert(await R('S.sky.morphSeen') === 5, 'became a penguin');
   await g.advance(0.5); await g.shot('m3-11-nest-as-a-penguin');
-  // fly every zone with a strong plane (unlock them as a player would; the defense maps gate some)
-  await R('S.sky.goal = [true, true, true, true, true, false]; S.sky.td.stars = [3, 2, 1, 0]; S.odyssey.flags.cassiusSky = false');
-  await g.eval(() => { window.__odyssey.renderEvery = 6; });
-  for (const z of [1, 2, 3, 4, 5]) {
-    await R(`r.debug.launch(${z})`);
-    if (z === 5) { await g.advance(2.5); assert(await R('r.debug.dlg && r.debug.dlg.scene.id') === 'cassius_sky', 'Cassius challenges you to a race'); await runDialogue(g, [0]); await g.advance(2.5); }
-    assert(await R('r.debug.mode') === 'flight', 'zone ' + z + ' launches');
-    await g.page.keyboard.press('Space');
-    await g.advance(0.3);
-    await g.page.keyboard.down('Space'); await g.advance(1.2, steer); await g.page.keyboard.up('Space');
-    await g.page.keyboard.press('KeyB');
-    await g.advance(2.5, steer); await g.shot(`m3-12-zone-${z}`);
-    for (let i = 0; i < 200 && (await R('r.debug.mode')) === 'flight'; i++) await g.advance(0.5, steer);
-    assert(await R('r.debug.mode') === 'results', 'zone ' + z + ' flight ends');
-    if (z === 5) await g.shot('m3-13-results-ancient');
-    await R('r.debug.finishResults()');
-    for (let i = 0; i < 4; i++) { await g.advance(2.4); if (await R('!!r.debug.dlg')) await runDialogue(g); }
-  }
-  const best = await R('S.sky.best.slice()');
-  assert(best.slice(1).every((b) => b > 100), 'every zone was flown: ' + best.join(','));
+  // (flying every zone: 16-zones)
   // (the Nest Defense has its own scenario: 15-nest-defense)
   // carry the light home
   await R('S.sky.goal = [true, true, true, true, true, true]; S.sky.far = [true, true, true, true, false, false]; S.sky.td.stars = [3, 3, 2, 1]');

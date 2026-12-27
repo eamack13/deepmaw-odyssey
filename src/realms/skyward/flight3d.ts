@@ -15,7 +15,7 @@ const FOV = 38;
 const col = (c: string) => new THREE.Color(c);
 
 /** a cumulus: hundreds of small puffs heaped into towers, each lit from above and shaded below, on a flat base */
-function cloudTexture(seed: number) {
+export function cloudTexture(seed: number) {
   const W = 512, H = 256, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
   const g = cv.getContext('2d')!, R = mulberry32(seed), base = 206;
   const heaps = Array.from({ length: 4 + Math.floor(R() * 3) }, () => ({ x: 120 + R() * 272, h: 50 + R() * 110, w: 60 + R() * 60 }));
@@ -68,11 +68,11 @@ function wingTexture(base: number, trim: number, moth: boolean) {
   // uv = shape coordinates: x −0.28..0.24, y 0..0.84
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1.9, 1.25); t.offset.set(0.53, 0); return t;
 }
-const scarfT = { value: 0 };
+export const scarfT = { value: 0 };
 const tri = (a: number[], b: number[], c: number[]) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([...a, ...b, ...c], 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0.5, 1], 2)); g.computeVertexNormals(); return g; };
 
 /** The craft, nose along +x, about 1 unit long; the pilot sits on top. Five tiers (CRAFTS in systems/skyward). */
-function buildCraft(tier: number, morph: number): { g: THREE.Group; flame: THREE.Sprite } {
+export function buildCraft(tier: number, morph: number): { g: THREE.Group; flame: THREE.Sprite } {
   const g = new THREE.Group(), side = THREE.DoubleSide;
   const paper = new THREE.MeshStandardMaterial({ map: paperTexture(), roughness: 0.85, side, flatShading: true });
   const wood = new THREE.MeshStandardMaterial({ color: 0x9a6a3a, roughness: 0.7 });
@@ -117,7 +117,7 @@ function buildCraft(tier: number, morph: number): { g: THREE.Group; flame: THREE
   // the pilot: the little fish from the Deep, and once the feathers come in, a penguin leaning into the wind
   const pilot = new THREE.Group(), fish = morph < 3; pilot.position.set(fish ? 0.02 : -0.06, tier === 0 ? 0.03 : 0.09, 0); g.add(pilot);
   g.userData.pilot = pilot;
-  void (fish ? makeRig('fish', 0.4, 'length', tealTint) : makeRig('penguin', 0.44)).then((q) => {
+  if (morph >= 0) void (fish ? makeRig('fish', 0.4, 'length', tealTint) : makeRig('penguin', 0.44)).then((q) => {
     q.play(fish ? 'swim' : 'idle', 1.4); g.userData.rig = q;
     q.group.rotation.y = Math.PI / 2; const lean = new THREE.Group(); lean.rotation.z = fish ? 0 : -0.62; lean.add(q.group); pilot.add(lean);
   }).catch((e) => console.warn(String(e)));
@@ -125,27 +125,18 @@ function buildCraft(tier: number, morph: number): { g: THREE.Group; flame: THREE
   const sg = new THREE.PlaneGeometry(0.42, 0.055, 12, 1); sg.translate(-0.21, 0, 0);
   const sm = new THREE.MeshStandardMaterial({ color: 0xe0483a, roughness: 0.9, side });
   sm.onBeforeCompile = (sh) => { sh.uniforms.uT = scarfT; sh.vertexShader = 'uniform float uT;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n float k = -position.x; transformed.y += sin(uT * 13.0 - k * 16.0) * k * 0.16 - k * 0.08; transformed.z += cos(uT * 9.0 - k * 12.0) * k * 0.2;'); };
-  const scarf = new THREE.Mesh(sg, sm); scarf.position.set(fish ? 0.03 : 0.1, fish ? 0.12 : 0.24, 0); pilot.add(scarf);
+  const scarf = new THREE.Mesh(sg, sm); scarf.visible = morph >= 0; scarf.position.set(fish ? 0.03 : 0.1, fish ? 0.12 : 0.24, 0); pilot.add(scarf);
   const flame = new THREE.Sprite(new THREE.SpriteMaterial({ color: 0xffa040, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending }));
   flame.position.set(-0.36, tier >= 3 ? -0.1 : 0, 0); flame.scale.set(0.3, 0.16, 1); flame.visible = false; g.add(flame);
   g.traverse((o) => { const mm = o as THREE.Mesh; if (mm.isMesh) mm.castShadow = false; });
   return { g, flame };
 }
 
-export class FlightScene3D {
-  readonly scene = new THREE.Scene();
-  readonly cam = new THREE.PerspectiveCamera(FOV, 1.6, 1, 60000);
-  private sky: THREE.Mesh; private sea: THREE.Mesh; private seaU: Record<string, THREE.IUniform>;
-  private clouds: { s: THREE.Sprite; x: number; y: number; z: number; span: number }[] = [];
-  private craft: { g: THREE.Group; flame: THREE.Sprite } | null = null; private craftKey = '';
-  private shadow: THREE.Mesh; private buoys: THREE.Group[] = []; private sunDir: THREE.Vector3;
-  private beam: THREE.Mesh; private lastT = 0;
-  constructor(readonly Z: ZoneDef, rampH: number, goals: number[]) {
-    const S = this.scene, night = Z.idea === 'night';
-    this.sunDir = new THREE.Vector3(0.45, night ? 0.35 : 0.22, -1).normalize();
+/** The sky dome (gradient, sun or moon, stars) and the sea to the horizon, shared by the flights and the Nest. */
+export function skyAndSea(skyC: string[], seaC: string[], sunDir: THREE.Vector3, night: boolean) {
     // the sky: a gradient dome with the sun (or the moon) painted in
-    const skyU = { top: { value: col(Z.sky[0]) }, mid: { value: col(Z.sky[1]) }, hor: { value: col(Z.sky[2]) }, sun: { value: this.sunDir }, night: { value: night ? 1 : 0 } };
-    this.sky = new THREE.Mesh(new THREE.SphereGeometry(30000, 32, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: skyU,
+    const skyU = { top: { value: col(skyC[0]) }, mid: { value: col(skyC[1]) }, hor: { value: col(skyC[2]) }, sun: { value: sunDir }, night: { value: night ? 1 : 0 } };
+    const sky = new THREE.Mesh(new THREE.SphereGeometry(30000, 32, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: skyU,
       vertexShader: 'varying vec3 vd; void main(){ vd = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
       fragmentShader: `uniform vec3 top, mid, hor, sun; uniform float night; varying vec3 vd;
         float h(vec3 p){ return fract(sin(dot(p, vec3(12.9898,78.233,45.164))) * 43758.5453); }
@@ -157,10 +148,10 @@ export class FlightScene3D {
           gl_FragColor = vec4(c, 1.0);
           #include <colorspace_fragment>
         }` }));
-    this.sky.renderOrder = -10; S.add(this.sky);
+    sky.renderOrder = -10;
     // the sea: waves, a fresnel sheen, the sun's glitter, and haze toward the horizon
-    this.seaU = { t: { value: 0 }, shallow: { value: col(Z.sea[0]) }, deep: { value: col(Z.sea[1]) }, hor: { value: col(Z.sky[2]) }, sun: { value: this.sunDir }, camPos: { value: new THREE.Vector3() }, night: { value: night ? 1 : 0 }, waves: { value: waterNormals() } };
-    this.sea = new THREE.Mesh(new THREE.PlaneGeometry(80000, 80000, 1, 1), new THREE.ShaderMaterial({ uniforms: this.seaU,
+    const seaU: Record<string, THREE.IUniform> = { t: { value: 0 }, shallow: { value: col(seaC[0]) }, deep: { value: col(seaC[1]) }, hor: { value: col(skyC[2]) }, sun: { value: sunDir }, camPos: { value: new THREE.Vector3() }, night: { value: night ? 1 : 0 }, waves: { value: waterNormals() } };
+    const sea = new THREE.Mesh(new THREE.PlaneGeometry(80000, 80000, 1, 1), new THREE.ShaderMaterial({ uniforms: seaU,
       vertexShader: 'varying vec3 wp; void main(){ vec4 w = modelMatrix * vec4(position,1.0); wp = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
       fragmentShader: `uniform float t, night; uniform vec3 shallow, deep, hor, sun, camPos; uniform sampler2D waves; varying vec3 wp;
         void main(){
@@ -187,7 +178,22 @@ export class FlightScene3D {
           gl_FragColor = vec4(c, 1.0);
           #include <colorspace_fragment>
         }` }));
-    this.sea.rotation.x = -Math.PI / 2; S.add(this.sea);
+    sea.rotation.x = -Math.PI / 2;
+    return { sky, sea, seaU };
+}
+
+export class FlightScene3D {
+  readonly scene = new THREE.Scene();
+  readonly cam = new THREE.PerspectiveCamera(FOV, 1.6, 1, 60000);
+  private sky: THREE.Mesh; private sea: THREE.Mesh; private seaU: Record<string, THREE.IUniform>;
+  private clouds: { s: THREE.Sprite; x: number; y: number; z: number; span: number }[] = [];
+  private craft: { g: THREE.Group; flame: THREE.Sprite } | null = null; private craftKey = '';
+  private shadow: THREE.Mesh; private buoys: THREE.Group[] = []; private sunDir: THREE.Vector3;
+  private beam: THREE.Mesh; private lastT = 0;
+  constructor(readonly Z: ZoneDef, rampH: number, goals: number[]) {
+    const S = this.scene, night = Z.idea === 'night';
+    this.sunDir = new THREE.Vector3(0.45, night ? 0.35 : 0.22, -1).normalize();
+    const air = skyAndSea(Z.sky, Z.sea, this.sunDir, night); this.sky = air.sky; this.sea = air.sea; this.seaU = air.seaU; S.add(this.sky, this.sea);
     // light
     S.add(new THREE.HemisphereLight(col(Z.sky[0]), col(Z.sea[1]), night ? 0.5 : 1.25));
     // the visible sun hangs ahead in the sky; the light on the craft comes from over your shoulder, so it never reads as a silhouette
