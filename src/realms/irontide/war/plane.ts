@@ -87,6 +87,17 @@ export class PilotAssist {
   }
 }
 
+/**
+ * Flying by pointing: which way to push the stick to bring the nose round to `want` (a direction in the world). The plane
+ * banks toward it, pulls through the turn and eases off as it arrives; PilotAssist still smooths it like a key press.
+ */
+export function pointFly(a: Aircraft, want: THREE.Vector3): { pitch: number; roll: number; yaw: number } {
+  const f = a.forward(), l = want.clone().applyQuaternion(a.q.clone().invert()), cl = (v: number) => Math.max(-1, Math.min(1, v));
+  let side = Math.atan2(f.x, f.z) - Math.atan2(want.x, want.z); side -= Math.round(side / (Math.PI * 2)) * Math.PI * 2; // positive: it is to the right
+  const flat = Math.hypot(want.x, want.z) > 0.25 && Math.hypot(f.x, f.z) > 0.25 ? side : Math.atan2(-l.x, l.z), up = Math.atan2(l.y, Math.max(0.2, l.z));
+  return { pitch: Math.abs(up) < 0.01 ? 0 : cl(up * 2.6), roll: cl(flat * 2.4), yaw: cl((-l.x / Math.max(0.3, l.z)) * 1.6) };
+}
+
 /** where a bomb released now would land (CCIP): simulate its fall against the ground */
 export function bombImpact(pos: THREE.Vector3, vel: THREE.Vector3, groundAt: (x: number, z: number) => number): THREE.Vector3 | null {
   const p = pos.clone(), v = vel.clone(); const dt = 0.05;
