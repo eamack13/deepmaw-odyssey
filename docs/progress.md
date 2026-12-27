@@ -2,6 +2,7 @@
 
 ## MASTER CHECKLIST (every open item from docs/feedback.md #1–#3 and docs/overhaul-1.md)
 Ticked only when done, tested and screenshotted. Details live in the sections further down.
+Reference while working on any area: [polish-notes.md](polish-notes.md) (the owner's list of effects, feel and known bugs).
 
 **Feedback #4 (top priority: Lantern Court and a city-wide pass; `docs/feedback.md`)**
 - [x] 1. A carved stone shrine (plinth, niche, offering ledge, candles, a note under glass) from kit pieces; the lamp post on its own base
