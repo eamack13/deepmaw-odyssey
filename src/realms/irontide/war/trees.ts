@@ -92,6 +92,17 @@ export function pine(seed: number): TreeType {
   return { bark: mergeGeometries(bark.map(clean))!, leaves: mergeGeometries(leaves.map(clean))!, barkMat, leafMat, height: 1 };
 }
 
+/** three metres of hedge: a thick, uneven bank of leaves with a few bare stems at its foot */
+export function hedge(seed: number): TreeType {
+  const R = mulberry(seed), t = broadleaf(seed), leaves: THREE.BufferGeometry[] = [], bark: THREE.BufferGeometry[] = [];
+  for (let i = 0; i < 30; i++) {
+    const p = new THREE.Vector3((R() - 0.5) * 3, 0.35 + R() * 0.85, (R() - 0.5) * 0.7), out = new THREE.Vector3((R() - 0.5) * 0.5, p.y - 0.4, p.z * 2.2).normalize(), s = 0.8 + R() * 0.45;
+    leaves.push(card(p, new THREE.Vector3(R() * 1.2 - 0.6, R() - 0.5, R() * 2 - 1).normalize(), new THREE.Vector3(0, 1, 0), s, s * 0.85, out));
+  }
+  for (let i = 0; i < 7; i++) bark.push(cylinder(0.035, 0.015, 0.8, new THREE.Vector3((R() - 0.5) * 2.8, 0, (R() - 0.5) * 0.4), new THREE.Vector3(R() - 0.5, 1.4, R() - 0.5)));
+  return { ...t, bark: mergeGeometries(bark.map(clean))!, leaves: mergeGeometries(leaves.map(clean))! };
+}
+
 /** instance a tree type: two InstancedMeshes (bark, foliage) with per-instance tint */
 export function instanceTrees(t: TreeType, mats: THREE.Matrix4[], seed: number, shadows: boolean) {
   const g = new THREE.Group(), R = mulberry(seed);
