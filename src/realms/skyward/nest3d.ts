@@ -9,13 +9,15 @@ import { mulberry32 } from '../../engine/rng';
 import { Clouds, makeSky, Sea, seaHeight, skyPuffs } from './air';
 import { animateCraft, buildCraft, scarfT, type Craft, type Ups } from './craft';
 import { hazeFog, lighthouse, beamCone, skyEnvironment } from './flight3d';
-import { boulder, fbm3, groundMat, noise3, placed, merged, rockMat, stack, woodMat } from './rock';
+import { boulder, fbm3, grass, groundMat, placed, merged, rockMat, stack, woodMat } from './rock';
 import { NEST_LOOK as L } from './zoneLooks';
 import { greyTint, makeProp, makeRig, tealTint, type Rig } from './skyModels';
 
 const FOV = 38, EYE = 2.6, SEA = -14, TAN = Math.tan(THREE.MathUtils.degToRad(FOV / 2));
 const mat = (c: number, o: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.85, ...o });
 const at = (o: THREE.Object3D, x: number, y: number, z: number, rx = 0, ry = 0, rz = 0) => { o.position.set(x, y, z); o.rotation.set(rx, ry, rz); return o; };
+/** a plank: the grain runs along its longest side and no two boards show the same piece of wood */
+let board = 0; const timber = (w: number, h: number, d: number, m: THREE.Material) => { const g = new THREE.BoxGeometry(w, h, d), uv = g.getAttribute('uv') as THREE.BufferAttribute, k = board++ * 0.377, dims = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]]; for (let i = 0; i < 24; i++) { const [a, b] = dims[i >> 2], x = uv.getX(i) * a * 0.55, y = uv.getY(i) * b * 0.55; if (a >= b) uv.setXY(i, y + k, x + k * 0.6); else uv.setXY(i, x + k, y + k * 0.6); } return mesh(g, m); };
 const mesh = (g: THREE.BufferGeometry, m: THREE.Material) => { const o = new THREE.Mesh(g, m); o.castShadow = o.receiveShadow = true; return o; };
 
 export interface NestFrame { Vw: number; Vh: number; t: number; dt: number; tier: number; up: Ups; morph: number; goals: boolean[]; spots: { id: string; x: number; y: number }[]; speaker: string | null; talking: boolean; hover: string | null; quality: 'low' | 'medium' | 'high' }
@@ -73,7 +75,7 @@ export class NestScene3D {
     const busy: [number, number, number][] = [[0.105, 0, 0.1], [0.2, 0, 0.03], [0.255, 4, 0.03], [0.56, -8, 0.07], [0.42, 40, 0.035], [0.78, -8, 0.09]];
     const tuft = (cnt: number, lo: number, hi: number) => { const ms: THREE.Matrix4[] = []; for (let i = 0; i < cnt; i++) { const x = R() * 0.84, y = -66 + x * 30 + R() * R() * 230; if (busy.some(([a, b, r]) => Math.abs(a - x) < r && y < b + 60 && y > b - 45 && R() < 0.85)) continue; const s = lo + R() * (hi - lo); ms.push(new THREE.Matrix4().compose(this.ground(x * W, gy + y), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), R() * 6.28), new THREE.Vector3(s, s, s))); } return ms; };
     const kit = (name: string, ms: THREE.Matrix4[], hsl: [number, number, number] | null) => instanceKit('nature', name, 'iron', ms, { seed: 3 }).then((o) => { if (token !== this.token) return; o.traverse((q) => { const m = q as THREE.Mesh; if (m.isMesh) { const mm = (m.material as THREE.MeshStandardMaterial).clone(); if (hsl) mm.color.setHSL(...hsl); else { const h = { h: 0, s: 0, l: 0 }; mm.color.getHSL(h); mm.color.setHSL(h.h, Math.min(0.8, h.s * 1.4), Math.min(0.55, h.l * 2 + 0.06)); } mm.side = THREE.DoubleSide; m.material = mm; m.castShadow = false; } }); G.add(o); });
-    void Promise.all([kit('grass_large', tuft(150, 0.55, 0.95), [0.245, 0.62, 0.4]), kit('flower_redA', tuft(26, 0.6, 0.85), null), kit('flower_yellowA', tuft(30, 0.6, 0.85), null), kit('plant_bushDetailed', tuft(7, 0.8, 1.2), null)]).catch((e) => console.warn(String(e)));
+    G.add(grass(tuft(520, 0.55, 1.15), 0x3f6f1c, 0xa9d24c, scarfT)); void Promise.all([kit('flower_redA', tuft(26, 0.6, 0.85), null), kit('flower_yellowA', tuft(30, 0.6, 0.85), null), kit('plant_bushDetailed', tuft(7, 0.8, 1.2), null)]).catch((e) => console.warn(String(e)));
   }
 
   /** Pip's Hangar: a striped canvas tent on poles, bunting, a door flap and a propeller turning on top */
@@ -100,7 +102,7 @@ export class NestScene3D {
   private stall(p: THREE.Vector3) {
     const g = new THREE.Group(); g.position.copy(p); const wood = woodMat(0xe8b880), dark = woodMat(0x9a7050), lite = woodMat(0xffd09a);
     for (const x of [-1.25, 1.25]) for (const z of [0.55, -0.75]) g.add(at(mesh(new THREE.CylinderGeometry(0.05, 0.06, z > 0 ? 2.1 : 2.4, 8), dark), x, z > 0 ? 1.05 : 1.2, z));
-    for (let i = 0; i < 9; i++) g.add(at(mesh(new THREE.BoxGeometry(0.286, 0.66 + (i % 3) * 0.012, 0.05), i % 2 ? wood : lite), -1.16 + i * 0.29, 0.34, 0.5)); g.add(at(mesh(new THREE.BoxGeometry(2.6, 0.64, 0.03), dark), 0, 0.33, 0.45)); g.add(at(mesh(new THREE.BoxGeometry(2.8, 0.08, 0.5), dark), 0, 0.7, 0.42));
+    for (let i = 0; i < 9; i++) g.add(at(timber(0.286, 0.66 + (i % 3) * 0.012, 0.05, i % 2 ? wood : lite), -1.16 + i * 0.29, 0.34, 0.5)); g.add(at(timber(2.6, 0.64, 0.03, dark), 0, 0.33, 0.45)); g.add(at(timber(2.8, 0.08, 0.5, dark), 0, 0.7, 0.42));
     for (let i = 0; i < 10; i++) { const m = mat(i % 2 ? 0xffffff : 0x4aa8e8, { side: THREE.DoubleSide }), x = -1.35 + i * 0.3; g.add(at(mesh(new THREE.BoxGeometry(0.3, 0.03, 1.7), m), x, 2.22, 0.0, 0.2)); const v = mesh(new THREE.CircleGeometry(0.15, 12, Math.PI, Math.PI), m); g.add(at(v, x, 2.05, 0.85)); }
     g.add(at(mesh(new THREE.CylinderGeometry(0.24, 0.18, 0.08, 18), mat(0x3a3a44, { metalness: 0.6, roughness: 0.4 })), 0.72, 0.79, 0.45)); g.add(at(mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.36, 6), dark), 1.05, 0.81, 0.45, 0, 0, Math.PI / 2));
     for (let i = 0; i < 3; i++) { const f = mesh(new THREE.SphereGeometry(0.09, 10, 8), mat(0xe8a05a, { roughness: 0.4 })); f.scale.set(1.5, 0.5, 0.7); g.add(at(f, 0.64 + (i % 2) * 0.14, 0.85, 0.38 + i * 0.07, 0, i)); }
@@ -108,7 +110,7 @@ export class NestScene3D {
   }
   private ramp(p: THREE.Vector3) {
     const g = new THREE.Group(); g.position.copy(p); g.rotation.y = 0.12; const plank = [woodMat(0xe8b880), woodMat(0xffd09a)], leg = woodMat(0x9a7050), y = (u: number) => 1.55 * (1 - u) ** 1.8 + 0.42 + 0.35 * Math.max(0, u - 0.75);
-    for (let i = 0; i < 16; i++) { const u = i / 15, sl = (y(Math.min(1, u + 0.03)) - y(Math.max(0, u - 0.03))) / (3.6 * 0.06); g.add(at(mesh(new THREE.BoxGeometry(0.245, 0.07, 1.1), plank[i % 2]), -1.8 + 3.6 * u, y(u), 0, 0, 0, Math.atan(sl))); }
+    for (let i = 0; i < 16; i++) { const u = i / 15, sl = (y(Math.min(1, u + 0.03)) - y(Math.max(0, u - 0.03))) / (3.6 * 0.06); g.add(at(timber(0.245, 0.07, 1.1, plank[i % 2]), -1.8 + 3.6 * u, y(u), 0, 0, 0, Math.atan(sl))); }
     for (const z of [-0.48, 0.48]) for (let i = 0; i < 5; i++) { const u = i / 4.4; g.add(at(mesh(new THREE.CylinderGeometry(0.05, 0.06, y(u), 8), leg), -1.8 + 3.6 * u, y(u) / 2, z)); }
     g.updateMatrixWorld(true); this.craftAt.copy(new THREE.Vector3(-1.15, y(0.18) + 0.24, 0)); this.world.add(g); g.scale.setScalar(0.82); g.name = 'ramp';
   }

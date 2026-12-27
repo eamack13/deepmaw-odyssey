@@ -15,7 +15,7 @@ import { BOSS_SIZE, bossTexture } from './bossShapes';
 import { animateCraft, buildCraft, pageTexture, scarfT, type Craft, type Ups } from './craft';
 import { Birds, Particles, SP, Trails, Wakes } from './fx';
 import { landmarks, shaftMat, type Piece } from './landmarks';
-import { HOME, homeIsland, merged, noise3, rockMat, shade, stack, woodMat } from './rock';
+import { grass, HOME, homeIsland, merged, noise3, rockMat, shade, stack, woodMat } from './rock';
 import { makeProp } from './skyModels';
 import { ZONE_LOOKS, type AirLook } from './zoneLooks';
 export { buildCraft, scarfT } from './craft';
@@ -106,7 +106,7 @@ export class FlightScene3D {
     jobs.push(put('barrel', 2.6, -31, H + 0.7, 6), put('barrel', 2.6, -34, H + 0.7, 5), put('chest', 3, -38, H + 0.7, -4));
     const spots = (n: number, lo: number, hi: number) => { const ms: THREE.Matrix4[] = []; for (let i = 0; i < n; i++) { const a = R() * TAU, r = Math.sqrt(R()) * 0.86, x = HOME.cx + Math.cos(a) * r * HOME.rx, z = HOME.cz + Math.sin(a) * r * HOME.rz; if (Math.abs(z) < 4.5 && x > -32) continue; const s = lo + R() * (hi - lo); ms.push(new THREE.Matrix4().compose(new THREE.Vector3(x, H + 0.6, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), R() * 6.28), new THREE.Vector3(s, s, s))); } return ms; };
     const kit = (name: string, ms: THREE.Matrix4[], c: number | null) => instanceKit('nature', name, 'iron', ms, { shadows: false, vary: 0.2 }).then((o) => { o.traverse((q) => { const m = q as THREE.Mesh; if (m.isMesh) { const mm = (m.material as THREE.MeshStandardMaterial).clone(); if (c !== null) mm.color.setHex(c); mm.side = THREE.DoubleSide; m.material = mm; } }); S.add(o); });
-    const green = new THREE.Color(this.L.moss).lerp(new THREE.Color(0x5a9a34), 0.5).getHex(); jobs.push(kit('grass_large', spots(this.quality === 'low' ? 60 : 170, 2.6, 5), green), kit('plant_bushDetailed', spots(16, 4, 8), green), kit('flower_yellowA', spots(26, 4, 6), null));
+    const green = new THREE.Color(this.L.moss).lerp(new THREE.Color(0x5a9a34), 0.5).getHex(); S.add(grass(spots(this.quality === 'low' ? 120 : 420, 4, 8), 0x3d6a1c, 0xa8d050, scarfT)); jobs.push(kit('plant_bushDetailed', spots(16, 4, 8), green), kit('flower_yellowA', spots(26, 4, 6), null));
     await Promise.all(jobs).catch((e) => console.warn(String(e)));
   }
 

@@ -72,6 +72,7 @@ export class Plaza {
   readonly world = new World(baseGround);
   private D: DeepAPI;
   lh!: K.LighthouseParts;
+  private camFor = new THREE.Vector3();
   wren!: K.Figure; painter!: K.Figure; cassius!: K.Figure; brine!: K.Figure;
   diver!: ReturnType<typeof K.diver>;
   /** the rigged, animated Diver (diverModel.ts); the simple one stands in until it has loaded */
@@ -605,7 +606,9 @@ export class Plaza {
       // never under the floor
       const gnd = this.world.groundAt(want.x, want.z, want.y + 0.3); if (gnd !== null && want.y < gnd + 0.35) want.y = gnd + 0.35;
     }
-    if (this.camPos.lengthSq() === 0) { this.camPos.copy(want); this.camLook.copy(look); }
+    if (this.camPos.lengthSq() === 0 || (o.camHigh <= 0 && Math.hypot(o.px - this.camFor.x, o.pz - this.camFor.z) > 6)) { // the first frame, or the Diver was carried far away: cut, don't fly through the walls
+      this.camPos.copy(want); this.camLook.copy(look); }
+    this.camFor.set(o.px, o.py, o.pz);
     const kp = o.camMode || o.camHigh > 0 ? 3 : 10;
     this.camPos.lerp(want, Math.min(1, dt * kp)); this.camLook.lerp(look, Math.min(1, dt * (kp + 1)));
     this.camera.position.copy(this.camPos); this.camera.lookAt(this.camLook);

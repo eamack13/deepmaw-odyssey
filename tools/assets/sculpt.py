@@ -146,7 +146,7 @@ class Eyes:
             cap(c, r, -l, 178, white, 14, 7); a = np.degrees(np.arcsin(min(0.95, pupil)))
             if iris: cap(c, r * 1.012, d, a * 1.45, iris, 14, 3)
             cap(c, r * 1.03, d, a, '#120e1c', 14, 3); cap(c, r * 1.07, d + up * 0.34 - side * 0.26, a * 0.36, '#ffffff', 8, 1)
-            if lid: t = np.radians(cross) * s; cap(c, r * 1.09, up * np.cos(t) - side * np.sin(t) * -1 * 1.0 - l * (0.75 - shut * 1.5), 78, lid, 14, 5)
+            if lid: t = np.radians(cross) * s; cap(c, r * 1.09, up * np.cos(t) - side * np.sin(t) - l * (0.75 - shut * 1.5), 78, lid, 14, 5)
         k = np.cumsum([0] + [len(o[0]) for o in out]); self.raw = np.concatenate([o[0] for o in out]).astype(np.float32), np.concatenate([o[1] + k[i] for i, o in enumerate(out)]), np.concatenate([o[2] for o in out]).astype(np.float32), np.clip(np.concatenate([o[3] for o in out]), 0, 1).astype(np.float32)
 
 def tint(col, p): c = col(p) if callable(col) else hexc(col); return c if c.ndim == 2 else np.broadcast_to(c, (len(p), 3))

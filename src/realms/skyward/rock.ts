@@ -21,7 +21,8 @@ export const TEX = { grass: () => tile(grassC), sand: () => tile(sandC), plank: 
 const TRI = `
 varying vec3 vWp, vWn; uniform sampler2D tCol, tNor; uniform float uScale, uWet; uniform vec3 uMoss; uniform float uMossy;
 float rh(vec2 p){ p = fract(p * vec2(123.34, 345.45)); p += dot(p, p + 34.345); return fract(p.x * p.y); }
-float rn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(rh(i), rh(i + vec2(1, 0)), f.x), mix(rh(i + vec2(0, 1)), rh(i + vec2(1, 1)), f.x), f.y); }`;
+float rn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(rh(i), rh(i + vec2(1, 0)), f.x), mix(rh(i + vec2(0, 1)), rh(i + vec2(1, 1)), f.x), f.y); }
+`;
 /** `scale`: metres per tile of stone */
 export function rockMat(L: AirLook, scale = 24, o: { mossy?: number; wet?: number; tint?: string } = {}) {
   const m = new THREE.MeshStandardMaterial({ color: o.tint ?? L.rock, roughness: 0.92, vertexColors: true });
@@ -60,7 +61,16 @@ export function groundMat(kind: 'grass' | 'sand', scale: number, tint: THREE.Col
   };
   return m;
 }
-export const woodMat = (tint = 0xffffff, rep = 1) => { const m = new THREE.MeshStandardMaterial({ map: TEX.plank(), normalMap: TEX.plankN(), color: tint, roughness: 0.82 }); m.userData.rep = rep; return m; };
+export const woodMat = (tint = 0xffffff) => new THREE.MeshStandardMaterial({ map: TEX.plank(), normalMap: TEX.plankN(), color: tint, roughness: 0.82 });
+
+/** tufts of grass: a few bent blades each, dark at the root and sunlit at the tip, stirring in the wind (one draw) */
+export function grass(at: THREE.Matrix4[], root: number, tip: number, uT: { value: number }) {
+  const P: number[] = [], C: number[] = [], I: number[] = [], a = new THREE.Color(root), b = new THREE.Color(tip), R = mulberry32(5);
+  for (let k = 0; k < 9; k++) { const q = R() * 6.28, d = R() * 0.13, bend = 0.1 + R() * 0.24, h = 0.2 + R() * 0.24, w = 0.016 + R() * 0.012, o = P.length / 3, x = Math.cos(q), z = Math.sin(q); for (let j = 0; j <= 4; j++) { const u = j / 4, c = a.clone().lerp(b, u), r = d + bend * u * u, e = w * (1 - u * 0.92); P.push(x * r - z * e, h * u, z * r + x * e, x * r + z * e, h * u, z * r - x * e); C.push(c.r, c.g, c.b, c.r, c.g, c.b); if (j) { const n = o + j * 2; I.push(n - 2, n - 1, n, n - 1, n + 1, n); } } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(P.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setIndex(I);
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 1, envMapIntensity: 0.3 }); m.onBeforeCompile = (sh) => { sh.uniforms.uT = uT; sh.vertexShader = 'uniform float uT;\n' + sh.vertexShader.replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3(0.0, 1.0, 0.0);').replace('#include <begin_vertex>', '#include <begin_vertex>\n { float p_ = instanceMatrix[3].x * 0.6 + instanceMatrix[3].z * 0.4; transformed.xz += vec2(sin(uT * 1.7 + p_), cos(uT * 1.3 + p_)) * position.y * position.y * 0.28; }'); sh.fragmentShader = sh.fragmentShader.replace('float faceDirection = gl_FrontFacing ? 1.0 : - 1.0;', 'float faceDirection = 1.0;'); };
+  const o = new THREE.InstancedMesh(g, m, Math.max(1, at.length)), c = new THREE.Color(); o.count = at.length; at.forEach((q, i) => { o.setMatrixAt(i, q); const v = 0.78 + R() * 0.42; o.setColorAt(i, c.setRGB(v * (0.95 + R() * 0.2), v, v * 0.9)); }); o.frustumCulled = false; o.receiveShadow = true; return o;
+}
 
 // ---------------------------------------------------------------- shapes
 const hash3 = (x: number, y: number, z: number) => { let h = (x * 374761393 + y * 668265263 + z * 2147483647) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };

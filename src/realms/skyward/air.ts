@@ -15,7 +15,7 @@ vec3 skyCol(vec3 d){
   float e = max(d.y, 0.0);
   vec3 c = mix(uHor, uMid, smoothstep(0.0, 0.17, e)); c = mix(c, uTop, smoothstep(0.09, 0.46, e));
   float s = max(dot(normalize(vec3(d.x, d.y * 1.5, d.z)), normalize(vec3(uSun.x, uSun.y * 1.5, uSun.z))), 0.0);
-  return c + uGlow * (pow(s, 7.0) * 0.26 * (1.0 - smoothstep(0.0, 0.5, e)) + pow(s, 60.0) * 0.3);
+  return c + uGlow * (pow(s, 9.0) * 0.13 * (1.0 - smoothstep(0.0, 0.5, e)) + pow(s, 80.0) * 0.16);
 }`;
 type U = Record<string, THREE.IUniform>;
 const skyUniforms = (L: AirLook): U => ({ uTop: { value: hexCol(L.sky[0]) }, uMid: { value: hexCol(L.sky[1]) }, uHor: { value: hexCol(L.sky[2]) }, uGlow: { value: hexCol(L.glow) }, uSun: { value: new THREE.Vector3(...L.sun).normalize() } });
@@ -42,9 +42,9 @@ export function makeSky(L: AirLook) {
         // the disc: a soft-edged sun, or a moon with seas on it
         float disc = smoothstep(uR, uR * 0.9, ang);
         vec3 face = uSunCol; if (uNight > 0.5) { vec3 a = normalize(cross(uSun, vec3(0, 1, 0))), b = cross(a, uSun); vec2 mp = vec2(dot(d, a), dot(d, b)) / uR; face *= 0.78 + 0.3 * smoothstep(0.35, 0.6, fb(mp * 1.7 + 4.0)); }
-        c = mix(c, max(c, face), disc * (1.0 - ci * 0.5)); c += uGlow * exp(-ang / (uR * 1.6)) * 0.42;
+        c = mix(c, max(c, face), disc * (1.0 - ci * 0.5)); c += uGlow * exp(-ang / (uR * 1.5)) * 0.36;
         c += uFlash * vec3(0.5, 0.52, 0.7);
-        c += (h21(gl_FragCoord.xy) - 0.5) / 200.0; // dither: no bands in the long gradients
+        c += (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5) / 160.0; // dither: no bands in the long gradients
         gl_FragColor = vec4(max(c, 0.0), 1.0);
         #include <colorspace_fragment>
       }` }));
@@ -109,9 +109,9 @@ export class Sea {
           for (int i = 0; i < 6; i++) { vec4 w = uW[i]; float k = 1.0 - smoothstep(0.18, 0.5, px * w.z * 0.159), ph = dot(w.xy, p) * w.z - uWs[i] * uT, s = w.w * w.z * uWave; g += w.xy * cos(ph) * s * k; crest += sin(ph) * w.w * k; lost += s * s * 0.5 * (1.0 - k); }
           vec2 bend = vec2(vn(p * 0.006), vn(p * 0.006 + 9.0)) * 60.0;
           vec4 r1 = texture2D(uRip, p / 17.0 + vec2(uT * 0.045, uT * 0.02)), r2 = texture2D(uRip, mat2(0.8, -0.6, 0.6, 0.8) * p / 53.0 - vec2(uT * 0.02, uT * 0.012)), r3 = texture2D(uRip, mat2(0.28, 0.96, -0.96, 0.28) * (p + bend) / 190.0 + vec2(uT * 0.006, -uT * 0.004));
-          vec2 rip = (r1.xy - 0.5) * 0.17 + (r2.xy - 0.5) * 0.24 + (r3.xy - 0.5) * 0.2; float gust = smoothstep(0.25, 0.75, vn((p + bend) * 0.0042 + uT * 0.02));
+          vec2 rip = (r1.xy - 0.5) * 0.3 + (r2.xy - 0.5) * 0.36 + (r3.xy - 0.5) * 0.26; float gust = smoothstep(0.25, 0.75, vn((p + bend) * 0.0042 + uT * 0.02));
           rip *= (0.55 + 0.75 * gust) * (0.7 + 0.3 * uWave); lost += 0.0028 * smoothstep(1.0, 14.0, px) * (0.4 + gust);
-          vec3 n = normalize(vec3(-(g.x + rip.x), 1.0, -(g.y + rip.y))), nBig = normalize(vec3(-(g.x + rip.x * 0.35), 1.0, -(g.y + rip.y * 0.35)));
+          vec3 n = normalize(vec3(-(g.x + rip.x), 1.0, -(g.y + rip.y))), nBig = normalize(vec3(-(g.x + rip.x * 0.55), 1.0, -(g.y + rip.y * 0.55)));
           float ndv = max(dot(nBig, V), 0.0), sig = sqrt(lost); float fres = 0.02 + 0.98 * pow(1.0 - ndv, 5.0 * exp(-2.69 * sig)) / (1.0 + 22.7 * pow(sig, 1.5));
           // --- how deep it is here: sand bars and reef under clear water, and the shelf round every shore
           float shore = 1e4; for (int i = 0; i < ${MAX_SHORES}; i++) { vec4 s = uShore[i]; if (s.z > 0.0) { vec2 q = (p - s.xy) / s.zw; float a = pow(pow(abs(q.x), 3.0) + pow(abs(q.y), 3.0), 0.3333); shore = min(shore, (a - 1.0) * min(s.z, s.w)); } }
@@ -132,7 +132,7 @@ export class Sea {
           c += uSunCol * uGlit * (min(road, 1.0) * 0.5 + spark * 0.85);
           // --- foam: torn cells on the breaking crests, streaks downwind, and lace round the shores
           float cells = mix(texture2D(uRip, p / 21.0 + n.xz * 0.05).a, texture2D(uRip, p / 57.0 - uT * 0.004).a, 0.4), near = 1.0 - smoothstep(2.0, 11.0, px);
-          float brk = smoothstep(0.95, 1.9, crest + (r2.b - 0.5) * 1.6 + (gust - 0.5) * 1.1) * uFoam * smoothstep(0.35, 1.0, uWave + uFoam * 0.4);
+          float brk = smoothstep(0.8, 1.7, crest * 1.25 + (r2.b - 0.5) * 1.8 + (gust - 0.4) * 1.1) * uFoam * smoothstep(0.35, 1.0, uWave + uFoam * 0.4);
           float cap = brk * smoothstep(0.25, 0.85, cells + brk * 0.45);
           float lap = 0.5 + 0.5 * sin(shore * 0.55 + uT * 0.9 + vn(p * 0.11) * 5.0), lace = (1.0 - smoothstep(0.0, 13.0, shore)) * smoothstep(0.3, 0.8, cells * 0.7 + lap * 0.5) + (1.0 - smoothstep(0.0, 2.6, shore)) * 0.8;
           float foam = clamp(max(cap * near, lace), 0.0, 1.0) * mix(1.0, 0.42, uNight); c = mix(c, mix(uSunCol, skyCol(vec3(0.0, 0.7, -0.7)), 0.35) * 0.98 + 0.05, foam * 0.88);

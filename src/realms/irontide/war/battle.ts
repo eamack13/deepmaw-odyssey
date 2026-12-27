@@ -175,6 +175,14 @@ export class Battle3D {
   ink(p: THREE.Vector3, r = 17, life = 14) { this.clouds.push({ pos: p.clone().setY(p.y + 3), r, life }); }
   starshell(p: THREE.Vector3) { this.stars.push({ pos: p.clone().setY(heightAt(this.T, p.x, p.z) + 105), life: 17 }); if (this.stars.length > 2) this.stars.shift(); this.sound?.('flare', p, 1); }
 
+  unitOf(b: CANNON.Body | null) { return b ? this.bodyUnit.get(b) : undefined; }
+  /** F: flares that pull missiles off; in the dark, a starshell over the aim point */
+  popFlare(at: THREE.Vector3 | null) {
+    const u = this.player; if (u.flares <= 0 || u.flareCd > 0 || !u.alive) return false; u.flares--; const me = this.unitPos(u);
+    if (this.def.kind === 'night') { u.flareCd = 3; const to = at && at.distanceTo(me) < 700 ? at : me.clone().add((at ?? me).clone().sub(me).setLength(260)); this.starshell(to); } else { u.flareCd = 6; this.launchFlares(0, me); }
+    return true;
+  }
+
   // ---------------------------------------------------------------- the crew's tricks
   /** what the ability keys do; false when it isn't ready (or not learned) */
   trick(id: Skill | 'special', at: THREE.Vector3 | null): boolean {
