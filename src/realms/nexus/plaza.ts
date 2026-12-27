@@ -72,7 +72,7 @@ export class Plaza {
   readonly world = new World(baseGround);
   private D: DeepAPI;
   lh!: K.LighthouseParts;
-  wren!: K.Figure; painter!: K.Figure; cassius!: K.Figure;
+  wren!: K.Figure; painter!: K.Figure; cassius!: K.Figure; brine!: K.Figure;
   diver!: ReturnType<typeof K.diver>;
   /** the rigged, animated Diver (diverModel.ts); the simple one stands in until it has loaded */
   diverModel: DiverModel | null = null;
@@ -80,7 +80,7 @@ export class Plaza {
   portrait: HTMLCanvasElement | null = null;
   studioDoor: { setOpen(open: boolean, dt: number): void } | null = null;
   /** the rebuilt people (personModel.ts); the old figures stay as invisible stand-ins for clicks and facing */
-  people: { model: PersonModel; fig: () => K.Figure; id: 'wren' | 'cassius' | 'painter' }[] = [];
+  people: { model: PersonModel; fig: () => K.Figure; id: 'wren' | 'cassius' | 'painter' | 'brine' }[] = [];
   private lastP = new THREE.Vector3(); private speed = 0;
   studio!: ReturnType<typeof K.studio>;
   gate!: THREE.Group;
@@ -298,12 +298,15 @@ export class Plaza {
     this.cassius = K.figure({ coat: 0x22262e, skin: 0xd8c8b8, hair: 0x3a342e, accent: 0x9fb4ff, height: 1.86, coatShape: 'suit', hairStyle: 'swept', scarf: 0x7a1f2a, helmetUnderArm: true });
     this.cassius.group.position.set(-2.6, GROUND_Y, 9.8); this.cassius.group.rotation.y = 0.4; S.add(this.cassius.group);
     this.spots.push({ id: 'cassius', kind: 'npc', pos: this.cassius.group.position, r: 1.5, label: 'Cass Thorne', obj: this.cassius.group });
-    for (const [f, id] of [[this.wren, 'wren'], [this.painter, 'painter'], [this.cassius, 'cassius']] as [K.Figure, string][]) f.group.traverse((o: THREE.Object3D) => { if ((o as THREE.Mesh).isMesh) { Object.assign(o.userData, { kind: 'npc', id }); this.pickables.push(o); } });
+    this.brine = K.figure({ coat: 0x3a4a3a, skin: 0xc8a888, hair: 0xd8d0c0, accent: 0xff8a5c, height: 1.55, coatShape: 'robe', hairStyle: 'bob' });
+    this.brine.group.position.set(48, GROUND_Y, 20.35); this.brine.group.rotation.y = Math.PI; S.add(this.brine.group); // behind her counter, facing the square
+    this.spots.push({ id: 'brine', kind: 'npc', pos: new THREE.Vector3(48, GROUND_Y, 18.3), r: 1.6, label: 'Mother Brine', obj: this.brine.group });
+    for (const [f, id] of [[this.brine, 'brine'], [this.wren, 'wren'], [this.painter, 'painter'], [this.cassius, 'cassius']] as [K.Figure, string][]) f.group.traverse((o: THREE.Object3D) => { if ((o as THREE.Mesh).isMesh) { Object.assign(o.userData, { kind: 'npc', id }); this.pickables.push(o); } });
     this.diver = K.diver(); S.add(this.diver.group);
     const dm = new DiverModel(diverLook(s)); this.diverModel = dm; dm.group.visible = false; S.add(dm.group);
     dm.loaded.then(() => { dm.group.visible = true; this.diver.group.visible = false; }).catch((e) => { console.warn('diver model', String(e)); this.diverModel = null; });
-    for (const f of [this.wren, this.painter, this.cassius]) f.group.position.y = GROUND_Y + this.feetOf(f.group);
-    for (const [id, look, fig] of [['wren', LOOKS.wren, () => this.wren], ['cassius', LOOKS.cass, () => this.cassius], ['painter', LOOKS.painter, () => this.painter]] as ['wren' | 'cassius' | 'painter', typeof LOOKS.cass, () => K.Figure][]) {
+    for (const f of [this.wren, this.painter, this.cassius, this.brine]) f.group.position.y = GROUND_Y + this.feetOf(f.group);
+    for (const [id, look, fig] of [['wren', LOOKS.wren, () => this.wren], ['cassius', LOOKS.cass, () => this.cassius], ['painter', LOOKS.painter, () => this.painter], ['brine', LOOKS.brine, () => this.brine]] as ['wren' | 'cassius' | 'painter' | 'brine', typeof LOOKS.cass, () => K.Figure][]) {
       const pm = new PersonModel(look, id); pm.group.visible = false; S.add(pm.group); this.people.push({ model: pm, fig, id });
       pm.loaded.then(() => { pm.group.visible = true; fig().group.traverse((m: THREE.Object3D) => { if ((m as THREE.Mesh).isMesh || (m as THREE.Sprite).isSprite) m.visible = false; }); const hb = pm.hitBox; if (hb) this.pickables.push(hb); }).catch((e) => console.warn('person model', String(e)));
     }
@@ -339,7 +342,7 @@ export class Plaza {
     const keep = new Set<THREE.Object3D>();
     const keepTree = (o: THREE.Object3D | null | undefined) => o?.traverse((c) => keep.add(c));
     // only what moves or is clicked stays separate; material *property* changes (lamps kindling) survive merging
-    [...this.people.map((p) => p.model.group), this.lh.beam, this.lh.group.getObjectByName('vane'), ...this.fountain.jets.flatMap((j) => j.drops), ...this.fountain.splashes, this.gate, this.skyStair, this.wren.group, this.painter.group, this.cassius.group, this.diver.group, this.diverModel?.group, this.beamPool, this.ripples, ...this.signs, ...this.seaweeds, ...this.mist, ...this.pickups.map((p) => p.obj)].forEach(keepTree);
+    [...this.people.map((p) => p.model.group), this.lh.beam, this.lh.group.getObjectByName('vane'), ...this.fountain.jets.flatMap((j) => j.drops), ...this.fountain.splashes, this.gate, this.skyStair, this.wren.group, this.painter.group, this.cassius.group, this.brine.group, this.diver.group, this.diverModel?.group, this.beamPool, this.ripples, ...this.signs, ...this.seaweeds, ...this.mist, ...this.pickups.map((p) => p.obj)].forEach(keepTree);
     this.pickables.forEach((o) => keep.add(o));
     // meshes whose own material changes individually (lamp glass, the Lighthouse's lamp row and lantern)
     for (const p of this.lampPosts) keepTree(p.userData.glass as THREE.Object3D);
@@ -570,7 +573,7 @@ export class Plaza {
     this.dust = this.dust.filter((d) => d.t > 0);
     const me = new THREE.Vector3(o.px, o.py, o.pz);
     const lookAt = (f: K.Figure, base: number) => { const p = f.group.position; const d = Math.hypot(me.x - p.x, me.z - p.z); const want = d < 7 ? Math.atan2(me.x - p.x, me.z - p.z) : base; f.group.rotation.y += (((want - f.group.rotation.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI) * Math.min(1, dt * 3); };
-    for (const [f, base, i] of [[this.wren, 0.5, 0], [this.painter, -1.2, 1], [this.cassius, 0.4, 2]] as [K.Figure, number, number][]) { f.parts.coat.scale.y = 1 + Math.sin(t * 1.4 + i) * 0.012; f.parts.head.rotation.z = Math.sin(t * 0.7 + i) * 0.05; f.parts.armL.rotation.x = Math.sin(t * 1.1 + i) * 0.05; lookAt(f, base); }
+    for (const [f, base, i] of [[this.wren, 0.5, 0], [this.painter, -1.2, 1], [this.cassius, 0.4, 2], [this.brine, Math.PI, 3]] as [K.Figure, number, number][]) { f.parts.coat.scale.y = 1 + Math.sin(t * 1.4 + i) * 0.012; f.parts.head.rotation.z = Math.sin(t * 0.7 + i) * 0.05; f.parts.armL.rotation.x = Math.sin(t * 1.1 + i) * 0.05; lookAt(f, base); }
     this.wren.group.visible = o.npcs.wren; this.painter.group.visible = o.npcs.painter; this.cassius.group.visible = o.npcs.cassius;
     for (const p of this.people) { const f = p.fig().group, g = p.model.group; if (!p.model.ready) continue; g.visible = f.visible; g.position.set(f.position.x, GROUND_Y, f.position.z); g.rotation.y = f.rotation.y; p.model.update(dt, o.camMode === 'talk' && o.talkWho === p.id); }
     if (this.wren.parts.lantern) { this.wren.parts.lantern.rotation.z = Math.sin(t * 1.6) * 0.12; const k = 0.8 + 0.2 * Math.sin(t * 13) * Math.sin(t * 7); this.wren.parts.flame!.scale.set(0.9 * k, 0.9 * k, 1); }
@@ -587,7 +590,7 @@ export class Plaza {
     let want = new THREE.Vector3(...o.cam);
     const look = o.look ? o.look.clone() : o.camLook ? new THREE.Vector3(...o.camLook) : new THREE.Vector3(o.px, o.py + 1.5, o.pz);
     if (o.camHigh > 0) { want.lerp(new THREE.Vector3(o.px * 0.5, 22, o.pz + 34), o.camHigh); look.lerp(new THREE.Vector3(0, 14, -12), o.camHigh); }
-    if (o.camMode === 'talk' && o.look) want = new THREE.Vector3(o.look.x + 1.4, o.look.y + 0.9, o.look.z + 3.9);
+    if (o.camMode === 'talk' && o.look) want = o.talkWho === 'brine' ? new THREE.Vector3(o.look.x - 1.2, o.look.y + 0.5, o.look.z - 3.2) : new THREE.Vector3(o.look.x + 1.4, o.look.y + 0.9, o.look.z + 3.9);
     // the Wardrobe: face to face with the Diver, who stands left of the card; walls pull the camera in
     if (o.camMode === 'wardrobe') {
       const f = new THREE.Vector3(Math.sin(o.heading), 0, Math.cos(o.heading)), side = new THREE.Vector3(f.z, 0, -f.x); let d = 3.6;

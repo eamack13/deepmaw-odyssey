@@ -5,8 +5,12 @@ module.exports.run = async (g) => {
   await g.eval(() => window.__odyssey.current.debug.plaza.ready); await g.advance(3);
   const panel = (p) => g.eval((q) => { window.__odyssey.current.debug.panel = q; }, p), st = () => g.eval(() => { const s = window.__odyssey.state; return { w: s.wardrobe, m: s.wallet.tideMarks, c: s.collections }; });
   const click = async (x, y) => { await g.eval(([a, b]) => { const I = window.__odyssey.deep.Input; I.mx = a; I.my = b; I.clicks.push({ x: a, y: b }); }, [x, y]); await g.advance(0.05); };
+  const row = async (n, right) => { await panel('menu'); await g.advance(0.05); const V = await g.eval(() => ({ w: window.__odyssey.deep.V.w, h: window.__odyssey.deep.V.h })); await click(V.w / 2 - Math.min(1000, V.w - 60) / 2 + (right ? 250 : 100), V.h / 2 - Math.min(620, V.h - 60) / 2 + 102 + n * 54); };
   await panel('menu'); await g.advance(0.1); await g.shot('wardrobe-menu');
-  await panel('wardrobe'); await g.advance(2.5); await g.shot('wardrobe-open');
+  await row(1, true); assert(await g.eval(() => window.__odyssey.current.debug.panel) === 'wardrobe', 'the menu opens the Wardrobe'); await g.advance(5); await g.shot('wardrobe-open');
+  // the whole Diver is in the shot, left of the card
+  const box = await g.eval(() => { const d = window.__odyssey.current.debug, P = d.P, c = d.plaza.camera; return [0.1, 1.75].map((y) => { const v = c.position.clone().set(P.x, P.y + y, P.z).project(c); return [v.x, v.y]; }); });
+  assert(box.every(([x, y]) => x > -0.9 && x < 0 && Math.abs(y) < 0.95), 'the Diver is framed: ' + JSON.stringify(box));
   const V = await g.eval(() => ({ w: window.__odyssey.deep.V.w, h: window.__odyssey.deep.V.h })), w = Math.min(520, V.w * 0.46), h = Math.min(660, V.h - 60), x = V.w - w - 30, y = V.h / 2 - h / 2, cw = (w - 96) / 5;
   const suit = () => g.eval(() => window.__odyssey.current.debug.plaza.diverModel.suitMat.color.getHexString()), before = await suit(), m0 = (await st()).m;
   await click(x + 28 + (cw + 10) + cw / 2, y + 120); assert(!(await st()).w.own.length, 'a first click only picks'); await click(x + 100, y + h - 55);
@@ -14,7 +18,7 @@ module.exports.run = async (g) => {
   await g.eval(() => { const o = window.__odyssey; Object.assign(o.state.wardrobe, { own: ['s_oxblood', 'm_silver', 'f_koi'], wear: { suit: 's_oxblood', metal: 'm_silver', fish: 'f_koi' } }); o.current.debug.plaza.refreshDiver(o.state); }); await g.advance(0.5); await g.shot('wardrobe-worn');
   await panel('collections'); await g.advance(0.2); await g.shot('collections'); v = await st(); assert(v.c.eaten === 4 && v.c.bosses === 3, 'ladders climbed: ' + JSON.stringify(v.c));
   // a letter, by the real form
-  await panel('menu'); await g.advance(0.1); await click(await g.eval(() => window.__odyssey.deep.V.w / 2 - 330), await g.eval(() => window.__odyssey.deep.V.h / 2 + 145)); if (!(await g.page.locator('#po-seal').count())) throw new Error('the Post Office did not open from the menu');
+  await row(8); if (!(await g.page.locator('#po-seal').count())) throw new Error('the Post Office did not open from the menu');
   await g.page.selectOption('#po-item', 'f_koi'); await g.page.fill('#po-marks', '2'); await g.page.fill('#po-note', 'For the next one <3'); const m1 = (await st()).m; await g.page.click('#po-seal');
   const code = await g.page.inputValue('#po-code'); assert(code.startsWith('DML1.'), 'a sealed letter'); v = await st(); assert(!v.w.own.includes('f_koi') && v.m === m1 - 2, 'what was sealed has left'); await g.shot('post-office');
   await g.page.fill('#po-code', code.slice(0, 40)); await g.page.click('#po-open'); assert(/Trade Letter/.test(await g.page.textContent('#po-msg')), 'half a letter is refused politely');
