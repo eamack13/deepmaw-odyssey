@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
 import type { DeepAPI } from '../../deep/types';
 import { getGL, sizeGL } from '../../../engine/gl';
-import { dropMarks, magnification, sightFov } from './scope';
+import { bearing, dropMarks, magnification, sightFov } from './scope';
 import { heightAt, N, HALF, SIZE } from './terrain';
 import { Battle3D, MAX_LIVES, PLANE_CD, type BattleInput } from './battle';
 import { leadPoint, PilotAssist } from './plane';
@@ -167,7 +167,7 @@ export class BattleView3D {
     for (const e of b.events) { if (!e.mine) continue; const pr = this.project(e.pos.clone().add(new THREE.Vector3(0, 6 + e.t * 4, 0))); const col = e.kind === 'ricochet' ? '#fff0a0' : e.kind === 'kill' || e.kind === 'planedown' ? '#ffb070' : e.kind === 'nopen' ? '#c8c0b0' : e.kind === 'cap' ? '#9ff8e8' : '#ffd8a0';
       if (e.kind === 'info') txt(e.text, V.w / 2, V.h * 0.3 - e.t * 6, 17, '#ffe8c0', 'center', 800); else if (pr.vis) txt(e.text, pr.x, pr.y, e.kind === 'kill' ? 20 : 15, col, 'center', 800); }
     if (b.plane) this.planeHud(); else if (b.scope && u.alive) this.scopeHud(); else this.tankCrosshair();
-    this.missileHud(); ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0;
+    this.hurtHud(); this.missileHud(); ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0;
     // top: the mission and objectives
     const K = b.def.kind; panel(V.w / 2 - 230, 10, 460, 64);
     txt(b.def.name.toUpperCase(), V.w / 2, 28, 15, '#e8dcc0', 'center', 800);
@@ -207,6 +207,18 @@ export class BattleView3D {
     ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.beginPath(); ctx.moveTo(cp.x, cp.y); ctx.lineTo(cp.x + fw.x * 16, cp.y + fw.z * 16); ctx.stroke();
     if (!b.plane) txt('WASD drive · ← → ↑ ↓ / drag look · Space / click fire · Shift scope · M mine · F flares · Q plane', V.w / 2, V.h - 8, 11, 'rgba(232,220,192,0.5)', 'center', 500);
     else txt('W/S throttle · ↑↓ climb/dive · ← → turn · Shift free roll · A/D rudder · Space guns · B bomb · R missile · F flares · drag look · Q back', V.w / 2, V.h - 8, 11, 'rgba(232,220,192,0.5)', 'center', 500);
+  }
+  /** being hit: a red arc on the side the blow came from; it turns with the view, so turning toward it brings it to the top */
+  private hurtHud() {
+    const { ctx, V } = this.D, b = this.b, f = new THREE.Vector3(0, 0, -1).applyQuaternion(this.camera.quaternion), me = b.plane ? b.plane.a.pos : b.unitPos(b.player), r = Math.min(V.w, V.h) * (b.scope && !b.plane ? 0.37 : 0.235);
+    for (const h of b.hurts) {
+      if (!h.felt) { h.felt = true; this.shake = Math.min(1, this.shake + 0.25 + h.amt * 0.6); }
+      const a = bearing(f, me, h.from) - Math.PI / 2, k = Math.min(1, (2.4 - h.t) / 1.2), half = 0.2 + h.amt * 0.22, w = 7 + h.amt * 9;
+      ctx.save(); ctx.translate(V.w / 2, V.h / 2); ctx.rotate(a); ctx.globalAlpha = k; ctx.shadowColor = 'rgba(0,0,0,0.6)'; ctx.shadowBlur = 6;
+      // a crescent, thick in the middle, with a point on its outer edge: its shape alone says which way
+      const o = r + w; ctx.fillStyle = '#ff5a3c'; ctx.beginPath(); ctx.moveTo(r * Math.cos(half), -r * Math.sin(half)); ctx.quadraticCurveTo(o * 1.02 + w, 0, r * Math.cos(half), r * Math.sin(half)); ctx.arc(0, 0, r, half, -half, true); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(o + w * 0.2, -8); ctx.lineTo(o + 14, 0); ctx.lineTo(o + w * 0.2, 8); ctx.fill(); ctx.restore();
+    }
   }
   private tankCrosshair() {
     const D = this.D, ctx = D.ctx, V = D.V, b = this.b, u = b.player, cx = V.w / 2, cy = V.h / 2;

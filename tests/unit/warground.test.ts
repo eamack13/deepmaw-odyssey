@@ -31,6 +31,11 @@ describe('the ground', () => {
     expect(M.flatAt(tx, 10)).toBeGreaterThan(0.6); expect(M.flatAt(0, 10)).toBe(0); expect(M.flatAt(tx + 3, 10)).toBe(0);
     M.follow(500, 500); expect(M.flatAt(tx, 10)).toBe(0); M.follow(1, 1); expect(M.flatAt(tx, 10)).toBeGreaterThan(0.6);
   });
+  it('a strip of prints tapers in, runs on without steps, and thins out where the tank was lifted away', () => {
+    const M = new Marks(T); for (let i = 0; i < 40; i++) M.roll('a', 0, i * 0.7, 0, 1, 1); const n = M.prints;
+    expect(M.strength(0)[0]).toBe(0); for (let i = 1; i < n; i++) expect(M.strength(i)[0]).toBeCloseTo(M.strength(i - 1)[1], 2);
+    expect(M.strength(n - 1)[1]).toBeGreaterThan(0.5); M.roll('a', 80, 80, 0, 1, 1); expect(M.strength(n - 1)[1]).toBe(0); for (let i = 1; i < n; i++) expect(Math.abs(M.strength(i)[0] - M.strength(i - 1)[1])).toBeLessThan(0.02);
+  });
   it('a jump (a respawn) draws no strip across the map; a floor stays bare', () => {
     const M = new Marks(T); M.follow(0, 0); for (let i = 0; i < 20; i++) M.roll('a', 0, i * 0.7, 0, 1, 1); const n = M.prints; M.roll('a', 60, 60, 0, 1, 1); expect(M.prints).toBe(n);
     M.floor(20, 20, 9, 7, 0.4); M.follow(200, 0); M.follow(0, 0); expect(M.flatAt(20, 20)).toBeGreaterThan(0.95);

@@ -30,22 +30,27 @@ export function grassAt(T: Terrain, k: number) {
   return T.h[k] < T.waterY + 0.6 ? 0 : Math.max(0, Math.min(1, 1 - bare));
 }
 
-const MAP = 512, SPAN = 160, PX = SPAN / MAP, KEEP = 14000, SEGS = 6000;
+const MAP = 512, SPAN = 160, PX = SPAN / MAP, KEEP = 14000, SEGS = 6000, TAPER = 4;
 export class Marks {
   /** x, z, radius, how flat (0..1), and which way the grass was pushed */
   private pts = new Float32Array(KEEP * 6); private n = 0;
   private fixed: number[][] = [];
   readonly data = new Uint8Array(MAP * MAP * 4); readonly map: THREE.DataTexture; readonly centre = new THREE.Vector2(1e9, 1e9);
   readonly mesh: THREE.Mesh; private pos: THREE.BufferAttribute; private nor: THREE.BufferAttribute; private seg = 0; private lo = 1e9; private hi = -1;
-  private last = new Map<string, { x: number; z: number; l: number[]; r: number[]; v: number }>();
+  private last = new Map<string, { x: number; z: number; l: number[]; r: number[]; v: number; run: number; tail: number[] }>();
+  /** how strong each print is: the strips taper in and out, and are lighter where grass covers the soil */
+  private tone = new THREE.BufferAttribute(new Uint8Array(SEGS * 16).fill(255), 4, true);
+  private tint(i: number, a0: number, a1: number) { const A = this.tone.array, o = (i % SEGS) * 16; A[o + 3] = A[o + 7] = a0 * 255; A[o + 11] = A[o + 15] = a1 * 255; this.lo = Math.min(this.lo, i % SEGS); this.hi = Math.max(this.hi, i % SEGS); }
+  /** for tests: a print's strength at its older and newer end, 0..1 */
+  strength(i: number) { const A = this.tone.array, o = (i % SEGS) * 16; return [A[o + 3] / 255, A[o + 11] / 255]; }
   constructor(private T: Terrain) {
     this.map = new THREE.DataTexture(this.data, MAP, MAP); this.map.magFilter = this.map.minFilter = THREE.LinearFilter;
     const g = new THREE.BufferGeometry(); this.pos = new THREE.BufferAttribute(new Float32Array(SEGS * 12), 3); this.nor = new THREE.BufferAttribute(new Float32Array(SEGS * 12), 3);
     const uv = new Float32Array(SEGS * 8), idx = new Uint32Array(SEGS * 6);
     for (let i = 0; i < SEGS; i++) { const v = i % 4; uv.set([0, v / 4, 1, v / 4, 0, (v + 1) / 4, 1, (v + 1) / 4], i * 8); idx.set([i * 4, i * 4 + 2, i * 4 + 1, i * 4 + 1, i * 4 + 2, i * 4 + 3], i * 6); }
-    this.pos.setUsage(THREE.DynamicDrawUsage); this.nor.setUsage(THREE.DynamicDrawUsage);
+    this.pos.setUsage(THREE.DynamicDrawUsage); this.nor.setUsage(THREE.DynamicDrawUsage); this.tone.setUsage(THREE.DynamicDrawUsage); g.setAttribute('color', this.tone);
     g.setAttribute('position', this.pos); g.setAttribute('normal', this.nor); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setIndex(new THREE.BufferAttribute(idx, 1));
-    this.mesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, depthWrite: false, roughness: 0.97, metalness: 0, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, side: THREE.DoubleSide }));
+    this.mesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, transparent: true, depthWrite: false, roughness: 0.97, metalness: 0, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, side: THREE.DoubleSide }));
     this.mesh.frustumCulled = false; this.mesh.receiveShadow = true; this.mesh.renderOrder = 1; this.mesh.name = 'tracks'; g.setDrawRange(0, 0);
   }
   /** the print itself, painted: churned earth with a bar for each link (in the browser only) */
@@ -68,10 +73,13 @@ export class Marks {
       const i = this.seg % SEGS, k = Math.floor((x + HALF) / CELL), m = Math.floor((z + HALF) / CELL), o = Math.max(0, Math.min(N - 2, m)) * N + Math.max(0, Math.min(N - 2, k)), H = T.h, nx = H[o] - H[o + 1], nz = H[o] - H[o + N], q = Math.hypot(nx, CELL, nz);
       // the strip's quarter-turns of the pattern follow the slot, so each print meets the last
       this.pos.array.set([...L.l, ...L.r, ...l, ...r], i * 12); for (let a = 0; a < 4; a++) this.nor.array.set([nx / q, CELL / q, nz / q], i * 12 + a * 3);
+      const soil = 1 - 0.45 * grassAt(T, o), a = soil * Math.min(1, L.run / TAPER); L.run += d; this.tint(i, L.v, a); L.v = a; L.tail.push(this.seg); if (L.tail.length > 9) L.tail.shift();
       this.seg++; this.lo = Math.min(this.lo, i); this.hi = Math.max(this.hi, i); this.mesh.geometry.setDrawRange(0, Math.min(this.seg, SEGS) * 6);
       this.press((x + L.x) / 2, (z + L.z) / 2, w * 0.56, 0.86, (x - L.x) / d, (z - L.z) / d);
     }
-    if (!L) this.last.set(key, L = { x, z, l, r, v: 0 }); else { L.x = x; L.z = z; L.l = l; L.r = r; }
+    // a jump (a tank towed off, a respawn): the strip it leaves behind thins out instead of stopping dead
+    if (L && d >= 3) { const n = L.tail.length; L.tail.forEach((q, k) => { if (this.seg - q > SEGS - 2) return; const [a, b] = this.strength(q); this.tint(q, a * (1 - k / n), b * (1 - (k + 1) / n)); }); L.tail = []; L.run = L.v = 0; }
+    if (!L) this.last.set(key, L = { x, z, l, r, v: 0, run: 0, tail: [] }); else { L.x = x; L.z = z; L.l = l; L.r = r; }
   }
   get prints() { return this.seg; }
   /** how flat the grass lies here, 0..1 (inside the map round the camera) */
@@ -90,7 +98,7 @@ export class Marks {
     if (Math.abs(x - this.centre.x) > 24 || Math.abs(z - this.centre.y) > 24) {
       this.centre.set(Math.round(x / PX) * PX, Math.round(z / PX) * PX); this.data.fill(0); for (const p of this.fixed) this.stamp(p); for (let i = 0; i < Math.min(this.n, KEEP); i++) this.stamp(this.pts, i * 6); this.map.needsUpdate = true;
     }
-    if (this.hi >= 0) { for (const a of [this.pos, this.nor]) { a.addUpdateRange(this.lo * 12, (this.hi - this.lo + 1) * 12); a.needsUpdate = true; } this.lo = 1e9; this.hi = -1; }
+    if (this.hi >= 0) { for (const a of [this.pos, this.nor]) { a.addUpdateRange(this.lo * 12, (this.hi - this.lo + 1) * 12); a.needsUpdate = true; } this.tone.addUpdateRange(this.lo * 16, (this.hi - this.lo + 1) * 16); this.tone.needsUpdate = true; this.lo = 1e9; this.hi = -1; }
   }
 }
 

@@ -1,6 +1,10 @@
 // The gunner's sight, as sums (overhaul §6: "the reticle, zoom, range and drop marks must be stable at every angle, including
 // above the horizon"). No drawing here, so tests can fire shells through it.
 export const SIGHT_FOV = 14, PLAIN_FOV = 58, MARKS = [200, 400, 600, 800, 1000, 1200, 1500, 2000];
+/** where round the screen a blow came from: 0 is ahead (up), a quarter turn is to the right, half a turn is behind */
+export function bearing(look: { x: number; z: number }, me: { x: number; z: number }, from: { x: number; z: number }) {
+  const dx = from.x - me.x, dz = from.z - me.z; return Math.atan2(look.x * dz - look.z * dx, look.x * dx + look.z * dz);
+}
 /** the sight's field of view at a zoom setting (0..2) */
 export const sightFov = (zoom: number) => SIGHT_FOV / (1 + zoom * 2);
 /** how much closer things look than with the naked eye */

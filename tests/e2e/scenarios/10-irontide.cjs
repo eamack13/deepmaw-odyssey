@@ -127,6 +127,9 @@ module.exports.run = async (g) => {
   await B('b.plane.a.pos.y = b.plane.a.pos.y - 9999;'); await g.advance(0.3);
   assert(await B('return !b.plane && !u.parked && b.state === "play";') && await B('return b.lives;') === lives, 'a plane crash returns you to the Maus without a reset');
   await g.shot('m6-08-back-in-the-maus');
+  // being hit shows where from: a blow from behind and to the right marks that side, then fades
+  const marks = await B('b.hurts = []; const c = r.debug.view.camera, f = c.getWorldDirection(c.position.clone()).setY(0).normalize(), hp = u.hp; const from = b.unitPos(u).clone(); from.x -= f.z * 150 + f.x * 60; from.z += f.x * 150 - f.z * 60; b.damage(u, 60, null, from); b.damage(u, 60, null, from); u.hp = hp; return b.hurts.length;');
+  assert(marks === 1, "two blows from one side make one mark, got " + marks); await g.advance(0.1); await g.shot('m6-08c-hurt'); await B('b.hurts.forEach((h) => { h.t = 2.39; }); return 1;');
   // the sight is steady at every angle, above the horizon too, and a shot does not shake it
   for (const pitch of [0.12, 0, -0.18, -0.4]) {
     await B('b.scope = true; r.debug.view.pitch = ' + pitch + '; r.debug.view.zoom = 0; return 1;'); await g.advance(0.1);

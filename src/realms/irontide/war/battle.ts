@@ -56,6 +56,13 @@ export class Battle3D {
   planes: { a: Aircraft; model: PlaneModel; respawn: number }[] = [];
   objectives: Objective[] = [];
   events: Ev[] = [];
+  /** blows the player has just taken: where from, how hard (0..1), how long ago */
+  hurts: { from: THREE.Vector3; amt: number; t: number; felt: boolean }[] = [];
+  /** the player was hit; blows from one side in one moment (a burst of flak) make one mark, not a pile of them */
+  struck(from: THREE.Vector3, amt: number) {
+    const me = this.plane ? this.plane.a.pos : this.unitPos(this.player), dir = (p: THREE.Vector3) => p.clone().sub(me).setY(0).normalize(), d = dir(from), h = this.hurts.find((q) => q.t < 0.5 && dir(q.from).dot(d) > 0.94);
+    if (h) { h.amt = Math.min(1, h.amt + amt); h.t = 0; h.felt = false; } else { this.hurts.push({ from: from.clone(), amt: Math.min(1, amt), t: 0, felt: false }); if (this.hurts.length > 6) this.hurts.shift(); }
+  }
   state: 'play' | 'won' | 'lost' = 'play';
   player!: Unit; lives = MAX_LIVES; livesLost = 0; kills = 0; gallowDown = false;
   tickets: [number, number] = [1000, 1000];
@@ -244,10 +251,11 @@ export class Battle3D {
     let armor = u.st.armor[plate] * (u.player ? this.mods.armor : 1);
     if (s.kind === 'bullet' || s.kind === 'flak') armor *= 1; // small arms: only the thinnest plates care
     const eff = armor / cos, mine = s.owner === this.player || s.owner === this.plane?.a, onMe = u.player;
+    const from = point.clone().addScaledVector(dir, -200);
     if (ang > 1.22 && s.kind !== 'he' && s.kind !== 'bomb' && s.bounced < 1) {
       // ricochet: the shell skates off the angled plate
       s.vel.reflect(normal).multiplyScalar(0.55); s.bounced++; s.pos.copy(point).addScaledVector(normal, 0.3);
-      this.fx.spark(point, 12); if (mine || onMe) this.event('ricochet', point, 'RICOCHET', true); this.sound?.('ping', point, 1);
+      this.fx.spark(point, 12); if (onMe) this.struck(from, 0.12); if (mine || onMe) this.event('ricochet', point, 'RICOCHET', true); this.sound?.('ping', point, 1);
       return 'bounce';
     }
     let dmg: number;
@@ -256,11 +264,12 @@ export class Battle3D {
     // modules: side shots near the running gear break tracks; front shots near the turret jam it
     if (s.pen >= eff * 0.7 && plate === 1 && point.y - u.body.chassis.position.y < 0) { u.tracks = 6; if (mine || onMe) this.event('module', point, 'Tracks broken', true); }
     if (s.pen >= eff * 0.7 && plate === 0 && point.y - u.body.chassis.position.y > 0.8) { u.jam = 5; if (mine || onMe) this.event('module', point, 'Turret jammed', true); }
-    this.damage(u, dmg, s.owner);
+    this.damage(u, dmg, s.owner, from);
     this.fx.spark(point, 10);
   }
-  damage(u: Unit, dmg: number, by: Shell['owner']) {
+  damage(u: Unit, dmg: number, by: Shell['owner'], from?: THREE.Vector3) {
     if (!u.alive || u.parked) return;
+    if (u.player && from && !this.plane) this.struck(from, 0.12 + dmg / (u.st.hp * 0.25));
     u.hp -= dmg;
     if (u.hp <= 0) this.kill(u, by);
   }
@@ -279,7 +288,7 @@ export class Battle3D {
     this.fx.explosion(at, big, true);
     if (s.splash > 0) for (const u of this.units) {
       if (!u.alive) continue; const d = this.unitPos(u).distanceTo(at);
-      if (d < s.splash) this.damage(u, s.dmg * (s.kind === 'bomb' ? 1 : 0.5) * (1 - d / s.splash), s.owner);
+      if (d < s.splash) this.damage(u, s.dmg * (s.kind === 'bomb' ? 1 : 0.5) * (1 - d / s.splash), s.owner, at);
     }
     if (big >= 1.5) this.W.knockTrees(at.x, at.z, s.splash * 0.6);
     // houses: the blow takes out the wall it lands on; enough blows, or enough wall gone, and the rest comes down
@@ -411,6 +420,7 @@ export class Battle3D {
     this.stepObjectives(dt);
     this.fx.update(dt);
     for (const e of this.events) e.t += dt;
+    for (const h of this.hurts) h.t += dt; if (this.hurts.length) this.hurts = this.hurts.filter((h) => h.t < 2.4);
     this.events = this.events.filter((e) => e.t < 2.5);
   }
   private respawnPlayer() {
@@ -438,11 +448,11 @@ export class Battle3D {
       // planes are spheres
       if (!done && (s.kind === 'bullet' || s.kind === 'flak')) {
         for (const pa of [...this.planes.map((p) => p.a), ...(this.plane ? [this.plane.a] : [])]) if (pa.alive && pa.team !== s.team && segDist(prev, s.pos, pa.pos) < (s.kind === 'flak' ? 9 : 4)) {
-          this.hurtPlane(pa, pa === this.plane?.a ? s.dmg * (s.kind === 'flak' ? 0.22 : 0.3) : s.dmg); this.fx.spark(pa.pos.clone(), 4); if (s.kind === 'flak') this.fx.smoke(s.pos.clone(), true, 0.6);
+          if (pa === this.plane?.a) this.struck(s.pos.clone().addScaledVector(s.vel, -0.5), 0.3); this.hurtPlane(pa, pa === this.plane?.a ? s.dmg * (s.kind === 'flak' ? 0.22 : 0.3) : s.dmg); this.fx.spark(pa.pos.clone(), 4); if (s.kind === 'flak') this.fx.smoke(s.pos.clone(), true, 0.6);
           if (pa.hp <= 0 && pa.alive) this.planeDown(pa, s.owner);
           done = true; break;
         }
-        if (s.kind === 'flak' && !done && s.life < 11.2 && this.plane && s.pos.distanceTo(this.plane.a.pos) < 30) { this.fx.smoke(s.pos.clone(), true, 0.8); this.plane.a.hp -= 1.5; done = true; if (this.plane.a.hp <= 0) this.planeDown(this.plane.a, s.owner); }
+        if (s.kind === 'flak' && !done && s.life < 11.2 && this.plane && s.pos.distanceTo(this.plane.a.pos) < 30) { this.fx.smoke(s.pos.clone(), true, 0.8); this.plane.a.hp -= 1.5; this.struck(s.pos, 0.1); done = true; if (this.plane.a.hp <= 0) this.planeDown(this.plane.a, s.owner); }
       }
       if (!done) {
         const r = this.P.ray(new CANNON.Vec3(prev.x, prev.y, prev.z), new CANNON.Vec3(s.pos.x, s.pos.y, s.pos.z), s.owner && 'body' in s.owner ? s.owner.body.chassis : undefined);
@@ -465,7 +475,7 @@ export class Battle3D {
     for (let i = this.mines.length - 1; i >= 0; i--) {
       const m = this.mines[i]; m.armed -= dt; if (m.armed > 0) continue;
       for (const u of this.units) if (u.alive && u.team !== m.team && !u.parked && this.unitPos(u).distanceTo(m.pos) < u.st.spec.len * 0.55) {
-        this.fx.explosion(m.pos.clone(), 1.8, true); this.damage(u, 480, m.team === 0 ? this.player : null); u.tracks = 10;
+        this.fx.explosion(m.pos.clone(), 1.8, true); this.damage(u, 480, m.team === 0 ? this.player : null, m.pos); u.tracks = 10;
         this.event('mine', m.pos, u.player ? 'You hit a mine!' : 'Mine!', true); this.scene.remove(m.obj); this.mines.splice(i, 1); this.sound?.('boom', m.pos, 1.5); break;
       }
     }
@@ -504,7 +514,7 @@ export class Battle3D {
     for (let i = this.missiles.length - 1; i >= 0; i--) {
       const m = this.missiles[i]; steerMissile(m, dt, allFlares); this.fx.trail(m.pos);
       let hit = false;
-      for (const pa of [...this.planes.map((p) => p.a), ...(this.plane ? [this.plane.a] : [])]) if (pa.alive && pa.team !== m.team && pa.pos.distanceTo(m.pos) < 8) { this.hurtPlane(pa, m.dmg); if (pa === this.plane?.a && pa.hp > 0) this.event('info', pa.pos, 'Hit! The plane is badly holed.', true); if (pa.hp <= 0) this.planeDown(pa, m.team === 0 ? this.plane?.a ?? this.player : null); hit = true; this.fx.explosion(m.pos.clone(), 1.2, false); break; }
+      for (const pa of [...this.planes.map((p) => p.a), ...(this.plane ? [this.plane.a] : [])]) if (pa.alive && pa.team !== m.team && pa.pos.distanceTo(m.pos) < 8) { if (pa === this.plane?.a) this.struck(pa.pos.clone().addScaledVector(m.vel, -1), 0.9); this.hurtPlane(pa, m.dmg); if (pa === this.plane?.a && pa.hp > 0) this.event('info', pa.pos, 'Hit! The plane is badly holed.', true); if (pa.hp <= 0) this.planeDown(pa, m.team === 0 ? this.plane?.a ?? this.player : null); hit = true; this.fx.explosion(m.pos.clone(), 1.2, false); break; }
       if (!hit) for (const u of this.units) if (u.alive && u.team !== m.team && this.unitPos(u).distanceTo(m.pos) < u.st.spec.len * 0.6) { this.hitTank(u, { pos: m.pos, vel: m.vel, team: m.team, dmg: m.dmg, pen: 220, splash: 6, owner: m.team === 0 ? this.plane?.a ?? null : null, life: 1, kind: 'he', bounced: 1 }, m.pos.clone(), m.vel.clone().normalize().negate()); this.fx.explosion(m.pos.clone(), 1.4, true); hit = true; break; }
       if (!hit && m.pos.y < heightAt(this.T, m.pos.x, m.pos.z)) { this.fx.explosion(m.pos.clone(), 1.2, true); hit = true; }
       if (hit || m.life <= 0) this.missiles.splice(i, 1);

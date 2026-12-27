@@ -62,11 +62,11 @@ always be enough.
 - Coyote time: already in the Nexus; use it anywhere you can jump
 - Input buffering: remember early presses for about 0.12 s
 - Hitstop: 2-4 frames on heavy impacts only
-- Screen shake with trauma decay: intensity = trauma squared, smooth noise. Keep it out of the calm Nexus
+- Screen shake with trauma decay: intensity = trauma squared, smooth noise (Iron Tide ✓). Keep it out of the calm Nexus
 - Normalized diagonal movement: never faster on diagonals
 - Variable jump height: letting go of jump early makes a shorter jump
 - Acceleration curves, and a visible response within 100 ms
-- Hit markers, damage direction indicator, recoil, anticipation and follow-through
+- Hit markers, damage direction indicator (Iron Tide ✓: a red crescent on the side the blow came from), recoil, anticipation and follow-through
 - Light aim assist with an off switch
 - Easing on all menu, camera and pop-up motion
 
