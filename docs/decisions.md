@@ -329,3 +329,11 @@ for 3 s and measures kit triangles (20,604 today, 15,000 required), and prints w
   once and played back by the graphics card, then joins a still heap, so a collapse costs a handful of draws.
 - **When it comes down:** when its strength is spent, or when less than half its walls stand. The rubble stays all battle
   as low cover. A quarter of the houses start the battle already shelled.
+
+## 125. Bottom-heavy tanks, honest hits, and saves that cannot fail quietly
+- **Tipping:** past about 24° from the slope under it, a hull is turned back toward its tracks at a steady roll. Measured in
+  four missions of three minutes each: six tanks went over before, none after (one leaned hard for a second).
+- **Hits:** a crescent on the side the blow came from, merged for bursts. Camera knocks are smooth, never in the sight, and
+  off with reduced motion.
+- **Saves:** three backups, one every ten minutes. A damaged save loads the newest backup. Two failed saves in a row show a
+  warning with a save code; if storage is full, the oldest backups give way to the save itself.

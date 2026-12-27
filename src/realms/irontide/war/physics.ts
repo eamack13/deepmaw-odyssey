@@ -2,7 +2,7 @@
 // The terrain is a heightfield; houses, rocks and bridges are static boxes; tanks are raycast vehicles with mass and
 // suspension that climb, slide on slopes and can tip; shells raycast against all of it.
 import * as CANNON from 'cannon-es';
-import { N, CELL, HALF, type Terrain } from './terrain';
+import { N, CELL, HALF, normalAt, type Terrain } from './terrain';
 
 export const GRAVITY = 9.82;
 
@@ -10,7 +10,7 @@ export class Physics {
   world = new CANNON.World({ gravity: new CANNON.Vec3(0, -GRAVITY, 0) });
   ground: CANNON.Body;
   /** collision groups: 1 terrain/static, 2 tanks */
-  constructor(T: Terrain) {
+  constructor(public T: Terrain) {
     this.world.broadphase = new CANNON.SAPBroadphase(this.world);
     this.world.allowSleep = false;
     (this.world.solver as CANNON.GSSolver).iterations = 8;
@@ -58,6 +58,9 @@ export interface TankSpec {
   vmax: number; // m/s
   turn: number; // rad/s at a standstill
 }
+
+/** how far (radians) a hull may lean from its slope before its own weight brings it back */
+const LEAN = 0.42;
 
 /** A tank on the ground: a raycast vehicle with suspension on every road wheel, skid-steered. */
 export class TankBody {
@@ -122,8 +125,20 @@ export class TankBody {
       const vel = this.chassis.velocity, f2 = this.forward(), along = vel.dot(f2), k = 1;
       vel.x -= f2.x * along * k; vel.y -= f2.y * along * k; vel.z -= f2.z * along * k;
     }
-    // flipped over: after a few seconds the crew rights the tank (no soft-locks)
+    this.level(dt);
+    // still on its back after all that (wedged against something): the crew rights it (no soft-locks)
     if (this.up().y < 0.2) { this.flippedT += dt; if (this.flippedT > 4) this.right(); } else this.flippedT = 0;
+  }
+  /**
+   * Tanks are bottom-heavy: a real one digs in long before it goes over. Leaning past what the slope under it asks for,
+   * the hull is turned back, harder the further it leans, so a boulder or a shove rocks it but does not leave it on its nose.
+   */
+  private level(dt: number) {
+    const p = this.chassis.position, w = this.chassis.angularVelocity, up = this.up(), g = normalAt(this.P.T, p.x, p.z), n = new CANNON.Vec3(g[0], g[1] + 0.6, g[2]); n.normalize();
+    const lean = Math.acos(Math.max(-1, Math.min(1, up.dot(n)))); if (lean < LEAN) return;
+    let ax = up.cross(n); if (ax.length() < 0.05) ax = this.forward(); ax.normalize(); // flat on its back: roll, don't somersault
+    const spin = w.dot(ax), want = Math.min(1.9, (lean - LEAN) * 3.2 + 0.25), add = Math.max(0, Math.min((want - spin) * 8, 22)) * dt; // a steady roll back, never a snap
+    w.x += ax.x * add; w.y += ax.y * add; w.z += ax.z * add;
   }
   right() {
     const h = this.heading, p = this.chassis.position;
