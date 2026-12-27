@@ -21,15 +21,7 @@ def variants(*names):
 STONE, STONE2, SAND, WOOD, WOOD2, ROPE, BRASS, GOLD, CREAM = '#8f8a92', '#6d6878', '#d8c090', '#8a5a34', '#5e3a22', '#d8b878', '#c8943a', '#ffc648', '#fff2dc'
 INK = '#1a1626'
 
-def eyes(name, c, r, gap, look=(0, 0, 1), white='#ffffff', lid=None, pupil=0.56, tris=520):
-    """two glossy eyes, side by side at c, looking along `look`"""
-    p = Part(name, 'gloss', c, tris); l = V(*look); l = l / np.linalg.norm(l); side = np.cross(V(0, 1, 0), l); side /= np.linalg.norm(side); up = np.cross(l, side)
-    for s in (-1, 1):
-        q = V(*c) + side * s * gap; p.add(ball(q, r), white, 0.1)
-        p.paint(ball(q + l * r * 0.86 - side * s * r * 0.12, r * pupil), INK, 0.12); p.paint(ball(q + l * r * 1.02 + up * r * 0.3 - side * r * 0.18, r * 0.2), '#ffffff', 0.1)
-    if lid: 
-        for s in (-1, 1): p.paint(half((-up).tolist(), float(-(V(*c) + up * r * 0.42) @ up)), lid, 0.12)
-    return p
+def eyes(name, c, r, gap, look=(0, 0, 1), white='#ffffff', lid=None, **o): return Eyes(name, c, r, gap, look, white, lid, **o)
 
 def rope(y, R, r=1.7, n=26):
     """a rope wound around something: a ring with a twist in it"""
@@ -91,7 +83,7 @@ def coral(v):
         coral_limbs(c, g, lo, hi, (0, y, 0), (0, 1, 0.2), 15, 4.6, 3, 0.55, 0.4)
     c.add(egg((0, 19.6 + lv * 2, 11 + lv), (3.0, 1.8, 2.0)), INK, 0.8, 0.4) if v == 2 else c.carve(egg((0, 19.6 + lv * 2, 12 + lv), (2.6, 1.5, 2.6)), '#6a1030', 0.6)  # the mouth
     for s in (-1, 1): c.paint(egg((s * 8.2, 20.5 + lv * 2, 8.4 + lv), (2.3, 1.6, 3)), hi, 0.5)
-    e = eyes('top/eyes', (0, 26 + lv * 2.6, 9.6 + lv * 0.9), 3.9, 4.6, (0, 0.42, 1), lid=lo if v == 2 else None)
+    e = eyes('top/eyes', (0, 26 + lv * 2.6, 9.6 + lv * 0.9), 4.1, 4.7, (0, 0.5, 1), lid=['#f0608a', '#f0608a', '#7a0c08', '#a03a84'][v], shut=[0.16, 0.26, 0.42, 0.3][v], cross=[4, 12, 24, 14][v])
     return [base, hoops, c, e] + ([glow] if glow else [])
 
 def valve(up, R=21, ribs=13, open_=0):
@@ -104,7 +96,7 @@ def valve(up, R=21, ribs=13, open_=0):
 def cannon(v):
     lv = [0, 1, 2, 2][v]
     if v == 3: return gatling()
-    R = [20, 22, 26][lv]; lo, hi, meat = [('#8a78b8', '#f0e4ff', '#ff8ab0'), ('#7a5fc0', '#f6e8ff', '#ff7aa8'), ('#2a2440', '#6a5f92', '#a040c0')][v]
+    R = [20, 22, 26][lv]; lo, hi, meat = [('#7a5ac8', '#e6d2ff', '#ff6a9c'), ('#5a3ab8', '#e8ccff', '#ff5a94'), ('#1e1834', '#5a4f86', '#a030c8')][v]
     base = Part('base', tris=700); base.add(drum((0, 5, 0), 16 + lv * 2, 5, 2, 12 + lv), speck(STONE if v < 2 else STONE2, 0.15)); rocks(base, 16 + lv * 2, 8, v + 20, (4, 6.5), STONE if v < 2 else STONE2)
     yoke = Part('aim', 'metal', (0, 10, 0), 420); yoke.add(drum((0, 11, 0), 11 + lv, 2.2, 0.8), BRASS if v < 2 else '#4a4450')
     y = 21 + lv * 1.5; col = lambda lo=lo, hi=hi: (lambda p: hexc(lo) + (hexc(hi) - hexc(lo)) * np.clip(np.hypot(p[:, 0], p[:, 2] + R) / (R * 1.9) + 0.13 * np.sin(np.hypot(p[:, 0], p[:, 2] + R) * 0.9), 0, 1)[:, None])
@@ -118,7 +110,7 @@ def cannon(v):
     # eyes on stalks at the lip, like a scallop's
     st = Part('aim', 'matte', (0, 10, 0), 260)
     for s in (-1, 1): st.add(tube([(s * R * 0.62, y + 1, R * 0.45), (s * R * 0.72, y + 6, R * 0.62), (s * R * 0.7, y + 10, R * 0.66)], [2.4, 2.0, 2.2]), meat)
-    e = eyes('aim/eyes', (0, y + 12, R * 0.68), 4.3 + lv * 0.4, R * 0.7, (0, 0.5, 1), lid=lo if v == 2 else None)
+    e = eyes('aim/eyes', (0, y + 12, R * 0.68), 4.5 + lv * 0.5, R * 0.7, (0, 0.6, 1), lid=meat, shut=0.24 + lv * 0.08, cross=8 + lv * 7)
     out = [base, yoke, low, body, lid, pearl, st, e]
     if v >= 1:  # level two: brass bound; the Black Pearl: iron bands and spikes
         b = Part('aim/lid', 'metal', (0, y + 2, -R * 0.82), 500); T = lambda f: shift(turn(f, x=-40, about=(0, 0, -R * 0.85)), 0, y + 2.5, 0); o = egg((0, 0, 0), (R + 1.6, R * 0.60 + 1.6, R * 0.92 + 1.6)); i = egg((0, 0, 0), (R - 0.6, R * 0.60 - 0.6, R * 0.92 - 0.6))
@@ -134,23 +126,23 @@ def gatling():
     base = Part('base', tris=700); base.add(drum((0, 5, 0), 19, 5, 2, 15), speck(STONE, 0.15)); rocks(base, 20, 9, 77, (4, 6), STONE)
     yoke = Part('aim', 'metal', (0, 10, 0), 700); yoke.add(drum((0, 12, 0), 14, 2.4, 0.8), BRASS); y = 31
     for s in (-1, 1): yoke.add(tube([(s * 12, 12, 0), (s * 16.5, 21, 0), (s * 14, y, 0)], [2.6, 2.4, 3.2]), BRASS, 1)
-    sh = Part('aim/barrel', 'gloss', (0, y, 0), 1500)
+    sh = Part('aim/barrel', 'gloss', (0, y, 0), 2600)
     pts, rs = [], []
     for i in range(22): a = 2.2 + i * 0.36; r = 3 + i * 0.72; pts.append((0, y + 2 - np.sin(a) * r * 0.95, -3 - np.cos(a) * r * 0.95)); rs.append(2.2 + i * 0.46)
     stripe = lambda p: np.where((np.sin(np.arctan2(p[:, 1] - y - 2, p[:, 2] + 3) * 9 + np.abs(p[:, 0]) * 0.12) > 0.15)[:, None], hexc('#d8643a'), hexc('#fff0da'))
     sh.add(tube(pts, rs, 3), stripe, 1.2); sh.add(drum_z((0, y, 13), 11.5, 4), '#fff0da', 2)
     pipes = Part('aim/barrel/spin', 'metal', (0, y, 15), 900)
-    for i in range(5): a = i / 5 * 6.283; q = (np.cos(a) * 6.2, y + np.sin(a) * 6.2); pipes.add(cut(drum_z((q[0], q[1], 24), 3.0, 11), drum_z((q[0], q[1], 34), 1.9, 5)), GOLD, 0.4)
-    for z in (17, 28): pipes.add(cut(drum_z((0, y, z), 9.6, 1.5), drum_z((0, y, z), 4, 4)), '#8a5a2a', 0.3)
-    hop = Part('aim', 'gloss', (0, 10, 0), 500)
-    for i, (x, h, z) in enumerate(((0, 52, -4), (-5, 50, 0), (5, 50, 0), (0, 50, 4), (0, 56, 0), (-4, 51, -6), (4, 51, -6))): hop.add(ball((x, h, z), 3.6), '#fff6f0', 0.1)
-    cup = Part('aim', 'metal', (0, 10, 0), 320); cup.add(shell(meet(egg((0, 51, -1), (11, 8, 11)), half((0, 1, 0), 50)), 0.9), BRASS)
-    return [base, yoke, sh, pipes, hop, cup, eyes('aim/barrel/eyes', (0, y + 9, 13), 4.2, 7.6, (0, 0.5, 1))]
+    for i in range(5): a = i / 5 * 6.283; q = (np.cos(a) * 7.6, y + np.sin(a) * 7.6); pipes.add(cut(drum_z((q[0], q[1], 24), 3.7, 13), drum_z((q[0], q[1], 37), 2.4, 6)), GOLD, 0.4)
+    for z in (17, 31): pipes.add(cut(drum_z((0, y, z), 11.8, 1.7), drum_z((0, y, z), 4, 4)), '#8a5a2a', 0.3)
+    hop = Part('aim', 'gloss', (0, 10, 0), 700); cup = Part('aim', 'metal', (0, 10, 0), 320)  # a belt of pearls climbing in from a brass pan
+    for i in range(8): a = i / 7; hop.add(ball((15 + 8 * np.sin(a * 3.1), 14 + a * 20, 8 - a * 6), 3.3), '#fff6f0', 0.1)
+    cup.add(cut(egg((21, 13, 9), (9, 6, 9)), box((21, 20, 9), (12, 6, 12))), BRASS)
+    return [base, yoke, sh, pipes, hop, cup, eyes('aim/barrel/eyes', (0, y + 11, 10), 4.8, 8.4, (0, 0.7, 1), lid='#d8643a', shut=0.36, cross=20)]
 def drum_z(c, r, h, e=0.7): f = drum((0, 0, 0), r, h, e); c = V(*c); return lambda p: f((p - c)[:, [0, 2, 1]])
 
 @variants('jelly0', 'jelly1', 'jellyA', 'jellyB')
 def jelly(v):
-    lv = [0, 1, 2, 2][v]; c, c2, inner = [('#a07cff', '#e0ccff', '#fff0ff'), ('#9068ff', '#e8d4ff', '#fff0ff'), ('#ff58b8', '#ffc8ec', '#7ad8ff'), ('#30b8f0', '#c8f6ff', '#ffffff')][v]
+    lv = [0, 1, 2, 2][v]; c, c2, inner = [('#6a3cf0', '#b48cff', '#ffe0ff'), ('#5a28f0', '#b088ff', '#ffe0ff'), ('#f02898', '#ff86d0', '#5ac8ff'), ('#0a8ae0', '#5ad8ff', '#ffffff')][v]
     base = Part('base', tris=700); base.add(drum((0, 4.5, 0), 18 + lv, 4.5, 2, 14 + lv), speck(STONE, 0.15)); rocks(base, 18 + lv, 7, v + 40, (3.5, 5.5))
     post = Part('base', 'metal', tris=1100); top = 30 + lv * 5; post.add(limb((0, 8, 0), (0, top, 0), 4.6, 3.0), BRASS)
     for i in range(3 + lv): y = 12 + i * (top - 12) / (3 + lv); post.add(ring((0, y, 0), 9.6 - i * 1.0 + lv, 1.9), [GOLD, '#d87a3a'][i % 2], 0.8)
@@ -180,7 +172,7 @@ def jelly(v):
             trim.add(tube([q + V(0, H - 3, 0), q * 1.12 + V(w, H - L * 0.38, 0), q * 1.2 + V(-w, H - L * 0.7, w), q * 1.34 + V(w * 0.6, H - L, 0)], [2.1, 1.6, 1.2, 0.5], 6), grad(c2, c, H - L, H - 4), 0.5)
         trim.add(bump(ring((0, H - 3, 0), r * 0.93, 1.5) if v < 2 else (lambda p: (np.hypot(np.hypot(p[:, 0] / 1.2, p[:, 2] / 0.82) - r * 0.93, p[:, 1] - H + 3) - 1.5) * 0.8), lambda p: 0.7 * np.sin(np.arctan2(p[:, 2], p[:, 0]) * 12)), c2, 0.8)
     core.add(ball((0, H + 2, 0), r * 0.34), inner); [core.add(ball((np.cos(t) * r * 0.45, H + 3, np.sin(t) * r * 0.4), r * 0.15), c2, 0.5) for t in (0.8, 2.4, 3.9, 5.5)]
-    z = r * (0.9 if v < 2 else 0.8); return [base, post, bell, trim, core, eyes('bell/eyes', (0, H + 1.5, z), 3.9 + lv * 0.4, 5.6 + lv * 0.6, (0, 0.42, 1))] + extra
+    z = r * (0.9 if v < 2 else 0.8); return [base, post, bell, trim, core, eyes('bell/eyes', (0, H + 1.5, z), 4.3 + lv * 0.4, 5.8 + lv * 0.6, (0, 0.5, 1), lid=c, shut=0.1 + lv * 0.1, cross=2 + lv * 8)] + extra
 
 @variants('kelp0', 'kelp1', 'kelpA', 'kelpB')
 def kelp(v):
@@ -192,24 +184,23 @@ def kelp(v):
         """a strap of kelp: flat, wavy edged, curling at the top"""
         d = V(np.cos(a), 0, np.sin(a)); s = V(-np.sin(a), 0, np.cos(a)); pts = [d * r0 + V(0, 8, 0), d * (r0 + lean * 0.25) + V(0, 8 + H * 0.4, 0) + s * 2, d * (r0 + lean * 0.7) + V(0, 8 + H * 0.8, 0) - s * 2, d * (r0 + lean) + V(0, 8 + H, 0), d * (r0 + lean * 1.35 + curl) + V(0, 8 + H * (0.9 - curl * 0.012), 0)]
         t = tube(pts, [w * 0.5, w * 1.05, w * 0.95, w * 0.6, w * 0.2], 6)
-        def f(p): q = p @ d - (r0 + lean * np.clip((p[:, 1] - 8) / H, 0, 1.1) ** 1.6); return np.maximum(t(p), 0) + 0.0 * q if False else np.maximum(t(p), np.abs(t(p) + w * 0.0) * 0 + t(p)) + 0.5 * np.sin(p[:, 1] * 0.75 + a * 3) * 0.7
-        leaf.add(f, grad(lo, hi, 10, 10 + H), 0.9); return pts
+        leaf.add(bound(lambda p: t(p) + 0.35 * np.sin(p[:, 1] * 0.75 + a * 3), t.c, t.r + 0.4), grad(lo, hi, 10, 10 + H), 0.9); return pts
     if v == 2:  # strangler: one great knot of thorned arms
         for i in range(6):
-            a = i / 6 * 6.283 + 0.3; d = V(np.cos(a), 0, np.sin(a)); s = V(-np.sin(a), 0, np.cos(a)); H = 50 + 12 * (i % 2)
+            a = 1.5708 + 0.75 + (i + 0.5) / 6 * (6.283 - 1.5); d = V(np.cos(a), 0, np.sin(a)); s = V(-np.sin(a), 0, np.cos(a)); H = 50 + 12 * (i % 2)
             pts = [d * 9 + V(0, 5, 0), d * 13 + s * 8 + V(0, 20, 0), d * 5 - s * 5 + V(0, 36, 0), d * 13 + s * 3 + V(0, H, 0), d * 23 + V(0, H + 2, 0), d * 25 + V(0, H - 8, 0), d * 19 + V(0, H - 9, 0)]
             leaf.add(tube(pts, [6.6, 5.4, 4.8, 4.0, 3.2, 2.2, 1.2], 7), grad(lo, hi, 4, 66), 1.2)
             for k in range(1, 5): q = (pts[k] + pts[k + 1]) / 2 if k < 4 else pts[4]; o = d * 7 + V(0, 2.5, 0); leaf.add(limb(q, q + o, 2.2, 0.3), '#e8dca0', 0.6)
             fruit.add(ball(pts[4] + V(0, 3.2, 0), 2.7), bulb)
         body = Part('top', 'matte', (0, 6, 0), 700); body.add(egg((0, 24, 0), (12.5, 16, 12.5)), grad(lo, hi, 5, 50)); body.carve(egg((0, 19, 13), (6, 2.2, 5)), '#5a0a20', 0.8)
         for x in (-3.6, -1.2, 1.2, 3.6): body.add(limb((x, 20.8, 11), (x, 17.6, 12), 1.0, 0.2), CREAM, 0.2)
-        ey = eyes('top/eyes', (0, 28.5, 10.4), 4.4, 5.2, (0, 0.45, 1), '#fff2b0', lo)
+        ey = eyes('top/eyes', (0, 28.5, 10.4), 4.8, 5.3, (0, 0.55, 1), '#fff2b0', '#122a1c', shut=0.42, cross=24, iris='#d83a3a')
     else:
         n = [6, 8, 13][lv]; H = [42, 50, 58][lv]
-        for i in range(n): a = i / n * 6.283 + g.uniform(-0.2, 0.2); pts = frond(a, 4 + (i % 2) * 4 + lv, H * g.uniform(0.72, 1.08), 9 + lv * 4 + g.uniform(-2, 5), 3.9 + 0.3 * lv, 2 + 3 * (i % 2)); fruit.add(egg(pts[2] + V(0, -2, 0), (2.6, 3.2, 2.6)), bulb)
+        for i in range(n): a = 1.5708 + 0.95 + (i + 0.5) / n * (6.283 - 1.9) + g.uniform(-0.12, 0.12); pts = frond(a, 4 + (i % 2) * 4 + lv, H * g.uniform(0.72, 1.08), 9 + lv * 4 + g.uniform(-2, 5), 3.9 + 0.3 * lv, 2 + 3 * (i % 2)); fruit.add(egg(pts[2] + V(0, -2, 0), (2.6, 3.2, 2.6)), bulb)
         body = Part('top', 'matte', (0, 6, 0), 700); body.add(egg((0, 21 + lv, 0), (11 + lv, 14 + lv, 11 + lv)), speck(grad(lo, '#58b048', 5, 38), 0.08)); body.carve(egg((0, 18 + lv, 12 + lv), (3.4, 1.7, 3)), '#0e3a20', 0.8)
         for s in (-1, 1): body.add(tube([(s * 9, 18, 3), (s * 17, 20, 8), (s * 21, 27, 11), (s * 17, 31, 13)], [3.0, 2.8, 2.6, 1.6]), grad(lo, hi, 8, 40), 1.6)  # grabbing hands
-        ey = eyes('top/eyes', (0, 26 + lv, 9.2 + lv), 4.1, 5.0, (0, 0.45, 1))
+        ey = eyes('top/eyes', (0, 27 + lv, 9.4 + lv), 4.6, 5.2, (0, 0.55, 1), lid='#3a8a3c', shut=0.22 + lv * 0.05, cross=lv * 6)
     return [p for p in (base, hoops, leaf, fruit, body, ey) if p]
 
 @variants('beam0', 'beam1', 'beamA', 'beamB')
@@ -219,15 +210,18 @@ def beam(v):
     def bricks(p):  # courses of stone, joints a little sunk
         a = np.arctan2(p[:, 2], p[:, 0]); row = np.floor(p[:, 1] / 5.2); j = np.minimum(np.abs((p[:, 1] / 5.2) % 1 - 0.5) * 2, 1); w = np.abs(((a / 6.2832 * 12 + row * 0.5) % 1) - 0.5) * 2
         return 0.38 * np.clip((np.maximum(j, w) - 0.86) / 0.14, 0, 1)
-    paintf = (lambda p: np.where((np.floor((p[:, 1] - 4) / (H * 0.23)).astype(int) % 2 == 1)[:, None], hexc(band), hexc(wall))) if v < 3 else (lambda p: np.broadcast_to(hexc(wall), (len(p), 3)) * (1 + 0.16 * np.sin(np.floor(p[:, 1] / 5.2) * 5 + np.floor(np.arctan2(p[:, 2], p[:, 0]) * 2) * 3))[:, None])
+    paintf = wall if v < 3 else (lambda p: np.broadcast_to(hexc(wall), (len(p), 3)) * (1 + 0.16 * np.sin(np.floor(p[:, 1] / 5.2) * 5 + np.floor(np.arctan2(p[:, 2], p[:, 0]) * 2) * 3))[:, None])
     b.add(bump(drum((0, H / 2, 0), R, H / 2, 1.5, R * 0.66), bricks), paintf, 0.8); b.add(drum((0, 3, 0), R + 3, 3, 1.4), STONE if v != 3 else '#6a6078', 1.0)
-    b.add(cut(egg((0, 7, R * 0.95), (6.2, 11, 3)), egg((0, 7, R * 1.1), (4.4, 9, 6))), STONE2, 0.5); b.paint(meet(egg((0, 7, R), (4.6, 9.2, 6)), half((0, 0, -1), -R * 0.5)), WOOD, 0.3)
+    dr = Part('base', 'matte', tris=420); dr.add(meet(egg((0, 6, R * 0.86), (6.4, 11.4, 4)), half((0, -1, 0), 0)), STONE2, 0.5); dr.add(meet(egg((0, 6, R * 0.95), (4.4, 9.2, 4)), half((0, -1, 0), 0)), '#8a4a26', 0.1); dr.add(ball((2.4, 7, R * 0.95 + 3.7), 0.9), GOLD, 0.1)
+    if v < 3:  # painted bands, standing a hair proud of the wall
+        bn = Part('base', 'matte', tris=700, voxel=0.5)
+        for y in ([0.24, 0.7] if v < 2 else [0.5]): ry = R + (R * 0.66 - R) * y; bn.add(bump(cut(drum((0, H * y, 0), ry + 1.5, H * 0.115, 0.7, ry + 1.5 - R * 0.34 * 0.23), drum((0, H * y, 0), ry - 1.2, H, 0.2)), bricks), band)
     m = Part('base', 'metal', tris=900); RR = R * 0.66
     m.add(drum((0, H + 1.4, 0), RR + 5.5, 1.6, 0.6), '#4a4456' if v != 3 else BRASS)
     if v != 2:
         for i in range(12): a = i / 12 * 6.283; m.add(limb((np.cos(a) * (RR + 4.4), H + 2, np.sin(a) * (RR + 4.4)), (np.cos(a) * (RR + 4.4), H + 8, np.sin(a) * (RR + 4.4)), 0.75, 0.75), BRASS, 0.2)
         m.add(ring((0, H + 8, 0), RR + 4.4, 0.95), GOLD, 0.2)
-    ey = eyes('base/eyes', (0, H * 0.62, R * 0.86), 3.7, 4.6, (0, 0.42, 1)); out = [b, m, ey]
+    ey = eyes('base/eyes', (0, H * [0.47, 0.47, 0.78, 0.5][v], R * [0.8, 0.8, 0.7, 0.78][v]), 4.4, 4.9, (0, 0.5, 1), lid=band if v < 3 else '#2a2238', shut=[0.12, 0.2, 0.34, 0.36][v], cross=[0, 8, 16, 20][v]); out = [b, m, ey, dr] + ([bn] if v < 3 else [])
     if v == 2:  # searchlight: a great swivelling drum on a yoke
         y = H + 18; yk = Part('aim', 'metal', (0, H + 3, 0), 520); yk.add(drum((0, H + 4, 0), 12, 1.8, 0.6), BRASS)
         for s in (-1, 1): yk.add(tube([(s * 10, H + 4, 0), (s * 18, H + 10, 0), (s * 17, y, 0)], [2.6, 2.4, 3.2]), BRASS, 1)

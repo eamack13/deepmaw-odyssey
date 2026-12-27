@@ -20,7 +20,7 @@ export const NEST_MATS: Record<MatName, THREE.Material> = {
   gloss: rim(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.24 }), 0.6),
   metal: rim(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.34, metalness: 0.62 }), 0.5),
   glow: new THREE.MeshBasicMaterial({ vertexColors: true, color: new THREE.Color(1.7, 1.7, 1.7) }),
-  glass: rim(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.12, transparent: true, opacity: 0.72, depthWrite: false }), 1.6),
+  glass: rim(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.12, transparent: true, opacity: 0.86, depthWrite: false }), 1.6),
 };
 
 const ready = new Map<string, NestModel>(), pending = new Map<string, Promise<NestModel>>();

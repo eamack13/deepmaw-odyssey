@@ -8,6 +8,10 @@ import { nexusPlazaRealm } from './realms/nexus/nexusPlaza';
 import { skywardRealm } from './realms/skyward/skyward';
 import { grottoRealm, pickDream, type SleptSummary } from './realms/grotto/grotto';
 import { irontideRealm } from './realms/irontide/irontide';
+import { rushRealm } from './realms/rush/rush';
+import { armadaRealm } from './realms/armada/armada';
+import { smallworldRealm } from './realms/smallworld/smallworld';
+import { refractionRealm } from './realms/refraction/refraction';
 import { tick as grottoTick, offlineEarnings, earn, checkAchievements, grottoLight } from './systems/grotto';
 import { LAMPS } from './systems/light';
 import { applyEffects } from './story/dialogue';
@@ -24,6 +28,10 @@ game.register(nexusPlazaRealm); // the Nexus is always 3D (owner's direction)
 game.register(skywardRealm);
 game.register(grottoRealm);
 game.register(irontideRealm);
+game.register(rushRealm);
+game.register(armadaRealm);
+game.register(smallworldRealm);
+game.register(refractionRealm);
 
 // The disguise breaks: the Leviathan's ending cracks into the login.
 game.on('reveal', () => game.travel('reveal'));

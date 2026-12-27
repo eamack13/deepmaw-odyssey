@@ -64,7 +64,10 @@ Reference while working on any area: [polish-notes.md](polish-notes.md) (the own
 **Progression (prompt §2.16)**
 - [x] Account Level with a reward every level and titles, eight skills, three daily and two weekly challenges (`systems/account.ts`, menu → Your Account; e2e 18, shots `account-*.png`)
 - [x] Settings card: music, sound, shake and flash sliders, quality, calm motion
-- [ ] Skill perks; collections and achievements; Trade Letters at the Post Office; docs/multiplayer.md
+- [x] Collections: 28 ladders, 144 rungs (`systems/collections.ts`)
+- [x] The Wardrobe (24 colours on your real Diver) and Trade Letters (`systems/wardrobe.ts`, e2e 19); docs/multiplayer.md
+- [x] Mother Brine and Mortimer at an open stall in the 3D Market, with her scenes and shop
+- [ ] Skill perks; a real Post Office building in the city (it opens from the menu at Lamp VII for now)
 
 **Research (overhaul §1, research-protocol.md)**
 - [x] Batch 1 (onboarding, game feel, three.js, hubs, story) and its summary

@@ -7,6 +7,7 @@ import stoneC from '../../../assets/textures/iron/stone_color.jpg?url';
 import stoneN from '../../../assets/textures/iron/stone_normal.jpg?url';
 import gravelC from '../../../assets/textures/iron/gravel_color.jpg?url';
 import gravelN from '../../../assets/textures/iron/gravel_normal.jpg?url';
+import rustC from '../../../assets/textures/iron/rust_color.jpg?url';
 import concreteC from '../../../assets/textures/iron/concrete_color.jpg?url';
 import concreteN from '../../../assets/textures/iron/concrete_normal.jpg?url';
 
@@ -124,3 +125,65 @@ export function makeBridge(len: number, drop: number): THREE.Group {
   }
   mergeChildren(g); return g;
 }
+
+// ---------------------------------------------------------------- things to blow up or keep standing
+let plateM: THREE.MeshStandardMaterial | null = null;
+const plate = () => plateM ??= new THREE.MeshStandardMaterial({ map: tex(rustC, true), color: 0xc8c4b8, roughness: 0.8, metalness: 0.35 });
+const flat = new Map<string, THREE.MeshStandardMaterial>();
+const paint = (c: number, r = 0.85, m = 0.1) => { const k = `${c}|${r}|${m}`; let q = flat.get(k); if (!q) flat.set(k, q = new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m })); return q; };
+class Kit {
+  readonly g = new THREE.Group();
+  add(geo: THREE.BufferGeometry, m: THREE.Material, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) { const q = mesh(geo, m); q.position.set(x, y, z); q.rotation.set(rx, ry, rz); this.g.add(q); return this; }
+  box(w: number, h: number, d: number, m: THREE.Material, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) { const q = bx(w, h, d, m, 2.4); q.position.set(x, y, z); q.rotation.set(rx, ry, rz); this.g.add(q); return this; }
+  cyl(r0: number, r1: number, h: number, m: THREE.Material, x: number, y: number, z: number, rx = 0, rz = 0, n = 16) { return this.add(new THREE.CylinderGeometry(r1, r0, h, n), m, x, y, z, rx, 0, rz); }
+  done() { mergeChildren(this.g); return this.g; }
+}
+/** a fuel dump: two tanks on cradles, a pump, drums, netting over the lot */
+export function makeDump(): THREE.Group {
+  const k = new Kit(), p = plate(), dk = paint(0x2a2622), wood = paint(0x5a4632, 0.95, 0), drum = paint(0x5c2f1c, 0.7, 0.4);
+  for (const s of [-1, 1]) { k.cyl(1.25, 1.25, 6, p, s * 1.7, 1.75, 0, Math.PI / 2, 0, 20); for (const z of [-3, 3]) k.add(new THREE.SphereGeometry(1.25, 18, 8, 0, 6.29, 0, Math.PI / 2).scale(1, 0.35, 1), p, s * 1.7, 1.75, z, z > 0 ? Math.PI / 2 : -Math.PI / 2); for (const z of [-2, 0, 2]) { k.box(2.3, 0.7, 0.3, wood, s * 1.7, 0.35, z); k.add(new THREE.TorusGeometry(1.27, 0.05, 5, 20), dk, s * 1.7, 1.75, z); } k.cyl(0.22, 0.22, 0.5, dk, s * 1.7, 3.1, 0.6); k.cyl(0.06, 0.06, 3.2, dk, s * 0.4, 0.6, 2.4, Math.PI / 2, 0, 6); }
+  k.box(1.1, 1.3, 1.1, p, 0, 0.65, 3.6); k.cyl(0.05, 0.05, 1.2, dk, 0, 1.9, 3.6, 0, 0, 6);
+  for (const [x, z, l] of [[-3.8, 2, 0], [-4.3, 1.2, 0], [-3.7, 0.9, 0], [3.9, -1.8, 0], [4.4, -1.1, 0], [3.7, -0.7, 1], [-1, -4.2, 1], [1.2, -4.4, 0]]) l ? k.cyl(0.32, 0.32, 0.95, drum, x, 0.34, z, Math.PI / 2, 0.6, 12) : k.cyl(0.32, 0.32, 0.95, drum, x, 0.48, z, 0, 0, 12);
+  for (const [x, z] of [[-3.6, -3.6], [3.6, -3.6], [-3.6, 3.6], [3.6, 3.6]]) k.cyl(0.06, 0.08, 4.4, wood, x, 2.1, z, 0, 0, 6);
+  const net = new THREE.PlaneGeometry(8.2, 8.2, 10, 10).rotateX(-Math.PI / 2), P = net.getAttribute('position') as THREE.BufferAttribute; for (let i = 0; i < P.count; i++) P.setY(i, 4.2 - (1 - Math.max(Math.abs(P.getX(i)), Math.abs(P.getZ(i))) / 4.1) * 0.7 + Math.sin(P.getX(i) * 3.1 + P.getZ(i) * 2.3) * 0.12); net.computeVertexNormals();
+  k.add(net, netting()); return k.done();
+}
+let netM: THREE.MeshStandardMaterial | null = null;
+/** camouflage netting: scraps of cloth tied into holes */
+function netting() {
+  if (netM) return netM; const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d')!; let r = 11; const R = () => { r = (r * 1664525 + 1013904223) >>> 0; return r / 4294967296; };
+  x.strokeStyle = 'rgba(60,54,38,1)'; x.lineWidth = 2; for (let i = 0; i < 256; i += 16) { x.beginPath(); x.moveTo(i, 0); x.lineTo(i, 256); x.moveTo(0, i); x.lineTo(256, i); x.stroke(); }
+  for (let i = 0; i < 420; i++) { x.fillStyle = ['#4d5130', '#6b6640', '#3a3f28', '#77693f'][Math.floor(R() * 4)]; x.save(); x.translate(R() * 256, R() * 256); x.rotate(R() * 6); x.fillRect(-9, -3, 18 + R() * 8, 5 + R() * 4); x.restore(); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(2, 2); return netM = new THREE.MeshStandardMaterial({ map: t, alphaTest: 0.4, side: THREE.DoubleSide, roughness: 1 });
+}
+/** Low Lantern: a harbour lamp on a timber tower, with sandbags at its foot; `lamp` is the glass */
+export function makeLantern(): { group: THREE.Group; lamp: THREE.MeshStandardMaterial } {
+  const k = new Kit(), wood = paint(0x54402c, 0.95, 0), st = stone(), p = plate(), bag = paint(0x8a7c5c, 1, 0);
+  k.cyl(3.4, 3, 1.6, st, 0, 0.8, 0, 0, 0, 14); for (const a of [0, 1, 2, 3]) { const c = Math.cos(a * Math.PI / 2 + 0.785), s = Math.sin(a * Math.PI / 2 + 0.785); k.add(new THREE.CylinderGeometry(0.16, 0.2, 11, 8), wood, c * 1.75, 6.8, s * 1.75, -s * 0.1 * 1, 0, c * 0.1); }
+  for (const y of [4, 7, 10]) { const w = 3.3 - y * 0.16; for (const [x, z, r] of [[0, w / 2, 0], [0, -w / 2, 0], [w / 2, 0, 1], [-w / 2, 0, 1]]) { k.box(r ? 0.12 : w, 0.16, r ? w : 0.12, wood, x, y, z); k.box(r ? 0.08 : 0.12, 3.5, r ? 0.12 : 0.08, wood, x, y - 1.5, z, r ? 0.7 : 0, 0, r ? 0 : 0.7); } }
+  k.cyl(1.9, 1.9, 0.2, wood, 0, 12.2, 0, 0, 0, 14); for (let i = 0; i < 10; i++) { const a = i / 10 * 6.283; k.cyl(0.035, 0.035, 1, p, Math.cos(a) * 1.8, 12.8, Math.sin(a) * 1.8, 0, 0, 5); if (i % 2) k.cyl(0.05, 0.05, 1.9, p, Math.cos(a) * 0.95, 13.3, Math.sin(a) * 0.95, 0, 0, 5); }
+  k.add(new THREE.TorusGeometry(1.8, 0.04, 5, 24).rotateX(Math.PI / 2), p, 0, 13.3, 0).add(new THREE.ConeGeometry(1.35, 1.1, 14), p, 0, 14.8, 0).cyl(1.1, 1.1, 0.16, p, 0, 12.4, 0);
+  for (let l = 0; l < 3; l++) for (let i = 0; i < 26; i++) { const a = (i + l * 0.5) / 26 * 6.283; if (Math.abs(Math.sin(a * 2)) > 0.96) continue; k.add(new THREE.SphereGeometry(0.42, 7, 5).scale(1.25, 0.5, 0.7), bag, Math.cos(a) * 4.7, 0.25 + l * 0.36, Math.sin(a) * 4.7, 0, -a + Math.PI / 2); }
+  const lamp = new THREE.MeshStandardMaterial({ color: 0xfff0c8, emissive: 0xffc870, emissiveIntensity: 5, roughness: 0.3 }), g = k.done(); const glass = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.72, 1.7, 14), lamp); glass.position.y = 13.3; g.add(glass); return { group: g, lamp };
+}
+export type CarKind = 'engine' | 'flak' | 'gun' | 'freight';
+/** the armoured train, a wagon at a time; nose toward +z, standing on the rails; the turret (if it has one) turns */
+export function makeCar(kind: CarKind): { group: THREE.Group; turret: THREE.Group | null } {
+  const k = new Kit(), p = plate(), dk = paint(0x23201d, 0.8, 0.4), st = paint(0x6a645c, 0.4, 0.8), wood = paint(0x4c3a2a, 0.95, 0), cl = paint(0x6a6248, 1, 0); let turret: THREE.Group | null = null;
+  k.box(2.5, 0.35, 9.6, dk, 0, 1.05, 0); for (const z of [-3.6, -2.2, 2.2, 3.6]) for (const s of [-1, 1]) k.cyl(0.46, 0.46, 0.14, st, s * 0.78, 0.46, z, 0, Math.PI / 2, 14); for (const z of [-4.95, 4.95]) for (const s of [-1, 1]) k.cyl(0.17, 0.17, 0.35, dk, s * 0.7, 1.05, z, Math.PI / 2, 0, 10); k.box(0.18, 0.15, 1.2, dk, 0, 0.95, -5.3);
+  const skirt = () => { for (const s of [-1, 1]) k.box(0.1, 0.85, 8.6, p, s * 1.38, 0.95, 0, 0, 0, s * 0.08); };
+  if (kind === 'engine') {
+    k.cyl(1.02, 1.02, 6, p, 0, 2.35, 1.5, Math.PI / 2, 0, 20).cyl(1.06, 1.06, 0.5, dk, 0, 2.35, 4.4, Math.PI / 2, 0, 20).add(new THREE.SphereGeometry(0.9, 16, 8, 0, 6.29, 0, 1.57).scale(1, 0.25, 1), dk, 0, 2.35, 4.64, Math.PI / 2); k.cyl(0.32, 0.42, 1.0, dk, 0, 3.7, 3.9).cyl(0.46, 0.4, 0.2, dk, 0, 4.25, 3.9); for (const z of [2.3, 0.8]) k.add(new THREE.SphereGeometry(0.42, 12, 8), p, 0, 3.4, z);
+    k.box(2.7, 2.7, 2.7, p, 0, 2.6, -2.9).box(3.0, 0.14, 3.2, dk, 0, 4.02, -2.9); for (const s of [-1, 1]) { k.box(0.06, 0.5, 0.7, dk, s * 1.37, 3.1, -2.7).box(0.12, 1.5, 5.6, p, s * 1.3, 2.0, 1.5, 0, 0, s * 0.16); k.cyl(0.05, 0.05, 6, st, s * 0.8, 3.1, 1.5, Math.PI / 2, 0, 6).box(0.12, 0.2, 5.2, st, s * 0.95, 0.5, 0); } k.box(2.6, 1.0, 0.12, p, 0, 0.8, 5.2, -0.5); k.add(new THREE.CylinderGeometry(0.24, 0.24, 0.3, 12), paint(0xffe0a0, 0.3), 0, 3.55, 4.6, Math.PI / 2); skirt();
+  } else if (kind === 'freight') {
+    k.box(2.5, 0.9, 9.0, wood, 0, 1.65, 0); for (const z of [-4.4, -1.5, 1.5, 4.4]) for (const s of [-1, 1]) k.box(0.1, 1.0, 0.16, dk, s * 1.28, 1.68, z); const g = new THREE.CylinderGeometry(1.2, 1.2, 8.6, 14, 6, false, 0, Math.PI).rotateX(-Math.PI / 2), P = g.getAttribute('position') as THREE.BufferAttribute; for (let i = 0; i < P.count; i++) P.setY(i, P.getY(i) * (0.95 + Math.sin(P.getZ(i) * 2.2) * 0.08)); g.computeVertexNormals(); k.add(g, cl, 0, 2.05, 0); for (const z of [-3, 0, 3]) k.add(new THREE.TorusGeometry(1.24, 0.03, 4, 14, Math.PI), dk, 0, 2.05, z);
+  } else {
+    skirt(); for (const s of [-1, 1]) k.box(0.14, 1.5, 9.0, p, s * 1.2, 1.95, 0, 0, 0, s * 0.12); for (const s of [-1, 1]) k.box(2.4, 1.5, 0.14, p, 0, 1.95, s * 4.5, s * -0.15); k.box(2.25, 0.14, 8.9, p, 0, 2.68, 0); for (const z of [-3.1, 3.1]) k.box(0.8, 0.1, 0.8, dk, 0, 2.78, z); for (const s of [-1, 1]) for (const z of [-3, -1, 1, 3]) k.box(0.05, 0.12, 0.5, dk, s * 1.3, 2.2, z);
+    const t = new Kit(); if (kind === 'gun') { t.cyl(1.05, 0.85, 0.85, p, 0, 0.42, 0, 0, 0, 16).cyl(0.09, 0.11, 3.4, dk, 0, 0.45, 2.2, Math.PI / 2, 0, 10).cyl(0.22, 0.22, 0.6, p, 0, 0.45, 0.95, Math.PI / 2, 0, 12).cyl(0.3, 0.3, 0.12, dk, 0.3, 0.9, -0.3); }
+    else { t.cyl(0.9, 0.9, 0.2, dk, 0, 0.1, 0).box(1.6, 0.9, 0.08, p, 0, 0.65, 0.5, -0.2); for (const x of [-0.35, -0.12, 0.12, 0.35]) t.cyl(0.035, 0.045, 2.6, dk, x, 1.25, 1.0, 1.0, 0, 8); t.box(1.0, 0.4, 0.8, dk, 0, 0.75, -0.1); }
+    turret = t.done(); turret.position.set(0, 2.75, 0);
+  }
+  const g = k.done(); if (turret) g.add(turret); return { group: g, turret };
+}
+/** a white flag on a pole (it was somebody's tablecloth) */
+export function makeFlag(): THREE.Group { const g = new THREE.Group(), pole = mesh(new THREE.CylinderGeometry(0.035, 0.045, 3.4, 6), paint(0x5a4632)); pole.position.y = 1.7; const f = new THREE.PlaneGeometry(1.7, 1.1, 10, 5), P = f.getAttribute('position') as THREE.BufferAttribute; for (let i = 0; i < P.count; i++) P.setXYZ(i, P.getX(i) + 0.85, P.getY(i) + 2.8 - (P.getX(i) + 0.85) * 0.12, Math.sin(P.getX(i) * 4.2) * 0.12 * (P.getX(i) + 0.85)); f.computeVertexNormals(); g.add(pole, mesh(f, new THREE.MeshStandardMaterial({ color: 0xe8e2d0, roughness: 1, side: THREE.DoubleSide }))); return g; }

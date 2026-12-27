@@ -3,6 +3,10 @@ import type { DeepSave } from '../realms/deep/types';
 import { freshGrotto, type GrottoState } from '../systems/grotto';
 import { freshIron, type IronState } from '../systems/irontide';
 import { freshWardrobe, type WardrobeState } from '../systems/wardrobe';
+import { freshRush, type RushState } from '../systems/rush/state';
+import { freshArmada, type ArmadaState } from '../systems/armada/state';
+import { freshSmall, type SmallState } from '../systems/smallworld/state';
+import { freshRefraction, type RefractionState } from '../refraction/state';
 import { freshAccount, type AccountState } from '../systems/account';
 
 export const SAVE_VERSION = 4;
@@ -58,6 +62,12 @@ export interface GameState {
   sky: SkyState;
   grotto: GrottoState;
   iron: IronState;
+  rush: RushState;
+  armada: ArmadaState;
+  small: SmallState;
+  refraction: RefractionState;
+  /** names signed in the Ledger, one per Facet: it survives everything */
+  ledger: string[];
   account: AccountState;
   wardrobe: WardrobeState;
   /** rungs earned on each ladder of the Collections */
@@ -122,6 +132,11 @@ export function freshState(now = Date.now(), seed = (Math.random() * 2 ** 31) | 
     sky: freshSky(),
     grotto: freshGrotto(now),
     iron: freshIron(),
+    rush: freshRush(),
+    armada: freshArmada(),
+    small: freshSmall(),
+    refraction: freshRefraction(),
+    ledger: [],
     account: freshAccount(),
     wardrobe: freshWardrobe(),
     collections: {},

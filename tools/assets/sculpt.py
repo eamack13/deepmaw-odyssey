@@ -122,11 +122,32 @@ class Part:
             else: e = f(p)
             if op == '+':
                 h = np.clip(0.5 + 0.5 * (d - e) / k, 0, 1); d = d + (e - d) * h - k * h * (1 - h)
-                if colour: hc = np.clip(0.5 + (h - 0.5) * k / (kc or max(0.35, k * 0.35)), 0, 1)[:, None]; c = c * (1 - hc) + tint(col, p) * hc
+                if colour: hc = np.clip(0.5 + (h - 0.5) * max(1.0, k / (kc or max(0.35, k * 0.35))), 0, 1)[:, None]; c = c * (1 - hc) + tint(col, p) * hc
             else:
                 h = np.clip(0.5 - 0.5 * (d + e) / k, 0, 1); d = d + (-e - d) * h + k * h * (1 - h)
                 if colour and col is not None: c = c * (1 - h[:, None]) + tint(col, p) * h[:, None]
         return (d, c) if colour else d
+
+class Eyes:
+    """A pair of eyes: exact little spheres rather than clay, so the pupils stay crisp. `lid` closes the top by `shut`
+    (0..1), slanted by `cross` degrees (positive: cross, negative: worried)."""
+    def __init__(self, name, at, r, gap, look=(0, 0, 1), white='#ffffff', lid=None, shut=0.3, cross=14, pupil=0.52, iris=None, one=0):
+        self.name, self.mat, self.at, out = name, 'gloss', V(*at), []; l = V(*look); l = l / np.linalg.norm(l); side = np.cross(V(0, 1, 0), l); side = side / np.linalg.norm(side); up = np.cross(l, side)
+        def cap(c, r, ax, ang, col, seg=14, rings=4, inner=0.0):
+            """the part of a sphere within `ang` degrees of an axis"""
+            ax = ax / np.linalg.norm(ax); u = np.cross(ax, V(0.31, 0.9, 0.17)); u = u / np.linalg.norm(u); w = np.cross(ax, u); n = []
+            for i in range(rings + 1):
+                t = np.radians(inner + (ang - inner) * i / rings)
+                for j in range(seg): a = j / seg * 6.2832; n.append(ax * np.cos(t) + (u * np.cos(a) + w * np.sin(a)) * np.sin(t))
+            n = np.array(n, np.float32); f = [[i * seg + j, (i + 1) * seg + j, (i + 1) * seg + (j + 1) % seg] for i in range(rings) for j in range(seg)] + [[i * seg + j, (i + 1) * seg + (j + 1) % seg, i * seg + (j + 1) % seg] for i in range(rings) for j in range(seg)]
+            out.append((c + n * r, np.array(f), n, np.broadcast_to(hexc(col), n.shape) * (0.8 + 0.2 * np.clip(n[:, 1:2] + 0.6, 0, 1))))
+        for s in ((1,) if one else (-1, 1)):
+            c = self.at + side * s * gap * (0 if one else 1); d = l - side * s * 0.10
+            cap(c, r, -l, 178, white, 14, 7); a = np.degrees(np.arcsin(min(0.95, pupil)))
+            if iris: cap(c, r * 1.012, d, a * 1.45, iris, 14, 3)
+            cap(c, r * 1.03, d, a, '#120e1c', 14, 3); cap(c, r * 1.07, d + up * 0.34 - side * 0.26, a * 0.36, '#ffffff', 8, 1)
+            if lid: t = np.radians(cross) * s; cap(c, r * 1.09, up * np.cos(t) - side * np.sin(t) * -1 * 1.0 - l * (0.75 - shut * 1.5), 78, lid, 14, 5)
+        k = np.cumsum([0] + [len(o[0]) for o in out]); self.raw = np.concatenate([o[0] for o in out]).astype(np.float32), np.concatenate([o[1] + k[i] for i, o in enumerate(out)]), np.concatenate([o[2] for o in out]).astype(np.float32), np.clip(np.concatenate([o[3] for o in out]), 0, 1).astype(np.float32)
 
 def tint(col, p): c = col(p) if callable(col) else hexc(col); return c if c.ndim == 2 else np.broadcast_to(c, (len(p), 3))
 def grad(lo, hi, a, b, ax=1):
@@ -175,7 +196,7 @@ def mesh(part, whole):
 
 def write(path, parts):
     """parts → one .glb. Positions are 16-bit, normals 8-bit, colours 16-bit (KHR_mesh_quantization)."""
-    solid = [p for p in parts if p.mat not in ('glass', 'glow')]
+    solid = [p for p in parts if not hasattr(p, 'raw') and p.mat not in ('glass', 'glow')]
     def whole(p):
         d = np.full(len(p), 1e3, np.float32)
         for q in solid: d = np.minimum(d, q.field(p, far=10.0))
@@ -186,7 +207,7 @@ def write(path, parts):
         while len(buf) % 4: buf.append(0)
         views.append({'buffer': 0, 'byteOffset': len(buf), 'byteLength': len(data), 'target': target}); buf.extend(data); return len(views) - 1
     for p in parts:
-        v, t, n, c = mesh(p, whole); tri += len(t); q = v - p.at; mid = (q.max(0) + q.min(0)) / 2; s = float(np.abs(q - mid).max()) / 32000
+        v, t, n, c = p.raw if hasattr(p, 'raw') else mesh(p, whole); tri += len(t); q = v - p.at; mid = (q.max(0) + q.min(0)) / 2; s = float(np.abs(q - mid).max()) / 32000
         iv = np.round((q - mid) / s).astype(np.int16); N = len(v)
         a = np.zeros((N, 4), np.int16); a[:, :3] = iv; vp = view(a.tobytes(), 34962); views[-1]['byteStride'] = 8
         accs.append({'bufferView': vp, 'componentType': 5122, 'count': N, 'type': 'VEC3', 'min': iv.min(0).tolist(), 'max': iv.max(0).tolist()})
