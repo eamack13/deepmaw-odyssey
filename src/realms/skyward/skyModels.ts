@@ -13,7 +13,7 @@ export function loadSky(name: string): Promise<GLTF> {
     if (!url) return Promise.reject(new Error('no sky model ' + name));
     p = new GLTFLoader().loadAsync(url).then((g) => {
       g.scene.traverse((o) => {
-        const m = o as THREE.Mesh; if (!m.isMesh) return;
+        const m = o as THREE.Mesh; if (!m.isMesh) return; m.userData.shared = true; // cached: scenes must not dispose it
         m.castShadow = m.receiveShadow = true; m.frustumCulled = false;
         // plain standard materials: the exporter's "physical" ones cost more, and stopped drawing in a second scene
         const plain = (q: THREE.Material) => { const x = q as THREE.MeshStandardMaterial; return new THREE.MeshStandardMaterial({ name: x.name, color: x.color, map: x.map, normalMap: x.normalMap, emissive: x.emissive, emissiveMap: x.emissiveMap, vertexColors: x.vertexColors, side: x.side, roughness: 0.75 }); };

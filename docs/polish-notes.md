@@ -17,7 +17,7 @@ always be enough.
 - [ ] `fx.ts` creates new objects for every tracer and debris chunk. Pool or instance them and dispose of materials
 
 **Learn to Fly**
-- [ ] `docs/shots/skyward-3d-launch.png` shows a stall right off the ramp. A first launch shouldn't stall in the first 3 seconds
+- [x] `docs/shots/skyward-3d-launch.png` shows a stall right off the ramp. A first launch shouldn't stall in the first 3 seconds (fixed: launch assist, decision 119; e2e 14 holds ↑ off the ramp)
 
 **Shared systems**
 - [ ] A failed save is silent. Warn the player, offer the save code and keep rotating backups

@@ -152,6 +152,8 @@ export class FlightRun {
       const best = autopilotPitch(p, this.st), d = best - this.target;
       this.target += D.util.clamp(d, -0.35 * hPhys, 0.35 * hPhys);
     }
+    // launch assist: for the first 3 seconds the wing is held just short of the stall, so holding ↑ off the ramp climbs
+    if (p.t < 3 * TS) { const gm = Math.atan2(p.vy, p.vx), lim = this.st.stall * 0.72; this.target = D.util.clamp(this.target, gm - lim, gm + lim); }
     // the stall warning: rises as the wing nears the stall, before it happens (rule 5)
     const aoa = angleOfAttack(p), near = Math.abs(aoa) / this.st.stall;
     this.warn = D.util.damp(this.warn, near > 0.8 ? Math.min(1, (near - 0.8) / 0.2) : 0, 8, dt);
@@ -277,7 +279,10 @@ export class FlightRun {
     // keeps the gameplay pieces, pops and the HUD, mapped onto the same plane (flight3d.ts)
     const gl = this.use3d;
     if (gl) {
-      this.s3 ??= new FlightScene3D(Z, this.st.rampH, [Z.goal, Z.goal * FAR_MULT]);
+      if (!this.s3) { this.s3 = new FlightScene3D(Z, this.st.rampH, [Z.goal, Z.goal * FAR_MULT]); this.s3.weather(this.storms, this.drafts, night); }
+      const reachTop = (r: Reach) => (r.kind === 'kelp' ? r.h * (0.55 + 0.45 * Math.sin(p.t * 0.9 + r.ph)) : r.h * r.rise);
+      this.s3.reach(this.reaches, this.reaches.map(reachTop));
+      this.s3.pickups(this.rings, this.scraps, t, this.camX + V.w / 2 / ppm, V.h / ppm / 2 / Math.tan(0.3316)); // half the 38° view
       this.s3.render({ camX: this.camX, ppm, Vw: V.w, Vh: V.h, wy, x: p.x, y: p.y, pitch: p.pitch, t, tier: this.tier, morph: this.morph, burning: this.burning, warn: this.warn, flying: this.phase !== 'splash' && this.phase !== 'done', quality: this.s.settings.quality, craftPx: 108 });
       clear2D(ctx);
     }
@@ -328,8 +333,8 @@ export class FlightRun {
     for (const s of this.storms) {
       const x0 = this.sx(s.x0), x1 = this.sx(s.x1);
       if (x1 < -50 || x0 > V.w + 50) continue;
-      ctx.fillStyle = 'rgba(70,70,110,0.28)'; ctx.fillRect(x0, 0, x1 - x0, wy);
-      for (let x = x0; x < x1; x += 60) cloud(ctx, x + 20, 70 + Math.sin(x) * 14, 34, '#8a8ab0', 'rgba(40,40,80,0.4)');
+      ctx.fillStyle = D.ui.grad(x0, 0, x1, 0, [[0, 'rgba(70,70,110,0)'], [0.25, 'rgba(70,70,110,0.3)'], [0.75, 'rgba(70,70,110,0.3)'], [1, 'rgba(70,70,110,0)']]); ctx.fillRect(x0, 0, x1 - x0, wy);
+      if (!gl) for (let x = x0; x < x1; x += 60) cloud(ctx, x + 20, 70 + Math.sin(x) * 14, 34, '#8a8ab0', 'rgba(40,40,80,0.4)');
       ctx.strokeStyle = 'rgba(200,210,255,0.5)'; ctx.lineWidth = 1.2;
       for (let i = 0; i < (x1 - x0) / 8; i++) { const rx = x0 + ((i * 53 + t * 300) % (x1 - x0)), ry = ((i * 97 + t * 520) % wy); ctx.beginPath(); ctx.moveTo(rx, ry); ctx.lineTo(rx - s.wind * 0.6, ry + 12); ctx.stroke(); }
       D.ui.txt(s.wind < 0 ? '← headwind' : 'tailwind →', (x0 + x1) / 2, 120, 15, '#ffffff', 'center', D.util.FONT_U, 700, 0.8);
@@ -367,14 +372,14 @@ export class FlightRun {
     if (best > 0) { const x = this.sx(best); if (x > 0 && x < V.w) { ctx.strokeStyle = 'rgba(255,138,90,0.5)'; ctx.setLineDash([6, 6]); ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x, wy); ctx.lineTo(x, wy - 160); ctx.stroke(); ctx.setLineDash([]); D.ui.txt(`best ${Math.floor(best)} m`, x, wy - 170, 12, '#ff8a5a', 'center', D.util.FONT_U, 700); } }
     // updrafts
     for (const d of this.drafts) {
-      const x = this.sx(d.x), w = d.w * ppm; if (x + w < 0 || x > V.w) continue;
-      const g = ctx.createLinearGradient(0, this.sy(d.h), 0, wy); g.addColorStop(0, 'rgba(255,200,150,0)'); g.addColorStop(1, 'rgba(255,180,140,0.35)');
-      ctx.fillStyle = g; ctx.fillRect(x, this.sy(d.h), w, wy - this.sy(d.h));
+      const x = this.sx(d.x), w = d.w * ppm; if (gl || x + w < 0 || x > V.w) continue;
+      const g = ctx.createLinearGradient(0, this.sy(d.h), 0, wy); g.addColorStop(0, 'rgba(255,200,150,0)'); g.addColorStop(1, 'rgba(255,190,150,0.16)');
+      ctx.fillStyle = g; for (let k = 0; k < 4; k++) ctx.fillRect(x + w * 0.1 * k, this.sy(d.h), w * (1 - 0.2 * k), wy - this.sy(d.h)); // soft edges
       ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.lineWidth = 1.5;
       for (let i = 0; i < 4; i++) { const yy = ((t * 70 + i * 37) % (wy - this.sy(d.h))); ctx.beginPath(); ctx.moveTo(x + w * (0.2 + i * 0.2), wy - yy); ctx.quadraticCurveTo(x + w * (0.3 + i * 0.2), wy - yy - 14, x + w * (0.2 + i * 0.2), wy - yy - 28); ctx.stroke(); }
     }
     // reaching things
-    for (const r of this.reaches) {
+    if (!gl) for (const r of this.reaches) {
       const x = this.sx(r.x); if (x < -40 || x > V.w + 40) continue;
       const top = r.kind === 'kelp' ? r.h * (0.55 + 0.45 * Math.sin(p.t * 0.9 + r.ph)) : r.h * r.rise;
       if (top <= 0.5) { if (r.kind === 'arm') { ctx.fillStyle = 'rgba(230,220,255,0.3)'; ctx.beginPath(); ctx.ellipse(x, wy + 8, 20, 5, 0, 0, TAU); ctx.fill(); } continue; }
@@ -385,18 +390,19 @@ export class FlightRun {
       if (r.kind === 'kelp') { ctx.fillStyle = '#6ab86a'; for (let k = 2; k < 10; k += 2) { ctx.beginPath(); ctx.ellipse(x + 6, this.sy(top * k / 10), 5, 2.5, 0.6, 0, TAU); ctx.fill(); } }
       else { ctx.fillStyle = '#c8b8e8'; for (let k = 1; k < 10; k++) { ctx.beginPath(); ctx.arc(x + 4 + Math.sin(t * 2 + k * 0.7 + r.ph) * 10 * (k / 10), this.sy(top * k / 10), 2, 0, TAU); ctx.fill(); } }
     }
-    // rings and scraps
+    // rings and scraps (3D models when the 3D layer is on)
     for (const r of this.rings) {
-      if (r.taken) continue;
+      if (r.taken || (gl && !r.lure && !night)) continue;
       const x = this.sx(r.x), y = this.sy(r.y); if (x < -30 || x > V.w + 30) continue;
       const rr = 7 * ppm;
       if (r.lure) { D.ui.glow(x, y, rr * 1.6, '#8fb8ff', 0.6 + 0.3 * Math.sin(t * 5 + r.x)); ctx.strokeStyle = 'rgba(200,220,255,0.8)'; }
       else { if (night) D.ui.glow(x, y, rr * 1.4, '#ffe27a', 0.4); ctx.strokeStyle = '#ffcf4a'; }
+      if (gl) continue;
       ctx.lineWidth = Math.max(2.5, ppm * 0.9); ctx.beginPath(); ctx.ellipse(x, y, rr * 0.45, rr, 0, 0, TAU); ctx.stroke();
       if (!r.lure) { ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.ellipse(x - 1, y, rr * 0.35, rr * 0.85, 0, -2, -0.6); ctx.stroke(); }
     }
     for (const s of this.scraps) {
-      if (s.taken) continue;
+      if (s.taken || gl) continue;
       const x = this.sx(s.x), y = this.sy(s.y + Math.sin(t * 2 + s.ph)); if (x < -20 || x > V.w + 20) continue;
       ctx.save(); ctx.translate(x, y); ctx.rotate(Math.sin(t * 3 + s.ph) * 0.5); ctx.fillStyle = '#fffdf6'; ctx.fillRect(-6, -4, 12, 8); ctx.strokeStyle = 'rgba(60,70,110,0.4)'; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.moveTo(-4, -1); ctx.lineTo(4, -1); ctx.moveTo(-4, 2); ctx.lineTo(3, 2); ctx.stroke(); ctx.restore();
     }

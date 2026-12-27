@@ -2,6 +2,7 @@
 // Fennimore's "fish restaurant", the colony, the ramp, and a grey penguin at the edge that isn't there.
 // From the Nest: FLY (launch-and-glide over the old sea), the HANGAR (upgrades; the metamorphosis),
 // DEFEND THE NESTS (tower defense), and the stair home to the Nexus.
+import { loadSky } from './skyModels';
 import type { Game } from '../../engine/game';
 import type { Realm, RealmResult } from '../../engine/realm';
 import type { CharId, GameState } from '../../state/gamestate';
@@ -453,6 +454,7 @@ export function skywardRealm(game: Game): Realm {
   const realm: Realm & { debug: unknown } = {
     id: 'skyward', dim: '2d', world: 'skyward',
     enter(state, from) {
+      void loadSky('penguin'); void loadSky('fish'); // ready before the first launch
       s = state; t = 0; mode = 'nest'; panel = null; dlg = null; flight?.dispose(); flight = null; defense?.dispose(); defense = null; results = null; queue.length = 0;
       document.title = 'Deepmaw: Odyssey — Skyward';
       arriveT = from === 'nexus2d' || from === 'nexus3d' ? 0 : 99;

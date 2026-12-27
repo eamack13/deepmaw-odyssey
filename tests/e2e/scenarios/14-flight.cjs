@@ -25,6 +25,14 @@ module.exports.run = async (g) => {
     K['ArrowUp'] = s.k > 0; K['ArrowDown'] = s.k < 0;
     const V = D.V, x = f.sx(f.p.x), y = f.sy(f.p.y), wy = f.waterY();
     if (x < V.w * 0.15 || x > V.w * 0.85 || y < V.h * 0.15 || y > wy + 6) { s.bad++; s.worst = Math.round(x) + ',' + Math.round(y) + ' of ' + V.w + 'x' + V.h + ' alt ' + Math.round(f.p.y); }`;
+  await g.eval(() => { window.__odyssey.renderEvery = 12; }); // drawing is slow in the software renderer; every step still runs
+  // (the first-flight tutorial slows time, so this runs until 3 seconds have really been flown)
+  // the worst habit of a first launch: hold ↑ from the ramp. It must climb for 3 seconds, never stall or warn (polish-notes)
+  await R('r.debug.launch(0)'); await g.advance(0.3); await g.clickV(500, 300); await g.advance(0.1);
+  for (let i = 0; i < 12 && !((await R('(window.__odyssey.__st || {}).t')) > 7.6); i++) await g.advance(1, `const f = g.current.debug.flight; D.Input.keys.ArrowUp = true; const q = g.__st = g.__st || { stalls: 0, warn: 0, t: 0 }; if (f && f.phase === 'fly' && f.p.t < 3 * 2.6) { q.t = f.p.t; if (f.stalled) q.stalls++; q.warn = Math.max(q.warn, f.warn); }`);
+  await R('window.__odyssey.deep.Input.keys.ArrowUp = false; return 1;');
+  const st = await R('window.__odyssey.__st');
+  assert(st.t > 7.5 && st.stalls === 0 && st.warn < 0.6, 'holding up off the ramp never stalls: ' + JSON.stringify(st));
   const ups = [{}, { ramp: 2, wings: 2 }, { ramp: 4, wings: 4, body: 3, rocket: 3, glider: 3, booster: 2 }, { ramp: 6, wings: 6, body: 6, rocket: 5, glider: 5, booster: 4 }];
   for (let run = 0; run < 8; run++) {
     const up = ups[run % ups.length];

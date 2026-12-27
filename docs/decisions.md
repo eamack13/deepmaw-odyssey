@@ -288,3 +288,8 @@ old 2D coordinates. Clicks, ranges, menus and balance did not change; only the p
 models (docs/assets.md); the towers, urchin, eel and jellies are built in code because no CC0 set matched them.
 Imported materials are rebuilt as plain standard ones: the exporter's physical materials stopped drawing on the second
 board opened in a session. `15-nest-defense` checks that by counting the hero's pixels.
+
+## 119. A launch assist prevents stalls for the first 3 seconds
+Confirmed the owner's note: holding ↑ off the ramp stalled the wing at once. For the first 3 seconds of a flight the
+requested pitch is held within 72% of the stall angle, so holding ↑ simply climbs. After that a stall is yours to manage
+(it still recovers by itself). e2e 14 holds ↑ from the ramp and checks for zero stalls and zero warnings.
