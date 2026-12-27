@@ -117,3 +117,13 @@ textures graded toward the Nexus palette (desaturated, cooled toward violet, dar
 
 The processing used for this batch (resize, gradient-map, colormap recolour) is a short Pillow script; its rules are
 the ramps listed above, so it can be redone by hand for new assets.
+
+## Skyward models (2026-12-27; converted to .glb with headless Blender, not yet placed in the game)
+Licences checked on each live page.
+
+| Source | Files (`src/assets/models/sky/`) | Licence | For |
+|---|---|---|---|
+| Penguin, low poly, animated, by methodical pixel — https://opengameart.org/content/penguin-low-poly-animated-3d-model | `penguin.glb` (idle, swim, walk) | CC0 | the pilot, Pip, Bramble, the colony, the grey ones |
+| Crab, low poly, animated, by methodical pixel — https://opengameart.org/content/crab-low-poly-animated-3d-model | `crab.glb` (idle, walk) | CC0 | Shore Crab |
+| Quaternius Animated Cute Fish — https://quaternius.com/packs/cutefish.html | `puffer.glb`, `angler.glb`, `fish.glb` (materials made opaque) | CC0 | Pufferfish, Gulper, the hero as a fish |
+| Quaternius Pirate Kit — https://quaternius.com/packs/piratekit.html | `palm1`–`palm3`, `rock1`–`rock3`, `rock5`, `cliff1`, `cliff2`, `dock`, `dockpole`, `cannon`, `barrel`, `bucket`, `chest`, `anchor`, `boat` | CC0 | the Nest Defense beach, the Nest, the Pearl Cannon |
