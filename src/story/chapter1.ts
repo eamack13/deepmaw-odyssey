@@ -38,11 +38,11 @@ export const CHAPTER1: Record<string, Scene> = {
     fx: { lore: ['LOG-0001'], flags: { readNoteD: true }, traits: { wonder: 1 } },
   },
 
-  // ---------------- Cassius ----------------
+  // ---------------- Cass ----------------
   cassius_meet: {
     id: 'cassius_meet', who: 'cassius',
     lines: [
-      { s: 'narr', t: 'A man in a silver-black diving suit is leaning on the Tide Gate with his helmet under one arm, as if he has been waiting a long time and wants you to know it.' },
+      { s: 'narr', t: 'A woman in a silver-black diving coat leans on the Tide Gate, her helmet under one arm, as if she has waited a long time and wants you to know it.' },
       { s: 'cassius', t: 'Well. Look what crawled up the Steps.' },
       { s: 'cassius', t: 'Late again, Diver.' },
     ],
@@ -63,7 +63,7 @@ export const CHAPTER1: Record<string, Scene> = {
   cassius_who: {
     id: 'cassius_who', who: 'cassius',
     lines: [
-      { s: 'cassius', t: 'Cassius Thorne. First diver to the bottom of the Kelp Cathedral. First to the Ancient Deep. First, generally.' },
+      { s: 'cassius', t: 'Cass Thorne. First diver to the bottom of the Kelp Cathedral. First to the Ancient Deep. First, generally.' },
       { s: 'cassius', t: 'Remember it this time.' },
     ],
     next: 'cassius_meet2',
@@ -71,7 +71,7 @@ export const CHAPTER1: Record<string, Scene> = {
   cassius_friend: {
     id: 'cassius_friend', who: 'cassius',
     lines: [
-      { s: 'narr', t: 'For a moment he doesn’t have an answer ready. It doesn’t suit him.' },
+      { s: 'narr', t: 'For a moment she doesn’t have an answer ready. It doesn’t suit her.' },
       { s: 'cassius', t: '…I look like I could use a rival. Fortunately for you, the position is open.' },
     ],
     next: 'cassius_meet2',
@@ -82,7 +82,7 @@ export const CHAPTER1: Record<string, Scene> = {
       { s: 'cassius', t: 'The girl at the Lighthouse will want to see you. Everyone always wants to see you. It’s exhausting.' },
       { s: 'cassius', t: 'Go on. Straight up the promenade, you can’t miss it, it’s the enormous dying thing. I’ll be here, being first at things.' },
     ],
-    fx: { flags: { metCassius: true }, history: ['#9fb4ff'] },
+    fx: { flags: { metCass: true }, history: ['#9fb4ff'] },
   },
 
   // ---------------- Wren ----------------
@@ -90,7 +90,7 @@ export const CHAPTER1: Record<string, Scene> = {
     id: 'wren_meet', who: 'wren',
     lines: [
       { s: 'narr', t: 'At the foot of the Lighthouse, a girl in a black coat is trimming a wick with a pair of very old scissors. She does not look up.' },
-      { s: 'wren', t: 'If you’re here about the light, it’s going out. If you’re here about my father, he isn’t here. If you’re here to sell me something, I will cut you.' },
+      { s: 'wren', t: 'The light’s going out. My father isn’t here. And if you’re selling something, I will cut you.' },
     ],
     choices: [
       { t: '“I’m here about the light.”', to: 'wren_light', fx: { aff: { wren: 4 }, traits: { wonder: 1 } } },
@@ -291,7 +291,7 @@ export const CHAPTER1: Record<string, Scene> = {
         const opts = [
           'The beam reaches the Steps again. You did that. Don’t make it weird.',
           'Father kept a logbook. Every lamp you light, I find another page of it. I’m not reading them in order. I’m scared to.',
-          'Cassius came by. He says he lit a lamp once, “before it was cool.” Lamps have never been cool.',
+          'Cass came by. She says she lit a lamp once, “before it was cool.” Lamps have never been cool.',
           'If you see the Painter, don’t let them talk you into a second sitting. The second sitting is where they get you.',
         ];
         if (c.s.traits.sorrow > 3) opts.push('You look tired. Sit with me a minute. The lamps can wait a minute.');

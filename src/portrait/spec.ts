@@ -46,7 +46,7 @@ function blend(cols: [string, number][]) { let r = 0, g = 0, b = 0, w = 0; for (
 export function worldWeights(s: GameState): Record<PWorld, number> {
   const t = s.time.byWorld;
   // the prologue always counts: the Deep is where you came from
-  const raw: Record<PWorld, number> = { deep: (t.deep || 0) + 600 + s.deep.cleared * 120, skyward: t.skyward || 0, irontide: t.irontide || 0, grotto: t.grotto || 0, armada: t.armada || 0, smallworld: t.smallworld || 0 };
+  const raw: Record<PWorld, number> = { deep: (t.deep || 0) + 600 + s.deep.cleared * 120, skyward: (t.skyward || 0) + (s.sky?.morphSeen || 0) * 240, irontide: t.irontide || 0, grotto: t.grotto || 0, armada: t.armada || 0, smallworld: t.smallworld || 0 };
   const sum = P_WORLDS.reduce((a, w) => a + raw[w], 0) || 1;
   const out = {} as Record<PWorld, number>;
   for (const w of P_WORLDS) out[w] = raw[w] / sum;

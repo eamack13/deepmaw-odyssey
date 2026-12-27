@@ -35,9 +35,9 @@ function pearlCount(x, y, n, size = 22, align = 'left') {
 const TOASTS = [];
 function showToast(s, col = '#fff4d6') { TOASTS.push({ s, col, t: 3.2 }); if (TOASTS.length > 3) TOASTS.shift(); }
 const toastOnce = {}; function showToastOnce(k, s) { if (toastOnce[k]) return; toastOnce[k] = true; showToast(s); }
-function drawToasts(dt) {
-  let y = 118;
-  for (const t of TOASTS) { t.t -= dt; const a = Math.min(1, t.t * 2, (3.2 - t.t) * 5); ctx.font = `600 17px ${FONT_U}`; const w = ctx.measureText(t.s).width + 36; ctx.globalAlpha = a; panel(V.w / 2 - w / 2, y - 18, w, 36, 'rgba(4,16,28,0.85)', 'rgba(255,230,160,0.35)', 18); txt(t.s, V.w / 2, y, 17, t.col, 'center', FONT_U, 600, a); ctx.globalAlpha = 1; y += 44; }
+function drawToasts(dt, low = false) {
+  let y = low ? V.h - 26 : 118;
+  for (const t of low ? TOASTS.slice(0, 1) : TOASTS) { t.t -= dt; const a = Math.min(1, t.t * 2, (3.2 - t.t) * 5); ctx.font = `600 17px ${FONT_U}`; const w = ctx.measureText(t.s).width + 36; ctx.globalAlpha = a; panel(V.w / 2 - w / 2, y - 18, w, 36, 'rgba(4,16,28,0.85)', 'rgba(255,230,160,0.35)', 18); txt(t.s, V.w / 2, y, 17, t.col, 'center', FONT_U, 600, a); ctx.globalAlpha = 1; y += 44; }
   for (let i = TOASTS.length - 1; i >= 0; i--) if (TOASTS[i].t <= 0) TOASTS.splice(i, 1);
 }
 

@@ -133,5 +133,5 @@ export class DialogueRunner {
     this.i = 0; this.shown = 0;
     if (!this.lines.length) this.advance();
   }
-  tick(dt: number, cps = 52) { if (!this.choosing && !this.done) this.shown = Math.min(this.text().length, this.shown + dt * cps); }
+  tick(dt: number, cps = 75) { if (!this.choosing && !this.done) this.shown = Math.min(this.text().length, this.shown + dt * cps); }
 }

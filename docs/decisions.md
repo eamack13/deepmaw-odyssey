@@ -30,15 +30,324 @@ Every judgment call made without asking, and why. Newest at the bottom of each m
 
 ## M3: Skyward
 
-21. **New save fields (`state.skyward`) don't bump the save version.** `migrate()` always fills missing fields from defaults, so older saves gain them automatically and nothing is lost. The version bumps only when a field changes meaning.
-22. **Flight is an arcade glide model, not real aerodynamics.** The flight path turns toward the nose (faster with speed and wing), gravity trades height for speed, drag bleeds speed, and below your "lift speed" you sink. The first tuning let a single glider upgrade cruise for 100 seconds, so the sink rule was added. Measured distances: about 45 m on the first flight, 400 m after one level of everything, 1.4 km at level 2, 2.6 km at level 3 and 4.5 km at the maximum, over the Shallows.
-23. **Pitch follows the pointer's height** relative to the plane, so trackpad players never need to hold or drag to steer. Holding the button burns rockets (holding is allowed; dragging is never required). Keys: ↑ ↓ / W S, Space, B.
-24. **The metamorphosis advances every five upgrade levels** (30 levels in total → 6 stages: Fish, Downy Fish, Finwinged, Halfling, Nearly a Bird, Penguin). The penguin always keeps a small fish tail: the thing you keep from the water.
-25. **The penguin is an original breed**, the "spray-browed tern-penguin": slate-blue, not black, with a cream belly, coral beak, white spray-mark, three-feather crest and fish tail. It is not Learn to Fly's or Kingdom Rush's penguin.
-26. **The tower defense was built by a separate agent in its own folder** (`src/realms/skyward/defense/`), with a pure simulation and its own unit tests, then integrated by the lead. This follows the brief's one-agent-per-world approach.
-27. **Skyward and the nests feed each other:**
-    - Nests are scouted by flying 600 m and 1,200 m.
-    - Launch sites 3–5 open by winning nests.
-    - Tower parts float high over the far seas and unlock the Jelly Coil (3 parts), the Kelp Snare (6) and the Lighthouse Beam (10).
-28. **The Lighthouse is visible from Skyward,** tiny on the horizon with its beam sweeping (the grandeur rule). In the Twilight night flight, its beam is the only way to see the rings.
-29. **Lamps II and III use Skyward Light thresholds of 8 and 20.** Lamp II arrives after roughly 20–30 minutes of Skyward. Lamp III comes after seeing most of it. Kindling now works for any lamp from the Lamp Room door.
+21. **Skyward's Nest is a diorama, not a walkable hub.** The clifftop is one sunny screen: people and places are clicked,
+    and four big buttons (Fly, Hangar, Defend, Nexus) do the rest. *Why:* Skyward is the "just one more run" world; the
+    walking, talking hub is the Nexus. It also keeps trackpad play to single clicks.
+22. **Steering is by pointer position, not dragging.** The pointer sets a *target* pitch; the craft turns toward it at a
+    rate set by its Glider upgrades. Circling the pointer around the plane loops it. W/S and ↑/↓ work too.
+    Rockets: hold Space or press and hold. Boosters: B or a big on-screen button. *Why:* trackpad-only, no drag (spec 1.5).
+23. **The flight is real physics** (lift, drag, angle of attack, stall), stepped at 120 Hz and run at 2.6× real time.
+    *Why:* skill (diving for speed, holding the best angle, skipping) should beat the autopilot, and flights should last
+    seconds early and about a minute late, not several minutes.
+24. **Skipping on water.** A shallow, fast touch skips like a stone (twice per flight). It's the fish remembering water.
+25. **Paper is Skyward's material** (`wallet.mats.paper`). Pearls (the shared wallet) come from rings and first defense wins.
+    The Deep's relics add up to +18% lift: the cross-world link "Deep relics unlock plane parts", without blocking anyone.
+26. **The metamorphosis is driven by upgrades bought** (fish → a feather → beaked → half → waddling → penguin, at 3/8/14/21/28
+    of 32). Each stage plays a short scene, adds a colour to the Portrait's history, and changes the pilot, the hero unit
+    and the creature in your Nexus helmet. *Why:* "as your flight upgrades climb, your fish slowly becomes a penguin".
+27. **Each launch site is one of the six Deep stages seen from above,** and each adds one new idea (rings, updrafts,
+    flocks + kelp, storms + grabbing arms, a night flight by Lighthouse beam, a race against Cassius). The old bosses'
+    silhouettes move under the water.
+28. **Flight and defense feed each other** exactly as specified: buoys scout defense maps and earn tower parts (Jelly Coil,
+    Kelp Snare, Lighthouse Beam); defense wins open launch sites 3, 5 and 6.
+29. **The defense simulation is pure logic** (`defenseSim.ts`) with a bot, so balance is unit-tested: the bot three-stars
+    maps 1–3, and the Last Nest needs the penguin hero. Heroic and Iron give 3 eggs instead of 1, so a single leak isn't
+    an instant loss for a player on a trackpad.
+30. **Skyward's Light:** 1½ per buoy, ½ per far mark, 1 per star, ½ per Heroic/Iron badge (max 28). Lamp II (8) and
+    Lamp III (20) are reachable by normal play without any Heroic or Iron wins (the no-grinding rule).
+31. **Save version 2.** Adds the `sky` block and the character Fennimore; the v1→v2 migration is a no-op and the defaults
+    fill the new fields. Old saves and old save codes still load.
+32. **Original penguin design:** round, slate-blue (never pure black) backs, cream bellies, coral beaks and a single curl
+    of crest, with felt stitching. Not the Learn to Fly or Kingdom Rush penguins.
+33. **"Something slightly off at the edges"** is built from small things: a faint wrong grey vignette in every flight, the
+    colony waving a little too long, a faceless grey penguin at the cliff edge that isn't there when you look again, and
+    grey ones among the enemies on the Last Nest. Never explained.
+34. **The Iron Gate opens at Lamp III but says honestly that Iron Tide is a later milestone**, as the Sky Stair did in M2.
+
+## M4: the Nexus in 3D and the Seams
+
+35. **One Nexus realm, two renderings.** `nexus2d` and `nexus3d` are the same code (`nexusRealm(game, view)`): story,
+    people, panels, quests and saving are shared; only drawing and picking differ. The Diver's place in the city is one
+    number (`nexusX`), which is a position along the promenade in 2D and an angle on the ring in 3D.
+36. **The 3D city is the promenade bent into a ring** around the Lighthouse's island (90% of the circle; the gap opens
+    onto the sea). Facades stand on the outer edge of the street; the lagoon and the Lighthouse fill the middle.
+37. **The facades and the people in 3D are the 2D paintings themselves,** captured once into textures and stood up in a
+    low-poly, rain-soaked city (an "HD-2D" look). *Why:* the spec says the landmarks and NPCs must be the same in both
+    views, and this makes that literally true; it also keeps the art style continuous across the Fold.
+38. **When the city is 3D.** The spec ties it to returning from Iron Tide, the Grotto, the Armada and the Small World.
+    None of those exist yet, so the story introduces it early: after Lamp III the Iron Gate wakes, and leaning on it
+    *folds* the city into 3D (Chapter IV is called "The Fold"). After that, the menu can switch views at any time.
+    Coming home from the Deep or Skyward always brings you back to the 2D city, as specified.
+39. **Camera:** third-person, trailing the Diver along the curving street, so the facades rise on one side and the
+    Lighthouse on the other. It follows on its own; there is no mouse-look and nothing needs dragging. Click the street
+    to walk, click people and doors to go and talk; A/D walk along the ring, W/S walk the way you're facing.
+40. **Performance budget:** the skyline and spires are instanced (2 draw calls), rain is one shader-animated line mesh,
+    at most four lamp-post point lights, fog hides the far side. Quality Low lowers the resolution, the rain and the
+    lights; High uses the full Retina resolution.
+41. **The Fold Seam:** the old view tips back like a page hinged at the bottom, in perspective, over the new one, with a
+    line of light along the hinge, the leitmotif and the Portrait's flicker. The same Seam runs in both directions.
+    Every Seam now also captures the WebGL layer, so a crossing out of 3D shows the 3D frame dissolving.
+42. **Three.js is bundled into the single file** (the build grows to about 1.7 MB). No network is needed.
+
+## M5: the Still Grotto
+
+43. **The lamps were re-ordered so the Grotto comes before Iron Tide,** matching the build order. Lamp IV is now the
+    Grotto's ("IV. While You Slept"), Lamp V Iron Tide's, Lamp VI the Grotto's again, Lamp VII Iron Tide's ("Mercy").
+    The Grotto Well opens at Lamp III, alongside the Iron Gate. The Forge opens at Lamp IV.
+44. **Glow is the Grotto's own currency,** with idle-game numbers. It reaches the shared pearl wallet only through
+    the Basin, which pays a logarithm of all the glow ever sold. *Why:* "Grotto pearls fund Deep upgrades" without the
+    idle numbers breaking every other economy ("soft diminishing returns so numbers never break").
+45. **The Grotto ticks everywhere.** While the game is open it runs at full speed wherever you are; while it's closed it
+    runs at half speed (75% with Lucid Dreaming) for up to 12 hours, computed from a timestamp on load.
+46. **"Leaving the game sends you here":** if you were away for more than a minute (and have been to the Grotto), the
+    game opens in the Grotto with a *While you slept…* card, often with a dream (a lore fragment). Otherwise it opens
+    where you were.
+47. **The Long Sleep (prestige)** gives moss = √(this age's glow / 1,000,000); each moss is +6% to everything, forever.
+    The evolution (by glow earned across all ages) and two upgrades survive it.
+48. **You are a turtle-like creature in the Grotto, not the Diver.** The spec says so; the story says the Grotto is
+    where you are every time you close your eyes up there.
+49. **The Gardener speaks only in riddles that come true later.** Eight of them, each pointing at a future beat
+    (Pip and Bramble, the tank, Ilse's ship, the flower, the fourteenth lamp, meeting your echo).
+50. **The Grotto returns you to the 3D city** (spec 2.5). If you hadn't yet seen the Fold, it happens on the way up.
+51. **Save version 3** adds the `grotto` block and the Gardener; the migration is a no-op (defaults fill the block).
+
+## M6: Iron Tide
+
+52. **Iron Tide is a 3D realm sharing the one WebGL canvas** (`engine/gl.ts`) with the 3D Nexus. The HUD, dialogue and
+    the war map are drawn on the 2D layer on top.
+53. **The battle simulation is pure logic** (`systems/irontide.ts`) on an x/z plane, with a bot pilot; balance is
+    unit-tested and the e2e playthrough can fast-forward a whole battle without drawing every frame.
+54. **Armour angles are simplified to three plates** (front within 65° of the nose, rear past 130°) with a ricochet
+    window at 52–72°: the "angle your armour" lesson of War Thunder, readable on a trackpad.
+55. **Controls:** W/S drive, A/D turn, pointer aims the turret (raycast onto the ground), click fires, 1/2/3 abilities,
+    Q the paper plane (pointer steers, click bombs, Q returns). All abilities are also on-screen buttons.
+56. **Battles end on tickets** (kills cost 25, holding more points drains the other side), with reinforcement columns
+    every 26 s, so a battle lasts 3–5 minutes for a person.
+57. **Allies are Minnow tankettes** (small teal fish-crewed tanks) so the lanes feel alive; they respawn.
+58. **No insignia, anywhere.** The Maus is rusted with every marking painted out (and the lore says so).
+59. **Sergeant Gallow is battle one's boss.** When his crab is knocked out you choose to spare him or leave; the
+    choice is remembered (Wren mentions it at Lamp V), ready for Chapter VII, Mercy.
+60. **Save version 4** adds the `iron` block and Gallow.
+
+## The 3D Nexus: controls, exploration and the first CC0 assets (2026-11-28)
+
+61. **One shared third-person controller** (`engine/thirdPerson.ts`): `Body` (walk, jump, step-up, wall slide),
+    `World` (axis-aligned blocks over a base ground) and `OrbitCam`. Every 3D area uses it, so controls feel the same
+    everywhere. No physics engine: boxes are enough for stairs, ledges, roofs and alleys, and they're cheap.
+62. **Arrow keys now turn the camera, never walk** (owner's direction). WASD walks relative to the camera. Drag also
+    turns the camera, but clicks are only acted on when the button comes up, so a drag never starts a walk.
+63. **Jump tuning:** 7.6 m/s up, gravity 24, gravity × 0.45 near the apex (hang time), coyote 0.1 s, buffer 0.14 s:
+    about 1.25 m high and 0.7 s in the air. Jump routes are built around that (crate → barrel → porch is 0.8 / 0.8 / 0.6 m).
+64. **Falls can't tunnel:** landing checks every floor passed during the frame (a bug found by the stair test).
+65. **Interaction is per level:** E only reaches things within 2.2 m of your height, so a rooftop note isn't read
+    from the street.
+66. **Fog fix:** the fog colour, the sky dome's horizon and the scene background are one colour (`#1a1326`), and the
+    sky darkens upward to near-black with a dim moon and faint clouds. The old vertical mist "walls" were removed;
+    mist is two low horizontal sheets.
+67. **The Grotto Well and the Iron Gate are lamp-gated portals in the 3D plaza** (Lamp III), so the worlds the other
+    session built stay reachable, while the first area's story stays focused. The old "Fold" (2D → 3D at the Iron Gate)
+    is retired: the Nexus is always 3D, and the Iron Gate opens straight into Iron Tide.
+68. **First third-party assets** (all CC0, licences checked on the live pages): four ambientCG texture sets and eight
+    Kenney Castle Kit pieces, recoloured to the Nexus palette before committing (`docs/assets.md`). The Lighthouse stays
+    100% bespoke. Kenney pieces load asynchronously; their collision is authored as boxes, so the world is walkable
+    before the models arrive.
+69. **Retired tests:** `06-reveal-nexus` (the 2D Nexus) and `08-nexus3d` (the 2D↔3D toggle) are gone with the 2D Nexus.
+    `12-explore` covers the controls and exploration; `07`, `09` and `10` now run against the 3D plaza.
+
+## M7 (first-release scope): the opening mystery
+
+70. **The Rush (old M7) is postponed.** `docs/core-canon.md` narrows the first release to the Deep, the 3D arrival, the
+    Nexus slice, Wren, the Painter, the Portrait, **one early mystery** and Skyward. The mystery was the one piece
+    missing, so it is the next milestone.
+71. **A clue board, not a puzzle.** "Why does everyone act as if you are late?" gathers ten clues from things you have
+    already seen (the login, the note signed D., Wren's slip, the Painter's "late, but then you always are", the
+    Keeper's loose page) and things you find by exploring (the niche, the roof, the sketch, the Wick Hall window, the
+    shrine). Exploration feeds the story, not just a counter.
+72. **The question deepens instead of resolving** (canon §3 keeps it open). With five clues, Wren hears the question;
+    her answer slips ("the first time") and she says she *chooses* to recognise you (canon §2: recognition is chosen).
+    Three answers: press, be kind, or joke, each with its own affection and trait changes.
+73. **Correction to 67, per `docs/core-canon.md` §5:** in the first release, the Grotto Well and the Iron Gate are
+    visible, locked doors ("locked from the other side. Not yet."), whatever the lamp count. `FIRST_RELEASE` in
+    `realms/nexus/nexusPlaza.ts` controls it; a save flag `unlockFuture` opens them (the tests for those worlds use it),
+    so the built worlds aren't lost, only held back.
+74. **Landmarks** (owner's direction): every world gets bespoke showpieces, listed in `docs/design.md` §13. The first
+    is the Golden Fountain, a gilded sauropod in the Lighthouse Plaza, built from our own procedural geometry.
+75. **Weathering in the shader, not in textures:** tiled CC0 textures get a world-space noise for grime, wet patches
+    and moss (`weather()` in `realms/nexus/assets3d.ts`), so repeats never line up. It costs a few shader ops.
+76. **Delivery is a zip** (`play/DeepmawOdyssey.zip`, made by `npm run build`): one folder, one HTML file with every
+    asset embedded as data: URLs, plus a short "How to play". `npm run zipcheck` unzips it and opens it via file://,
+    exactly like a double-click, and fails on any error, any non-embedded request, or any asset that didn't load.
+
+## Owner Playtest Feedback #1 (2026-11-28)
+
+77. **The Nexus capsule is measured, not guessed** (0.88 × 2.1 m from the model's bounds), and the controller
+    stands on the highest floor under its whole footprint. Landing that overlaps anything nudges the body free; in the
+    air nothing above the feet lets you through. A sweep bot (BFS over the district with the real controller) is the
+    acceptance test: 0 stuck spots, 0 pockets.
+78. **Invisible barriers above roofs are tagged 'barrier'** so they stop the player but not the camera.
+79. **Every crossing transforms the Diver** (`engine/forms.ts`): the silhouette is drawn offscreen and composited with
+    a rim light, so it reads over any world; a unit test forbids a crossing without one.
+80. **Iron Tide uses cannon-es** (pure JS, embeds in the single file, has a raycast vehicle). Its raycast wheels
+    enforce zero side-slip, which a 10 m hull can't break, so tank yaw is applied to the hull's orientation with
+    inertia while suspension, slopes, collisions and tipping stay physical.
+81. **A grade-compensating engine and a parking brake:** without them the Maus slid back down an 18° slope.
+82. **One-shot keys are consumed when handled** (a Proxy over the pressed map), so a press acts once regardless of
+    frame timing (it had laid three mines from one press).
+83. **The plane rule:** while you fly, the Maus is dug in and invulnerable; a crash returns you to it. No resets.
+84. **Realistic trees are our own** (`war/trees.ts`): bark from ambientCG, painted leaf/needle cards, instanced per
+    600 m chunk; the Kenney trees looked like toys next to the photo terrain.
+85. **Iron Tide (preview)** in the Nexus menu lets the owner play it while the story keeps the Iron Gate locked.
+86. **Nexus districts kit-bashed and merged per material** (`districts.ts`, `engine/kit.ts mergeKit`): a street of
+    Quaternius modules costs a handful of draw calls; collision boxes are written beside each piece, never derived from
+    the render meshes.
+87. **Townhouses on one side of each street only**, so the Lighthouse stays visible down Studio Row and across the Market.
+88. **Pier rails are 1.5 m (three ropes) and solid to that height**: the sweep bot jumped a 1 m rail and wedged itself on
+    the island's outer ledge. A taller, visible rail is honest; an invisible wall would not be.
+89. **The Diver is a rigged Quaternius base body with UAL clips** (rotation tracks only, so the clips fit this body), a
+    ground fit that keeps the lead soles on the floor, and a helmet that stays level on the corselet. The canvas suit is the
+    base body smoothed (Taubin, 40 passes) and loosened along its normals, so it reads as cloth, not muscle.
+90. **Portrait looks map to world time** (`diverLook`): feathers = Skyward, iron = Iron Tide, moss = the Grotto,
+    salt = the Deep × 0.12 + the Armada. The Deep's share is damped because every new save starts as nearly all Deep.
+91. **Research is blocked by the network** (2026-11-29): the protocol requires full sources and every research host
+    fails to resolve here; the request to allow them was rejected. Research files are not written from snippets; the
+    owner is asked (progress.md, NEEDS OWNER). Build work that doesn't depend on new research continues.
+92. **Cassius Thorne → Cass Thorne** (owner, Feedback #2): both love interests are women. Same role, arc, secret, voice
+    and recurring bit; Ilse's slow-burn romance is now with Cass. Internal ids stay `cassius` / `metCassius` so saves and
+    affection carry over; every player-facing name, pronoun and the story bible changed.
+93. **Ground shine −25%** (Feedback #2 §2.5): cobble roughness +0.1 to +0.12, metalness down ~35%, wet patches smaller;
+    the puddle meshes keep their mirror finish so highlights remain.
+94. **Six point lights in the Nexus** (Batch 1 research: every point light costs every lit pixel; adding one at runtime
+    recompiles shaders): the Lighthouse, the fountain, the shrine, Wren's lantern, the Market and the Archive. Lamp posts
+    and wall lanterns glow with emissive glass and sprites instead.
+95. **Merge by material signature, after everything loads** (`Plaza.mergeStatics`): anything that moves, is clicked, or
+    swaps its own material stays separate; landmarks are clicked through invisible hit-boxes so their meshes can merge.
+96. **Shared kit materials** (`engine/kit.ts`): one material per (pack family, material name, look), so identical
+    materials from different model files merge.
+97. **The plaza is composed on one axis** (Feedback #3): the fountain moved 0.5 m onto x = 0 and onto a dais; string
+    lights, scattered benches and the floor ring/paths were removed; props live only in named vignettes.
+98. **People are one model type** (`personModel.ts`): the Quaternius female base body with its own face/skin texture,
+    clothing regions split by bone into separate materials (skin, wool coat, leather boots), accessories on bones, and a
+    CC0 hairstyle rebound to the body's skeleton by bone name. Cass and Wren first; the old box figures stay invisible as
+    click/facing stand-ins until each model loads.
+99. **Typing speed 75 characters/s** (was 52), and a "click or Space: show all" cue while a line types (Feedback #3).
+100. **Interiors live inside their buildings** (no separate interior scene): the village-kit house gets an open round
+     doorway, collision becomes four walls with a door gap and a ceiling block, and the room is furnished. The Studio's
+     door is a real hinged door, shut and solid until you've met the Painter (its locked scene stays true); the Archive
+     is always open. Each interior has one warm light (the Nexus now has 7 point lights; budget note in progress.md).
+101. **Barks are short, rare and in voice.** One person at a time, only people you've met, 2.6–6.5 m away, then that
+     person waits 45 s and everyone waits 9 s; never the same line twice in a row. Drawn as a small italic line above
+     their head in their name colour, with a soft note. The lines follow the voice sheets in `docs/story.md`.
+102. **No dark hole may read as a doorway.** A building you can't enter shows a closed door; street-level windows that
+     are unlit get shutters. Lantern Court's two old houses are now kit townhouses like the terrace.
+103. **Cass dresses like a diver, not in a gown:** an open coat cut at the thigh over trousers and boots, belted, two
+     rows of brass buttons. Attachments that need their own rotation or scale go inside a wrapper group (attach()
+     overwrites the object's transform).
+104. **Research Batch 2 done** (`docs/research/BATCH-2-SUMMARY.md`). Learn to Fly's rebuild goes feel → camera →
+     balance simulator → teaching → 3D look → dialogue, in that order: the owner called it unplayable, and the research
+     says feel and framing make or break a launch game before art does.
+105. **The Refraction has no clock** (Deathloop's model, not Outer Wilds'): our loop is a whole game long, so a timer
+     would be cruel; fold-forward and skippable resets prevent the "commute" Outer Wilds players complain about.
+106. **The Grotto rewards resting:** an idle multiplier for leaving it alone, a prestige called Stillness, no dailies.
+     The theme (rest and contentment) becomes the mechanic.
+107. **The Nest Defense keeps fixed build spots and five towers**, and gets a fixed tilted 3D camera with no scrolling
+     (answering Doucet's "No 3D" argument without giving up light and depth).
+108. **Learn to Fly controls command a turn *rate*, not an angle.** The stick ramps in over 0.25 s and out over 0.15 s;
+     full stick turns about 97°/s on screen (it was about 280°/s), less at low speed; the glider upgrade raises it. With
+     no input, the assist eases the nose toward the best glide angle. A stalled wing weathervanes nose-down by itself
+     (recovery under 1.5 s, unit-tested), after a "nose down!" warning and a wobble. The camera hard-limits its zoom so
+     the craft never enters the top 15% of the screen, and leads further ahead at speed. A run ends if the craft makes
+     no progress for 4 s.
+109. **Body and Glider upgrades were too weak** (+5% for the first Body level against the "every level ≥ +6%" rule):
+     both now take 10% per level off drag (was 8% and 9%).
+110. **Feedback #4: no flat, untextured surfaces.** Hand-built shapes (shrine, curbs, quay walls, archways, the Tide Gate,
+     the Salt Steps, the island's sides, parapets, the well) use the Quaternius village textures through
+     `engine/kit.ts` `stoneMat()` and `texBox()`, which set UVs to real-world size (brick at ~1.6 m a tile) or squeeze
+     them into one band of the RockTrim trim sheet (dressed slab, flagstones, coursed blocks).
+111. **Lantern Court's roof-garden houses are kit houses with walkable roofs:** the Quaternius walls (scaled to the
+     5.6 m roof) live in `districts.ts` `flatHouse()`, the roofs and collision stay in plaza.ts. House E now faces the
+     court. The shrine moved north of the new path so the path runs clear from the lane arch to the Archive Steps.
+112. **Shadows are soft and never black:** PCF with radius 3.5 and `shadow.intensity` 0.55 for the moon. Puddles are a
+     thin glossy film the stones show through (the old black mirrors read as holes).
+113. **The far city is built, not cut out:** one merged mesh with gables, stepped towers with spires and chimneys,
+     colour fading with distance, and instanced windows (about a third lit). Windows keep normal fog so they never
+     float without their building.
+114. **The Tide Gate gets a frame and an approach without new walkable ground:** carved pillars, a two-centred arch of
+     voussoirs, a brass keystone, braziers, a plaque ("THE TIDE GATE · down into the Deep"), and lamp posts down the
+     Salt Steps. No stepping stones into the water: anything that looks walkable must be walkable.
+115. **Props sit on the ground, checked by test:** the note stones are pale pebbles on paper with their origin at the
+     floor; 11-plaza asserts every note is within 6 cm of the floor beneath it.
+116. **The Nest Defense never sends a wave by itself** (research rule 5): after a wave has spawned, a 20 s window counts
+     down only the call-early bonus; the next wave waits for the player, and the button pulses when the bonus is gone.
+117. **Counters, so no tower dominates** (unit-tested: each single tower fails to three-star at least one of maps 2–4,
+     a mixed build wins them all): urchins are heavily armoured (0.7), drift jellies resist stings (0.85), and pearls
+     burst on the sand so floaters drift over them. The bot builds what counters the coming waves.
+
+## 118. The Nest Defense is drawn in 3D under an unchanged 2D layout
+The camera is orthographic and tilted 52°, with world depth stretched by 1/sin(tilt), so ground points land exactly on the
+old 2D coordinates. Clicks, ranges, menus and balance did not change; only the picture did. Creatures and props are CC0
+models (docs/assets.md); the towers, urchin, eel and jellies are built in code because no CC0 set matched them.
+Imported materials are rebuilt as plain standard ones: the exporter's physical materials stopped drawing on the second
+board opened in a session. `15-nest-defense` checks that by counting the hero's pixels.
+
+## 119. A launch assist prevents stalls for the first 3 seconds
+Confirmed the owner's note: holding ↑ off the ramp stalled the wing at once. For the first 3 seconds of a flight the
+requested pitch is held within 72% of the stall angle, so holding ↑ simply climbs. After that a stall is yours to manage
+(it still recovers by itself). e2e 14 holds ↑ from the ramp and checks for zero stalls and zero warnings.
+
+## 120. The Nest is laid out by casting its old screen positions onto the ground
+The 3D Nest keeps the 2D layer's spots (Pip at 20% across, and so on) and finds the ground point under each one, so the
+clicks, hover labels and buttons work at any window size without a second layout to keep in step. In a conversation the
+camera moves in on the speaker, which replaces the small 2D portrait for penguins; people like Cass keep theirs.
+
+## 121. The zip check measures the settled scene
+The check asked for 30 separate castle-kit meshes, but the Nexus merges static meshes once everything has loaded (30+
+become 14), so it passed only when it happened to look before the merge. It now waits for the mesh count to hold still
+for 3 s and measures kit triangles (20,604 today, 15,000 required), and prints what it saw when it fails.
+
+## 122. Iron Tide runs in fixed steps, and the plane helps its pilot
+- **Fixed steps:** the battle always advances in 1/60 s steps and the models are drawn between the last two, so motion is
+  smooth at any refresh rate and the battle plays the same at 30 or 120 Hz. Cameras follow the drawn models.
+- **Flying:** left and right bank the plane (up to about 65°) and it turns with the bank; let go and it levels. A climb
+  too steep to last eases down; a dive is held for bombing. Shift gives free rolls. Top speed is about 400 km/h (was 580).
+- **Fairness:** no hit takes more than 40% of your plane; missiles come at least 10 s apart with a beep, an arrow and a
+  flares prompt; one fighter shoots at a time, in bursts; flak needs 5 s to find you and scatters when you turn.
+- **The rim:** near the mountains round the map the pilot turns back on their own ("Edge of the battle").
+
+## 123. Iron Tide's tanks and ground are built in code, lit by a photograph
+- **Tanks:** all eight are bespoke (`war/tankModel.ts`), not downloaded: each needs its own outline, moving links, a barrel
+  that recoils and one shared paint shader (camouflage, chips, rust, dust, mud), and none may carry an insignia. The physics
+  sizes and armour did not change, so the balance is the same. Links are drawn within 60 m and wheels within 140 m.
+- **Grass:** stood up by the graphics card in tiles round the camera, thinner on Medium, sparse on Low, nothing above 45 m.
+  Reduced motion calms the wind. It never grows on roads, floors, craters or rock.
+- **Tracks:** prints last the whole battle (the newest 6,000 pieces, about 1.8 km of driving in all) and flatten the grass.
+- **Sky:** the old sky skipped colour conversion and came out near black; it is now a CC0 photograph turned so that its sun
+  is the one casting the shadows. The brighter sky needed dark edges on the plane's readouts.
+
+## 124. Houses break where they are hit
+- **How:** a house is a few plain meshes until the first blow; then its walls and roof are cut along Voronoi cells
+  (`war/buildings.ts`). A blow removes the cells near it, and anything they held up follows. Each piece's fall is worked out
+  once and played back by the graphics card, then joins a still heap, so a collapse costs a handful of draws.
+- **When it comes down:** when its strength is spent, or when less than half its walls stand. The rubble stays all battle
+  as low cover. A quarter of the houses start the battle already shelled.
+
+## 125. Bottom-heavy tanks, honest hits, and saves that cannot fail quietly
+- **Tipping:** past about 24° from the slope under it, a hull is turned back toward its tracks at a steady roll. Measured in
+  four missions of three minutes each: six tanks went over before, none after (one leaned hard for a second).
+- **Hits:** a crescent on the side the blow came from, merged for bursts. Camera knocks are smooth, never in the sight, and
+  off with reduced motion.
+- **Saves:** three backups, one every ten minutes. A damaged save loads the newest backup. Two failed saves in a row show a
+  warning with a save code; if storage is full, the oldest backups give way to the save itself.
+
+## 126. The Account watches, the worlds never report
+- **How it counts:** `systems/account.ts` reads numbers already in the save about once a second and turns growth into
+  experience. No world needs to know it exists, and a world that starts over in a new Facet takes nothing away.
+- **Old saves:** what was already done is worth experience on first sight, but never finishes that day's challenges.
+- **Pace:** level 100 needs about 95,000 XP. After it the climb starts over as a new Tide; levels keep paying.
+- **Challenges:** three a day and two a week, dealt from the date and the Portrait's seed, only from worlds already reached.
+  Missing a day costs nothing and there are no streaks to lose.
+- **Before the Reveal** it says nothing, so the disguise holds.
+
+## 127. One settings card, real sliders
+- Music, sound effects, shake and flashes have separate sliders (page elements, so keyboard and trackpad both work).
+  Calm motion always means no shake and at most 30% flashes. The Deep, the Nexus and the crossings obey them now.
+- A toast never covers an open panel: while one is open, toasts wait their turn along the bottom edge.

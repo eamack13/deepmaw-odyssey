@@ -1,0 +1,617 @@
+// The first Nexus vertical slice: the Lighthouse Plaza of Vey, and the streets around it. Built only from the
+// kits in kit3d.ts. Laid out for wandering (docs/design.md §12, exploration rules): a west alley into Lantern
+// Court, an outside stair and rooftops you reach by jumping, a plank bridge, a hidden niche, a stilt walkway
+// behind the Lighthouse that loops back to the plaza, a climbable Sky Stair, and seven Returned Keys.
+// Axes: +x east, -z north (toward the Lighthouse), y up. Plaza surface at y = 0.6.
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import type { DeepAPI } from '../deep/types';
+import type { GameState } from '../../state/gamestate';
+import { getGL, showGL, sizeGL } from '../../engine/gl';
+import { mulberry32 } from '../../engine/rng';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { World, type Block } from '../../engine/thirdPerson';
+import { placeKit, stoneMat, texBox } from '../../engine/kit';
+import * as K from './kit3d';
+import { A, placeCastle, castleLoads } from './assets3d';
+import { goldenDinoFountain, animateFountain, type Fountain } from './landmarks';
+import { DiverModel, diverLook } from './diverModel';
+import { PersonModel, LOOKS } from './personModel';
+import { portraitCanvas } from '../../portrait/portrait';
+import { studioRow, market, harbour, archiveSteps, plazaCore, skyline, studioInterior, lanternCourt, saltSteps, archway, PUDDLE, type DistrictCtx } from './districts';
+
+export const GROUND_Y = 0.6;
+/** the fountain's raised stone dais (Feedback #3: a framed centrepiece) */
+export const DAIS = 0.14;
+/** materials that look identical merge together even when they were created separately (kit3d makes one per call) */
+function matSig(m: THREE.Material) {
+  const a = m as THREE.MeshStandardMaterial & { flatShading?: boolean };
+  return [m.type, a.color?.getHexString(), a.emissive?.getHexString(), a.emissiveIntensity, a.roughness, a.metalness, a.map?.uuid, a.normalMap?.uuid, a.roughnessMap?.uuid, a.flatShading, m.side, m.vertexColors, m.customProgramCacheKey?.() ?? '', a.envMapIntensity, m.opacity].join('/');
+}
+const ISLAND: [number, number][] = [[-14, -9], [-9, -14], [-5, -12.5], [5, -12.5], [9, -14], [15, -9], [16, 2], [12, 9], [3.6, 11], [3.6, 17.8], [-3.6, 17.8], [-3.6, 11], [-12, 9], [-14.2, 2], [-14.2, -9]];
+export interface Spot { id: string; kind: 'npc' | 'lm'; pos: THREE.Vector3; r: number; label: string; obj?: THREE.Object3D }
+export interface Pickup { id: string; kind: 'key'; pos: THREE.Vector3; obj: THREE.Object3D; hint: string }
+
+function inPoly(x: number, z: number, poly: [number, number][]) {
+  let c = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [xi, zi] = poly[i], [xj, zj] = poly[j]; if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) c = !c; }
+  return c;
+}
+/** Base ground: the plaza is flat; the Salt Steps descend toward the Tide Gate. Null over open water. */
+export function baseGround(x: number, z: number): number | null {
+  // the Salt Steps: exactly the visible step tops (step k spans z 11.025 + 0.85k … 11.975 + 0.85k, top GROUND_Y - 0.16k)
+  if (z > 11.975 && Math.abs(x) < 3.6 && z < 17.93) { const k = Math.min(7, Math.ceil((z - 11.975) / 0.85)); return GROUND_Y - k * 0.16; }
+  return inPoly(x, z, ISLAND) ? GROUND_Y : null;
+}
+export function groundY(x: number, z: number) { return baseGround(x, z) ?? GROUND_Y; }
+
+/** Lore notes hidden around the district (lore ids in src/lore/entries.ts). */
+export const NOTES: { id: string; lore: string; pos: [number, number, number]; label: string }[] = [
+  { id: 'note:lane', lore: 'LANE-1', pos: [-33.2, GROUND_Y, -6.0], label: 'A note under glass at the lantern shrine' },
+  { id: 'note:roof', lore: 'ROOF-1', pos: [-34, GROUND_Y + 5.6, -15.2], label: 'A note on the roof garden' },
+  { id: 'note:niche', lore: 'NICHE-1', pos: [-20.8, GROUND_Y, -0.9], label: 'A note in the niche' },
+  { id: 'note:wick', lore: 'WICK-1', pos: [-1.6, 0.5, -29.2], label: 'A note under the Wick Hall window' },
+  { id: 'note:market', lore: 'MARKET-1', pos: [49.4, GROUND_Y, 18.3], label: 'A note chalked on a shutter' },
+  { id: 'note:harbour', lore: 'HARBOUR-1', pos: [-18.6, 0.05, 15], label: 'A note nailed to the pier' },
+  { id: 'note:sketch', lore: 'SKETCH-1', pos: [9.7, 3.0, -0.8], label: 'A sketch, weighted under a stone' },
+];
+export const KEYS: { id: string; pos: [number, number, number]; hint: string }[] = [
+  { id: 'k1', pos: [-31, GROUND_Y + 5.6, -18.5], hint: 'on the roof garden above Lantern Court' },
+  { id: 'k2', pos: [-27, GROUND_Y + 5.6, -7.5], hint: 'on the roof across the plank bridge' },
+  { id: 'k3', pos: [-20.2, GROUND_Y, -1.2], hint: 'in the hidden niche off the alley' },
+  { id: 'k4', pos: [3.2, 0.5, -29.2], hint: 'on the walkway behind the Lighthouse' },
+  { id: 'k5', pos: [9.8, 3.0, 0.6], hint: 'on the Studio’s porch roof' },
+  { id: 'k6', pos: [2.4, GROUND_Y - 6 * 0.16, 15.9], hint: 'at the waterline on the Salt Steps' },
+  { id: 'k7', pos: [0, 0, 0], hint: 'high on the Sky Stair' }, // placed on the stair below
+];
+
+export class Plaza {
+  readonly scene = new THREE.Scene();
+  readonly camera = new THREE.PerspectiveCamera(55, 1, 0.2, 700);
+  readonly renderer: THREE.WebGLRenderer;
+  readonly world = new World(baseGround);
+  private D: DeepAPI;
+  lh!: K.LighthouseParts;
+  wren!: K.Figure; painter!: K.Figure; cassius!: K.Figure;
+  diver!: ReturnType<typeof K.diver>;
+  /** the rigged, animated Diver (diverModel.ts); the simple one stands in until it has loaded */
+  diverModel: DiverModel | null = null;
+  /** the Portrait as painted now (shown on the easel in the Studio) */
+  portrait: HTMLCanvasElement | null = null;
+  studioDoor: { setOpen(open: boolean, dt: number): void } | null = null;
+  /** the rebuilt people (personModel.ts); the old figures stay as invisible stand-ins for clicks and facing */
+  people: { model: PersonModel; fig: () => K.Figure; id: 'wren' | 'cassius' | 'painter' }[] = [];
+  private lastP = new THREE.Vector3(); private speed = 0;
+  studio!: ReturnType<typeof K.studio>;
+  gate!: THREE.Group;
+  spots: Spot[] = [];
+  pickups: Pickup[] = [];
+  private pickables: THREE.Object3D[] = [];
+  private signs: THREE.Object3D[] = [];
+  private flames: THREE.Sprite[] = [];
+  private seaweeds: THREE.Object3D[] = [];
+  private mist: THREE.Mesh[] = [];
+  private ripples!: THREE.InstancedMesh;
+  private rippleState: { x: number; z: number; t: number }[] = [];
+  private rainMat!: THREE.ShaderMaterial;
+  private hemi!: THREE.HemisphereLight; private moon!: THREE.DirectionalLight;
+  private puddles: THREE.Mesh[] = [];
+  private lampPosts: THREE.Group[] = [];
+  private beamPool!: THREE.Mesh;
+  fountain!: Fountain;
+  private skyStairOpen = false; private skyStair: THREE.Group | null = null;
+  private lampsShown = -1;
+  private dust: { s: THREE.Sprite; v: THREE.Vector3; t: number }[] = [];
+  private camPos = new THREE.Vector3(); private camLook = new THREE.Vector3();
+  quality: 'low' | 'medium' | 'high' = 'medium';
+  private built = false;
+  private cobbleMat!: THREE.MeshStandardMaterial;
+  private stairSteps: Block[] = [];
+  /** how far each model's lowest point sits below its origin: lifted so feet stand ON the ground */
+  private feet = new Map<THREE.Object3D, number>();
+  private feetOf(o: THREE.Object3D) { let f = this.feet.get(o); if (f === undefined) { const p = o.position.clone(), r = o.rotation.clone(); o.position.set(0, 0, 0); o.rotation.set(0, 0, 0); o.updateMatrixWorld(true); f = Math.max(0, -new THREE.Box3().setFromObject(o).min.y); o.position.copy(p); o.rotation.copy(r); this.feet.set(o, f); } return f; }
+  /** dark windows that light up as lamps are kindled: the city visibly comes back (docs/design.md §2.2) */
+  private dimPanes: { pane: THREE.Mesh; at: number; seed: number; on: boolean }[] = [];
+
+  constructor(D: DeepAPI) { this.D = D; this.renderer = getGL().renderer; }
+  show(on: boolean) { showGL(on); }
+
+  /** a Quaternius prop sized to an exact footprint and height (its collision is added by the caller) */
+  private prop(name: string, x: number, y: number, z: number, rot: number, w: number, h: number) {
+    const size: Record<string, [number, number]> = { Crate_Wooden: [1.1, 1.2], Barrel: [0.7, 0.9] }, [bw, bh] = size[name] ?? [1, 1];
+    void placeKit(this.scene, 'qp', name, 'nexus', x, y, z, rot, 1, (o) => o.scale.set(w / bw, h / bh, w / bw));
+  }
+  /** an invisible box that clicks resolve to (so the landmark's own meshes can be merged) */
+  private hitBox(x: number, y: number, z: number, w: number, h: number, d: number, id: string) {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ visible: false }));
+    m.position.set(x, y, z); Object.assign(m.userData, { kind: 'lm', id }); this.scene.add(m); this.pickables.push(m);
+  }
+  /** solid collision + (optionally) a visible, walkable surface */
+  private solid(cx: number, cz: number, w: number, d: number, y0: number, y1: number, mat?: THREE.Material | null, tag?: string): Block {
+    const b = this.world.box(cx, cz, w, d, y0, y1, tag);
+    if (mat) { const m = K.box(w, y1 - y0, d, mat, mat === this.cobbleMat ? 2.6 : 2); m.position.set(cx, (y0 + y1) / 2, cz); m.userData.kind = 'ground'; this.scene.add(m); this.pickables.push(m); }
+    return b;
+  }
+
+  build(s: GameState) {
+    if (this.built) return;
+    this.built = true;
+    const S = this.scene, R = mulberry32(1414);
+    // ---------- sky and fog: a dark night sky that the distance fog fades into (no flat walls, no noise)
+    const HORIZON = 0x1a1326;
+    S.background = new THREE.Color(HORIZON);
+    S.fog = new THREE.FogExp2(HORIZON, 0.017);
+    const pm = new THREE.PMREMGenerator(this.renderer);
+    S.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
+    S.environmentIntensity = 0.3;
+    this.hemi = new THREE.HemisphereLight(0x6a5a9a, 0x0c0814, 0.95); S.add(this.hemi);
+    this.moon = new THREE.DirectionalLight(0xa0a8ff, 0.6); this.moon.position.set(-30, 50, 20);
+    if (this.quality !== 'low') { this.moon.castShadow = true; this.moon.shadow.mapSize.set(1024, 1024); const c = this.moon.shadow.camera; c.left = -70; c.right = 70; c.top = 55; c.bottom = -55; c.far = 180; this.moon.shadow.mapSize.set(2048, 2048); this.renderer.shadowMap.enabled = true;
+      // soft, never black (Owner Playtest Feedback #4): filtered edges, and moonlight shadows only dim what they fall on
+      this.renderer.shadowMap.type = THREE.PCFShadowMap; this.moon.shadow.radius = 3.5; this.moon.shadow.intensity = 0.55; this.moon.shadow.bias = -0.0004; this.moon.shadow.normalBias = 0.03; }
+    S.add(this.moon);
+    const skyC = document.createElement('canvas'); skyC.width = 4; skyC.height = 256; const sg = skyC.getContext('2d')!, gr = sg.createLinearGradient(0, 0, 0, 256);
+    gr.addColorStop(0, '#040309'); gr.addColorStop(0.3, '#0c0818'); gr.addColorStop(0.47, '#1a1326'); gr.addColorStop(1, '#1a1326');
+    sg.fillStyle = gr; sg.fillRect(0, 0, 4, 256); const skyT = new THREE.CanvasTexture(skyC); skyT.colorSpace = THREE.SRGBColorSpace;
+    S.add(new THREE.Mesh(new THREE.SphereGeometry(500, 24, 16), new THREE.MeshBasicMaterial({ map: skyT, side: THREE.BackSide, fog: false })));
+    const moonDisc = new THREE.Mesh(new THREE.CircleGeometry(9, 24), new THREE.MeshBasicMaterial({ color: 0xc8c0e8, fog: false, transparent: true, opacity: 0.55 })); moonDisc.position.set(-160, 150, -330); moonDisc.lookAt(0, 0, 0); S.add(moonDisc);
+    const moonGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: K.softTex('glow'), color: 0x8a80c0, fog: false, transparent: true, opacity: 0.5, depthWrite: false })); moonGlow.scale.set(90, 90, 1); moonGlow.position.copy(moonDisc.position); S.add(moonGlow);
+    const cloudMat = new THREE.SpriteMaterial({ map: K.softTex('mist'), color: 0x3a2e50, fog: false, transparent: true, opacity: 0.55, depthWrite: false });
+    for (let i = 0; i < 14; i++) { const a = R() * Math.PI * 2, c = new THREE.Sprite(cloudMat); c.scale.set(220 + R() * 160, 70 + R() * 40, 1); c.position.set(Math.cos(a) * 380, 120 + R() * 130, Math.sin(a) * 380); S.add(c); }
+    // looking up is rewarded: faint stars between the clouds, and low clouds drifting overhead in the beam's light
+    { const n = 700, pos = new Float32Array(n * 3), col = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) { const u = R(), v = 0.15 + R() * 0.85, th = u * Math.PI * 2, ph = Math.acos(v), r = 460; pos.set([Math.sin(ph) * Math.cos(th) * r, Math.cos(ph) * r, Math.sin(ph) * Math.sin(th) * r], i * 3); const w = 0.5 + R() * 0.5; col.set([w * 0.85, w * 0.85, w], i * 3); }
+      const sg2 = new THREE.BufferGeometry(); sg2.setAttribute('position', new THREE.BufferAttribute(pos, 3)); sg2.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      S.add(new THREE.Points(sg2, new THREE.PointsMaterial({ size: 1.6, sizeAttenuation: false, vertexColors: true, transparent: true, opacity: 0.75, fog: false, depthWrite: false }))); }
+    const overMat = new THREE.SpriteMaterial({ map: K.softTex('mist'), color: 0x4a3c66, fog: false, transparent: true, opacity: 0.5, depthWrite: false });
+    for (let i = 0; i < 9; i++) { const c = new THREE.Sprite(overMat); c.scale.set(70 + R() * 60, 40 + R() * 20, 1); c.position.set((R() - 0.5) * 160, 70 + R() * 50, -20 + (R() - 0.5) * 160); c.userData.drift = 0.6 + R() * 0.8; c.name = 'overcloud'; S.add(c); }
+    const water = new THREE.Mesh(new THREE.PlaneGeometry(900, 900), new THREE.MeshStandardMaterial({ color: 0x15111f, roughness: 0.2, metalness: 0.6 }));
+    water.rotation.x = -Math.PI / 2; water.position.y = -0.2; water.receiveShadow = true; water.name = 'water'; S.add(water);
+    // ---------- the plaza island, the Salt Steps, puddles, seaweed
+    this.cobbleMat = A.alleyCobble();
+    const shape = new THREE.Shape(); ISLAND.forEach(([x, z], i) => (i ? shape.lineTo(x, -z) : shape.moveTo(x, -z)));
+    const slabG = new THREE.ExtrudeGeometry(shape, { depth: 2.4, bevelEnabled: true, bevelSize: 0.3, bevelThickness: 0.2, bevelSegments: 1 });
+    { const u = slabG.getAttribute('uv') as THREE.BufferAttribute; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) / 1.8, u.getY(i) / 1.8); } // brick at its real size (Feedback #4: no flat walls)
+    const slab = new THREE.Mesh(slabG, stoneMat('Brick', 0xb8b0c4));
+    slab.rotation.x = -Math.PI / 2; slab.position.y = GROUND_Y - 2.4; slab.receiveShadow = true; S.add(slab);
+    const topG = new THREE.ShapeGeometry(shape); const uv = topG.getAttribute('uv') as THREE.BufferAttribute, pp = topG.getAttribute('position') as THREE.BufferAttribute;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, pp.getX(i) / 4.2, pp.getY(i) / 4.2);
+    const ground = new THREE.Mesh(topG, A.plazaCobble());
+    ground.rotation.x = -Math.PI / 2; ground.position.y = GROUND_Y + 0.01; ground.receiveShadow = true; ground.userData.kind = 'ground';
+    S.add(ground); this.pickables.push(ground);
+    for (let k = 0; k < 8; k++) { const st = texBox(7.2, 0.5, 0.95, stoneMat('RockTrim', 0xb8b0c8), { per: 1.6, band: [0.34, 0.57] }); st.position.set(0, GROUND_Y - 0.25 - k * 0.16, 11.5 + k * 0.85); st.receiveShadow = true; st.userData.kind = 'ground'; S.add(st); this.pickables.push(st); }
+    // the Salt Steps' side walls, with a gap each side where the harbour piers meet the steps
+    for (const x of [-3.9, 3.9]) for (const [z0, z1] of [[10.35, 13.9], [16.1, 18.85]]) { const wall = texBox(0.6, 1.1, z1 - z0, stoneMat('Brick', 0xd0c8dc), { per: 1.6 }); wall.position.set(x, GROUND_Y - 0.3, (z0 + z1) / 2); S.add(wall);
+      const cope = texBox(0.75, 0.12, z1 - z0, stoneMat('RockTrim', 0xd0c8dc), { per: 1.5, band: [0.34, 0.57] }); cope.position.set(x, GROUND_Y + 0.31, (z0 + z1) / 2); S.add(cope); this.world.box(x, (z0 + z1) / 2, 0.6, z1 - z0, -1, GROUND_Y + 0.25); }
+    const pudMat = PUDDLE; // a glossy film, not a black mirror (Owner Playtest Feedback #4)
+    for (const [x, z, sx, sz] of [[-4, 5.2, 3.2, 2], [-8.5, -4, 2, 1.4], [2, 7.9, 1.8, 1.2], [9, 4.4, 2.6, 1.5], [-1.5, -10.6, 2, 1.1], [-24, -3.7, 1.6, 0.8], [-32, 1, 2.2, 1.4]] as [number, number, number, number][]) {
+      const p = new THREE.Mesh(new THREE.CircleGeometry(1, 10), pudMat); p.scale.set(sx, sz, 1); p.rotation.x = -Math.PI / 2; p.position.set(x, GROUND_Y + 0.02, z); S.add(p); this.puddles.push(p);
+    }
+    for (let i = 0; i < 18; i++) { const [x, z] = ISLAND[i % ISLAND.length]; const w = K.seaweed(6, i); w.position.set(x * 0.98, GROUND_Y - 0.2, z * 0.98); S.add(w); this.seaweeds.push(w); }
+
+    // ---------- the Golden Fountain: the plaza's signature landmark (docs/design.md, Landmarks)
+    this.fountain = goldenDinoFountain(); this.fountain.group.position.set(0, GROUND_Y + DAIS, -2.8); S.add(this.fountain.group); // on the plaza's axis, raised on its dais (districts.ts plazaCore)
+    for (const [cx, cz, w, d] of [[0, -0.2, 5.4, 0.5], [0, -5.4, 5.4, 0.5], [-2.6, -2.8, 0.5, 5.4], [2.6, -2.8, 0.5, 5.4]] as [number, number, number, number][]) this.world.box(cx, cz, w, d, 0, GROUND_Y + DAIS + 0.72, 'rim');
+    this.world.box(0, -2.8, 2.0, 2.0, 0, GROUND_Y + DAIS + 1.14); this.world.box(0, -2.75, 1.4, 3.4, GROUND_Y + DAIS + 1.14, GROUND_Y + DAIS + 3.6);
+    this.hitBox(0, GROUND_Y + 2, -2.8, 6, 4.5, 6, 'fountain'); // one invisible hit-box: the fountain's meshes can then merge
+    this.spots.push({ id: 'fountain', kind: 'lm', pos: new THREE.Vector3(0, GROUND_Y + DAIS, 0.2), r: 1.6, label: 'The Golden Fountain', obj: this.fountain.group });
+
+    // ---------- the Lighthouse of Vey
+    this.lh = K.lighthouse(); this.lh.group.position.set(0, GROUND_Y - 2.1, -19.5); S.add(this.lh.group);
+    this.world.box(0, -19.5, 10.6, 10.6, -1, 32);
+    this.lh.door.traverse((o: THREE.Object3D) => { Object.assign(o.userData, { kind: 'lm', id: 'lighthouse' }); this.pickables.push(o); });
+    const lhSign = K.hangingSign('keeper'); lhSign.position.set(2.2, GROUND_Y + 3.9, -14.3); S.add(lhSign); this.signs.push(lhSign);
+    const c1 = K.candles(5, 3); c1.position.set(-2.1, GROUND_Y + 0.02, -14.2); S.add(c1); this.flames.push(...c1.userData.flames);
+    this.spots.push({ id: 'lighthouse', kind: 'lm', pos: new THREE.Vector3(0, GROUND_Y, -13), r: 2.6, label: 'The Lighthouse', obj: this.lh.door });
+    const wick = K.lancetWindow(1.2, 2.2, true, 6); wick.position.set(0, GROUND_Y + 0.6, -25.6); wick.rotation.y = Math.PI; S.add(wick);
+
+    // ---------- the Painter's Studio, with a porch roof you reach by jumping (crate → barrel → porch)
+    // (the Studio itself, an enterable room, is built in districts.ts studioInterior)
+    const stSign = K.hangingSign('studio'); stSign.position.set(10, GROUND_Y + 4.2, -4.2); stSign.rotation.y = -Math.PI / 2; S.add(stSign); this.signs.push(stSign);
+    this.solid(9.8, -1.5, 1.2, 6.4, 2.75, 3.0, A.planks());
+    for (const z of [-4.5, 1.5]) { const post = K.box(0.15, 2.3, 0.15, K.M.iron()); post.position.set(9.3, GROUND_Y + 1.1, z); S.add(post); this.world.box(9.3, z, 0.2, 0.2, 0, 2.75); }
+    this.prop('Crate_Wooden', 7.9, GROUND_Y, -3.9, 0, 0.8, 0.8); this.solid(7.9, -3.9, 0.8, 0.8, 0, GROUND_Y + 0.8, null);
+    this.prop('Barrel', 8.7, GROUND_Y, -3.9, 0.4, 0.9, 1.6); this.solid(8.7, -3.9, 0.9, 0.9, 0, GROUND_Y + 1.6, null);
+
+    // ---------- the west terrace, with an alley between its houses
+    const terrace: [number, number, number, K.FacadeOpts][] = [
+      [-16.2, -7.85, 5.3, { w: 5.3, d: 5, storeys: 3, roof: 'gable', seed: 1, lit: 0, door: 0, balcony: true, tilt: 0.02 }],
+      [-16.2, 0.2, 4.8, { w: 4.8, d: 5, storeys: 4, roof: 'spire', seed: 2, lit: 0, tilt: -0.025 }],
+      [-16.2, 5.4, 5, { w: 5, d: 5, storeys: 2, roof: 'gable', seed: 3, lit: 0, door: 1 }],
+    ];
+    void terrace; // the terrace's visuals are now Quaternius houses (districts.ts plazaCore); collision matches them
+    for (const [z, w, top] of [[-8, 6, 13.4], [0.6, 6, 10.3], [5.6, 4, 10.3]] as [number, number, number][]) { this.world.box(-16.2, z, 5.2, w, -1, GROUND_Y + top); this.world.box(-16.2, z, 5.2, w, GROUND_Y + top, 60, 'barrier'); }
+    // Lantern Lane: the alley west from the plaza
+    this.solid(-20.25, -3.7, 14.5, 2.6, -1.2, GROUND_Y, this.cobbleMat);
+    const laneLamp = K.lampPost(true); laneLamp.position.set(-25.4, GROUND_Y, -4.75); S.add(laneLamp); this.world.box(-25.4, -4.75, 0.3, 0.3, 0, 9);
+    // the hidden niche: a lean-to room off the alley's south side, dark but for its candles
+    this.solid(-20.75, -1.4, 3.1, 2.4, -1.2, GROUND_Y, this.cobbleMat);
+    const nicheMat = stoneMat('Brick', 0xc0b8cc);
+    for (const [cx, cz, w, d] of [[-22.15, -1.4, 0.3, 2.4], [-19.35, -1.4, 0.3, 2.4], [-20.75, -0.35, 3.1, 0.3], [-21.85, -2.55, 0.9, 0.3], [-19.65, -2.55, 0.9, 0.3]] as [number, number, number, number][]) this.solid(cx, cz, w, d, GROUND_Y, GROUND_Y + 2.5, nicheMat);
+    this.solid(-20.75, -1.45, 3.4, 2.7, GROUND_Y + 2.5, GROUND_Y + 2.8, K.M.slate());
+    const c3 = K.candles(4, 11); c3.position.set(-21.6, GROUND_Y, -0.8); S.add(c3); this.flames.push(...c3.userData.flames);
+    // Lantern Court: a hidden square with a lantern shrine "for someone missing"
+    this.solid(-32, -4, 10, 18, -1.2, GROUND_Y, this.cobbleMat);
+    // the shrine itself is carved stone from kit pieces (districts.ts lanternCourt, Owner Playtest Feedback #4)
+    const shrineLight = new THREE.PointLight(0xffb060, 10, 12, 1.6); shrineLight.position.set(-33.2, GROUND_Y + 2.4, -6.4); S.add(shrineLight);
+    for (let i = 0; i < 3; i++) { const tilt = (R() - 0.5) * 0.04; if (i === 1) continue; // the middle one gave way to the Archive Steps (districts.ts)
+      void tilt; // the houses themselves are Quaternius townhouses now (districts.ts plazaCore): closed doors, no dark doorways
+      this.world.box(-39.6, -9.5 + i * 6, 5, 6, -1, 14); this.world.box(-39.6, -9.5 + i * 6, 5, 6, 14, 60, 'barrier'); }
+    // House D (north of the court): a roof garden, reached by an outside stair, a balcony and a crate
+    // houses D and E: their walls are Quaternius modules (districts.ts lanternCourt); only the walkable roofs live here
+    const roofOnly = (h: { group: THREE.Group; roofTop: THREE.Mesh }) => { for (const ch of [...h.group.children]) if (ch !== h.roofTop) h.group.remove(ch); };
+    const houseD = K.flatRoofHouse(8, 8, 5.6, 41); roofOnly(houseD); houseD.group.position.set(-32, GROUND_Y, -17); S.add(houseD.group); this.world.box(-32, -17, 8, 8, -1, GROUND_Y + 5.6); houseD.roofTop.userData.kind = 'ground'; this.pickables.push(houseD.roofTop);
+    for (let i = 0; i < 7; i++) this.solid(-29.4 - i * 0.75, -12.4, 0.75, 1.2, GROUND_Y - 0.05, GROUND_Y + 0.45 + i * 0.45, stoneMat('Brick', 0xc0b8cc)); // solid masonry: nothing to crawl under
+    this.solid(-35, -12.3, 2.6, 1.5, GROUND_Y + 3.05, GROUND_Y + 3.3, stoneMat('RockTrim', 0xc8c0d4));
+    const patina = A.patina();
+    for (let k = 0; k < 6; k++) { const rail = K.box(0.05, 0.8, 0.05, patina); rail.position.set(-36.2 + k * 0.48, GROUND_Y + 3.7, -11.6); S.add(rail); }
+    this.prop('Crate_Wooden', -35.9, GROUND_Y + 3.3, -12.6, 0, 0.8, 1.12); this.solid(-35.9, -12.6, 0.8, 0.8, GROUND_Y + 3.3, GROUND_Y + 4.42, null);
+    // House E (east of the court, behind the terrace): reached by a plank bridge from D's roof
+    const houseE = K.flatRoofHouse(6, 5.3, 5.6, 43); roofOnly(houseE); houseE.group.position.set(-27, GROUND_Y, -8.85); houseE.group.rotation.y = Math.PI / 2; S.add(houseE.group); this.world.box(-27, -8.85, 5.3, 6, -1, GROUND_Y + 5.6); houseE.roofTop.userData.kind = 'ground'; this.pickables.push(houseE.roofTop);
+    this.solid(-29, -12.4, 0.9, 1.9, GROUND_Y + 5.35, GROUND_Y + 5.6, A.planks());
+    // ...and back down: an awning, then a tall crate, into Lantern Lane (a loop)
+    this.solid(-23.6, -5.6, 1.6, 1.0, GROUND_Y + 2.65, GROUND_Y + 2.9, A.planks());
+    this.prop('Crate_Wooden', -22.4, GROUND_Y, -4.6, 0.2, 0.8, 1.28); this.solid(-22.4, -4.6, 0.8, 0.8, 0, GROUND_Y + 1.28, null);
+
+    // ---------- the stilt walkway behind the Lighthouse: Lantern Court round to the Sky Stair (a loop)
+    const wood = A.planks();
+    this.solid(-27, -20.6, 2, 15.2, -0.2, 0.5, wood);
+    this.solid(-8.5, -29.1, 39, 1.8, -0.2, 0.5, wood);
+    this.solid(9.6, -21.3, 1.8, 17.4, -0.2, 0.5, wood);
+    for (let i = 0; i < 24; i++) { const [px, pz] = i < 8 ? [-27.9, -14 - i * 2] : i < 20 ? [-26 + (i - 8) * 3, -30.1] : [10.5, -28 + (i - 20) * 4]; const p = K.box(0.22, 1.8, 0.22, wood); p.position.set(px, -0.6, pz); S.add(p); }
+    for (const [x, z, w, d] of [[-8.5, -30.05, 39, 0.06], [10.55, -21.3, 0.06, 17.4]] as [number, number, number, number][]) { const rope = K.box(w, 0.05, d, K.M.flat(0x7a6a4a)); rope.position.set(x, 1.3, z); S.add(rope); this.world.box(x, z, w, d, 0, 1.4); }
+
+    // ---------- the far drowned city: glimpses of districts not yet reachable
+    for (let i = 0; i < 4; i++) { R(); } // (the old block-house skyline is replaced by real houses: districts.ts skyline)
+    S.add(K.distantCity(this.quality === 'low' ? 26 : 48, 62, 175, 7));
+
+    // ---------- the Tide Gate
+    this.gate = K.tideGate(); this.gate.position.set(0, -0.4, 21.6); S.add(this.gate);
+    this.spots.push({ id: 'tidegate', kind: 'lm', pos: new THREE.Vector3(0, GROUND_Y, 16.8), r: 2.2, label: 'The Tide Gate — down into the Deep' });
+    this.gate.traverse((o: THREE.Object3D) => { Object.assign(o.userData, { kind: 'lm', id: 'tidegate' }); this.pickables.push(o); });
+
+    // ---------- the Sky Stair: its first turns are climbable
+    this.placeSkyStair(false);
+    this.spots.push({ id: 'skystair', kind: 'lm', pos: new THREE.Vector3(10.4, GROUND_Y, -8.6), r: 2.0, label: 'The Sky Stair' });
+
+    // ---------- street kit, notes and keys
+    for (const [x, z, rot] of [[-6.5, -10.5, 0], [6.5, -10.5, Math.PI], [-11, 4, 0.5], [7, 9.5, Math.PI + 0.4], [-3.9, 10.6, -0.3], [3.9, 10.6, Math.PI + 0.3]] as [number, number, number][]) {
+      const p = K.lampPost(false); p.position.set(x, GROUND_Y, z); p.rotation.y = rot; S.add(p); this.lampPosts.push(p); this.world.box(x, z, 0.3, 0.3, 0, 9);
+    }
+    for (const [x, z] of [[-12, 7.5], [11.5, 7.4]] as [number, number][]) { const b = K.bollard(); b.position.set(x, GROUND_Y, z); S.add(b); this.world.box(x, z, 0.4, 0.4, 0, GROUND_Y + 1); }
+    this.prop('Crate_Wooden', -11.4, GROUND_Y, 5.6, 0.3, 0.85, 0.8); this.solid(-11.4, 5.6, 0.85, 0.85, 0, GROUND_Y + 0.8, null);
+    const rc = K.ropeCoil(); rc.position.set(2.6, GROUND_Y - 0.48, 13.8); S.add(rc);
+    const note = K.stoneNote(); note.position.set(1.8, GROUND_Y, 9.6); note.name = 'note'; S.add(note);
+    this.spots.push({ id: 'note', kind: 'lm', pos: new THREE.Vector3(1.8, GROUND_Y, 9.6), r: 1.4, label: 'A note under a stone', obj: note });
+    for (const n of NOTES) { const o = n.id === 'note:lane' ? K.noteGlow(0xc8b8ff) : K.stoneNote(0xc8b8ff); if (n.id === 'note:lane') o.position.set(-33.25, GROUND_Y + 1.25, -7.1); else o.position.set(n.pos[0], n.pos[1], n.pos[2]); o.name = n.id; S.add(o); this.spots.push({ id: n.id, kind: 'lm', pos: new THREE.Vector3(...n.pos), r: 1.2, label: n.label, obj: o }); }
+    for (const k of KEYS) { const o = K.returnedKey(); o.position.set(k.pos[0], k.pos[1] + 0.9, k.pos[2]); S.add(o); this.pickups.push({ id: k.id, kind: 'key', pos: new THREE.Vector3(...k.pos), obj: o, hint: k.hint }); }
+    this.placeStairKey();
+
+    // ---------- people
+    this.wren = K.figure({ coat: 0x1e1a2a, skin: 0xe9ddd2, hair: 0x100c14, accent: 0xffb35a, height: 1.62, coatShape: 'long', hairStyle: 'bob', cape: true, lantern: true });
+    this.wren.group.position.set(-2.8, GROUND_Y, -11.8); this.wren.group.rotation.y = 0.5; S.add(this.wren.group);
+    this.spots.push({ id: 'wren', kind: 'npc', pos: this.wren.group.position, r: 1.6, label: 'Wren Vane', obj: this.wren.group });
+    const wl = new THREE.PointLight(0xffb35a, this.quality === 'low' ? 0 : 6, 8, 1.8); this.wren.parts.lantern!.add(wl);
+    this.painter = K.figure({ coat: 0x2a1420, skin: 0xd0c0d0, hair: 0x0a0608, accent: 0xe86aa0, height: 1.92, coatShape: 'robe', hairStyle: 'none', hat: 'wide', brush: true, smudge: true });
+    this.painter.group.position.set(8.4, GROUND_Y, 2.9); this.painter.group.rotation.y = -1.2; S.add(this.painter.group);
+    this.spots.push({ id: 'painter', kind: 'npc', pos: this.painter.group.position, r: 1.5, label: 'The Painter', obj: this.painter.group });
+    this.cassius = K.figure({ coat: 0x22262e, skin: 0xd8c8b8, hair: 0x3a342e, accent: 0x9fb4ff, height: 1.86, coatShape: 'suit', hairStyle: 'swept', scarf: 0x7a1f2a, helmetUnderArm: true });
+    this.cassius.group.position.set(-2.6, GROUND_Y, 9.8); this.cassius.group.rotation.y = 0.4; S.add(this.cassius.group);
+    this.spots.push({ id: 'cassius', kind: 'npc', pos: this.cassius.group.position, r: 1.5, label: 'Cass Thorne', obj: this.cassius.group });
+    for (const [f, id] of [[this.wren, 'wren'], [this.painter, 'painter'], [this.cassius, 'cassius']] as [K.Figure, string][]) f.group.traverse((o: THREE.Object3D) => { if ((o as THREE.Mesh).isMesh) { Object.assign(o.userData, { kind: 'npc', id }); this.pickables.push(o); } });
+    this.diver = K.diver(); S.add(this.diver.group);
+    const dm = new DiverModel(diverLook(s)); this.diverModel = dm; dm.group.visible = false; S.add(dm.group);
+    dm.loaded.then(() => { dm.group.visible = true; this.diver.group.visible = false; }).catch((e) => { console.warn('diver model', String(e)); this.diverModel = null; });
+    for (const f of [this.wren, this.painter, this.cassius]) f.group.position.y = GROUND_Y + this.feetOf(f.group);
+    for (const [id, look, fig] of [['wren', LOOKS.wren, () => this.wren], ['cassius', LOOKS.cass, () => this.cassius], ['painter', LOOKS.painter, () => this.painter]] as ['wren' | 'cassius' | 'painter', typeof LOOKS.cass, () => K.Figure][]) {
+      const pm = new PersonModel(look, id); pm.group.visible = false; S.add(pm.group); this.people.push({ model: pm, fig, id });
+      pm.loaded.then(() => { pm.group.visible = true; fig().group.traverse((m: THREE.Object3D) => { if ((m as THREE.Mesh).isMesh || (m as THREE.Sprite).isSprite) m.visible = false; }); const hb = pm.hitBox; if (hb) this.pickables.push(hb); }).catch((e) => console.warn('person model', String(e)));
+    }
+    this.feetOf(this.diver.group);
+
+    // ---------- weather: rain, puddle ripples, low horizontal ground mist
+    this.buildRain();
+    const ripMat = new THREE.MeshBasicMaterial({ map: K.softTex('ripple'), transparent: true, opacity: 0.45, depthWrite: false, blending: THREE.AdditiveBlending, color: 0xb0a8d8 });
+    this.ripples = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), ripMat, 40); this.ripples.frustumCulled = false; S.add(this.ripples);
+    for (let i = 0; i < 40; i++) this.rippleState.push({ x: 0, z: 0, t: R() });
+    const mistTex = K.softTex('mist').clone(); mistTex.wrapS = mistTex.wrapT = THREE.RepeatWrapping; mistTex.repeat.set(6, 6); mistTex.needsUpdate = true;
+    for (let i = 0; i < (this.quality === 'low' ? 1 : 2); i++) { const m = new THREE.Mesh(new THREE.PlaneGeometry(160, 160), new THREE.MeshBasicMaterial({ map: mistTex, color: 0x6a6088, transparent: true, opacity: 0.16, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.set(-10, 0.4 + i * 0.7, -6); m.userData.speed = 0.004 + i * 0.003; this.mist.push(m); S.add(m); }
+    this.beamPool = new THREE.Mesh(new THREE.CircleGeometry(1, 20), new THREE.MeshBasicMaterial({ map: K.softTex('glow'), color: 0xfff1c8, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
+    this.beamPool.rotation.x = -Math.PI / 2; this.beamPool.position.y = GROUND_Y + 0.04; S.add(this.beamPool);
+    this.placeKit();
+    this.buildPortals();
+    try { this.portrait = portraitCanvas(s); } catch { this.portrait = null; }
+    this.buildDistricts();
+    // lamp posts glow (sprites + emissive glass) but own no real lights: six point lights is the Nexus budget
+    // (docs/research/threejs-art-performance.md); the Lighthouse, the fountain, the shrine, Wren's lantern, the Market and the Archive
+    const RW = mulberry32(2024);
+    S.traverse((o: THREE.Object3D) => { const pane = o.userData.pane as THREE.Mesh | undefined; if (pane && !((pane.material as THREE.MeshStandardMaterial).emissiveIntensity > 0)) this.dimPanes.push({ pane, at: 1 + Math.floor(RW() * 6), seed: 1 + Math.floor(RW() * 9), on: false }); });
+    this.world.respawn = [0, 6];
+    this.world.killY = -1.3; // the sea: a jump off the island is caught and returned to the last safe spot
+    void s;
+  }
+
+  /**
+   * Merge every static, opaque, non-interactive mesh into one mesh per material (docs/research/threejs-art-performance.md:
+   * draw calls are the first budget). Anything that animates, swaps material, is clicked or is transparent stays as is.
+   */
+  private mergeStatics() {
+    const keep = new Set<THREE.Object3D>();
+    const keepTree = (o: THREE.Object3D | null | undefined) => o?.traverse((c) => keep.add(c));
+    // only what moves or is clicked stays separate; material *property* changes (lamps kindling) survive merging
+    [...this.people.map((p) => p.model.group), this.lh.beam, this.lh.group.getObjectByName('vane'), ...this.fountain.jets.flatMap((j) => j.drops), ...this.fountain.splashes, this.gate, this.skyStair, this.wren.group, this.painter.group, this.cassius.group, this.diver.group, this.diverModel?.group, this.beamPool, this.ripples, ...this.signs, ...this.seaweeds, ...this.mist, ...this.pickups.map((p) => p.obj)].forEach(keepTree);
+    this.pickables.forEach((o) => keep.add(o));
+    // meshes whose own material changes individually (lamp glass, the Lighthouse's lamp row and lantern)
+    for (const p of this.lampPosts) keepTree(p.userData.glass as THREE.Object3D);
+    this.lh.lamps.forEach(keepTree); keepTree(this.lh.lantern);
+    for (const d of this.dimPanes) keep.add(d.pane);
+    ['water', 'bell', 'note'].forEach((n) => keepTree(this.scene.getObjectByName(n)));
+    this.scene.traverse((o) => { if (o.name.startsWith('note:')) keepTree(o); });
+    this.scene.updateMatrixWorld(true);
+    const buckets = new Map<string, { mat: THREE.Material; cast: boolean; geos: THREE.BufferGeometry[]; meshes: THREE.Mesh[] }>();
+    this.scene.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh || keep.has(m) || m.children.length > 0 /* removing it would take its children too */ || (m as THREE.InstancedMesh).isInstancedMesh || (m as THREE.SkinnedMesh).isSkinnedMesh || Array.isArray(m.material)) return;
+      const mat = m.material as THREE.Material; if (mat.transparent || !m.visible) return;
+      let anc: THREE.Object3D | null = m.parent; let hidden = false; while (anc) { if (!anc.visible) hidden = true; anc = anc.parent; } if (hidden) return;
+      const g = (m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone());
+      for (const a of Object.keys(g.attributes)) if (!['position', 'normal', 'uv', 'color'].includes(a)) g.deleteAttribute(a);
+      g.clearGroups(); g.morphAttributes = {}; g.applyMatrix4(m.matrixWorld);
+      const key = matSig(mat) + '|' + Object.keys(g.attributes).sort().join(',') + '|' + m.castShadow;
+      let b = buckets.get(key); if (!b) { b = { mat, cast: m.castShadow, geos: [], meshes: [] }; buckets.set(key, b); }
+      b.geos.push(g); b.meshes.push(m);
+    });
+    let before = 0, after = 0;
+    for (const b of buckets.values()) {
+      if (b.meshes.length < 2) continue;
+      const geo = mergeGeometries(b.geos, false); if (!geo) continue;
+      before += b.meshes.length; after++;
+      for (const m of b.meshes) m.parent?.remove(m);
+      const merged = new THREE.Mesh(geo, b.mat); merged.castShadow = b.cast; merged.receiveShadow = true; merged.name = 'merged'; this.scene.add(merged);
+    }
+    this.mergedStats = { before, after };
+  }
+  mergedStats = { before: 0, after: 0 };
+
+  /** the districts around the plaza (docs/nexus-layout.md); the kit pieces stream in, the collision is there at once */
+  ready: Promise<unknown> = Promise.resolve();
+  private buildDistricts() {
+    const c: DistrictCtx = { scene: this.scene, world: this.world, Y: GROUND_Y, quality: this.quality, spots: this.spots, flames: this.flames, lampPosts: this.lampPosts,
+      solid: (cx, cz, w, d, y0, y1, mat, tag) => this.solid(cx, cz, w, d, y0, y1, mat, tag) };
+    this.ready = Promise.all([...this.people.map((p) => p.model.loaded), plazaCore(c, DAIS), skyline(c), studioInterior(c, this.portrait).then((d) => { this.studioDoor = d; }), studioRow(c), market(c), harbour(c), archiveSteps(c), lanternCourt(c), saltSteps(c), Promise.resolve(archway(c, -12.4, -3.7, 3.2, 0.75, 1.21, 3.2)), this.diverModel?.loaded]).catch((e) => console.warn(String(e)))
+      .then(() => Promise.all(castleLoads)).then(() => this.mergeStatics());
+  }
+
+  /** Kenney Castle Kit geometry (recoloured), kit-bashed into the district: arches, a harbour parapet, rocks, banners. */
+  private placeKit() {
+    const S = this.scene, Y = GROUND_Y;
+    // the arch over the mouth of Lantern Lane (opening ±0.25 of its width)
+    // (a brick archway: districts.ts archway, Owner Playtest Feedback #4)
+    for (const dz of [-1.21, 1.21]) this.world.box(-12.4, -3.7 + dz, 3.2, 0.75, 0, Y + 3.2);
+    // the Bell Without a Rope hangs in the arch; it rings before every Seam crossing (docs/core-canon.md)
+    const bell = new THREE.Group(); bell.position.set(-12.4, Y + 3.55, -3.7);
+    const brass = K.M.brass();
+    const body = new THREE.Mesh(new THREE.LatheGeometry([[0.02, 0], [0.16, -0.02], [0.2, -0.18], [0.24, -0.42], [0.34, -0.56], [0.36, -0.6]].map(([r, y]) => new THREE.Vector2(r, y)), 12), brass);
+    body.material.side = THREE.DoubleSide; bell.add(body);
+    const clapper = new THREE.Mesh(new THREE.SphereGeometry(0.06, 6, 4), K.M.iron()); clapper.position.y = -0.5; bell.add(clapper);
+    bell.name = 'bell'; S.add(bell);
+    this.spots.push({ id: 'bell', kind: 'lm', pos: new THREE.Vector3(-12.4, Y, -3.7), r: 1.3, label: 'The Bell Without a Rope', obj: bell });
+    // a ruined doorway where the lane opens into Lantern Court (opening ±0.18 of its width)
+    // (the archway itself: districts.ts lanternCourt)
+    for (const dz of [-1.2, 1.2]) this.world.box(-27.5, -3.7 + dz, 1.8, 1.15, 0, Y + 4.2);
+    // a low crenellated harbour parapet along the south quay, either side of the Salt Steps
+    const quay: [number, number, number, number][] = [[-12, 9, -3.6, 11], [3.6, 11, 12, 9]];
+    for (const [x0, z0, x1, z1] of quay) {
+      const len = Math.hypot(x1 - x0, z1 - z0), n = Math.round(len / 1.6), ang = Math.atan2(-(z1 - z0), x1 - x0);
+      for (let i = 0; i < n; i++) {
+        const k = (i + 0.5) / n, x = x0 + (x1 - x0) * k, z = z0 + (z1 - z0) * k;
+        // brick with a dressed coping, every third bay a little lower (Feedback #4: real masonry, not flat kit walls)
+        const hh = i % 3 === 2 ? 0.55 : 0.75, seg = texBox(len / n + 0.02, hh, 0.55, stoneMat('Brick', 0xc0b8cc), { per: 1.6 }); seg.position.set(x, Y - 0.05 + hh / 2, z - 0.35); seg.rotation.y = ang; S.add(seg);
+        const cope = texBox(len / n + 0.04, 0.1, 0.68, stoneMat('RockTrim', 0xd0c8dc), { per: 1.5, band: [0.34, 0.57] }); cope.position.set(x, Y - 0.05 + hh + 0.05, z - 0.35); cope.rotation.y = ang; S.add(cope);
+        this.world.box(x, z - 0.35, 1.2, 1.2, 0, Y + 0.8);
+      }
+    }
+    for (const [x, z] of [[-12, 9], [-3.6, 11], [3.6, 11], [12, 9]] as [number, number][]) { const pb = texBox(0.8, 1.15, 0.8, stoneMat('Brick', 0xc0b8cc), { per: 1.4 }); pb.position.set(x, Y - 0.05 + 0.575, z - 0.35); S.add(pb); const pc = texBox(0.95, 0.12, 0.95, stoneMat('RockTrim', 0xd0c8dc), { per: 1, band: [0.34, 0.57] }); pc.position.set(x, Y + 1.16, z - 0.35); S.add(pc); const ball = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 8), stoneMat('RockTrim', 0xd0c8dc)); ball.position.set(x, Y + 1.42, z - 0.35); ball.castShadow = true; S.add(ball); this.world.box(x, z - 0.35, 0.7, 0.7, 0, Y + 1.1); }
+    // tumbled rocks at the waterline
+    const R = mulberry32(77);
+    for (let i = 0; i < ISLAND.length; i++) { const [x, z] = ISLAND[i]; if (Math.abs(x) < 4 && z > 10) continue; placeCastle(S, 'rocks-large', x * 1.04, -0.55, z * 1.04, R() * 6.28, 1.8 + R() * 1.6, 1 + R() * 0.8); }
+    // mourning banners on the terrace facing the plaza, and in Lantern Court
+    for (const [x, z, r] of [[-13.5, -6.6, 0], [-13.5, 1.6, 0], [-13.5, 4.4, 0], [-37, -8.2, 0], [-37, 1.2, 0]] as [number, number, number][]) placeCastle(S, 'flag-banner-long', x, Y + 2.6, z, r, 1.2, 1.2, 1.2, (o) => o.traverse((m: THREE.Object3D) => { const mm = m as THREE.Mesh; if (mm.isMesh) { const c = (mm.material as THREE.MeshStandardMaterial).clone(); c.color.setHex(0xc0384a); mm.material = c; } }));
+    // a half-open iron gate at the niche, and a gate across the walkway's end at the Sky Stair
+    placeCastle(S, 'metal-gate', -21.0, Y, -2.75, 0.9, 1.5, 1.6, 1.5);
+    placeCastle(S, 'metal-gate', 9.6, 0.5, -12.4, Math.PI / 2 + 1.1, 1.6, 1.8, 1.6);
+  }
+
+  /** Portals to worlds that wake with Lamp III: the Grotto Well (in Lantern Court) and the Iron Gate (east quay). */
+  private portalGlows: { id: string; s: THREE.Sprite; col: number }[] = [];
+  /** false in the first release: the Well and the Gate stay dark, locked doors */
+  futureOpen = false;
+  private buildPortals() {
+    const S = this.scene, Y = GROUND_Y;
+    // the Grotto Well
+    const well = new THREE.Group();
+    const ringG = new THREE.CylinderGeometry(1.05, 1.15, 0.9, 16, 1, true); { const u = ringG.getAttribute('uv') as THREE.BufferAttribute; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) * 3.6, u.getY(i) * 0.55); }
+    const ring = new THREE.Mesh(ringG, stoneMat('Brick', 0xc8c0d0)); ring.position.y = 0.45; ring.material.side = THREE.DoubleSide; well.add(ring);
+    const lip = new THREE.Mesh(new THREE.TorusGeometry(1.08, 0.13, 6, 24), stoneMat('RockTrim', 0xc8c0d4)); lip.rotation.x = Math.PI / 2; lip.position.y = 0.9; well.add(lip);
+    const water = new THREE.Mesh(new THREE.CircleGeometry(1, 16), new THREE.MeshStandardMaterial({ color: 0x0a2a2a, emissive: 0x2fbfa0, emissiveIntensity: 0, roughness: 0.1 })); water.rotation.x = -Math.PI / 2; water.position.y = 0.2; water.name = 'wellWater'; well.add(water);
+    const planks = A.planks();
+    for (const sx of [-1, 1]) { const post = K.box(0.14, 1.9, 0.14, planks); post.position.set(sx * 1.05, 1.0, 0); well.add(post); }
+    const beam = K.box(2.3, 0.14, 0.14, planks); beam.position.y = 1.95; well.add(beam);
+    const rope = K.box(0.03, 1.2, 0.03, K.M.flat(0x7a6a4a)); rope.position.set(0, 1.35, 0); well.add(rope);
+    const bucket = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.12, 0.24, 8), planks); bucket.position.set(0, 0.72, 0); well.add(bucket);
+    well.position.set(-31.5, Y, 2.6); S.add(well); this.world.box(-31.5, 2.6, 2.2, 2.2, 0, Y + 0.9);
+    const wg = new THREE.Sprite(K.M.glow(0x7fffe0, 0)); wg.scale.set(3.6, 3.6, 1); wg.position.set(-31.5, Y + 0.6, 2.6); S.add(wg); this.portalGlows.push({ id: 'well', s: wg, col: 0x7fffe0 });
+    well.traverse((o: THREE.Object3D) => { if ((o as THREE.Mesh).isMesh) { Object.assign(o.userData, { kind: 'lm', id: 'well' }); this.pickables.push(o); } });
+    this.spots.push({ id: 'well', kind: 'lm', pos: new THREE.Vector3(-31.5, Y, 2.6), r: 1.9, label: 'The Grotto Well', obj: well });
+    // the Iron Gate: Kenney pillars and an iron gate, scaled up and rusted
+    const gate = new THREE.Group(); gate.position.set(13.6, Y, 6.2); gate.rotation.y = -0.65; S.add(gate);
+    const rust = (o: THREE.Object3D) => o.traverse((m: THREE.Object3D) => { const mm = m as THREE.Mesh; if (mm.isMesh) { const c = (mm.material as THREE.MeshStandardMaterial).clone(); c.color.setHex(0xd09070); c.metalness = 0.5; mm.material = c; Object.assign(mm.userData, { kind: 'lm', id: 'irongate' }); this.pickables.push(mm); } });
+    for (const sx of [-1.6, 1.6]) placeCastle(gate, 'wall-pillar', sx, 0, 0, 0, 0.9, 2.6, 0.9, rust);
+    placeCastle(gate, 'metal-gate', 0, 0, 0, Math.PI / 2, 4.4, 4.0, 4.4, rust);
+    const ig = new THREE.Sprite(K.M.glow(0xff8a4a, 0)); ig.scale.set(5, 5, 1); ig.position.set(0, 1.6, -0.6); gate.add(ig); this.portalGlows.push({ id: 'irongate', s: ig, col: 0xff8a4a });
+    for (const sx of [-1.6, 1.6]) { const w = new THREE.Vector3(sx, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), -0.65); this.world.box(13.6 + w.x, 6.2 + w.z, 1, 1, 0, Y + 3.4); }
+    this.spots.push({ id: 'irongate', kind: 'lm', pos: new THREE.Vector3(12.6, Y, 4.9), r: 1.8, label: 'The Iron Gate' });
+  }
+  /** portals glow once their lamp is lit */
+  private portalsOpen(lit: number, t: number) {
+    const open = lit >= 3 && this.futureOpen;
+    for (const g of this.portalGlows) (g.s.material as THREE.SpriteMaterial).opacity = open ? 0.55 + 0.2 * Math.sin(t * 1.3 + (g.id === 'well' ? 0 : 2)) : 0;
+    const w = this.scene.getObjectByName('wellWater') as THREE.Mesh | undefined; if (w) (w.material as THREE.MeshStandardMaterial).emissiveIntensity = open ? 0.8 + 0.3 * Math.sin(t * 0.9) : 0.05;
+  }
+
+  private placeSkyStair(open: boolean) {
+    if (this.skyStair) this.scene.remove(this.skyStair);
+    this.skyStair = K.skyStair(open); this.skyStair.position.set(12.4, GROUND_Y, -10.6); this.scene.add(this.skyStair);
+    if (!this.stairSteps.length) {
+      this.world.box(12.4, -10.6, 0.9, 0.9, 0, 26);
+      for (let i = 0; i < 34; i++) { const a = i * 0.42, top = GROUND_Y + 0.3 + i * 0.36 + 0.11; this.stairSteps.push(this.world.box(12.4 + Math.cos(a) * 1.3, -10.6 + Math.sin(a) * 1.3, 0.85, 0.85, top - 0.22, top, 'stair')); }
+    }
+  }
+  private placeStairKey() {
+    const i = 30, a = i * 0.42, top = GROUND_Y + 0.3 + i * 0.36 + 0.11;
+    const k = this.pickups.find((p) => p.id === 'k7')!;
+    k.pos.set(12.4 + Math.cos(a) * 1.3, top, -10.6 + Math.sin(a) * 1.3); k.obj.position.set(k.pos.x, top + 0.9, k.pos.z);
+  }
+
+  private buildRain() {
+    const n = this.quality === 'low' ? 700 : this.quality === 'high' ? 2400 : 1400;
+    const pos = new Float32Array(n * 6), R = mulberry32(99);
+    for (let i = 0; i < n; i++) { const x = (R() - 0.5) * 50, y = R() * 30, z = (R() - 0.5) * 50; pos.set([x, y, z, x - 0.05, y - 0.8, z + 0.02], i * 6); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    this.rainMat = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false,
+      uniforms: { uT: { value: 0 }, uC: { value: new THREE.Vector3() } },
+      vertexShader: `uniform float uT; uniform vec3 uC; varying float vA;
+        void main(){ vec3 p = position; p.y = mod(p.y - uT * 24.0, 30.0) - 4.0; p.x = mod(p.x - uC.x + 25.0, 50.0) - 25.0 + uC.x; p.z = mod(p.z - uC.z + 25.0, 50.0) - 25.0 + uC.z;
+        float d = length(p.xz - uC.xz); vA = clamp(1.0 - d / 22.0, 0.0, 1.0) * clamp(d / 1.5, 0.0, 1.0); gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0); }`,
+      fragmentShader: `varying float vA; void main(){ gl_FragColor = vec4(0.7, 0.7, 0.88, 0.24 * vA); }`,
+    });
+    const rain = new THREE.LineSegments(g, this.rainMat); rain.frustumCulled = false; this.scene.add(rain);
+  }
+
+  setLamps(lit: number) {
+    if (this.lampsShown === lit) return;
+    this.lampsShown = lit;
+    this.lh.lampMat.forEach((m, i) => { m.emissiveIntensity = i < Math.floor(lit) ? 2.4 : i === 13 ? 0.15 : 0; m.emissive.setHex(i === 13 ? 0xff5a6a : 0xfff1c8); });
+    this.lampPosts.forEach((p, i) => {
+      const on = i < 1 + Math.floor(lit) * 2;
+      const gm = (p.userData.glass as THREE.Mesh).material as THREE.MeshStandardMaterial;
+      gm.emissive.setHex(on ? 0xffb060 : 0x000000); gm.emissiveIntensity = on ? 1.6 : 0; gm.color.setHex(on ? 0xffe0a0 : 0x2a2030);
+      let gl = p.userData.glow as THREE.Sprite | null; if (on && !gl) { gl = new THREE.Sprite(K.M.glow(0xffb060, 0.75)); gl.scale.set(2.4, 2.4, 1); gl.position.copy((p.userData.head as THREE.Object3D).position); p.add(gl); p.userData.glow = gl; }
+      if (gl) gl.visible = on;
+      const L = p.userData.light as THREE.PointLight | undefined; if (L) L.intensity = on ? 10 : 0; // created at build: adding lights at runtime recompiles every shader (docs/research/threejs-art-performance.md)
+    });
+    this.hemi.color.setHex(lit >= 1 ? 0x7a6aa8 : 0x6a5a9a);
+    for (const d of this.dimPanes) { const on = Math.floor(lit) >= d.at; if (on !== d.on) { d.on = on; d.pane.material = K.M.glass(on, d.seed); } }
+    const open = lit >= 1;
+    if (open !== this.skyStairOpen) { this.skyStairOpen = open; this.placeSkyStair(open); }
+  }
+
+  pick(cx: number, cy: number): { kind: 'npc' | 'lm' | 'ground'; id?: string; point?: THREE.Vector3 } | null {
+    const v = new THREE.Vector2((cx / innerWidth) * 2 - 1, -(cy / innerHeight) * 2 + 1);
+    const rc = new THREE.Raycaster(); rc.setFromCamera(v, this.camera);
+    for (const h of rc.intersectObjects(this.pickables, false)) {
+      if (h.distance < 1.5) continue; // whatever the camera is practically inside (a gate behind you) can't be what you meant
+      const u = h.object.userData as { kind?: string; id?: string };
+      if (u.kind === 'npc' || u.kind === 'lm') return { kind: u.kind, id: u.id };
+      if (u.kind === 'ground') return { kind: 'ground', point: h.point };
+    }
+    return null;
+  }
+  project(p: THREE.Vector3): { x: number; y: number; vis: boolean } {
+    const q = p.clone().project(this.camera), V = this.D.V;
+    return { x: (q.x * 0.5 + 0.5) * V.w, y: (-q.y * 0.5 + 0.5) * V.h, vis: q.z < 1 && q.z > -1 };
+  }
+  /** landing dust: soft puffs at the Diver's feet */
+  puff(x: number, y: number, z: number, n: number) {
+    for (let i = 0; i < n; i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: K.softTex('glow'), color: 0xb8b0c8, transparent: true, opacity: 0.5, depthWrite: false })); s.scale.setScalar(0.3); s.position.set(x, y + 0.08, z); const a = (i / n) * Math.PI * 2; this.scene.add(s); this.dust.push({ s, v: new THREE.Vector3(Math.cos(a) * 1.6, 0.4, Math.sin(a) * 1.6), t: 0.6 }); }
+  }
+  private bellSwing = 0;
+  ringBell() { this.bellSwing = 1; }
+  hidePickup(id: string) { const p = this.pickups.find((q) => q.id === id); if (p) p.obj.visible = false; }
+
+  render(o: { camMode?: 'talk' | 'kindle' | 'lamp' | 'wardrobe'; talkWho?: string; t: number; dt: number; lit: number; px: number; py: number; pz: number; heading: number; walk: number; moving: boolean; air: boolean; look: THREE.Vector3 | null; camHigh: number; cam: [number, number, number]; camLook?: [number, number, number]; flash: number; noteRead: boolean; readNotes: Set<string>; npcs: { wren: boolean; painter: boolean; cassius: boolean } }) {
+    const aspect = sizeGL(this.quality);
+    if (this.camera.aspect !== aspect) { this.camera.aspect = aspect; this.camera.updateProjectionMatrix(); }
+    const t = o.t, dt = o.dt;
+    this.setLamps(o.lit);
+    this.portalsOpen(o.lit, o.t);
+    const steady = o.lit >= 1 ? 1 : (Math.sin(t * 5.3) * Math.sin(t * 1.7 + 1) > -0.2 ? 1 : 0.2);
+    this.lh.beam.rotation.y = t * (Math.PI * 2 / 12);
+    ((this.lh.beam.children[0] as THREE.Mesh).material as THREE.MeshBasicMaterial).opacity = (0.16 + Math.min(1, o.lit / 6) * 0.24) * steady;
+    this.lh.light.intensity = (90 + o.lit * 50) * steady;
+    (this.lh.lantern.material as THREE.MeshStandardMaterial).emissiveIntensity = (0.45 + o.lit * 0.18) * steady;
+    const halo = this.lh.group.getObjectByName('halo') as THREE.Sprite; (halo.material as THREE.SpriteMaterial).opacity = (0.55 + Math.min(0.4, o.lit * 0.1)) * steady;
+    const vane = this.lh.group.getObjectByName('vane'); if (vane) vane.rotation.y = Math.sin(t * 0.3) * 0.8;
+    const ba = this.lh.beam.rotation.y, bd = 9 + Math.abs(Math.sin(t * 0.21)) * 6;
+    this.beamPool.position.set(Math.cos(ba) * bd, GROUND_Y + 0.04, -19.5 + Math.abs(Math.sin(ba)) * bd); this.beamPool.scale.setScalar(4.5);
+    (this.beamPool.material as THREE.MeshBasicMaterial).opacity = 0.18 * steady * (0.5 + Math.min(1, o.lit / 4) * 0.5);
+    this.hemi.intensity = 0.95 + o.flash * 2.5; this.moon.intensity = 0.6 + o.flash * 1.6;
+    this.signs.forEach((sg, i) => { const sw = sg.userData.swing as THREE.Object3D; sw.rotation.x = Math.sin(t * 1.3 + i) * 0.12 + Math.sin(t * 3.1 + i) * 0.03; });
+    this.flames.forEach((f, i) => { const k = 0.75 + 0.25 * Math.sin(t * 11 + i * 2.3) * Math.sin(t * 7.3 + i); f.scale.set(0.22 * k, 0.36 * k, 1); (f.material as THREE.SpriteMaterial).opacity = 0.7 + 0.3 * k; });
+    this.seaweeds.forEach((w, i) => w.children.forEach((c, k) => { c.rotation.x = Math.sin(t * 1.1 + i + k) * 0.25; }));
+    this.mist.forEach((m) => { const mp = (m.material as THREE.MeshBasicMaterial).map!; mp.offset.x += (m.userData.speed as number) * dt; });
+    const portal = this.gate.userData.portal as THREE.Mesh, ptex = (portal.material as THREE.MeshBasicMaterial).map!; ptex.center.set(0.5, 0.5); ptex.rotation = t * 0.2;
+    (this.scene.getObjectByName('water') as THREE.Mesh).position.y = -0.2 + Math.sin(t * 0.6) * 0.05;
+    const ng = this.scene.getObjectByName('note')!.getObjectByName('glow') as THREE.Sprite; ng.visible = !o.noteRead; (ng.material as THREE.SpriteMaterial).opacity = 0.35 + 0.25 * Math.sin(t * 3);
+    for (const n of NOTES) { const g = this.scene.getObjectByName(n.id)?.getObjectByName('glow'); if (g) g.visible = !o.readNotes.has(n.id); }
+    animateFountain(this.fountain, t);
+    this.scene.children.forEach((c) => { if (c.name === 'overcloud') { c.position.x += (c.userData.drift as number) * dt; if (c.position.x > 90) c.position.x = -90; } });
+    const bell = this.scene.getObjectByName('bell'); if (bell) { this.bellSwing = Math.max(0, this.bellSwing - dt * 0.25); bell.rotation.z = Math.sin(t * 5.5) * 0.5 * this.bellSwing + Math.sin(t * 0.7) * 0.02; }
+    for (const p of this.pickups) if (p.obj.visible) { p.obj.rotation.y = t * 1.6; p.obj.position.y = p.pos.y + 0.9 + Math.sin(t * 2 + p.pos.x) * 0.08; }
+    const m4 = new THREE.Matrix4();
+    this.rippleState.forEach((r, i) => {
+      r.t += dt * 1.4;
+      if (r.t > 1) { r.t = 0; const p = this.puddles[i % this.puddles.length]; const a = Math.random() * Math.PI * 2, d = Math.sqrt(Math.random()) * 0.85; r.x = p.position.x + Math.cos(a) * d * p.scale.x; r.z = p.position.z + Math.sin(a) * d * p.scale.y; }
+      const sc = 0.1 + r.t * 0.7; m4.makeScale(sc, 1, sc).setPosition(r.x, GROUND_Y + 0.05, r.z); this.ripples.setMatrixAt(i, m4);
+    });
+    this.ripples.instanceMatrix.needsUpdate = true;
+    for (const d of this.dust) { d.t -= dt; d.s.position.addScaledVector(d.v, dt); d.v.multiplyScalar(1 - dt * 3); d.s.scale.setScalar(0.3 + (0.6 - d.t) * 1.2); (d.s.material as THREE.SpriteMaterial).opacity = Math.max(0, d.t) * 0.8; if (d.t <= 0) this.scene.remove(d.s); }
+    this.dust = this.dust.filter((d) => d.t > 0);
+    const me = new THREE.Vector3(o.px, o.py, o.pz);
+    const lookAt = (f: K.Figure, base: number) => { const p = f.group.position; const d = Math.hypot(me.x - p.x, me.z - p.z); const want = d < 7 ? Math.atan2(me.x - p.x, me.z - p.z) : base; f.group.rotation.y += (((want - f.group.rotation.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI) * Math.min(1, dt * 3); };
+    for (const [f, base, i] of [[this.wren, 0.5, 0], [this.painter, -1.2, 1], [this.cassius, 0.4, 2]] as [K.Figure, number, number][]) { f.parts.coat.scale.y = 1 + Math.sin(t * 1.4 + i) * 0.012; f.parts.head.rotation.z = Math.sin(t * 0.7 + i) * 0.05; f.parts.armL.rotation.x = Math.sin(t * 1.1 + i) * 0.05; lookAt(f, base); }
+    this.wren.group.visible = o.npcs.wren; this.painter.group.visible = o.npcs.painter; this.cassius.group.visible = o.npcs.cassius;
+    for (const p of this.people) { const f = p.fig().group, g = p.model.group; if (!p.model.ready) continue; g.visible = f.visible; g.position.set(f.position.x, GROUND_Y, f.position.z); g.rotation.y = f.rotation.y; p.model.update(dt, o.camMode === 'talk' && o.talkWho === p.id); }
+    if (this.wren.parts.lantern) { this.wren.parts.lantern.rotation.z = Math.sin(t * 1.6) * 0.12; const k = 0.8 + 0.2 * Math.sin(t * 13) * Math.sin(t * 7); this.wren.parts.flame!.scale.set(0.9 * k, 0.9 * k, 1); }
+    const dv = this.diver;
+    dv.group.position.set(o.px, o.py + this.feetOf(dv.group), o.pz); dv.group.rotation.y = o.heading;
+    const sp = Math.hypot(o.px - this.lastP.x, o.pz - this.lastP.z) / Math.max(1e-3, dt); this.lastP.set(o.px, o.py, o.pz);
+    this.speed += (Math.min(8, sp) - this.speed) * Math.min(1, dt * 8);
+    if (this.diverModel?.ready) { const g = this.diverModel.group; g.position.set(o.px, o.py, o.pz); g.rotation.y = o.heading; this.diverModel.update(dt, { moving: o.moving && !o.air, speed: o.moving ? Math.max(this.speed, 1.2) : 0, air: o.air, talking: o.camMode === 'talk' }); }
+    const sw = o.moving && !o.air ? Math.sin(o.walk) * 0.6 : 0;
+    dv.parts.legL.rotation.x = o.air ? -0.5 : sw; dv.parts.legR.rotation.x = o.air ? 0.3 : -sw; dv.parts.armL.rotation.x = o.air ? -1.1 : -sw * 0.7; dv.parts.armR.rotation.x = o.air ? -1.1 : sw * 0.7;
+    dv.parts.body.position.y = o.moving && !o.air ? Math.abs(Math.cos(o.walk)) * 0.05 : Math.sin(t * 1.6) * 0.01;
+    dv.parts.fish.position.set(Math.sin(t * 0.9) * 0.05, Math.sin(t * 1.7) * 0.03 + (o.air ? 0.05 : 0), 0); dv.parts.fish.rotation.y = Math.PI / 2 + Math.sin(t * 0.9) * 0.4;
+    // camera: the player's orbit camera, unless a scene frames the shot; pulled in so walls never hide you
+    let want = new THREE.Vector3(...o.cam);
+    const look = o.look ? o.look.clone() : o.camLook ? new THREE.Vector3(...o.camLook) : new THREE.Vector3(o.px, o.py + 1.5, o.pz);
+    if (o.camHigh > 0) { want.lerp(new THREE.Vector3(o.px * 0.5, 22, o.pz + 34), o.camHigh); look.lerp(new THREE.Vector3(0, 14, -12), o.camHigh); }
+    if (o.camMode === 'talk' && o.look) want = new THREE.Vector3(o.look.x + 1.4, o.look.y + 0.9, o.look.z + 3.9);
+    // the Wardrobe: face to face with the Diver, who stands left of the card; walls pull the camera in
+    if (o.camMode === 'wardrobe') {
+      const f = new THREE.Vector3(Math.sin(o.heading), 0, Math.cos(o.heading)), side = new THREE.Vector3(f.z, 0, -f.x); let d = 3.6;
+      for (let k = 1.2; k < 3.6; k += 0.2) if (this.world.blocked(o.px + f.x * k, o.pz + f.z * k, o.py + 0.3, undefined, 'barrier')) { d = Math.max(1.4, k - 0.4); break; }
+      want = new THREE.Vector3(o.px + f.x * d, o.py + 1.35, o.pz + f.z * d); look.set(o.px, o.py + 1.0, o.pz).addScaledVector(side, 0.27 * d);
+    }
+    if (o.camMode === 'kindle') want = new THREE.Vector3(-9, 6, 0);
+    if (o.camMode === 'lamp') { const a = 2.2 + t * 0.05; want = new THREE.Vector3(Math.sin(a) * 9.5, 33.5, -19.5 + Math.cos(a) * 9.5); look.set(-1.5 + Math.cos(a) * 2, 31.2, -19.5 - Math.sin(a) * 2); }
+    if (!o.camMode && o.camHigh <= 0) {
+      const tgt = new THREE.Vector3(o.px, o.py + 1.5, o.pz), dir = want.clone().sub(tgt);
+      for (let k = 1; k <= 16; k++) { const p = tgt.clone().addScaledVector(dir, k / 16); if (this.world.blocked(p.x, p.z, p.y - 1.2, undefined, 'barrier') || this.world.ceilingAt(p.x, p.z, p.y - 1.2, p.y + 0.3)) { want = tgt.clone().addScaledVector(dir, Math.max(0.12, (k - 1.5) / 16)); break; } }
+      // never under the floor
+      const gnd = this.world.groundAt(want.x, want.z, want.y + 0.3); if (gnd !== null && want.y < gnd + 0.35) want.y = gnd + 0.35;
+    }
+    if (this.camPos.lengthSq() === 0) { this.camPos.copy(want); this.camLook.copy(look); }
+    const kp = o.camMode || o.camHigh > 0 ? 3 : 10;
+    this.camPos.lerp(want, Math.min(1, dt * kp)); this.camLook.lerp(look, Math.min(1, dt * (kp + 1)));
+    this.camera.position.copy(this.camPos); this.camera.lookAt(this.camLook);
+    // never look out from inside the Diver: when walls pull the camera right in, the Diver steps out of the shot
+    if (this.diverModel?.ready) this.diverModel.group.visible = this.camPos.distanceTo(new THREE.Vector3(o.px, o.py + 1.5, o.pz)) > 0.85;
+    this.rainMat.uniforms.uT.value = t; this.rainMat.uniforms.uC.value.copy(this.camPos);
+    this.renderer.render(this.scene, this.camera);
+  }
+  /** the suit follows the Portrait */
+  refreshDiver(s: GameState) { this.diverModel?.setLook(diverLook(s)); }
+  snapCamera() { this.camPos.set(0, 0, 0); }
+}

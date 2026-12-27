@@ -27,16 +27,31 @@ deliberate: horror makes the penguins softer, and the penguins make the war cold
 | **Eras (the past)** | each place in gold: warm sepia highlights, saturated living colour | golden hour all the time, dust motes, full sunlight above water | the same world's theme in major, busier, with a crowd | bustle, voices, life | the world's frame, gilded | the world's | nostalgic, alive, slightly unreal |
 | **The Reveal / login** | black, phosphor green-white `#cfe9d8`, a single red cursor | none, then a CRT glow | silence, then a single low drone | a single key-click per typed letter | none | IBM Plex Mono | cold, terse, wrong |
 
-## The Seams between atmospheres
+## The Seams between atmospheres (rebuilt for Owner Playtest Feedback #1, item 4)
 
-| From → To | What happens |
-|---|---|
-| The Deep → the Reveal | glass crack: the frame shatters into shards, the music cuts, silence, then the terminal |
-| the Reveal → the Nexus | the terminal text drips into rain, and the city fades up out of the black, rain first |
-| the Nexus ↔ the Deep | ink bleed in teal and violet; the leitmotif in the Deep's minor arrangement |
-| the Deep ↔ the Undertow | **pixel seam:** dithering and mosaic down to 16-bit, then the top-down flip (and the reverse) |
-| the Nexus → Skyward | the rain stops mid-air and turns to sunlight; a paper plane crosses the screen; the leitmotif goes major |
-| the Nexus → Iron Tide / Grotto / Armada / Small World | **the fold:** the 2D image folds into 3D on camera (M4) |
-| any → the Refraction | prismatic split: the screen separates into colour bands, then reassembles |
+Every crossing is a moment, not a cut, and every one says something about the place you're entering. Three things are
+the same in all of them, so you always know it is **you** crossing:
+- **Your silhouette holds** in the middle of the screen, rim-lit in the new world's colour, while the world changes
+  around it. Near the heart of the crossing it **shudders**, then a **flash and rings** hit (Majora's Mask style) and it
+  **transforms** into the form you take in the new world.
+- **Sound:** a low chord and a filtered rush swell from the start; at the transformation a bright hit and a falling
+  tone; then the leitmotif in the new world's arrangement.
+- **The Portrait flickers** once, above the silhouette.
+- Leaving a 3D world, only the world itself breaks (not the HUD).
 
-Every Seam flickers the Portrait once, in the middle.
+| Crossing | Seam | What happens (lore) | You become |
+|---|---|---|---|
+| The Deep → the Reveal | **the shattering** | the Leviathan dies, the glass cracks across the screen, the music dies, silence, then the login | (the login) |
+| the Reveal → the Nexus (first time) | **the fold**, ocean page | a painted 2D sea tips back like a page, its far edge coming apart into sparks, and the 3D drowned city is underneath; a crane shot over the district | fish → **the Diver** |
+| the Nexus → the Deep (Tide Gate) | **the Drowning** | the sea rises up the screen and swallows the plaza; under the waterline the city wavers and gives way to the Deep; bubbles | the Diver → **the fish** |
+| the Deep → the Nexus (surfacing) | **the fold** | the Deep's own picture folds back and away into the 3D city | fish → **the Diver** |
+| the Nexus → Skyward (Sky Stair) | **the Tear** | the rain freezes mid-air, the city tears like paper along a ragged line and the halves pull apart onto sunlight; the frozen rain turns to golden motes | the Diver → **the fish in a paper plane** |
+| Skyward → the Nexus | **the Crumple** | the bright page creases, balls up and drops away into the rain | paper plane → **the Diver** |
+| the Nexus → Iron Tide (Iron Gate) | **Riveting** | rusted iron shutters slam shut over the city with a shower of sparks, then grind open onto the mud | the Diver → **the tank** |
+| Iron Tide → the Nexus | **Unbolting** | the battlefield is plated over, then the plates fall away one by one onto the city | tank → **the Diver** |
+| the Nexus → the Grotto (the Well) | **the Melt** | the city runs down the screen in columns like wax; the Grotto's bioluminescence comes up behind | the Diver → **the small soft-shelled one** |
+| the Grotto → the Nexus | **the Bloom** | light rises out of the Well and opens the city around you | shell → **the Diver** |
+| the Deep ↔ the Undertow | **pixel seam** (future) | dithering and mosaic down to 16-bit, then the top-down flip | — |
+| any → the Refraction | **prismatic split** (future) | the screen separates into colour bands, then reassembles | — |
+
+The code: `src/engine/seam.ts` (the crossings) and `src/engine/forms.ts` (the silhouettes).

@@ -26,8 +26,8 @@ export const MISC: Record<string, Scene> = {
     id: 'skystair_wind',
     lines: [
       { s: 'narr', t: 'Wind pours down the Sky Stair, warm and smelling of sunlight and paper. The stair winds up into the cloud and stops.' },
-      { s: 'narr', t: 'High above, something white flutters, caught on a nail: a torn page. You can’t reach it. Not yet.' },
-      { s: 'sys', t: 'Skyward — the paper plane, the metamorphosis and the tower defense — is the next world to be built (milestone 3).' },
+      { s: 'narr', t: 'High above, something white flutters, caught on a nail: a torn page. It seems to be waiting for you specifically.' },
+      { s: 'narr', t: 'You start to climb. The rain gets lighter with every step.' },
     ],
     fx: { flags: { sawSkyStair: true } },
   },

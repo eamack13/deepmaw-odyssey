@@ -6,6 +6,7 @@ import type { GameState, WorldId } from '../state/gamestate';
 import { loadState, storeState, exportCode, importCode } from '../state/save';
 import { freshState } from '../state/gamestate';
 import { Seam, type SeamStyle } from './seam';
+import { applyVolumes, flashOf, openSettings, shakeOf } from './settings';
 
 export type RealmFactory = (game: Game) => Realm;
 
@@ -26,12 +27,16 @@ export class Game {
   errors: string[] = [];
   /** tests switch this off and drive frame() themselves */
   autoLoop = true;
+  /** tests only: draw one frame in N (3D in a software-rendered test browser is slow). Input is consumed only on drawn frames. */
+  renderEvery = 1;
+  private fc = 0;
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
     const loaded = loadState(localStorage);
     this.state = loaded.state;
     this.loadSource = loaded.source;
+    if (loaded.source === 'fresh' && typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches) this.state.settings.reducedMotion = true;
     const game = this;
     this.deep = createDeepLegacy({
       canvas,
@@ -46,6 +51,7 @@ export class Game {
         onEvent: (kind, data) => game.emit('deep:' + kind, data),
         openSaveCodes: () => game.openSaveCodes(),
         sessionNumber: () => game.state.odyssey.session,
+        feel: () => game.feel(),
       },
     });
     if (this.loadSource !== 'odyssey') this.save(true);
@@ -62,6 +68,7 @@ export class Game {
 
   /** Move to another realm. With a seam style, the crossing is a crafted transition, not a cut. */
   travel(to: RealmId, data?: Record<string, unknown>, style: SeamStyle | null = null) {
+    if (to === 'nexus2d') to = 'nexus3d'; // the Nexus is always 3D now; old routes land in the 3D city
     const next = this.realms.get(to);
     if (!next) throw new Error('Unknown realm ' + to);
     const from = this.current;
@@ -83,8 +90,18 @@ export class Game {
   markDirty() { this.dirty = true; }
   save(force = false) {
     if (!force && !this.dirty) return;
-    this.dirty = false;
-    storeState(localStorage, this.state);
+    this.dirty = false; let ok = false;
+    try { ok = storeState(localStorage, this.state); } catch { /* storage switched off altogether */ }
+    this.saveWarning(ok);
+  }
+  private saveFails = 0; private warnOff = false;
+  /** a failed save is never silent: say so, once, with a way to keep the progress; it goes when saving works again */
+  private saveWarning(ok: boolean) {
+    if (ok) { if (this.saveFails) { this.saveFails = 0; this.warnOff = false; document.getElementById('savewarn')?.remove(); } return; }
+    this.dirty = true; if (++this.saveFails < 2 || this.warnOff || document.getElementById('savewarn')) return; // one miss may be a hiccup
+    const el = document.createElement('div'); el.id = 'savewarn'; el.setAttribute('role', 'alert');
+    el.innerHTML = '<span><b>Your progress isn’t being saved.</b> This browser is full or blocking storage. Copy a save code to keep it.</span><button class="primary">Get save code</button><button aria-label="Dismiss">Not now</button>';
+    const [code, no] = Array.from(el.querySelectorAll('button')); code.onclick = () => this.openSaveCodes(); no.onclick = () => { this.warnOff = true; el.remove(); }; document.body.appendChild(el);
   }
   newGame() {
     const keepSettings = this.state.settings;
@@ -99,6 +116,10 @@ export class Game {
     this.deep.SAVE = s.deep;
     this.save(true);
   }
+
+  /** how much shake and flash the player wants, 0..1 */
+  feel() { return { shake: shakeOf(this), flash: flashOf(this) }; }
+  openSettings(done?: () => void) { openSettings(this, done); }
 
   // ---------------- save codes (DOM overlay: real copy and paste) ----------------
   openSaveCodes() {
@@ -153,20 +174,22 @@ export class Game {
   frame(dt: number) {
     this.t += dt;
     const D = this.deep;
-    D.audio.musicTick();
+    applyVolumes(this); D.audio.musicTick();
     const r = this.current!;
     // playtime per world feeds the Portrait
     const w: WorldId = r.world;
     if (!document.hidden) { this.state.time.total += dt; this.state.time.byWorld[w] = (this.state.time.byWorld[w] || 0) + dt; }
     if (!r.ownsInputFrame && !r.capturesText && D.hit('mute')) D.audio.setMuted(!D.SAVE.muted);
+    this.emit('frame', dt);
     r.update(dt);
-    r.render();
+    const draw = this.renderEvery <= 1 || r.ownsInputFrame || ++this.fc % this.renderEvery === 0;
+    if (draw) r.render();
     if (this.seam) { if (this.seam.draw(dt)) this.seam = null; }
     if (!r.ownsInputFrame) {
       D.setView();
       D.ui.drawUIParts(dt);
-      D.ui.drawToasts(dt);
-      D.endInputFrame();
+      D.ui.drawToasts(dt, r.panelOpen);
+      if (draw) D.endInputFrame();
     }
     this.saveT += dt;
     if (this.saveT > 8) { this.saveT = 0; this.markDirty(); this.save(); }

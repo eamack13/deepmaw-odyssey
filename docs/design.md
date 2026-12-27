@@ -150,6 +150,12 @@ A layered, procedurally generated painting of the Diver (`src/portrait/portrait.
   - an ancient turtle-like creature tends a glowing grotto; click for pearls, buy helpers and generators
   - quitting sends you to sleep here, earning offline with a "While you slept…" summary and the occasional dream (a lore fragment)
   - exponential tiers, golden-pearl events, achievements, prestige, and Mope.io-style evolution
+  - rules (Research Batch 2, `docs/research/idle-games.md`): offline earns 100% of the idle rate for up to 12 hours,
+    then tapers; the return is a celebration (count-up, what grew, at most one dream a day); prices from one table
+    (×1.12–1.15 per purchase, ×2 milestones at 10/25/50); three stage shifts change the board (the pool → the turtle's
+    garden → the deep spring); the prestige is **Stillness** (square root: about 4× earnings to double); golden pearls
+    are a bonus, never a gate; no dailies, streaks or time-gates; **rest is the best strategy** (an idle multiplier up
+    to ×2 for leaving the Grotto alone, reset by clicking); readable numbers (≤ 4 significant digits)
 - **The Grey Armada:**
   - endless grey seas; command a ship (steer, broadsides, torpedoes, damage control) or fly the paper plane off a carrier and land it again
   - ghost fleets at night and a commander with a secret grief
@@ -179,6 +185,14 @@ It feeds account XP and cosmetics.
   - **at least one new verb or system per Facet**
   - story variations, generated lore, rare anomalies, and Echoes (ghosts of your past loops)
 - **The twist:** the login was written by you, in a later loop.
+- **Rules (Research Batch 2, `docs/research/time-loops.md`):** no Facet runs on a clock (you choose when to use the
+  Refraction); fold forward to any world reached before within 60 s of a new Facet; the Refraction sequence is
+  skippable after the first time; the confirmation lists exactly what you keep and what resets; every Facet differs in
+  kind (≥ 1 new verb, ≥ 2 mutators, new atmosphere), never only in difficulty; each Facet's first scene reacts to ≥ 2
+  facts from the last; each main character gets at most one "I remember" moment per Facet, and it carries information;
+  the Diver never knows more than the player; the Archive is the loop's log (a linked web, marked by Facet); the
+  Refraction opens only once the first Facet's Nexus is known; Eras show their changes happening; a difficulty assist
+  is offered after 3 failures so the story is never walled.
 
 ## 9. Characters
 
@@ -215,4 +229,86 @@ Romance is open to any player. Characters also fall in love with each other.
 - **Seam layer:** `src/engine/seam.ts`. **Leitmotif and moods:** `src/engine/music.ts`.
 - **Data-driven content:** the Nexus layout, characters, dialogue, lore, and later stages, towers, tanks, ships, mutators and minigames.
 - **Simulation:** seeded RNG wherever generation must be reproducible; fixed-step simulation where feel matters.
-- **Input:** one abstraction, click/tap plus keyboard. Nothing ever needs right-click, the scroll wheel or dragging.
+- **Input:** one abstraction, click/tap plus keyboard. Nothing ever *needs* right-click, the scroll wheel or dragging
+  (dragging is offered in 3D areas as an optional way to turn the camera; see §12).
+
+## 12. 3D controls and exploration rules (owner's direction, 2026-11-28)
+
+These apply to **every 3D area**: the Nexus now, and each future 3D world. The shared code is
+`src/engine/thirdPerson.ts` (`Body`, `World`, `OrbitCam`); a 3D area only supplies its collision blocks.
+
+### Controls
+| Input | Does |
+|---|---|
+| **W A S D** | Walk, **relative to the camera** (W is always "away from the camera"). |
+| **← →** | Spin the camera around the Diver. |
+| **↑ ↓** | Tilt the camera up and down (clamped so it never goes under the ground or straight overhead). |
+| **Click and drag** | Also turns the camera. Optional, never required: a short click still means "walk there". |
+| **Space** | Jump. About 1.25 m high, with a floaty apex ("hang time"), coyote time (0.1 s after leaving a ledge) and a jump buffer (0.14 s), so it forgives late or early presses. Landing kicks up dust and makes a soft thud. |
+| **Click the ground / a person** | Walk there / walk over and talk. While click-walking, the camera drifts round behind you unless you are turning it. |
+| **E / Enter** | Interact with the nearest thing (the nearest on your own level, so a note on a roof isn't read from the street). |
+
+- The camera pulls in when a wall would come between it and the Diver, so you are never hidden.
+- Things up to 0.46 m high (steps, kerbs) are walked up; anything higher needs a jump. You can't walk off the island
+  into the sea, but you can jump off a roof; falling far below the world puts you back in the plaza.
+- **2D areas:** the Deep is swimming and Skyward is flight, so there is no jump there; a 2D area that has ground gets
+  Space-to-jump with the same feel rules when one is built.
+
+### Exploration rules (for the Nexus and every future 3D world)
+1. **Not a corridor.** Every area has at least one side street or alley off the main path, and at least one loop that
+   brings you back to where you started a different way (a shortcut).
+2. **Verticality.** At least two levels you can reach: stairs you can climb, and roofs, balconies or ledges you reach
+   by jumping. Jump routes are readable: crates, barrels, awnings and stairs step up in heights the jump can clear.
+3. **Hidden places.** At least one room or nook you only find by looking (an alley's side, behind a gate).
+4. **Rewards for curiosity.** Collectibles and lore notes sit at the ends of the detours: on roofs, in niches, behind
+   landmarks. The main story never needs them; they add Tide Marks, Archive fragments and small mysteries.
+5. **Readable from afar.** Landmarks (the Lighthouse especially) are visible from everywhere, so you can always find
+   your way back. Glowing collectibles show where a route leads before you know how to reach it.
+6. **Cheap.** Collision is axis-aligned boxes; no physics engine.
+
+### What the first Nexus slice has (built)
+- **Lantern Lane:** an alley under an arch off the west side of the plaza, past a **hidden niche** behind an iron gate,
+  into **Lantern Court** (a lantern shrine "for someone missing").
+- **Rooftops:** an outside stair, a balcony and a crate lead up to a **roof garden**; a **plank bridge** crosses to a
+  second roof; an **awning and a crate** bring you back down into the lane (a loop).
+- **The stilt walkway** runs from Lantern Court behind the Lighthouse (past the Wick Hall window) to the Sky Stair and
+  back into the plaza (a second loop).
+- **The Studio porch roof**, reached crate → barrel → porch.
+- **The Sky Stair**'s first turns can be climbed.
+- **Collectibles:** seven **Returned Keys** (all seven: a lore fragment and 7 Tide Marks) and five hidden **notes**
+  (LANE-1, ROOF-1, NICHE-1, WICK-1, SKETCH-1), plus the note signed *D.* on the Salt Steps.
+
+## 13. Landmarks (signature showpieces)
+
+Every world gets at least one truly unique, hand-designed showpiece: something you'd describe to a friend, visible
+from far away, that makes the place memorable. Landmarks are always bespoke (our own geometry and art), even where
+the surrounding streets are kit-bashed from CC0 pieces. Built ones are marked ✅.
+
+| World | Landmark | What makes it memorable |
+|---|---|---|
+| **The Nexus** | ✅ **The Golden Fountain** (Lighthouse Plaza) | A gilded long-necked dinosaur rears out of an octagonal basin, water arcing from its mouth toward the Lighthouse and pouring from its raised forefoot; four gilded fish spout from the rim. The plaque honours "the first mayor of Vey, a large and gentle animal". You can jump onto the rim. |
+| The Nexus | ✅ **The Lighthouse of Vey** | Fourteen lamps, a sweeping double beam, visible from everywhere; it changes as each lamp is lit. |
+| The Nexus | ✅ **The Bell Without a Rope** (Lantern Lane arch) | A bronze bell no one can reach; it tolls before every Seam crossing. |
+| The Nexus | **The Glass Orrery** (future district) | A drowned observatory whose brass planets still turn under water, one per Facet. |
+| The Deep | **The Leviathan's ribcage** | A cathedral of bone on the trench floor, lit by the relics inside it. |
+| Skyward | **The Six Launches / the Albatross Spire** | A cliff of nests and paper-plane launch rails above the cloud sea. |
+| Iron Tide | **The sunken Maus** | The rusted giant tank half-buried in the mud, weeds trailing from its tracks: your cockpit, seen from outside. |
+| The Grotto | **The Lantern Turtle** | An ancient turtle carrying a lit garden on its shell across the still pool. |
+| The Grey Armada | **The Mourning Flagship** | A grey battleship hung with red mourning banners, its searchlight sweeping the fog. |
+| The Small World | **The One Flower** | A single enormous red flower on a tiny planet under a starry sky. |
+| The Refraction | **The Fourteenfold Window** | A rose window of fourteen panes, each a different Facet of the same street. |
+
+Rules: a landmark gets its own silhouette (readable as a black shape), its own light, a little motion (water, a
+beam, a swing), and a lore line. Never reuse a landmark's geometry elsewhere.
+
+## 14. Art sources and packaging (owner's guidance, 2026-11-28)
+
+- **Reuse a small library smartly:** tiling textures, shared modular pieces, and procedural variation (grime, moss,
+  cracks, colour shifts) rather than thousands of unique textures. Polish and cleanliness beat size: no obviously
+  repeated-looking areas. Up to ~1 GB total is acceptable, but aim far lower.
+- **Mix sources:** the best CC0 assets plus our own procedural and generated art. Warp, recolour, recombine and
+  kit-bash until nothing looks stock (rules and log: `docs/assets.md`).
+- **Delivery:** `play/DeepmawOdyssey.zip` → unzip → double-click `DeepmawOdyssey.html`. No server, install or terminal.
+  Every asset is embedded in the HTML (data: URLs), because browsers block loading separate files from `file://`.
+  `npm run build` makes the zip; `npm run zipcheck` unzips it and opens it exactly as a double-click would, failing on
+  any error, any non-embedded request or any asset that didn't load.

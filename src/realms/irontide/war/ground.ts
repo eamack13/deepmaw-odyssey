@@ -1,0 +1,186 @@
+// The living ground of Iron Tide (overhaul §6: "real 3D instanced grass with wind sway that gets crushed and flattened where
+// tanks drive, leaving visible tracks").
+//  Marks  what has happened to the ground: every metre a track has rolled over, every crater, every house floor. It draws the
+//         track prints as one strip mesh and paints a small map around the camera that tells the grass where it lies flat.
+//  Grass  two instanced patches (near: bent blades; far: single wide ones) laid out in tiles round the camera. The graphics
+//         card stands each tuft on the terrain, sways it and presses it down, so the processor only picks the tiles.
+import * as THREE from 'three';
+import { SIZE, N, CELL, HALF, mulberry, type Terrain } from './terrain';
+
+/** the ground's height on the triangles that are actually drawn (heightAt is bilinear, which can float or sink by decimetres) */
+export function groundAt(T: Terrain, x: number, z: number) {
+  const fx = Math.max(0, Math.min(N - 1.001, (x + HALF) / CELL)), fz = Math.max(0, Math.min(N - 1.001, (z + HALF) / CELL)), i = Math.floor(fx), j = Math.floor(fz), u = fx - i, w = fz - j, H = T.h, o = j * N + i;
+  return u + w < 1 ? H[o] + u * (H[o + 1] - H[o]) + w * (H[o + N] - H[o]) : H[o + N + 1] + (1 - u) * (H[o + N] - H[o + N + 1]) + (1 - w) * (H[o + 1] - H[o + N + 1]);
+}
+/** the road as a smooth line, not a staircase of height samples: 0..255 at every 2.3 m, for the ground and the grass alike */
+export const ROAD = 1024;
+export function roadMap(T: Terrain) {
+  const M = new Uint8Array(ROAD * ROAD), px = SIZE / ROAD, w = 9;
+  for (let i = 0; i < T.road.length - 1; i++) {
+    const [ax, az] = T.road[i], [bx, bz] = T.road[i + 1], dx = bx - ax, dz = bz - az, L = dx * dx + dz * dz || 1, lo = (v: number) => Math.max(0, Math.floor((v - w + HALF) / px)), hi = (v: number) => Math.min(ROAD - 1, Math.ceil((v + w + HALF) / px));
+    for (let j = lo(Math.min(az, bz)); j <= hi(Math.max(az, bz)); j++) for (let k = lo(Math.min(ax, bx)); k <= hi(Math.max(ax, bx)); k++) {
+      const x = (k + 0.5) * px - HALF, z = (j + 0.5) * px - HALF, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L)), d = Math.hypot(x - ax - dx * t, z - az - dz * t), v = Math.round(255 * Math.max(0, Math.min(1, (w - d) / 6))); if (v > M[j * ROAD + k]) M[j * ROAD + k] = v;
+    }
+  }
+  return M;
+}
+/** how much grass grows at a height sample, 0..1 (the road is cut out separately) */
+export function grassAt(T: Terrain, k: number) {
+  const s = T.splat, bare = Math.max(s[k * 4 + 1] * 1.6, s[k * 4 + 3] * 0.75, s[k * 4] * 0.8);
+  return T.h[k] < T.waterY + 0.6 ? 0 : Math.max(0, Math.min(1, 1 - bare));
+}
+
+const MAP = 512, SPAN = 160, PX = SPAN / MAP, KEEP = 14000, SEGS = 6000, TAPER = 4;
+export class Marks {
+  /** x, z, radius, how flat (0..1), and which way the grass was pushed */
+  private pts = new Float32Array(KEEP * 6); private n = 0;
+  private fixed: number[][] = [];
+  readonly data = new Uint8Array(MAP * MAP * 4); readonly map: THREE.DataTexture; readonly centre = new THREE.Vector2(1e9, 1e9);
+  readonly mesh: THREE.Mesh; private pos: THREE.BufferAttribute; private nor: THREE.BufferAttribute; private seg = 0; private lo = 1e9; private hi = -1;
+  private last = new Map<string, { x: number; z: number; l: number[]; r: number[]; v: number; run: number; tail: number[] }>();
+  /** how strong each print is: the strips taper in and out, and are lighter where grass covers the soil */
+  private tone = new THREE.BufferAttribute(new Uint8Array(SEGS * 16).fill(255), 4, true);
+  private tint(i: number, a0: number, a1: number) { const A = this.tone.array, o = (i % SEGS) * 16; A[o + 3] = A[o + 7] = a0 * 255; A[o + 11] = A[o + 15] = a1 * 255; this.lo = Math.min(this.lo, i % SEGS); this.hi = Math.max(this.hi, i % SEGS); }
+  /** for tests: a print's strength at its older and newer end, 0..1 */
+  strength(i: number) { const A = this.tone.array, o = (i % SEGS) * 16; return [A[o + 3] / 255, A[o + 11] / 255]; }
+  constructor(private T: Terrain) {
+    this.map = new THREE.DataTexture(this.data, MAP, MAP); this.map.magFilter = this.map.minFilter = THREE.LinearFilter;
+    const g = new THREE.BufferGeometry(); this.pos = new THREE.BufferAttribute(new Float32Array(SEGS * 12), 3); this.nor = new THREE.BufferAttribute(new Float32Array(SEGS * 12), 3);
+    const uv = new Float32Array(SEGS * 8), idx = new Uint32Array(SEGS * 6);
+    for (let i = 0; i < SEGS; i++) { const v = i % 4; uv.set([0, v / 4, 1, v / 4, 0, (v + 1) / 4, 1, (v + 1) / 4], i * 8); idx.set([i * 4, i * 4 + 2, i * 4 + 1, i * 4 + 1, i * 4 + 2, i * 4 + 3], i * 6); }
+    this.pos.setUsage(THREE.DynamicDrawUsage); this.nor.setUsage(THREE.DynamicDrawUsage); this.tone.setUsage(THREE.DynamicDrawUsage); g.setAttribute('color', this.tone);
+    g.setAttribute('position', this.pos); g.setAttribute('normal', this.nor); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setIndex(new THREE.BufferAttribute(idx, 1));
+    this.mesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, transparent: true, depthWrite: false, roughness: 0.97, metalness: 0, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, side: THREE.DoubleSide }));
+    this.mesh.frustumCulled = false; this.mesh.receiveShadow = true; this.mesh.renderOrder = 1; this.mesh.name = 'tracks'; g.setDrawRange(0, 0);
+  }
+  /** the print itself, painted: churned earth with a bar for each link (in the browser only) */
+  paint() {
+    const c = document.createElement('canvas'); c.width = 128; c.height = 256; const x = c.getContext('2d')!, R = mulberry(5);
+    x.fillStyle = 'rgba(58,42,28,0.62)'; x.fillRect(12, 0, 104, 256);
+    for (let i = 0; i < 16; i++) { const y = i * 16; x.fillStyle = 'rgba(24,16,10,0.78)'; x.fillRect(14, y + 1, 100, 7); x.fillStyle = 'rgba(120,92,62,0.55)'; x.fillRect(14, y + 9, 100, 3); x.fillStyle = 'rgba(20,14,9,0.6)'; x.fillRect(58, y, 12, 16); }
+    for (let i = 0; i < 900; i++) { const a = R(), y = R() * 256, px = 6 + R() * 116; x.fillStyle = a < 0.5 ? 'rgba(30,20,12,0.45)' : 'rgba(104,80,54,0.4)'; x.fillRect(px, y, 1 + R() * 4, 1 + R() * 3); }
+    x.globalCompositeOperation = 'destination-out'; for (let i = 0; i < 260; i++) { const s = i % 2 ? 1 : -1, d = R() * 14; x.fillStyle = `rgba(0,0,0,${0.3 + R() * 0.6})`; x.beginPath(); x.ellipse(s > 0 ? 122 - d : 6 + d, R() * 256, 2 + R() * 5, 3 + R() * 7, 0, 0, 7); x.fill(); }
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; (this.mesh.material as THREE.MeshStandardMaterial).map = t; return this;
+  }
+  /** bare ground that never grows back: a floor */
+  floor(x: number, z: number, w: number, d: number, rot: number) { const c = Math.cos(rot), s = Math.sin(rot), r = Math.min(w, d) * 0.36, nx = Math.ceil(w / r), nz = Math.ceil(d / r); for (let i = 0; i <= nx; i++) for (let j = 0; j <= nz; j++) { const a = (i / nx - 0.5) * (w - r), b = (j / nz - 0.5) * (d - r); this.fixed.push([x + a * c + b * s, z - a * s + b * c, r, 1, 0, 0]); } }
+  press(x: number, z: number, r: number, flat: number, dx = 0, dz = 0) { const p = [x, z, r, flat, dx, dz]; this.pts.set(p, (this.n++ % KEEP) * 6); this.stamp(p); }
+  /** a track rolls: call every step; it lays a print each 0.6 m */
+  roll(key: string, x: number, z: number, dx: number, dz: number, w: number) {
+    let L = this.last.get(key); const d = L ? Math.hypot(x - L.x, z - L.z) : 1e9; if (d < 0.6) return;
+    const T = this.T, rx = dz * w / 2, rz = -dx * w / 2, P = (px: number, pz: number) => [px, groundAt(T, px, pz) + 0.045, pz], l = P(x - rx, z - rz), r = P(x + rx, z + rz);
+    if (L && d < 3) {
+      const i = this.seg % SEGS, k = Math.floor((x + HALF) / CELL), m = Math.floor((z + HALF) / CELL), o = Math.max(0, Math.min(N - 2, m)) * N + Math.max(0, Math.min(N - 2, k)), H = T.h, nx = H[o] - H[o + 1], nz = H[o] - H[o + N], q = Math.hypot(nx, CELL, nz);
+      // the strip's quarter-turns of the pattern follow the slot, so each print meets the last
+      this.pos.array.set([...L.l, ...L.r, ...l, ...r], i * 12); for (let a = 0; a < 4; a++) this.nor.array.set([nx / q, CELL / q, nz / q], i * 12 + a * 3);
+      const soil = 1 - 0.45 * grassAt(T, o), a = soil * Math.min(1, L.run / TAPER); L.run += d; this.tint(i, L.v, a); L.v = a; L.tail.push(this.seg); if (L.tail.length > 9) L.tail.shift();
+      this.seg++; this.lo = Math.min(this.lo, i); this.hi = Math.max(this.hi, i); this.mesh.geometry.setDrawRange(0, Math.min(this.seg, SEGS) * 6);
+      this.press((x + L.x) / 2, (z + L.z) / 2, w * 0.56, 0.86, (x - L.x) / d, (z - L.z) / d);
+    }
+    // a jump (a tank towed off, a respawn): the strip it leaves behind thins out instead of stopping dead
+    if (L && d >= 3) { const n = L.tail.length; L.tail.forEach((q, k) => { if (this.seg - q > SEGS - 2) return; const [a, b] = this.strength(q); this.tint(q, a * (1 - k / n), b * (1 - (k + 1) / n)); }); L.tail = []; L.run = L.v = 0; }
+    if (!L) this.last.set(key, L = { x, z, l, r, v: 0, run: 0, tail: [] }); else { L.x = x; L.z = z; L.l = l; L.r = r; }
+  }
+  get prints() { return this.seg; }
+  /** how flat the grass lies here, 0..1 (inside the map round the camera) */
+  flatAt(x: number, z: number) { const i = Math.floor((x - this.centre.x) / PX + MAP / 2), j = Math.floor((z - this.centre.y) / PX + MAP / 2); return i < 0 || j < 0 || i >= MAP || j >= MAP ? 0 : this.data[(j * MAP + i) * 4] / 255; }
+  private stamp(p: ArrayLike<number>, o = 0) {
+    const cx = (p[o] - this.centre.x) / PX + MAP / 2, cz = (p[o + 1] - this.centre.y) / PX + MAP / 2, r = p[o + 2] / PX; if (!(cx > -r && cz > -r && cx < MAP + r && cz < MAP + r)) return;
+    const D = this.data, v = p[o + 3] * 255;
+    for (let j = Math.max(1, Math.floor(cz - r)); j <= Math.min(MAP - 2, cz + r); j++) for (let i = Math.max(1, Math.floor(cx - r)); i <= Math.min(MAP - 2, cx + r); i++) {
+      const d = Math.hypot(i + 0.5 - cx, j + 0.5 - cz) / r; if (d > 1) continue; const a = v * Math.min(1, (1 - d) * 3), k = (j * MAP + i) * 4;
+      if (a >= D[k]) { D[k] = a; D[k + 1] = 128 + p[o + 4] * 127; D[k + 2] = 128 + p[o + 5] * 127; D[k + 3] = 255; }
+    }
+    this.map.needsUpdate = true;
+  }
+  /** keep the map round the camera; when it moves far enough, paint it again from memory */
+  follow(x: number, z: number) {
+    if (Math.abs(x - this.centre.x) > 24 || Math.abs(z - this.centre.y) > 24) {
+      this.centre.set(Math.round(x / PX) * PX, Math.round(z / PX) * PX); this.data.fill(0); for (const p of this.fixed) this.stamp(p); for (let i = 0; i < Math.min(this.n, KEEP); i++) this.stamp(this.pts, i * 6); this.map.needsUpdate = true;
+    }
+    if (this.hi >= 0) { for (const a of [this.pos, this.nor]) { a.addUpdateRange(this.lo * 12, (this.hi - this.lo + 1) * 12); a.needsUpdate = true; } this.tone.addUpdateRange(this.lo * 16, (this.hi - this.lo + 1) * 16); this.tone.needsUpdate = true; this.lo = 1e9; this.hi = -1; }
+  }
+}
+
+/** shared by the ground and the grass, so the blades take the colour of the field they stand in */
+export const FIELD = `
+float hsh(vec2 p){ p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
+float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hsh(i), hsh(i + vec2(1, 0)), f.x), mix(hsh(i + vec2(0, 1)), hsh(i + vec2(1, 1)), f.x), f.y); }
+// the same noise on turned, bent ground: a plain grid of it lines up in rows a kilometre off
+vec2 bend(vec2 p){ return mat2(0.8, 0.6, -0.6, 0.8) * p + (vec2(vn(p / 37.0), vn(p.yx / 41.0 + 7.0)) - 0.5) * 34.0; }
+vec3 fieldTint(vec2 wp){ vec2 q = bend(wp); return mix(vec3(0.60, 0.72, 0.42), vec3(0.98, 0.88, 0.62), vn(q / 120.0) * 0.6 + vn(mat2(0.5, 0.866, -0.866, 0.5) * q / 33.0) * 0.4); }
+// a field under a crop: k from the map of plots; wheat stands gold
+vec3 crop(vec3 c, float k){ return mix(c, vec3(dot(c, vec3(0.5, 0.5, 0.1))) * vec3(1.75, 1.32, 0.52), k); }`;
+
+const TILE = 8;
+function patch(tufts: number, blades: number, w: number, bend: boolean, seed: number) {
+  const R = mulberry(seed), a: number[] = [], b: number[] = [], idx: number[] = []; let v = 0;
+  for (let i = 0; i < tufts; i++) { const x = R() * TILE, z = R() * TILE; for (let k = 0; k < blades; k++) {
+    const q = R() * 6.283, h = 0.55 + R() * 0.6, lean = 0.15 + R() * 0.5, off = R() * R() * 0.42, rows = bend ? [0, 0.55, 1] : [0, 1];
+    for (const t of rows) for (const s of t === 1 ? [0] : [-1, 1]) { a.push(x, z, t, s * w * (1 - t * 0.45)); b.push(q, h, lean, off); }
+    if (bend) idx.push(v, v + 1, v + 2, v + 1, v + 3, v + 2, v + 2, v + 3, v + 4); else idx.push(v, v + 1, v + 2); v += bend ? 5 : 3;
+  } }
+  const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(v * 3), 3)); g.setAttribute('aA', new THREE.Float32BufferAttribute(a, 4)); g.setAttribute('aB', new THREE.Float32BufferAttribute(b, 4)); g.setIndex(idx); return g;
+}
+export class Grass {
+  readonly land: THREE.DataTexture; readonly group = new THREE.Group(); private layers: { mesh: THREE.Mesh; at: THREE.InstancedBufferAttribute; r0: number; r1: number }[] = [];
+  private u: Record<string, THREE.IUniform>; private fr = new THREE.Frustum(); private pv = new THREE.Matrix4(); private box = new THREE.Box3();
+  constructor(private T: Terrain, private marks: Marks, quality: 'low' | 'medium' | 'high', calm: boolean, road: THREE.Texture) {
+    const d = new Float32Array(N * N * 4); for (let k = 0; k < N * N; k++) { const i = k % N, j = Math.floor(k / N), H = T.h; d[k * 4] = H[k]; d[k * 4 + 1] = (H[k - (i ? 1 : 0)] - H[k + (i < N - 1 ? 1 : 0)]) / (2 * CELL); d[k * 4 + 2] = (H[k - (j ? N : 0)] - H[k + (j < N - 1 ? N : 0)]) / (2 * CELL); d[k * 4 + 3] = grassAt(T, k); }
+    const land = new THREE.DataTexture(d, N, N, THREE.RGBAFormat, THREE.FloatType); land.needsUpdate = true; this.land = land;
+    const far = quality === 'low' ? 36 : quality === 'high' ? 88 : 62, near = quality === 'low' ? 0 : quality === 'high' ? 26 : 17;
+    this.u = { tRoad: { value: road }, tLand: { value: land }, tMark: { value: marks.map }, uC: { value: marks.centre }, uT: { value: 0 }, uEye: { value: new THREE.Vector3() }, uFar: { value: far }, uWind: { value: calm ? 0.25 : 1 } };
+    const mat = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
+    mat.onBeforeCompile = (sh) => {
+      Object.assign(sh.uniforms, this.u);
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
+attribute vec4 aA; attribute vec4 aB; attribute vec2 iTile; uniform highp sampler2D tLand; uniform sampler2D tMark; uniform sampler2D tRoad; uniform vec2 uC; uniform float uT; uniform vec3 uEye; uniform float uFar; uniform float uWind; varying vec3 vCol; ${FIELD}
+vec4 gLand; vec3 gPos; vec3 gNor;
+void blade(){
+  vec2 tuft = iTile + aA.xy, g = (tuft + ${HALF.toFixed(1)}) / ${CELL.toFixed(5)}, f = fract(g); ivec2 c = ivec2(clamp(floor(g), 0.0, ${(N - 2).toFixed(1)}));
+  vec4 a = texelFetch(tLand, c, 0), b = texelFetch(tLand, c + ivec2(1, 0), 0), d = texelFetch(tLand, c + ivec2(0, 1), 0), e = texelFetch(tLand, c + ivec2(1, 1), 0);
+  float y = f.x + f.y < 1.0 ? a.x + f.x * (b.x - a.x) + f.y * (d.x - a.x) : e.x + (1.0 - f.x) * (d.x - e.x) + (1.0 - f.y) * (b.x - e.x);
+  gLand = mix(mix(a, b, f.x), mix(d, e, f.x), f.y); float rnd = hsh(tuft * 7.31), t = aA.z;
+  float dist = distance(tuft, uEye.xz), lush = 0.55 + 0.75 * vn(tuft / 9.0);
+  gLand.w *= 1.0 - smoothstep(0.12, 0.5, texture2D(tRoad, tuft / ${SIZE.toFixed(1)} + 0.5).x);
+  float grow = smoothstep(rnd * 0.8, rnd * 0.8 + 0.2, gLand.w) * (1.0 - smoothstep(uFar * 0.6, uFar, dist + rnd * uFar * 0.18));
+  vec2 muv = (tuft - uC) / ${SPAN.toFixed(1)} + 0.5; vec4 mk = texture2D(tMark, muv); if (muv.x < 0.0 || muv.y < 0.0 || muv.x > 1.0 || muv.y > 1.0) mk.x = 0.0;
+  float h = 0.46 * aB.y * lush * grow; vec2 dir = vec2(sin(aB.x), cos(aB.x)), root = tuft + dir * aB.w * (1.0 + t);
+  // the wind: slow gusts crossing the field, and a quick flutter in each blade
+  float gust = vn(tuft / 13.0 - vec2(uT * 0.9, uT * 0.35)), sway = (gust * gust * 0.9 + 0.12 * sin(uT * 3.1 + rnd * 40.0 + tuft.x)) * uWind;
+  vec2 lean = dir * aB.z * 0.55 + vec2(0.92, 0.38) * sway * 0.75; vec2 push = (mk.yz * 2.0 - 1.0) * 1.1 + dir * 0.5;
+  lean = mix(lean, push, mk.x); h *= mix(1.0, 0.5, mk.x); if (mk.x > 0.95) h = 0.0; // a floor or a crater: nothing grows
+  float up = mix(sqrt(max(0.1, 1.0 - dot(lean, lean) * 0.5)), 0.12, mk.x);
+  vec2 side = vec2(dir.y, -dir.x); float wide = aA.w * (0.6 + 0.4 * grow) * step(0.02, grow) * (1.0 + dist * 0.028);
+  gPos = vec3(root.x + side.x * wide + lean.x * h * t * t, y - 0.03 + h * t * up, root.y + side.y * wide + lean.y * h * t * t);
+  gNor = normalize(vec3(gLand.y + lean.x * 0.25 * t, 1.0, gLand.z + lean.y * 0.25 * t));
+  vec3 base = fieldTint(tuft); float dry = smoothstep(0.62, 0.9, rnd * 0.5 + vn(tuft / 5.0) * 0.5);
+  vCol = mix(vec3(0.17, 0.19, 0.045), vec3(0.40, 0.32, 0.13), dry * 0.7) * base * 1.35 * mix(0.5, 1.3, t) * (0.85 + 0.3 * rnd) * (1.0 + sway * 0.35 * t);
+  vCol = mix(vCol, vec3(0.16, 0.12, 0.06), mk.x * 0.55);
+  float fl = hsh(tuft * 3.7 + 5.0); if (fl > 0.985 && t > 0.9 && mk.x < 0.3 && dist < 40.0) vCol = fl > 0.995 ? vec3(0.75, 0.10, 0.05) : fl > 0.99 ? vec3(0.85, 0.80, 0.68) : vec3(0.80, 0.55, 0.08); // wildflowers
+}`).replace('#include <beginnormal_vertex>', 'blade(); vec3 objectNormal = gNor;').replace('#include <begin_vertex>', 'vec3 transformed = gPos;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vCol;').replace('#include <color_fragment>', 'diffuseColor.rgb = vCol;')
+        .replace('#include <normal_fragment_begin>', 'float faceDirection = 1.0; vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;'); // both sides of a blade are lit like the field
+    };
+    mat.customProgramCacheKey = () => 'iron-grass';
+    const k = quality === 'high' ? 1.35 : quality === 'low' ? 0.6 : 1;
+    const add = (g: THREE.InstancedBufferGeometry, r0: number, r1: number) => { const n = Math.ceil(((r1 * 2) / TILE + 3) ** 2), at = new THREE.InstancedBufferAttribute(new Float32Array(n * 2), 2); at.setUsage(THREE.DynamicDrawUsage); g.setAttribute('iTile', at); g.instanceCount = 0; const m = new THREE.Mesh(g, mat); m.frustumCulled = false; m.receiveShadow = quality !== 'low'; this.group.add(m); this.layers.push({ mesh: m, at, r0, r1 }); };
+    if (near) add(patch(Math.round(900 * k), 4, 0.02, true, 3), 0, near);
+    add(patch(Math.round(560 * k), 3, 0.044, false, 4), near, far);
+    this.group.name = 'grass';
+  }
+  /** pick the tiles in view; the taller the camera flies, the less there is to see */
+  update(dt: number, cam: THREE.Camera) {
+    const c = cam.position, T = this.T; this.u.uT.value += dt; (this.u.uEye.value as THREE.Vector3).copy(c); this.group.visible = c.y - groundAt(T, c.x, c.z) < 45; if (!this.group.visible) return;
+    this.marks.follow(c.x, c.z); this.fr.setFromProjectionMatrix(this.pv.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+    for (const L of this.layers) {
+      let n = 0; const A = L.at.array as Float32Array, r = L.r1 + TILE, x0 = Math.floor((c.x - r) / TILE), x1 = Math.floor((c.x + r) / TILE), z0 = Math.floor((c.z - r) / TILE), z1 = Math.floor((c.z + r) / TILE);
+      for (let i = x0; i <= x1; i++) for (let j = z0; j <= z1; j++) {
+        const x = i * TILE, z = j * TILE, mx = x + TILE / 2, mz = z + TILE / 2, d = Math.max(Math.abs(mx - c.x), Math.abs(mz - c.z)); if (d < L.r0 || d >= L.r1 || Math.max(Math.abs(mx), Math.abs(mz)) > SIZE / 2 - TILE) continue;
+        const y = groundAt(T, mx, mz); this.box.min.set(x, y - 5, z); this.box.max.set(x + TILE, y + 5, z + TILE); if (!this.fr.intersectsBox(this.box)) continue;
+        if (n * 2 + 1 < A.length) { A[n * 2] = x; A[n * 2 + 1] = z; n++; }
+      }
+      (L.mesh.geometry as THREE.InstancedBufferGeometry).instanceCount = n; L.mesh.visible = n > 0; L.at.needsUpdate = true;
+    }
+  }
+}
