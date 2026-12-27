@@ -106,7 +106,11 @@ export class Marks {
 export const FIELD = `
 float hsh(vec2 p){ p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
 float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hsh(i), hsh(i + vec2(1, 0)), f.x), mix(hsh(i + vec2(0, 1)), hsh(i + vec2(1, 1)), f.x), f.y); }
-vec3 fieldTint(vec2 wp){ return mix(vec3(0.60, 0.72, 0.42), vec3(0.98, 0.88, 0.62), vn(wp / 120.0) * 0.65 + vn(wp / 31.0) * 0.35); }`;
+// the same noise on turned, bent ground: a plain grid of it lines up in rows a kilometre off
+vec2 bend(vec2 p){ return mat2(0.8, 0.6, -0.6, 0.8) * p + (vec2(vn(p / 37.0), vn(p.yx / 41.0 + 7.0)) - 0.5) * 34.0; }
+vec3 fieldTint(vec2 wp){ vec2 q = bend(wp); return mix(vec3(0.60, 0.72, 0.42), vec3(0.98, 0.88, 0.62), vn(q / 120.0) * 0.6 + vn(mat2(0.5, 0.866, -0.866, 0.5) * q / 33.0) * 0.4); }
+// a field under a crop: k from the map of plots; wheat stands gold
+vec3 crop(vec3 c, float k){ return mix(c, vec3(dot(c, vec3(0.5, 0.5, 0.1))) * vec3(1.75, 1.32, 0.52), k); }`;
 
 const TILE = 8;
 function patch(tufts: number, blades: number, w: number, bend: boolean, seed: number) {
