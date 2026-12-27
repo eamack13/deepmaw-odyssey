@@ -71,6 +71,7 @@ module.exports.run = async (g) => {
   await g.advance(0.5); await g.shot('m3-11-nest-as-a-penguin');
   // fly every zone with a strong plane (unlock them as a player would; the defense maps gate some)
   await R('S.sky.goal = [true, true, true, true, true, false]; S.sky.td.stars = [3, 2, 1, 0]; S.odyssey.flags.cassiusSky = false');
+  await g.eval(() => { window.__odyssey.renderEvery = 6; });
   for (const z of [1, 2, 3, 4, 5]) {
     await R(`r.debug.launch(${z})`);
     if (z === 5) { await g.advance(2.5); assert(await R('r.debug.dlg && r.debug.dlg.scene.id') === 'cassius_sky', 'Cassius challenges you to a race'); await runDialogue(g, [0]); await g.advance(2.5); }
@@ -88,18 +89,7 @@ module.exports.run = async (g) => {
   }
   const best = await R('S.sky.best.slice()');
   assert(best.slice(1).every((b) => b > 100), 'every zone was flown: ' + best.join(','));
-  // the nest defense, played by a bot through the real simulation
-  await R('r.debug.startDefense(0, "normal")'); await g.advance(0.5); await g.shot('m3-14-defense-ready');
-  await R('r.debug.bot()');
-  await g.advance(30, 'g.current.debug.bot()'); await g.shot('m3-15-defense-mid-wave');
-  for (let i = 0; i < 40 && (await R('r.debug.defense && r.debug.defense.g.state')) === 'play'; i++) await g.advance(10, 'g.current.debug.bot()');
-  assert(await R('r.debug.defense.g.state') === 'won', 'the bot defends the Shoreline Nests');
-  await g.advance(1.2); await g.shot('m3-16-defense-won');
-  await g.page.keyboard.press('Enter'); await g.advance(0.3);
-  assert(await R('r.debug.mode') === 'nest', 'Continue returns to the Nest');
-  // Heroic on the same map, and the Last Nest
-  await R('r.debug.startDefense(3, "normal")'); await g.advance(20, 'g.current.debug.bot()'); await g.shot('m3-17-last-nest');
-  await R('r.debug.defense.done = { stars: 0, quit: true }'); await g.advance(0.2);
+  // (the Nest Defense has its own scenario: 15-nest-defense)
   // carry the light home
   await R('S.sky.goal = [true, true, true, true, true, true]; S.sky.far = [true, true, true, true, false, false]; S.sky.td.stars = [3, 3, 2, 1]');
   await R('r.debug.checkStory()');

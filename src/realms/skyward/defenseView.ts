@@ -6,6 +6,8 @@ import type { GameState } from '../../state/gamestate';
 import { Defense, FLOP_CD, STRIKE_CD, dpsAgainst, hitsWhat, type Mode, type Tower, type Prio } from './defenseSim';
 import { TOWERS, TOWER_ORDER, ENEMIES, pointAt, type TowerId } from './defenseData';
 import { towerUnlocked, morphStage } from '../../systems/skyward';
+import { DefenseScene3D } from './defense3d';
+import { clear2D, showGL } from '../../engine/gl';
 import { drawPenguin, feltPanel, puffButton, drawCraft } from './art';
 
 const TAU = Math.PI * 2;
@@ -27,6 +29,11 @@ export class DefenseView {
   private groundCv: HTMLCanvasElement | null = null;
   private chicks: { x: number; y: number; ph: number }[] = [];
   readonly morph: number;
+  /** the beach in 3D (defense3d.ts); the 2D painting stays as the fallback */
+  use3d = true; s3: DefenseScene3D | null = null; private lastT = 0;
+  /** where a path's wave flag stands: at its start, but never under the corner buttons */
+  private flagAt(p: [number, number][]): [number, number] { return [Math.max(36, p[0][0] + 70), Math.max((130 - this.oy) / this.k, Math.min((this.D.V.h - 140 - this.oy) / this.k, p[0][1]))]; }
+  dispose() { this.s3?.dispose(); this.s3 = null; }
 
   constructor(private D: DeepAPI, private s: GameState, map: number, mode: Mode) {
     this.morph = morphStage(s.sky);
@@ -60,12 +67,19 @@ export class DefenseView {
     this.fit();
     const k = this.k;
     // backdrop beyond the map
-    ctx.fillStyle = D.ui.grad(0, 0, 0, V.h, [[0, '#bfe6ff'], [1, '#fff2d8']]); ctx.fillRect(0, 0, V.w, V.h);
+    const gl = this.use3d;
+    if (gl) {
+      this.s3 ??= new DefenseScene3D(g, this.morph);
+      const free = (i: number) => !g.towerAt(i), hot = this.sel?.kind === 'spot' ? this.sel.i : g.map.spots.findIndex(([x, y], i) => free(i) && this.hoverL(x, y, 30));
+      this.s3.render({ k, ox: this.ox, oy: this.oy, Vw: V.w, Vh: V.h, t, dt: this.paused ? 0 : Math.min(0.05, Math.max(0, t - this.lastT)) * this.speed, hot, quality: this.s.settings.quality }); this.lastT = t;
+      clear2D(ctx);
+    } else { showGL(false); ctx.fillStyle = D.ui.grad(0, 0, 0, V.h, [[0, '#bfe6ff'], [1, '#fff2d8']]); ctx.fillRect(0, 0, V.w, V.h); }
     ctx.save(); ctx.translate(this.ox, this.oy); ctx.scale(k, k);
     // the map: sea on the left, sand, grass up by the nest
     const m = g.map;
-    ctx.fillStyle = 'rgba(60,50,80,0.18)'; D.ui.rr(6, 10, 1000, 640, 26); ctx.fill(); // the board's soft shadow
-    ctx.save(); D.ui.rr(0, 0, 1000, 640, 26); ctx.clip();
+    ctx.save();
+    if (!gl) { // the painted board
+    D.ui.rr(0, 0, 1000, 640, 26); ctx.clip();
     ctx.drawImage(this.paintGround(), 0, 0, 1000, 640);
     ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 3;
     for (let i = 0; i < 6; i++) { ctx.beginPath(); for (let y = 0; y <= 640; y += 20) { const x = 90 + i * 14 + Math.sin(y * 0.03 + t * 1.5 + i) * 6; if (y) ctx.lineTo(x, y); else ctx.moveTo(x, y); } ctx.globalAlpha = 0.25; ctx.stroke(); }
@@ -88,18 +102,21 @@ export class DefenseView {
     const eggs = Math.ceil((g.eggs / g.eggsMax) * 10);
     for (let i = 0; i < eggs; i++) { const ex = nx - 26 + (i % 5) * 13, ey = ny - 6 + Math.floor(i / 5) * 9; ctx.fillStyle = '#fffaf0'; ctx.beginPath(); ctx.ellipse(ex, ey, 6, 8, 0, 0, TAU); ctx.fill(); ctx.fillStyle = 'rgba(160,200,255,0.5)'; ctx.beginPath(); ctx.arc(ex + 1, ey - 1, 1.5, 0, TAU); ctx.fill(); }
     for (const c of this.chicks) drawPenguin(D, 'crowd', c.x, c.y, { t, scale: 0.42, face: c.x > nx ? -1 : 1, flap: Math.sin(t * 6 + c.ph) * 0.6 });
+    } // (end of the painted board)
     // stones (build spots)
     m.spots.forEach(([x, y], i) => {
       if (g.towerAt(i)) return;
       const sel = this.sel?.kind === 'spot' && this.sel.i === i, hov = this.hoverL(x, y, 30);
+      if (!gl) {
       ctx.fillStyle = 'rgba(80,60,40,0.25)'; ctx.beginPath(); ctx.ellipse(x, y + 6, 30, 13, 0, 0, TAU); ctx.fill();
       ctx.fillStyle = sel ? '#fff1c8' : hov ? '#e8e0d0' : '#d8ccb8'; ctx.beginPath(); ctx.ellipse(x, y, 28, 14, 0, 0, TAU); ctx.fill();
       ctx.strokeStyle = 'rgba(120,100,80,0.6)'; ctx.lineWidth = 2; ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.ellipse(x, y, 22, 10, 0, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
+      }
       if (g.state !== 'won' && g.state !== 'lost') D.ui.txt('+', x, y - 1, 18, 'rgba(120,100,80,0.8)', 'center', D.util.FONT_U, 800);
     });
     // towers
     const ts = g.towers.slice().sort((a, b) => g.map.spots[a.spot][1] - g.map.spots[b.spot][1]);
-    for (const tw of ts) this.drawTower(tw);
+    if (!gl) for (const tw of ts) this.drawTower(tw);
     // kelp fields and the beams on the ground layer
     for (const tw of g.towers) {
       const L = g.level(tw), [x, y] = m.spots[tw.spot];
@@ -113,15 +130,17 @@ export class DefenseView {
       }
     }
     // enemies
-    for (const e of g.enemies.slice().sort((a, b) => a.y - b.y)) this.drawEnemy(e);
+    for (const e of g.enemies.slice().sort((a, b) => a.y - b.y)) this.drawEnemy(e, gl);
     // the hero
     const h = g.hero;
-    if (h.dead > 0) { ctx.globalAlpha = 0.35; drawPenguin(D, 'hero', m.nest[0] - 90, m.nest[1] - 30, { t, scale: 0.7, morph: this.morph }); ctx.globalAlpha = 1; D.ui.txt(`back in ${Math.ceil(h.dead)}`, m.nest[0] - 90, m.nest[1] - 90, 14, '#3a2a4a', 'center', D.util.FONT_U, 700); }
+    if (h.dead > 0) { ctx.globalAlpha = 0.35; if (!gl) drawPenguin(D, 'hero', m.nest[0] - 90, m.nest[1] - 30, { t, scale: 0.7, morph: this.morph }); ctx.globalAlpha = 1; D.ui.txt(`back in ${Math.ceil(h.dead)}`, m.nest[0] - 90, m.nest[1] - 90, 14, '#3a2a4a', 'center', D.util.FONT_U, 700); }
     else {
+      if (!gl) {
       ctx.fillStyle = 'rgba(60,40,30,0.25)'; ctx.beginPath(); ctx.ellipse(h.x, h.y + 2, 18, 6, 0, 0, TAU); ctx.fill();
       if (this.morph < 3) { ctx.save(); ctx.translate(h.x, h.y - 18); ctx.scale(h.face, 1); D.ui.drawHero(13, { form: D.SAVE.form, phase: t * 8, speed01: 0.5, bite: 0, up: D.SAVE.up, ab: D.SAVE.ab, flash: h.hurt > 0 ? 0.6 : 0 }); ctx.restore(); }
       else drawPenguin(D, 'hero', h.x, h.y, { t, scale: 0.72, face: h.face, walk: Math.abs(h.tx - h.x) + Math.abs(h.ty - h.y) > 4 ? h.walk : 0, morph: this.morph, hurt: h.hurt * 3 });
-      const hk = h.hp / h.maxHp; ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.fillRect(h.x - 18, h.y - 62, 36, 5); ctx.fillStyle = hk > 0.4 ? '#7ad08a' : '#ff6a6a'; ctx.fillRect(h.x - 18, h.y - 62, 36 * hk, 5);
+      }
+      const hk = h.hp / h.maxHp; ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.fillRect(h.x - 18, h.y - 46, 36, 5); ctx.fillStyle = hk > 0.4 ? '#7ad08a' : '#ff6a6a'; ctx.fillRect(h.x - 18, h.y - 46, 36 * hk, 5);
       if (Math.hypot(h.tx - h.x, h.ty - h.y) > 6) { ctx.strokeStyle = 'rgba(58,42,74,0.4)'; ctx.setLineDash([4, 5]); ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(h.x, h.y); ctx.lineTo(h.tx, h.ty); ctx.stroke(); ctx.setLineDash([]); }
     }
     // shots
@@ -149,11 +168,11 @@ export class DefenseView {
     // the wave flag at each path's start
     if ((g.state === 'ready' || (g.nextIn >= 0 && g.wave < g.waves.length))) {
       for (const p of m.paths) {
-        const [x, y] = [Math.max(36, p[0][0] + 70), p[0][1]];
+        const [x, y] = this.flagAt(p);
         const pulse = 1 + 0.08 * Math.sin(t * 6);
         ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(x, y, 26 * pulse, 0, TAU); ctx.fill(); ctx.strokeStyle = '#d8584a'; ctx.lineWidth = 4; ctx.stroke();
         D.ui.txt(g.state === 'ready' ? 'GO' : '»', x, y, g.state === 'ready' ? 16 : 22, '#d8584a', 'center', D.util.FONT_U, 900);
-        if (g.state !== 'ready') { ctx.strokeStyle = '#ff8a5a'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(x, y, 31, -Math.PI / 2, -Math.PI / 2 + TAU * (g.nextIn / 14)); ctx.stroke(); }
+        if (g.state !== 'ready') { ctx.strokeStyle = '#ff8a5a'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(x, y, 31, -Math.PI / 2, -Math.PI / 2 + TAU * (g.nextIn / Defense.NEXT_WINDOW)); ctx.stroke(); }
       }
     }
     ctx.restore(); // map clip
@@ -277,8 +296,9 @@ export class DefenseView {
     this.groundCv = cv; return cv;
   }
 
-  private drawEnemy(e: import('./defenseSim').Enemy) {
+  private drawEnemy(e: import('./defenseSim').Enemy, gl: boolean) {
     const D = this.D, ctx = D.ctx, t = this.t, r = e.def.r;
+    if (!gl) {
     ctx.fillStyle = 'rgba(60,40,30,0.25)'; ctx.beginPath(); ctx.ellipse(e.x, e.y + r * 0.6, r * 1.1, r * 0.4, 0, 0, TAU); ctx.fill();
     ctx.save(); ctx.translate(e.x, e.y - (e.def.float ? 12 + Math.sin(t * 3 + e.id) * 3 : 0));
     const face = Math.cos(e.ang) < 0 ? -1 : 1;
@@ -300,6 +320,7 @@ export class DefenseView {
       case 'grey': ctx.translate(0, r); drawPenguin(D, 'grey', 0, 0, { t: t + e.id, scale: 0.45, face, walk: t * 10 + e.id, hurt: flash }); break;
     }
     ctx.restore();
+    }
     if (e.root > 0) { ctx.strokeStyle = '#3f8a4a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(e.x, e.y + 2, r, r * 0.4, 0, 0, TAU); ctx.stroke(); }
     if (e.stun > 0) for (let i = 0; i < 3; i++) { const a = t * 5 + i * 2.1; ctx.fillStyle = '#ffe27a'; ctx.beginPath(); ctx.arc(e.x + Math.cos(a) * r, e.y - r * 1.6 + Math.sin(a) * 4, 2.5, 0, TAU); ctx.fill(); }
     if (e.burnT > 0) D.ui.glow(e.x, e.y - r * 0.5, r * 1.3, '#ff8a4a', 0.5);
@@ -406,7 +427,7 @@ export class DefenseView {
     // the next wave, before you send it: who, how many, and what they shrug off (rule 3)
     if (g.wave < g.waves.length && (g.state === 'ready' || g.canCallNext)) {
       const groups = new Map<string, number>(); for (const q of g.waves[g.wave]) groups.set(q.type, (groups.get(q.type) ?? 0) + q.n);
-      const rows = [...groups.entries()], pw = 250, ph = 34 + rows.length * 22, px = V.w - pw - 16, py = V.h - 100 - ph;
+      const rows = [...groups.entries()], pw = 250, ph = 34 + rows.length * 22, px = V.w - 196 - pw - 14, py = V.h - 20 - ph; // beside the button, clear of the nest
       feltPanel(D, px, py, pw, ph);
       D.ui.txt(`wave ${g.wave + 1}: coming next`, px + 16, py + 20, 13, '#3a2a4a', 'left', D.util.FONT_U, 800);
       rows.forEach(([id, n], j) => { const e = ENEMIES[id as keyof typeof ENEMIES], tr = [e.armor >= 0.5 ? 'armoured' : '', e.mr >= 0.5 ? 'resists stings' : '', e.float ? 'floats' : '', e.spd > 60 ? 'fast' : '', e.boss ? 'BOSS' : ''].filter(Boolean).join(', ');
@@ -434,7 +455,7 @@ export class DefenseView {
     ab(16, 'Belly Flop', '1', h.flopCd, FLOP_CD, () => { if (g.flop()) D.audio.SFX.chomp(); });
     ab(178, 'Paper Strike', '2', h.strikeCd, STRIKE_CD, () => { this.targeting = !this.targeting; this.sel = null; });
     if (this.targeting) D.ui.txt('click where the plane should bomb  ·  Esc to cancel', V.w / 2, V.h - 30, 15, '#d8584a', 'center', D.util.FONT_U, 800);
-    else if (g.state === 'ready') D.ui.txt('Build towers on the stones, then press GO (or Space)', V.w / 2, V.h - 30, 15, '#3a2a4a', 'center', D.util.FONT_U, 700);
+    else if (g.state === 'ready') D.ui.txt('Build on the stones, then press GO', V.w * 0.45, V.h - 34, 15, '#3a2a4a', 'center', D.util.FONT_U, 700);
     // call the next wave
     if (g.state === 'ready' || (g.nextIn >= 0 && g.wave < g.waves.length)) {
       const bonus = Math.round(g.nextIn * 2), pulse = g.state === 'play' && g.canCallNext && bonus === 0 ? 0.5 + 0.5 * Math.sin(this.t * 5) : 0;
@@ -457,7 +478,7 @@ export class DefenseView {
       const lx = (c.x - this.ox) / this.k, ly = (c.y - this.oy) / this.k;
       if (this.targeting) { if (g.strike(lx, ly)) D.audio.SFX.dash(); this.targeting = false; continue; }
       // the wave flags
-      if (g.state === 'ready' || g.nextIn >= 0) { const hitFlag = g.map.paths.some((p) => Math.hypot(lx - Math.max(36, p[0][0] + 70), ly - p[0][1]) < 30); if (hitFlag) { if (g.state === 'ready') g.startWaves(); else g.callEarly(); continue; } }
+      if (g.state === 'ready' || g.nextIn >= 0) { const hitFlag = g.map.paths.some((p) => { const [fx, fy] = this.flagAt(p); return Math.hypot(lx - fx, ly - fy) < 30; }); if (hitFlag) { if (g.state === 'ready') g.startWaves(); else g.callEarly(); continue; } }
       const hitE = g.enemies.filter((e) => !e.dead && Math.hypot(lx - e.x, ly - (e.y - (e.def.float ? 12 : 0))) < e.def.r + 10).sort((a, b) => Math.hypot(lx - a.x, ly - a.y) - Math.hypot(lx - b.x, ly - b.y))[0];
       if (hitE) { this.selEnemy = this.selEnemy === hitE.id ? null : hitE.id; this.sel = null; D.audio.SFX.click(); continue; }
       const spot = g.map.spots.findIndex(([x, y]) => Math.hypot(lx - x, (ly - y) * 1.4) < 32);
@@ -489,7 +510,7 @@ export class DefenseView {
     }
     const back = Math.max(0, g.wave - 3);
     if (!won && g.snaps.length > 1 && puffButton(D, V.w / 2 - 260, y + h - 80, 170, 56, `From wave ${back + 1}`, { col: '#bfe6ff', size: 15, sub: 'your towers as they were' })) {
-      this.g = Defense.retryFrom(g, back, this.opts); this.resultT = 0; this.sel = null; this.selEnemy = null; D.Input.clicks.length = 0; return;
+      this.g = Defense.retryFrom(g, back, this.opts); this.s3?.setGame(this.g); this.resultT = 0; this.sel = null; this.selEnemy = null; D.Input.clicks.length = 0; return;
     }
     if (puffButton(D, won ? V.w / 2 - 170 : V.w / 2 - 80, y + h - 80, 160, 56, 'Retry', { col: '#bfe6ff', sub: won ? undefined : 'from the start' })) this.done = { stars: st, quit: false, retry: true };
     if (puffButton(D, won ? V.w / 2 + 10 : V.w / 2 + 90, y + h - 80, 160, 56, 'Continue', { col: '#ffcf8a' }) || D.hit('confirm')) this.done = { stars: st, quit: false };

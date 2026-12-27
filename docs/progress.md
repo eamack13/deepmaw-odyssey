@@ -42,6 +42,7 @@ Reference while working on any area: [polish-notes.md](polish-notes.md) (the own
 - [~] Pip and Bramble's dialogue rewritten to the voice sheets (Pip in numbers and parts; Bramble losing nouns, keeping feelings): the arrival, hangar, defense and morph lines done; still: the remaining Chapter II scenes
 
 **Skyward: Tower Defense (overhaul §5)**
+- [x] The Nest Defense beach in 3D with CC0 models: sand, sea, palms, animated crabs, fish and penguins, built towers (`defense3d.ts`, shots/nest-defense-3d-*.png, e2e 15)
 - [~] Shop info + range preview (range ring and damage per second against the next wave, before you buy) ✓; click any enemy for its stats ✓; next-wave preview with traits ✓; pause-and-build, ½×/1×/2× ✓; target priority ✓; retry from wave N−2 with a loss tip ✓; no lock-and-key and no dominant tower (unit-tested; counters: urchins armour 0.7, drift jellies resist stings 0.85, pearls can't hit floaters) ✓; still: distinct readable tower art, bestiary
 - [ ] Escalating difficulty, elites, bosses, Heroic/Iron; hero abilities; call-early; fanfare; branching upgrades
 - [ ] Tutorial map

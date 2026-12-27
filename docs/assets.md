@@ -118,7 +118,7 @@ textures graded toward the Nexus palette (desaturated, cooled toward violet, dar
 The processing used for this batch (resize, gradient-map, colormap recolour) is a short Pillow script; its rules are
 the ramps listed above, so it can be redone by hand for new assets.
 
-## Skyward models (2026-12-27; converted to .glb with headless Blender, not yet placed in the game)
+## Skyward models (2026-12-27; converted to .glb with headless Blender; in use on the Nest Defense beach, `defense3d.ts`)
 Licences checked on each live page.
 
 | Source | Files (`src/assets/models/sky/`) | Licence | For |
@@ -127,3 +127,4 @@ Licences checked on each live page.
 | Crab, low poly, animated, by methodical pixel — https://opengameart.org/content/crab-low-poly-animated-3d-model | `crab.glb` (idle, walk) | CC0 | Shore Crab |
 | Quaternius Animated Cute Fish — https://quaternius.com/packs/cutefish.html | `puffer.glb`, `angler.glb`, `fish.glb` (materials made opaque) | CC0 | Pufferfish, Gulper, the hero as a fish |
 | Quaternius Pirate Kit — https://quaternius.com/packs/piratekit.html | `palm1`–`palm3`, `rock1`–`rock3`, `rock5`, `cliff1`, `cliff2`, `dock`, `dockpole`, `cannon`, `barrel`, `bucket`, `chest`, `anchor`, `boat` | CC0 | the Nest Defense beach, the Nest, the Pearl Cannon |
+| ambientCG Ground080 (sand) and Grass004 — https://ambientcg.com/view?id=Ground080 and https://ambientcg.com/view?id=Grass004 | `src/assets/textures/sky/sand_*.jpg`, `grass_*.jpg` (512 px) | CC0 | the beach and the grass by the nest |

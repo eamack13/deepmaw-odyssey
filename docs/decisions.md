@@ -281,3 +281,10 @@ Every judgment call made without asking, and why. Newest at the bottom of each m
 117. **Counters, so no tower dominates** (unit-tested: each single tower fails to three-star at least one of maps 2–4,
      a mixed build wins them all): urchins are heavily armoured (0.7), drift jellies resist stings (0.85), and pearls
      burst on the sand so floaters drift over them. The bot builds what counters the coming waves.
+
+## 118. The Nest Defense is drawn in 3D under an unchanged 2D layout
+The camera is orthographic and tilted 52°, with world depth stretched by 1/sin(tilt), so ground points land exactly on the
+old 2D coordinates. Clicks, ranges, menus and balance did not change; only the picture did. Creatures and props are CC0
+models (docs/assets.md); the towers, urchin, eel and jellies are built in code because no CC0 set matched them.
+Imported materials are rebuilt as plain standard ones: the exporter's physical materials stopped drawing on the second
+board opened in a session. `15-nest-defense` checks that by counting the hero's pixels.

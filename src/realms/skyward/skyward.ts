@@ -118,7 +118,7 @@ export function skywardRealm(game: Game): Realm {
   // ---------------- defense ----------------
   function startDefense(map: number, m: DefMode) {
     defArgs = { map, mode: m };
-    defense = new DefenseView(D, s, map, m);
+    defense?.dispose(); defense = new DefenseView(D, s, map, m);
     mode = 'defense'; panel = null; music();
   }
   function endDefense() {
@@ -133,7 +133,7 @@ export function skywardRealm(game: Game): Realm {
         ZONES.forEach((z) => { if (z.unlock.td === map && zoneOpen(sky(), z.i)) say(`New launch site: ${z.name}`, '#d8584a'); });
       } else say(`+${r.paper} paper for trying`, '#5a6a8a');
     }
-    defense = null;
+    defense?.dispose(); defense = null;
     game.markDirty(); game.save(true);
     if (d.retry) { startDefense(map, m); return; }
     mode = 'nest'; panel = 'maps'; music(); checkStory();
@@ -453,7 +453,7 @@ export function skywardRealm(game: Game): Realm {
   const realm: Realm & { debug: unknown } = {
     id: 'skyward', dim: '2d', world: 'skyward',
     enter(state, from) {
-      s = state; t = 0; mode = 'nest'; panel = null; dlg = null; flight?.dispose(); flight = null; defense = null; results = null; queue.length = 0;
+      s = state; t = 0; mode = 'nest'; panel = null; dlg = null; flight?.dispose(); flight = null; defense?.dispose(); defense = null; results = null; queue.length = 0;
       document.title = 'Deepmaw: Odyssey — Skyward';
       arriveT = from === 'nexus2d' || from === 'nexus3d' ? 0 : 99;
       s.odyssey.chapter = Math.max(s.odyssey.chapter, 2);
@@ -486,7 +486,7 @@ export function skywardRealm(game: Game): Realm {
         default: nestInput();
       }
     },
-    exit(): RealmResult { dlg = null; panel = null; flight?.dispose(); flight = null; defense = null; return { data: { light: skyLight(s.sky) } }; },
+    exit(): RealmResult { dlg = null; panel = null; flight?.dispose(); flight = null; defense?.dispose(); defense = null; return { data: { light: skyLight(s.sky) } }; },
     debug: null,
   };
   function nestInput() {
