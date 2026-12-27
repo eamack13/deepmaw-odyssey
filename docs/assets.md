@@ -128,3 +128,8 @@ Licences checked on each live page.
 | Quaternius Animated Cute Fish — https://quaternius.com/packs/cutefish.html | `puffer.glb`, `angler.glb`, `fish.glb` (materials made opaque) | CC0 | Pufferfish, Gulper, the hero as a fish |
 | Quaternius Pirate Kit — https://quaternius.com/packs/piratekit.html | `palm1`–`palm3`, `rock1`–`rock3`, `rock5`, `cliff1`, `cliff2`, `dock`, `dockpole`, `cannon`, `barrel`, `bucket`, `chest`, `anchor`, `boat` | CC0 | the Nest Defense beach, the Nest, the Pearl Cannon |
 | ambientCG Ground080 (sand) and Grass004 — https://ambientcg.com/view?id=Ground080 and https://ambientcg.com/view?id=Grass004 | `src/assets/textures/sky/sand_*.jpg`, `grass_*.jpg` (512 px) | CC0 | the beach and the grass by the nest |
+
+## Effects (2026-12-27)
+| Source | Files | Licence | For |
+|---|---|---|---|
+| Smoke particle assets by Kenney — https://opengameart.org/content/smoke-particle-assets | `src/assets/textures/fx/puffs.webp` (four puffs and two fireballs, relit and recoloured, packed in one 768 × 384 atlas; the spark and glow cells are ours) | CC0 (live page and licence file) | Iron Tide's smoke, fire, dust and explosions |

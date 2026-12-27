@@ -111,6 +111,16 @@ module.exports.run = async (g) => {
   await g.page.keyboard.press('KeyB'); await g.advance(0.05);
   const bomb = await B('const s = b.shells.find((x) => x.kind === "bomb"); return s ? { x: s.vel.x, z: s.vel.z } : null;');
   assert(bomb && Math.hypot(bomb.x - pv.x, bomb.z - pv.z) < Math.hypot(pv.x, pv.z) * 0.2 + 5, 'bombs keep the plane’s speed (they arc, not drop straight): ' + JSON.stringify([pv, bomb]));
+  // let go of the keys and the wings level themselves
+  await g.advance(2.5); assert(Math.abs(await B('return b.plane.a.right().y;')) < 0.15, 'the plane levels itself');
+  // a missile from full health: you are warned, it hurts, and you live
+  await B('const a = b.plane.a; for (const p of b.planes) { p.a.missiles = 0; p.a.gunCd = 99; } b.missiles.length = 0; a.hp = a.maxHp; b.missiles.push({ pos: a.pos.clone().addScaledVector(a.forward(), 500), vel: a.forward().multiplyScalar(-240), team: 1, target: a, life: 9, decoy: false, dmg: 520 }); return 1;');
+  await g.advance(0.1); assert(await B('const m = b.incoming(); return !!m && m.eta > 0 && m.eta < 4;'), 'an incoming missile is announced'); await g.shot('m6-07b-missile-warning');
+  await g.advance(2.5); const hpHit = await B('return b.plane ? b.plane.a.hp : 0;');
+  assert(hpHit > 0 && hpHit < 100, 'one missile hurts but never downs a healthy plane: ' + hpHit);
+  // the edge of the map: the pilot turns back instead of flying into the mountains
+  await B('const a = b.plane.a; a.hp = 1e6; a.maxHp = 1e6; a.pos.set(1000, 420, 0); a.q.setFromAxisAngle({ x: 0, y: 1, z: 0 }, Math.PI / 2); a.vel.set(95, 0, 0); return 1;');
+  await g.advance(9); assert(await B('return !!b.plane && Math.abs(b.plane.a.pos.x) < 1200 && b.plane.a.vel.x < 0;'), 'at the edge the plane turns for home');
   // a crash brings you back to the Maus: no reset, no lost life
   const lives = await B('return b.lives;');
   await B('b.plane.a.pos.y = b.plane.a.pos.y - 9999;'); await g.advance(0.3);

@@ -10,11 +10,11 @@ always be enough.
 
 ## Bugs to fix when you reach that area (confirm each one first)
 **Iron Tide**
-- [ ] Tanks and camera use raw physics positions, so movement can stutter at 120 Hz. Render from cannon-es `interpolatedPosition` and `interpolatedQuaternion`
-- [ ] A missile does 520 damage and the plane has 100 HP. No one-hit deaths from full health
-- [ ] Incoming-missile warning: faster beeps as it closes, a direction arrow and a flares prompt
-- [ ] The plane is twitchy and stays banked when you let go. Ramp the input, add inertia, lower the top speed, auto-level
-- [ ] `fx.ts` creates new objects for every tracer and debris chunk. Pool or instance them and dispose of materials
+- [x] Tanks and camera use raw physics positions, so movement can stutter at 120 Hz. Render from cannon-es `interpolatedPosition` and `interpolatedQuaternion`
+- [x] A missile does 520 damage and the plane has 100 HP. No one-hit deaths from full health
+- [x] Incoming-missile warning: faster beeps as it closes, a direction arrow and a flares prompt
+- [x] The plane is twitchy and stays banked when you let go. Ramp the input, add inertia, lower the top speed, auto-level
+- [x] `fx.ts` creates new objects for every tracer and debris chunk. Pool or instance them and dispose of materials
 
 **Learn to Fly**
 - [x] `docs/shots/skyward-3d-launch.png` shows a stall right off the ramp. A first launch shouldn't stall in the first 3 seconds (fixed: launch assist, decision 119; e2e 14 holds ↑ off the ramp)

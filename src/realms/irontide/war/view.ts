@@ -8,8 +8,8 @@ import * as CANNON from 'cannon-es';
 import type { DeepAPI } from '../../deep/types';
 import { getGL, sizeGL } from '../../../engine/gl';
 import { heightAt, N, HALF, SIZE } from './terrain';
-import { Battle3D, MAX_LIVES, PLANE_CD } from './battle';
-import { leadPoint, type Ctrl } from './plane';
+import { Battle3D, MAX_LIVES, PLANE_CD, type BattleInput } from './battle';
+import { leadPoint, PilotAssist } from './plane';
 
 const FONT = 'Rubik, system-ui, sans-serif';
 export class BattleView3D {
@@ -17,7 +17,7 @@ export class BattleView3D {
   yaw = 0; pitch = 0.22; dist = 17; zoom = 0;
   look = { yaw: 0, pitch: 0 }; // free look while flying
   aim: THREE.Vector3 | null = null; range = 0;
-  throttle = 0.85;
+  throttle = 0.85; private assist = new PilotAssist(); private beepT = 0;
   private drag: { x: number; y: number; moved: boolean } | null = null; private lastDrag = false; private pending: { x: number; y: number }[] = [];
   private mm: HTMLCanvasElement;
   private camPos = new THREE.Vector3(); private shake = 0;
@@ -42,16 +42,17 @@ export class BattleView3D {
   }
 
   // ---------------------------------------------------------------- input
-  input(dt: number): Parameters<Battle3D['step']>[1] {
+  input(dt: number): BattleInput {
     const I = this.D.Input, K = I.keys as Record<string, boolean>, Pk = I.pressed as Record<string, boolean>, b = this.b;
     // one-shot keys are consumed when handled, so a press acts exactly once however the frames fall
     const P = new Proxy(Pk, { get: (o, k: string) => { const v = !!o[k]; if (v) o[k] = false; return v; } });
-    const out: Parameters<Battle3D['step']>[1] = { throttle: 0, steer: 0, aim: null, fire: false, direct: false, flight: null, guns: false, bomb: false, missile: false };
+    const out: BattleInput = { throttle: 0, steer: 0, aim: null, fire: false, direct: false, flight: null, guns: false, bomb: false, missile: false };
     if (b.plane) {
       if (K['KeyW']) this.throttle = Math.min(1, this.throttle + dt * 0.6); if (K['KeyS']) this.throttle = Math.max(0, this.throttle - dt * 0.6);
-      const c: Ctrl = { pitch: (K['ArrowUp'] ? 1 : 0) - (K['ArrowDown'] ? 1 : 0), roll: (K['ArrowRight'] ? 1 : 0) - (K['ArrowLeft'] ? 1 : 0), yaw: (K['KeyD'] ? 1 : 0) - (K['KeyA'] ? 1 : 0), throttle: this.throttle };
-      out.flight = c; out.guns = !!K['Space']; out.bomb = !!P['KeyB']; out.missile = !!P['KeyR'];
-      if (P['KeyF'] && b.plane.a.flares > 0 && b.plane.a.flareCd <= 0) { b.plane.a.flares--; b.plane.a.flareCd = 2; b.launchFlares(0, b.plane.a.pos); }
+      const on = (a: string, z: string) => (K[a] ? 1 : 0) - (K[z] ? 1 : 0);
+      out.flight = this.assist.step(dt, { pitch: on('ArrowUp', 'ArrowDown'), roll: on('ArrowRight', 'ArrowLeft'), yaw: on('KeyD', 'KeyA'), free: !!(K['ShiftLeft'] || K['ShiftRight']) }, b.plane.a, this.throttle);
+      out.guns = !!K['Space']; out.bomb = !!P['KeyB']; out.missile = !!P['KeyR'];
+      if (P['KeyF']) b.planeFlares(b.plane.a);
       if (P['KeyQ']) b.land('back');
       if (P['KeyC'] || (!this.drag && Math.abs(this.look.yaw) + Math.abs(this.look.pitch) > 0)) { this.look.yaw *= 1 - Math.min(1, dt * 3); this.look.pitch *= 1 - Math.min(1, dt * 3); }
       return out;
@@ -66,7 +67,7 @@ export class BattleView3D {
     if (P['KeyM']) b.layMine(b.player);
     if (P['KeyF'] && b.player.flares > 0 && b.player.flareCd <= 0) { b.player.flares--; b.player.flareCd = 6; b.launchFlares(0, b.unitPos(b.player)); }
     if (P['KeyR']) this.repair();
-    if (P['KeyQ'] && b.takeOff()) { this.look = { yaw: 0, pitch: 0 }; this.throttle = 0.85; }
+    if (P['KeyQ'] && b.takeOff()) { this.look = { yaw: 0, pitch: 0 }; this.throttle = 0.85; this.assist = new PilotAssist(); }
     out.aim = this.aim; out.direct = b.scope; out.fire = !!P['Space'];
     // a click that isn't a drag (and wasn't used by a HUD button) fires
     this.pending.push(...I.clicks.splice(0));
@@ -81,17 +82,18 @@ export class BattleView3D {
     if (this.camera.aspect !== aspect) { this.camera.aspect = aspect; this.camera.updateProjectionMatrix(); }
     const cam = this.camera;
     if (b.plane) {
-      const a = b.plane.a, f = a.forward(), up = a.up();
-      const q = a.q.clone().multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(this.look.pitch, this.look.yaw, 0, 'YXZ')));
+      // follow the plane as it is drawn (between two physics steps), so the picture never judders
+      const pg = b.plane.model.group, up = new THREE.Vector3(0, 1, 0).applyQuaternion(pg.quaternion);
+      const q = pg.quaternion.clone().multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(this.look.pitch, this.look.yaw, 0, 'YXZ')));
       const back = new THREE.Vector3(0, 0, -1).applyQuaternion(q);
-      const want = a.pos.clone().addScaledVector(back, 20).addScaledVector(up, 5);
+      const want = pg.position.clone().addScaledVector(back, 20).addScaledVector(up, 5);
       const gy = heightAt(b.T, want.x, want.z) + 3; if (want.y < gy) want.y = gy;
-      this.camPos.lerp(want, Math.min(1, dt * 6)); cam.position.copy(this.camPos);
-      cam.up.copy(up.lerp(new THREE.Vector3(0, 1, 0), 0.4)); cam.lookAt(a.pos.clone().addScaledVector(new THREE.Vector3(0, 0, 1).applyQuaternion(q), 40));
-      cam.fov = 64; cam.updateProjectionMatrix(); void f;
+      if (this.camPos.distanceToSquared(want) > 90000) this.camPos.copy(want); this.camPos.lerp(want, 1 - Math.exp(-dt * 6)); cam.position.copy(this.camPos);
+      cam.up.copy(up.lerp(new THREE.Vector3(0, 1, 0), 0.4)); cam.lookAt(pg.position.clone().addScaledVector(new THREE.Vector3(0, 0, 1).applyQuaternion(q), 40));
+      cam.fov = 64; cam.updateProjectionMatrix();
     } else {
       cam.up.set(0, 1, 0);
-      const u = b.player, c = u.body.chassis.position, tgt = new THREE.Vector3(c.x, c.y + 2.4, c.z);
+      const u = b.player, c = b.drawnPos(u), tgt = new THREE.Vector3(c.x, c.y + 2.4, c.z);
       const dir = new THREE.Vector3(Math.sin(this.yaw) * Math.cos(this.pitch), Math.sin(this.pitch), Math.cos(this.yaw) * Math.cos(this.pitch)); // from target to camera
       if (b.scope && u.alive) {
         // the gunner's sight: from the turret, looking where the camera looks
@@ -108,7 +110,7 @@ export class BattleView3D {
         for (let s2 = 0.15; s2 <= 1.001; s2 += 0.085) { const p = tgt.clone().lerp(want, s2); if (b.W.inCrown(p.x, p.y, p.z)) { want = tgt.clone().lerp(want, Math.max(0.12, s2 - 0.1)); break; } }
         // never under the ground, all along the line
         for (let s = 0.2; s <= 1; s += 0.2) { const p = tgt.clone().lerp(want, s), gy = heightAt(b.T, p.x, p.z) + 1.5; if (p.y < gy) { want.y += gy - p.y; } }
-        this.camPos.lerp(want, Math.min(1, dt * 10)); cam.position.copy(this.camPos);
+        this.camPos.lerp(want, 1 - Math.exp(-dt * 10)); cam.position.copy(this.camPos);
         cam.fov = 58; cam.updateProjectionMatrix(); cam.lookAt(tgt.clone().addScaledVector(dir, -20).add(new THREE.Vector3(0, 2, 0)));
       }
       if (this.shake > 0) { cam.position.x += (Math.random() - 0.5) * this.shake; cam.position.y += (Math.random() - 0.5) * this.shake; this.shake = Math.max(0, this.shake - dt * 2); }
@@ -118,8 +120,25 @@ export class BattleView3D {
       if (hit.hasHit) { this.aim = new THREE.Vector3(hit.hitPointWorld.x, hit.hitPointWorld.y, hit.hitPointWorld.z); this.range = this.aim.distanceTo(cam.position); }
       else { this.aim = to; this.range = 0; }
     }
+    this.missileBeep(dt); b.fx.draw(cam.position);
     b.W.update(dt, cam, b.plane ? b.plane.a.pos : b.unitPos(b.player));
     R.render(b.scene, cam);
+  }
+  /** the missile warning: beeps that quicken as it closes */
+  private missileBeep(dt: number) {
+    const m = this.b.incoming(); if (!m) { this.beepT = 0; return; }
+    this.beepT -= dt; if (this.beepT > 0) return; this.beepT = Math.max(0.09, Math.min(0.7, m.eta * 0.14));
+    this.D.audio.tone(m.eta < 2 ? 1500 : 1150, 0.06, 'square', 0.05, 1);
+  }
+  private missileHud() {
+    const m = this.b.incoming(); if (!m) return;
+    const ctx = this.D.ctx, V = this.D.V, cx = V.w / 2, cy = V.h / 2, v = m.pos.clone().applyMatrix4(this.camera.matrixWorldInverse), a = Math.atan2(-v.y, v.x || 1e-6);
+    const near = Math.max(0, Math.min(1, 1 - m.eta / 6)), pulse = 0.65 + 0.35 * Math.sin(this.b.t * (8 + near * 22)), r = 150 - near * 30, pl = this.b.plane?.a, left = pl ? pl.flares : this.b.player.flares;
+    // an arrow on a ring around the crosshair, on the side the missile comes from; it grows as it closes
+    ctx.save(); ctx.translate(cx + Math.cos(a) * r, cy + Math.sin(a) * r); ctx.rotate(a); ctx.globalAlpha = pulse; ctx.fillStyle = '#ff4a3a'; ctx.strokeStyle = 'rgba(20,6,4,0.8)'; ctx.lineWidth = 2; const s = 13 + near * 9; ctx.beginPath(); ctx.moveTo(s, 0); ctx.lineTo(-s * 0.7, -s * 0.8); ctx.lineTo(-s * 0.3, 0); ctx.lineTo(-s * 0.7, s * 0.8); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
+    const w = 330, y = V.h * 0.2; ctx.fillStyle = `rgba(90,14,8,${0.55 + 0.25 * pulse})`; this.D.ui.rr(cx - w / 2, y - 24, w, 48, 8); ctx.fill(); ctx.strokeStyle = '#ff6a4a'; ctx.lineWidth = 1.5; ctx.stroke();
+    this.D.ui.txt(`MISSILE  ${Math.round(m.dist / 10) * 10} m`, cx, y - 8, 16, '#ffe0d0', 'center', FONT, 800);
+    this.D.ui.txt(left > 0 ? 'F: drop flares' : pl ? 'no flares left: turn hard across it' : 'no flares left', cx, y + 11, 12, '#ffc8b0', 'center', FONT, 700);
   }
   /** draw calls and triangles in the last frame (for the performance budget) */
   info() { const r = getGL().renderer.info.render; return { calls: r.calls, triangles: r.triangles }; }
@@ -144,6 +163,7 @@ export class BattleView3D {
     for (const e of b.events) { if (!e.mine) continue; const pr = this.project(e.pos.clone().add(new THREE.Vector3(0, 6 + e.t * 4, 0))); const col = e.kind === 'ricochet' ? '#fff0a0' : e.kind === 'kill' || e.kind === 'planedown' ? '#ffb070' : e.kind === 'nopen' ? '#c8c0b0' : e.kind === 'cap' ? '#9ff8e8' : '#ffd8a0';
       if (e.kind === 'info') txt(e.text, V.w / 2, V.h * 0.3 - e.t * 6, 17, '#ffe8c0', 'center', 800); else if (pr.vis) txt(e.text, pr.x, pr.y, e.kind === 'kill' ? 20 : 15, col, 'center', 800); }
     if (b.plane) this.planeHud(); else if (b.scope && u.alive) this.scopeHud(); else this.tankCrosshair();
+    this.missileHud();
     // top: the mission and objectives
     const K = b.def.kind; panel(V.w / 2 - 230, 10, 460, 64);
     txt(b.def.name.toUpperCase(), V.w / 2, 28, 15, '#e8dcc0', 'center', 800);
@@ -164,11 +184,11 @@ export class BattleView3D {
     // bottom right: buttons for everything (trackpad-friendly)
     const btns: [string, string, boolean, () => void][] = b.plane ? [
       ['Guns', 'Space', true, () => b.planeGuns(b.plane!.a)], ['Bomb', `B · ${b.plane.a.bombs}`, b.plane.a.bombs > 0, () => b.planeBomb(b.plane!.a)], ['Missile', `R · ${b.plane.a.missiles}`, b.plane.a.missiles > 0, () => b.planeMissile(b.plane!.a, b.lockTarget())],
-      ['Flares', `F · ${b.plane.a.flares}`, b.plane.a.flares > 0, () => { const a = b.plane!.a; if (a.flares > 0) { a.flares--; b.launchFlares(0, a.pos); } }], ['Back', 'Q', true, () => b.land('back')],
+      ['Flares', `F · ${b.plane.a.flares}`, b.plane.a.flares > 0, () => b.planeFlares(b.plane!.a)], ['Back', 'Q', true, () => b.land('back')],
     ] : [
       ['Scope', 'Shift', true, () => { b.scope = !b.scope; }], ['Ammo', b.ammo === 'ap' ? '1 AP' : '2 HE', true, () => { b.ammo = b.ammo === 'ap' ? 'he' : 'ap'; }], ['Mine', `M · ${u.mines}`, u.mines > 0, () => b.layMine(u)],
       ['Flares', `F · ${u.flares}`, u.flares > 0 && u.flareCd <= 0, () => { if (u.flares > 0) { u.flares--; u.flareCd = 6; b.launchFlares(0, b.unitPos(u)); } }], ['Repair', u.repairCd > 0 ? `${Math.ceil(u.repairCd)} s` : 'R', u.repairCd <= 0, () => this.repair()],
-      ['Plane', b.planeCd > 0 ? `${Math.ceil(b.planeCd)} s` : 'Q', b.planeCd <= 0 && u.alive, () => { if (b.takeOff()) { this.look = { yaw: 0, pitch: 0 }; this.throttle = 0.85; } }],
+      ['Plane', b.planeCd > 0 ? `${Math.ceil(b.planeCd)} s` : 'Q', b.planeCd <= 0 && u.alive, () => { if (b.takeOff()) { this.look = { yaw: 0, pitch: 0 }; this.throttle = 0.85; this.assist = new PilotAssist(); } }],
     ];
     btns.forEach(([name, key, on, fn], i) => { const w = 86, x = V.w - btns.length * (w + 6) - 10 + i * (w + 6), y = V.h - 70; if (D.ui.button(x, y, w, 56, name, { size: 13, disabled: !on })) fn(); txt(key, x + w / 2, y + 46, 10, 'rgba(232,220,192,0.75)', 'center', 600); });
     void PLANE_CD;
@@ -182,7 +202,7 @@ export class BattleView3D {
     const cp = toM(this.camera.position), fw = new THREE.Vector3(0, 0, -1).applyQuaternion(this.camera.quaternion);
     ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.beginPath(); ctx.moveTo(cp.x, cp.y); ctx.lineTo(cp.x + fw.x * 16, cp.y + fw.z * 16); ctx.stroke();
     if (!b.plane) txt('WASD drive · ← → ↑ ↓ / drag look · Space / click fire · Shift scope · M mine · F flares · Q plane', V.w / 2, V.h - 8, 11, 'rgba(232,220,192,0.5)', 'center', 500);
-    else txt('W/S throttle · ↑↓ pitch · ← → roll · A/D rudder · Space guns · B bomb · R missile · F flares · drag look · Q back', V.w / 2, V.h - 8, 11, 'rgba(232,220,192,0.5)', 'center', 500);
+    else txt('W/S throttle · ↑↓ climb/dive · ← → turn · Shift free roll · A/D rudder · Space guns · B bomb · R missile · F flares · drag look · Q back', V.w / 2, V.h - 8, 11, 'rgba(232,220,192,0.5)', 'center', 500);
   }
   private tankCrosshair() {
     const D = this.D, ctx = D.ctx, V = D.V, b = this.b, u = b.player, cx = V.w / 2, cy = V.h / 2;
@@ -235,6 +255,7 @@ export class BattleView3D {
     D.ui.txt(`${Math.round(a.pos.y - gy)} m above ground`, cx + 210, cy + 20, 11, green, 'left', FONT, 600);
     D.ui.txt(`throttle ${Math.round(this.throttle * 100)}%${a.stall ? '   STALL' : ''}`, cx - 210, cy + 20, 11, a.stall ? '#ff6a5a' : green, 'right', FONT, 700);
     D.ui.txt(`plane ${Math.max(0, Math.round(a.hp))}%   ·   bombs ${a.bombs}   ·   missiles ${a.missiles}   ·   flares ${a.flares}`, cx, V.h - 96, 12, green, 'center', FONT, 700);
+    if (b.groundWarning() !== null && Math.sin(b.t * 16) > -0.4) D.ui.txt('PULL UP', cx, cy + 74, 22, '#ff6a4a', 'center', FONT, 800);
     // a horizon bar that rolls with you
     const roll = Math.atan2(-a.right().y, a.up().y); ctx.save(); ctx.translate(cx, cy); ctx.rotate(-roll); ctx.strokeStyle = 'rgba(160,255,190,0.4)'; ctx.beginPath(); ctx.moveTo(-160, 0); ctx.lineTo(-60, 0); ctx.moveTo(60, 0); ctx.lineTo(160, 0); ctx.stroke(); ctx.restore();
   }

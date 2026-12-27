@@ -6,7 +6,7 @@ import * as CANNON from 'cannon-es';
 import { generate, heightAt, normalAt, mulberry, distToPolyline, HALF, type Terrain } from './terrain';
 import { Physics, TankBody, GRAVITY, type TankSpec } from './physics';
 import { BattleWorld } from './world3d';
-import { makeTank, makePlane, tankSize, type TankKind, type TankModel, type PlaneModel } from './models';
+import { makeTank, makeMissile, makePlane, tankSize, type TankKind, type TankModel, type PlaneModel } from './models';
 import { Fx } from './fx';
 import { Aircraft, aiPilot, steerMissile, bombImpact, leadPoint, type Ctrl, type Missile } from './plane';
 
@@ -43,7 +43,11 @@ export const MISSIONS: MissionDef[] = [
   { i: 3, name: 'Eel Crossing', sub: 'hold the bridge', kind: 'bridge', seed: 23, brief: 'Hold the bridge for five minutes. Eel tank destroyers will try to cross. Mines are your friend.' },
   { i: 4, name: 'The Grey Shore', sub: 'see them through', kind: 'convoy', seed: 31, brief: 'Escort four supply carriers along the road to the northern village. At least two must arrive.' },
 ];
-export const MAX_LIVES = 3, PLANE_CD = 30;
+export const MAX_LIVES = 3, PLANE_CD = 30, STEP = 1 / 60;
+/** no single hit takes more than this share of your plane: one missile hurts, two leave you limping, three kill */
+export const PLANE_MAX_HIT = 0.4;
+export type BattleInput = { throttle: number; steer: number; aim: THREE.Vector3 | null; fire: boolean; direct: boolean; flight: Ctrl | null; guns: boolean; bomb: boolean; missile: boolean };
+interface Pose { p: THREE.Vector3; q: THREE.Quaternion; yaw: number; pitch: number }
 
 let nextId = 1;
 export class Battle3D {
@@ -176,8 +180,8 @@ export class Battle3D {
     if (u.player) this.event('mine', p, 'Mine laid', true);
     return true;
   }
-  launchFlares(team: 0 | 1, from: THREE.Vector3) {
-    for (let i = 0; i < 6; i++) { const a = (i / 6) * 6.28; this.flares.push({ pos: from.clone().add(new THREE.Vector3(0, 2, 0)), vel: new THREE.Vector3(Math.cos(a) * 14, 18 + this.R() * 6, Math.sin(a) * 14), team, life: 3.2 }); }
+  launchFlares(team: 0 | 1, from: THREE.Vector3, v = new THREE.Vector3()) {
+    for (let i = 0; i < 6; i++) { const a = (i / 6) * 6.28; this.flares.push({ pos: from.clone().add(new THREE.Vector3(0, 2, 0)), vel: new THREE.Vector3(Math.cos(a) * 14 + v.x * 0.6, (v.lengthSq() ? 4 : 18) + this.R() * 6, Math.sin(a) * 14 + v.z * 0.6), team, life: 3.2 }); }
     this.sound?.('flare', from, 1);
   }
 
@@ -187,7 +191,7 @@ export class Battle3D {
     const p = this.unitPos(this.player), h = this.player.body.heading;
     const a = new Aircraft(p.clone().add(new THREE.Vector3(0, 220, 0)), h, 95, 0, { hp: 100, missiles: 4, bombs: 4, flares: 8 });
     const model = makePlane(false); this.scene.add(model.group);
-    this.plane = { a, model };
+    this.plane = { a, model }; this.flyT = this.straightT = 0; this.turningBack = false; this.threatCd = Math.max(this.threatCd, 6);
     // the rule, stated plainly: while you fly, the Maus is dug in behind a revetment. It cannot be hurt.
     this.player.parked = true;
     this.event('info', p, 'The crew digs the Maus in. It is safe while you fly.', true);
@@ -198,9 +202,9 @@ export class Battle3D {
     this.scene.remove(this.plane.model.group); this.plane = null; this.planeCd = PLANE_CD; this.player.parked = false;
     this.event('info', this.unitPos(this.player), reason === 'down' ? 'Your plane went down. You’re back in the Maus.' : 'Back in the Maus.', true);
   }
-  planeGuns(a: Aircraft) {
+  planeGuns(a: Aircraft, spread = 0.002) {
     if (a.gunCd > 0) return; a.gunCd = 0.07;
-    const f = a.forward(), muz = a.pos.clone().addScaledVector(f, 3);
+    const f = a.forward().add(new THREE.Vector3(this.R() - 0.5, this.R() - 0.5, this.R() - 0.5).multiplyScalar(spread * 2)).normalize(), muz = a.pos.clone().addScaledVector(f, 3);
     this.shells.push({ pos: muz, vel: a.vel.clone().addScaledVector(f, 820), team: a.team, dmg: 9, pen: 25, splash: 0, owner: a, life: 2.4, kind: 'bullet', bounced: 0 });
     if (a === this.plane?.a) this.sound?.('mg', a.pos, 0.5);
   }
@@ -289,9 +293,76 @@ export class Battle3D {
     this.P.remove(h.body); h.body = this.P.box(h.x, heightAt(this.T, h.x, h.z) + h.h * 0.15, h.z, h.w, h.h * 0.3, h.d, h.rot, 'house');
   }
 
+  // ---------------------------------------------------------------- frames and steps
+  private acc = 0; private held = { fire: false, bomb: false, missile: false }; private poses = new WeakMap<object, Pose>();
+  private missileMeshes: THREE.Group[] = [];
+  /** one drawn frame: the war runs in fixed 1/60 s steps whatever the screen's refresh rate, and what is drawn sits
+   *  between the last two steps, so motion is smooth at 120 Hz and the same battle at 30. A press waits for the next step. */
+  advance(dt: number, input: BattleInput) {
+    const H = this.held; H.fire ||= input.fire; H.bomb ||= input.bomb; H.missile ||= input.missile;
+    this.acc = Math.min(this.acc + dt, STEP * 4);
+    while (this.acc >= STEP - 1e-6) {
+      this.sync(); this.remember();
+      this.step(STEP, { ...input, ...H }); H.fire = H.bomb = H.missile = false; this.acc = Math.max(0, this.acc - STEP);
+    }
+    this.pose(this.acc / STEP);
+  }
+  private poseOf(o: object, p: { x: number; y: number; z: number }, q: { x: number; y: number; z: number; w: number } | null, yaw = 0, pitch = 0) {
+    let s = this.poses.get(o); if (!s) { s = { p: new THREE.Vector3(), q: new THREE.Quaternion(), yaw: 0, pitch: 0 }; this.poses.set(o, s); }
+    s.p.set(p.x, p.y, p.z); if (q) s.q.set(q.x, q.y, q.z, q.w); s.yaw = yaw; s.pitch = pitch;
+  }
+  private remember() {
+    for (const u of this.units) this.poseOf(u, u.model.group.position, u.model.group.quaternion, u.yaw, u.pitch);
+    for (const p of this.planes) this.poseOf(p.a, p.a.pos, p.a.q); if (this.plane) this.poseOf(this.plane.a, this.plane.a.pos, this.plane.a.q);
+    for (const m of this.missiles) this.poseOf(m, m.pos, null);
+  }
+  /** set the models k of the way from the last step's start to its end */
+  private pose(k: number) {
+    this.sync();
+    const back = (o: object, g: THREE.Object3D) => { const s = this.poses.get(o); if (!s || s.p.distanceToSquared(g.position) > 400) return null; g.position.lerpVectors(s.p, g.position, k); return s; }; // (a jump, like a respawn, is not smeared)
+    const q = new THREE.Quaternion(), turn = (g: THREE.Object3D, s: Pose | null) => { if (s) { q.copy(g.quaternion); g.quaternion.slerpQuaternions(s.q, q, k); } };
+    for (const u of this.units) { const s = back(u, u.model.group); turn(u.model.group, s); if (s) { let d = u.yaw - s.yaw; d -= Math.round(d / (Math.PI * 2)) * Math.PI * 2; u.model.turret.rotation.y = s.yaw + d * k; u.model.gun.rotation.x = -(s.pitch + (u.pitch - s.pitch) * k); } }
+    for (const p of this.planes) turn(p.model.group, back(p.a, p.model.group)); if (this.plane) turn(this.plane.model.group, back(this.plane.a, this.plane.model.group));
+    this.missiles.forEach((m, i) => { const g = this.missileMeshes[i] ??= (() => { const n = makeMissile(); this.scene.add(n); return n; })(); g.visible = true; g.position.copy(m.pos); back(m, g); g.lookAt(tmp.copy(g.position).add(m.vel)); });
+    for (let i = this.missiles.length; i < this.missileMeshes.length; i++) this.missileMeshes[i].visible = false;
+  }
+  /** where a tank is drawn this frame (its hull centre): cameras follow this, not the raw physics */
+  drawnPos(u: Unit) { return u.model.group.position.clone().setY(u.model.group.position.y + u.st.spec.hgt * 0.5 + 0.55); }
+
+  /** the enemy missile closest to hitting you (in the air or in the Maus), if any is really coming */
+  incoming(): { pos: THREE.Vector3; dist: number; eta: number } | null {
+    const me = this.plane ? this.plane.a.pos : this.player.alive ? this.unitPos(this.player) : null; if (!me) return null;
+    let best: { pos: THREE.Vector3; dist: number; eta: number } | null = null;
+    for (const m of this.missiles) {
+      if (m.team === 0 || m.decoy || !m.target || (this.plane ? m.target !== this.plane.a : m.target.pos.distanceTo(me) > 14)) continue;
+      const to = me.clone().sub(m.pos), dist = to.length(), eta = dist / Math.max(30, m.vel.dot(to) / Math.max(1, dist)); if (!best || eta < best.eta) best = { pos: m.pos, dist, eta };
+    }
+    return best;
+  }
+  private flyT = 0; private straightT = 0; turningBack = false;
+  /** the mountains round the valley are the edge of the battle: near it the pilot banks round for home and climbs clear,
+   *  instead of letting you fly off the map or into the rim */
+  private edgeTurn(a: Aircraft, c: Ctrl, dt: number): Ctrl {
+    const f = a.forward(), out = Math.max(Math.abs(a.pos.x), Math.abs(a.pos.z)), home = Math.atan2(-a.pos.x, -a.pos.z), h = Math.atan2(f.x, f.z);
+    let d = home - h; d -= Math.round(d / (Math.PI * 2)) * Math.PI * 2;
+    if (this.turningBack ? Math.abs(d) < 0.7 && out < HALF - 200 : !(Math.abs(d) > 1.2 && (out > HALF - 240 || (out > HALF - 620 && this.rimAhead(a))))) { this.turningBack = false; return c; }
+    if (!this.turningBack) { this.turningBack = true; this.event('info', a.pos, 'Edge of the battle: turning back', true); }
+    // turning left (d > 0) is a left bank; the extra turn about the vertical keeps the circle inside the map
+    const side = d > 0 ? -1 : 1, bank = Math.atan2(-a.right().y, a.up().y), clear = a.pos.y - Math.max(heightAt(this.T, a.pos.x, a.pos.z), heightAt(this.T, a.pos.x + f.x * 160, a.pos.z + f.z * 160));
+    const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -side * 0.75 * dt); a.q.premultiply(q); a.vel.applyQuaternion(q);
+    return { ...c, roll: Math.max(-0.7, Math.min(0.7, (side * 0.9 - bank) * 1.3)), pitch: Math.max(-0.4, Math.min(0.8, (clear < 120 ? 0.45 : 0.05) * 2 - f.y * 1.5)), yaw: 0 };
+  }
+  /** is there a mountainside higher than the plane within the next few seconds of flight? */
+  private rimAhead(a: Aircraft) { for (let t = 1; t <= 4; t += 0.5) if (heightAt(this.T, a.pos.x + a.vel.x * t, a.pos.z + a.vel.z * t) > a.pos.y + a.vel.y * t - 25) return true; return false; }
+  /** seconds until the plane meets the ground on its present course, if that is soon */
+  groundWarning() { const a = this.plane?.a; if (!a || a.landed) return null; for (let t = 0.3; t <= 2.6; t += 0.3) if (a.pos.y + a.vel.y * t < heightAt(this.T, a.pos.x + a.vel.x * t, a.pos.z + a.vel.z * t) + 6) return t; return null; }
+  /** damage to an aircraft; yours never loses more than PLANE_MAX_HIT of its strength to one hit */
+  private hurtPlane(pa: Aircraft, dmg: number) { pa.hp -= pa === this.plane?.a ? Math.min(dmg, pa.maxHp * PLANE_MAX_HIT) : dmg; }
+  planeFlares(a: Aircraft) { if (a.flares <= 0 || a.flareCd > 0) return false; a.flares--; a.flareCd = 1.5; this.launchFlares(a.team, a.pos, a.vel); return true; }
+
   // ---------------------------------------------------------------- the simulation step
   sound?: (kind: string, at: THREE.Vector3, size: number) => void;
-  step(dt: number, input: { throttle: number; steer: number; aim: THREE.Vector3 | null; fire: boolean; direct: boolean; flight: Ctrl | null; guns: boolean; bomb: boolean; missile: boolean } ) {
+  step(dt: number, input: BattleInput) {
     if (this.state !== 'play') return;
     this.t += dt; this.planeCd = Math.max(0, this.planeCd - dt);
     const pl = this.player;
@@ -303,7 +374,9 @@ export class Battle3D {
     } else if (this.lives > 0) { this.respawnT -= dt; if (this.respawnT <= 0) this.respawnPlayer(); }
     // the plane
     if (this.plane && input.flight) {
-      const a = this.plane.a, r = a.step(dt, input.flight, heightAt(this.T, a.pos.x, a.pos.z));
+      const a = this.plane.a, was = a.forward(); this.flyT += dt;
+      const r = a.step(dt, this.edgeTurn(a, input.flight, dt), heightAt(this.T, a.pos.x, a.pos.z));
+      this.straightT = was.angleTo(a.forward()) / dt < 0.12 ? this.straightT + dt : Math.max(0, this.straightT - dt * 5);
       if (input.guns) this.planeGuns(a);
       if (input.bomb) this.planeBomb(a);
       if (input.missile) this.planeMissile(a, this.lockTarget());
@@ -337,6 +410,7 @@ export class Battle3D {
   }
   private sync() {
     for (const u of this.units) {
+      u.model.turret.rotation.y = u.yaw; u.model.gun.rotation.x = -u.pitch;
       const c = u.body.chassis; u.model.group.position.set(c.position.x, c.position.y, c.position.z); u.model.group.quaternion.set(c.quaternion.x, c.quaternion.y, c.quaternion.z, c.quaternion.w);
       u.model.group.position.y -= u.st.spec.hgt * 0.5 + 0.55;
       const v = u.body.speed; for (const w of u.model.wheels) w.rotation.x += v * 0.03;
@@ -354,11 +428,11 @@ export class Battle3D {
       // planes are spheres
       if (!done && (s.kind === 'bullet' || s.kind === 'flak')) {
         for (const pa of [...this.planes.map((p) => p.a), ...(this.plane ? [this.plane.a] : [])]) if (pa.alive && pa.team !== s.team && segDist(prev, s.pos, pa.pos) < (s.kind === 'flak' ? 9 : 4)) {
-          pa.hp -= s.dmg; this.fx.spark(pa.pos.clone(), 4); if (s.kind === 'flak') this.fx.smoke(s.pos.clone(), true, 0.6);
+          this.hurtPlane(pa, pa === this.plane?.a ? s.dmg * (s.kind === 'flak' ? 0.22 : 0.3) : s.dmg); this.fx.spark(pa.pos.clone(), 4); if (s.kind === 'flak') this.fx.smoke(s.pos.clone(), true, 0.6);
           if (pa.hp <= 0 && pa.alive) this.planeDown(pa, s.owner);
           done = true; break;
         }
-        if (s.kind === 'flak' && !done && s.life < 11.2 && this.plane && s.pos.distanceTo(this.plane.a.pos) < 30) { this.fx.smoke(s.pos.clone(), true, 0.8); this.plane.a.hp -= 3; done = true; }
+        if (s.kind === 'flak' && !done && s.life < 11.2 && this.plane && s.pos.distanceTo(this.plane.a.pos) < 30) { this.fx.smoke(s.pos.clone(), true, 0.8); this.plane.a.hp -= 1.5; done = true; if (this.plane.a.hp <= 0) this.planeDown(this.plane.a, s.owner); }
       }
       if (!done) {
         const r = this.P.ray(new CANNON.Vec3(prev.x, prev.y, prev.z), new CANNON.Vec3(s.pos.x, s.pos.y, s.pos.z), s.owner && 'body' in s.owner ? s.owner.body.chassis : undefined);
@@ -392,7 +466,9 @@ export class Battle3D {
     if (by === this.plane?.a || by === this.player) { this.kills++; this.planeKills++; this.event('planedown', pa.pos, 'Fighter down!', true); }
     const p = this.planes.find((q) => q.a === pa); if (p) p.respawn = this.def.kind === 'air' && this.planeKills < 6 ? 25 : -1;
   }
+  private threatCd = 6; // the fighters take turns: at least 10 s between missiles at your plane
   private stepAir(dt: number) {
+    this.threatCd = Math.max(0, this.threatCd - dt);
     // flares
     for (const f of this.flares) { f.life -= dt; f.vel.y -= 6 * dt; f.pos.addScaledVector(f.vel, dt); if (Math.random() < 0.6) this.fx.flare(f.pos.clone(), new THREE.Vector3(0, -1, 0)); }
     this.flares = this.flares.filter((f) => f.life > 0);
@@ -408,15 +484,17 @@ export class Battle3D {
       const { c, fire } = aiPilot(a, target, myPlane && a.team !== 0 ? myPlane : null, heightAt(this.T, a.pos.x, a.pos.z), this.t + a.pos.x);
       const r = a.step(dt, c, heightAt(this.T, a.pos.x, a.pos.z));
       if (r === 'crash') { this.planeDown(a, null); continue; }
-      if (fire) this.planeGuns(a);
-      if (target && a.missiles > 0 && a.missileCd <= 0 && target.pos.distanceTo(a.pos) < 1400 && this.R() < dt * 0.15) { this.planeMissile(a, target === myPlane ? myPlane : { pos: target.pos.clone() }); if (target === myPlane || this.player.alive) this.event('info', a.pos, 'Missile launch!', true); }
+      // one fighter presses the attack on you at a time (the nearest); the others circle for their turn
+      const turn = target !== myPlane || !this.planes.some((o) => o !== p && o.a.alive && o.a.team === a.team && o.a.pos.distanceToSquared(target!.pos) < a.pos.distanceToSquared(target!.pos));
+      if (fire && turn && Math.sin(this.t * 2.4 + this.planes.indexOf(p) * 2.1) > 0.2) this.planeGuns(a, 0.022); // short bursts, not a hose
+      if (target && a.missiles > 0 && a.missileCd <= 0 && target.pos.distanceTo(a.pos) < 1400 && (target !== myPlane || this.threatCd <= 0) && this.R() < dt * 0.15) { if (target === myPlane) this.threatCd = 10; this.planeMissile(a, target === myPlane ? myPlane : { pos: target.pos.clone() }); if (target === myPlane || this.player.alive) this.event('info', a.pos, 'Missile launch!', true); }
     }
     // missiles
     const allFlares = this.flares.map((f) => ({ pos: f.pos, team: f.team }));
     for (let i = this.missiles.length - 1; i >= 0; i--) {
-      const m = this.missiles[i]; steerMissile(m, dt, allFlares); if (Math.random() < 0.8) this.fx.smoke(m.pos.clone(), false, 0.3);
+      const m = this.missiles[i]; steerMissile(m, dt, allFlares); this.fx.trail(m.pos);
       let hit = false;
-      for (const pa of [...this.planes.map((p) => p.a), ...(this.plane ? [this.plane.a] : [])]) if (pa.alive && pa.team !== m.team && pa.pos.distanceTo(m.pos) < 8) { pa.hp -= m.dmg; if (pa.hp <= 0) this.planeDown(pa, m.team === 0 ? this.plane?.a ?? this.player : null); hit = true; this.fx.explosion(m.pos.clone(), 1.2, false); break; }
+      for (const pa of [...this.planes.map((p) => p.a), ...(this.plane ? [this.plane.a] : [])]) if (pa.alive && pa.team !== m.team && pa.pos.distanceTo(m.pos) < 8) { this.hurtPlane(pa, m.dmg); if (pa === this.plane?.a && pa.hp > 0) this.event('info', pa.pos, 'Hit! The plane is badly holed.', true); if (pa.hp <= 0) this.planeDown(pa, m.team === 0 ? this.plane?.a ?? this.player : null); hit = true; this.fx.explosion(m.pos.clone(), 1.2, false); break; }
       if (!hit) for (const u of this.units) if (u.alive && u.team !== m.team && this.unitPos(u).distanceTo(m.pos) < u.st.spec.len * 0.6) { this.hitTank(u, { pos: m.pos, vel: m.vel, team: m.team, dmg: m.dmg, pen: 220, splash: 6, owner: m.team === 0 ? this.plane?.a ?? null : null, life: 1, kind: 'he', bounced: 1 }, m.pos.clone(), m.vel.clone().normalize().negate()); this.fx.explosion(m.pos.clone(), 1.4, true); hit = true; break; }
       if (!hit && m.pos.y < heightAt(this.T, m.pos.x, m.pos.z)) { this.fx.explosion(m.pos.clone(), 1.2, true); hit = true; }
       if (hit || m.life <= 0) this.missiles.splice(i, 1);
@@ -426,6 +504,13 @@ export class Battle3D {
       const targets = [...(myPlane && u.team === 1 ? [myPlane] : []), ...this.planes.filter((p) => p.a.alive && p.a.team !== u.team).map((p) => p.a)];
       const tgt = targets.find((pa) => pa.pos.distanceTo(this.unitPos(u)) < 1600); if (!tgt) continue;
       const lp = leadPoint(this.muzzlePos(u), tgt.pos, tgt.vel, u.st.shellV);
+      if (tgt === myPlane) {
+        // gunners need time to find you, and a plane that keeps turning keeps them guessing: the bursts walk in on a
+        // straight course over about seven seconds and scatter again when you turn
+        if (this.flyT < 5) continue;
+        const miss = Math.min(95, tgt.pos.distanceTo(this.unitPos(u)) * 0.075) * (1.6 - 1.1 * Math.min(1, this.straightT / 7)), w = this.t * 1.7 + u.id * 2.1;
+        lp.add(tmp.set(Math.sin(w) * miss, Math.sin(w * 1.31 + 1) * miss * 0.7, Math.cos(w * 0.83) * miss));
+      }
       if (this.aimAt(u, lp, dt, true) < 0.08) this.fire(u);
     }
   }
@@ -527,7 +612,7 @@ export class Battle3D {
   }
 
   /** the bot pilot (tests and the demo): drive the Maus like an ally, aim at what it would aim at, keep firing */
-  botInput(): Parameters<Battle3D['step']>[1] {
+  botInput(): BattleInput {
     const u = this.player; let aim: THREE.Vector3 | null = null, throttle = 0, steer = 0;
     if (u.alive) {
       const me = this.unitPos(u);
@@ -542,8 +627,9 @@ export class Battle3D {
     }
     return { throttle, steer, aim, fire: !!aim && u.reload <= 0, direct: false, flight: null, guns: false, bomb: false, missile: false };
   }
-  dispose() { this.scene.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.geometry?.dispose(); } }); }
+  dispose() { this.fx.dispose(); this.scene.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.geometry?.dispose(); } }); }
 }
 
+const tmp = new THREE.Vector3();
 function segDist(a: THREE.Vector3, b: THREE.Vector3, p: THREE.Vector3) { const ab = b.clone().sub(a), t = Math.max(0, Math.min(1, p.clone().sub(a).dot(ab) / (ab.lengthSq() || 1))); return a.clone().addScaledVector(ab, t).distanceTo(p); }
 void normalAt;

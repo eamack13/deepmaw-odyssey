@@ -106,7 +106,8 @@ export function irontideRealm(game: Game): Realm {
     const b = battle!, v = view!;
     briefT = Math.max(0, briefT - dt); quitT = Math.max(0, quitT - dt);
     const input = bot ? b.botInput() : v.input(dt);
-    b.step(Math.min(dt, 1 / 20), input);
+    b.advance(Math.min(dt, 1 / 15), input);
+    if (b.plane || b.player.reload > 0 || b.incoming()) briefT = Math.min(briefT, 0.6); // the fight has started: clear the briefing away
     if (D.hit('pause')) { if (quitT > 0) { b.state = 'lost'; } else { quitT = 2.5; say('Press Esc again to withdraw from the battle', '#ffd8a0'); } }
     if (b.state !== 'play') endBattle();
   }
@@ -114,7 +115,7 @@ export function irontideRealm(game: Game): Realm {
     const b = battle!, v = view!, V = D.V, ctx = D.ctx;
     v.render(dt); v.hud();
     if (briefT > 0) {
-      const a = Math.min(1, briefT / 0.8), w = Math.min(620, V.w - 60), x = V.w / 2 - w / 2, y = V.h * 0.22;
+      const a = Math.min(1, briefT / 0.8), w = Math.min(620, V.w - 60), x = V.w / 2 - w / 2, y = 84;
       ctx.globalAlpha = a; ctx.fillStyle = 'rgba(20,16,10,0.85)'; D.ui.rr(x, y, w, 150, 10); ctx.fill(); ctx.strokeStyle = '#8a7a5a'; ctx.lineWidth = 2; ctx.stroke();
       D.ui.txt(b.def.name.toUpperCase(), V.w / 2, y + 36, 26, '#e8dcc0', 'center', D.util.FONT_T, 800);
       D.ui.wrap(b.def.brief, x + 30, y + 70, w - 60, 15, '#e8dcc0', 1.4, 'left', 600);

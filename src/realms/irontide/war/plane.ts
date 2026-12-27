@@ -37,8 +37,8 @@ export class Aircraft {
     if (this.stall) { const f = this.forward(), axis = new THREE.Vector3().crossVectors(f, new THREE.Vector3(0, -1, 0)); if (axis.lengthSq() > 1e-6) { dq.setFromAxisAngle(axis.normalize(), (1 - V / 36) * 0.9 * dt); this.q.premultiply(dq); } }
     const f = this.forward();
     // thrust, drag, gravity
-    this.vel.addScaledVector(f, this.throttle * 11 * Math.pow(rho, 1.5) * dt); // the engine breathes thinner air: a ceiling around 8 km
-    this.vel.addScaledVector(this.vel, -V * 0.00042 * (0.3 + 0.7 * rho) * dt);
+    this.vel.addScaledVector(f, this.throttle * 10 * Math.pow(rho, 1.5) * dt); // the engine breathes thinner air: a ceiling around 8 km
+    this.vel.addScaledVector(this.vel, -V * 0.0008 * (0.3 + 0.7 * rho) * dt);
     this.vel.y -= G * dt;
     // lift: the airflow bends the velocity toward where the nose points (stronger the faster you fly)
     const align = Math.min(1, V * V * rho * 0.00012 * dt * 60) * (this.stall ? 0.25 : 1);
@@ -56,6 +56,34 @@ export class Aircraft {
     }
     this.landed = false;
     return 'ok';
+  }
+}
+
+/**
+ * What the player's keys do. Raw keys are all or nothing, which made the plane twitchy, so the stick eases in and out
+ * and the plane helps: left and right bank it (up to about 65 degrees) and it turns with the bank; let go and it levels
+ * itself. Hold `free` (Shift) for unassisted rolls. A dive you set up is held, so bombing runs stay steady.
+ */
+export class PilotAssist {
+  private p = 0; private r = 0; private y = 0;
+  step(dt: number, k: { pitch: number; roll: number; yaw: number; free: boolean }, a: Aircraft, throttle: number): Ctrl {
+    const ease = (v: number, to: number) => v + (to - v) * (1 - Math.exp(-dt * (to === 0 ? 7 : 4.5)));
+    this.p = ease(this.p, k.pitch); this.r = ease(this.r, k.roll); this.y = ease(this.y, k.yaw);
+    const f = a.forward(), bank = Math.atan2(-a.right().y, a.up().y), cl = (v: number, m: number) => Math.max(-m, Math.min(m, v));
+    let roll = this.r * 0.85, pitch = this.p * 0.72, yaw = this.y;
+    const looping = k.pitch !== 0 && Math.abs(bank) > 1.7; // over the top of a loop: leave the wings alone
+    if (!k.free && !looping) {
+      const steep = Math.max(0, Math.min(1, (0.94 - Math.abs(f.y)) / 0.2)); // near vertical, "level" means nothing
+      roll = cl((this.r * 1.13 - bank) * 1.25, 0.6) * steep + this.r * 0.85 * (1 - steep);
+      // the turn that goes with the bank, a little tighter than real, and the nose held up through it
+      const w = steep * Math.min(0.5, (G * 1.9 * Math.abs(Math.tan(cl(bank, 1.2)))) / Math.max(45, a.speed));
+      if (Math.abs(bank) < 1.5) { pitch += (w * Math.abs(Math.sin(bank))) / 1.55; yaw += (Math.sign(bank) * w * Math.cos(bank)) / 0.55; }
+      if (k.pitch === 0 && Math.abs(f.y) < 0.3) pitch -= f.y * 0.5 * Math.cos(bank); // near level, settle to level
+    }
+    if (!k.free && k.pitch === 0 && f.y > 0.5) { // too steep to last: ease the nose down before it stalls
+      pitch -= Math.min(0.6, (f.y - 0.5) * 1.6) * (Math.abs(bank) < Math.PI / 2 ? 1 : -1);
+    }
+    return { pitch: cl(pitch, 1), roll: cl(roll, 1), yaw: cl(yaw, 1), throttle };
   }
 }
 

@@ -303,3 +303,12 @@ camera moves in on the speaker, which replaces the small 2D portrait for penguin
 The check asked for 30 separate castle-kit meshes, but the Nexus merges static meshes once everything has loaded (30+
 become 14), so it passed only when it happened to look before the merge. It now waits for the mesh count to hold still
 for 3 s and measures kit triangles (20,604 today, 15,000 required), and prints what it saw when it fails.
+
+## 122. Iron Tide runs in fixed steps, and the plane helps its pilot
+- **Fixed steps:** the battle always advances in 1/60 s steps and the models are drawn between the last two, so motion is
+  smooth at any refresh rate and the battle plays the same at 30 or 120 Hz. Cameras follow the drawn models.
+- **Flying:** left and right bank the plane (up to about 65°) and it turns with the bank; let go and it levels. A climb
+  too steep to last eases down; a dive is held for bombing. Shift gives free rolls. Top speed is about 400 km/h (was 580).
+- **Fairness:** no hit takes more than 40% of your plane; missiles come at least 10 s apart with a beep, an arrow and a
+  flares prompt; one fighter shoots at a time, in bursts; flak needs 5 s to find you and scatters when you turn.
+- **The rim:** near the mountains round the map the pilot turns back on their own ("Edge of the battle").

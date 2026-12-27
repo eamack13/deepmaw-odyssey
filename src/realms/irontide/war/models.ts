@@ -139,6 +139,15 @@ export function makePlane(enemy: boolean): PlaneModel {
   return { group, prop, muzzles };
 }
 
+/** an air-to-air missile, nose toward +z */
+export function makeMissile(): THREE.Group {
+  const g = new THREE.Group(), body = new THREE.MeshStandardMaterial({ color: 0xd8d0c0, roughness: 0.5, metalness: 0.3 }), red = new THREE.MeshStandardMaterial({ color: 0xb03a2a, roughness: 0.6 });
+  const tube = mesh(new THREE.CylinderGeometry(0.14, 0.14, 2, 10), body); tube.rotation.x = Math.PI / 2; g.add(tube);
+  const nose = mesh(new THREE.ConeGeometry(0.14, 0.5, 10), red); nose.rotation.x = Math.PI / 2; nose.position.z = 1.25; g.add(nose);
+  for (let i = 0; i < 4; i++) { const f = bx(0.55, 0.04, 0.5, red, 1), h = new THREE.Group(); f.position.set(0.3, 0, -0.8); h.rotation.z = (i / 4) * Math.PI * 2 + Math.PI / 4; h.add(f); g.add(h); }
+  return g;
+}
+
 // ---------------------------------------------------------------- buildings
 const WALLS = () => [
   new THREE.MeshStandardMaterial({ map: tex(plasterC, true), normalMap: tex(plasterN, false), roughness: 0.95 }),
