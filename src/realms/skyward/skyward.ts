@@ -160,9 +160,9 @@ export function skywardRealm(game: Game): Realm {
     const V = D.V, ctx = D.ctx, hz = horizon();
     const three = use3d; // the 3D Nest (nest3d.ts); the painted one below stays as the fallback
     if (three) {
-      nest3 ??= new NestScene3D();
+      nest3 ??= new NestScene3D(s.settings.quality);
       const sp = dlg?.line && !dlg.choosing ? dlg.line.s : null, on = sp === 'you' ? 'hero' : sp && ['pip', 'bramble', 'fennimore'].includes(sp) ? sp : null;
-      nest3.render({ Vw: V.w, Vh: V.h, t, dt: Math.min(0.05, Math.max(0, t - nestT)), tier: craftTier(sky()), morph: morphStage(sky()), goals: sky().goal, spots: spots(), speaker: on, talking: !!dlg && dlg.shown < dlg.text().length, hover: !dlg && !panel ? hoverSpot()?.id ?? null : null, quality: s.settings.quality });
+      nest3.render({ Vw: V.w, Vh: V.h, t, dt: Math.min(0.05, Math.max(0, t - nestT)), tier: craftTier(sky()), up: sky().up, morph: morphStage(sky()), goals: sky().goal, spots: spots(), speaker: on, talking: !!dlg && dlg.shown < dlg.text().length, hover: !dlg && !panel ? hoverSpot()?.id ?? null : null, quality: s.settings.quality });
       nestT = t; clear2D(ctx);
     } else { showGL(false);
     // sky: cotton-candy blue into cream haze, a huge soft sun, slow god rays (docs/art-direction.md: Skyward)
@@ -339,7 +339,7 @@ export function skywardRealm(game: Game): Realm {
     // the craft and the pilot
     const lw = 280;
     D.ui.rr(x + 30, y + 96, lw, h - 130, 18); D.ctx.fillStyle = 'rgba(191,230,255,0.6)'; D.ctx.fill();
-    D.ctx.drawImage(craftPortrait(craftTier(sk), morphStage(sk), t), x + 30 + lw / 2 - 135, y + 72, 270, 270); // 3D, turning slowly
+    D.ctx.drawImage(craftPortrait(craftTier(sk), morphStage(sk), t, sk.up), x + 30 + lw / 2 - 135, y + 72, 270, 270); // 3D, turning slowly
     D.ui.txt(CRAFTS[craftTier(sk)], x + 30 + lw / 2, y + 310, 20, '#3a2a4a', 'center', D.util.FONT_U, 800);
     const m = morphStage(sk), nextM = MORPH[m + 1];
     D.ui.txt(`You: ${MORPH[m].name}`, x + 30 + lw / 2, y + 340, 15, '#5a4a6a', 'center', D.util.FONT_U, 700);
