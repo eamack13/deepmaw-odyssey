@@ -5,7 +5,7 @@
 //  Grass  two instanced patches (near: bent blades; far: single wide ones) laid out in tiles round the camera. The graphics
 //         card stands each tuft on the terrain, sways it and presses it down, so the processor only picks the tiles.
 import * as THREE from 'three';
-import { SIZE, N, CELL, HALF, mulberry, inPlot, type Terrain } from './terrain';
+import { SIZE, N, CELL, HALF, mulberry, type Terrain } from './terrain';
 
 /** the ground's height on the triangles that are actually drawn (heightAt is bilinear, which can float or sink by decimetres) */
 export function groundAt(T: Terrain, x: number, z: number) {
@@ -23,13 +23,6 @@ export function roadMap(T: Terrain) {
     }
   }
   return M;
-}
-/** two maps in one picture for the graphics card: red the road, green the crops (wheat bright, plough dark, pasture none) */
-export function landMap(T: Terrain) {
-  const M = roadMap(T), out = new Uint8Array(ROAD * ROAD * 4), px = SIZE / ROAD; for (let i = 0; i < M.length; i++) out[i * 4] = M[i];
-  for (const p of T.plots) if (p.crop !== 'pasture') { const r = Math.hypot(p.w, p.d) + 2, lo = (v: number) => Math.max(0, Math.floor((v - r + HALF) / px)), hi = (v: number) => Math.min(ROAD - 1, Math.ceil((v + r + HALF) / px));
-    for (let j = lo(p.z); j <= hi(p.z); j++) for (let k = lo(p.x); k <= hi(p.x); k++) { const [u, v] = inPlot(p, (k + 0.5) * px - HALF, (j + 0.5) * px - HALF), e = Math.min(p.w - Math.abs(u), p.d - Math.abs(v)), q = Math.max(0, Math.min(1, (e - 1.2) / 2.5)); if (q > 0) out[(j * ROAD + k) * 4 + (p.crop === 'wheat' ? 1 : 2)] = Math.round(q * 255); } }
-  return out;
 }
 /** how much grass grows at a height sample, 0..1 (the road is cut out separately) */
 export function grassAt(T: Terrain, k: number) {
@@ -113,11 +106,7 @@ export class Marks {
 export const FIELD = `
 float hsh(vec2 p){ p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
 float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hsh(i), hsh(i + vec2(1, 0)), f.x), mix(hsh(i + vec2(0, 1)), hsh(i + vec2(1, 1)), f.x), f.y); }
-// the same noise on turned, bent ground: a plain grid of it lines up in rows a kilometre off
-vec2 bent(vec2 p){ return mat2(0.8, 0.6, -0.6, 0.8) * p + (vec2(vn(p / 37.0), vn(p.yx / 41.0 + 7.0)) - 0.5) * 34.0; }
-vec3 fieldTint(vec2 wp){ vec2 q = bent(wp); return mix(vec3(0.60, 0.72, 0.42), vec3(0.98, 0.88, 0.62), vn(q / 120.0) * 0.6 + vn(mat2(0.5, 0.866, -0.866, 0.5) * q / 33.0) * 0.4); }
-// a field under a crop: k from the map of plots; wheat stands gold
-vec3 crop(vec3 c, float k){ return mix(c, vec3(dot(c, vec3(0.5, 0.5, 0.1))) * vec3(1.75, 1.32, 0.52), k); }`;
+vec3 fieldTint(vec2 wp){ return mix(vec3(0.60, 0.72, 0.42), vec3(0.98, 0.88, 0.62), vn(wp / 120.0) * 0.65 + vn(wp / 31.0) * 0.35); }`;
 
 const TILE = 8;
 function patch(tufts: number, blades: number, w: number, bend: boolean, seed: number) {
@@ -149,10 +138,10 @@ void blade(){
   float y = f.x + f.y < 1.0 ? a.x + f.x * (b.x - a.x) + f.y * (d.x - a.x) : e.x + (1.0 - f.x) * (d.x - e.x) + (1.0 - f.y) * (b.x - e.x);
   gLand = mix(mix(a, b, f.x), mix(d, e, f.x), f.y); float rnd = hsh(tuft * 7.31), t = aA.z;
   float dist = distance(tuft, uEye.xz), lush = 0.55 + 0.75 * vn(tuft / 9.0);
-  vec3 plot = texture2D(tRoad, tuft / ${SIZE.toFixed(1)} + 0.5).xyz; gLand.w *= 1.0 - smoothstep(0.12, 0.5, plot.x); gLand.w *= 1.0 - plot.z * 0.93; gLand.w = max(gLand.w, plot.y);
+  gLand.w *= 1.0 - smoothstep(0.12, 0.5, texture2D(tRoad, tuft / ${SIZE.toFixed(1)} + 0.5).x);
   float grow = smoothstep(rnd * 0.8, rnd * 0.8 + 0.2, gLand.w) * (1.0 - smoothstep(uFar * 0.6, uFar, dist + rnd * uFar * 0.18));
   vec2 muv = (tuft - uC) / ${SPAN.toFixed(1)} + 0.5; vec4 mk = texture2D(tMark, muv); if (muv.x < 0.0 || muv.y < 0.0 || muv.x > 1.0 || muv.y > 1.0) mk.x = 0.0;
-  float h = 0.46 * aB.y * mix(lush, 1.75, plot.y) * grow; vec2 dir = vec2(sin(aB.x), cos(aB.x)), root = tuft + dir * aB.w * (1.0 + t);
+  float h = 0.46 * aB.y * lush * grow; vec2 dir = vec2(sin(aB.x), cos(aB.x)), root = tuft + dir * aB.w * (1.0 + t);
   // the wind: slow gusts crossing the field, and a quick flutter in each blade
   float gust = vn(tuft / 13.0 - vec2(uT * 0.9, uT * 0.35)), sway = (gust * gust * 0.9 + 0.12 * sin(uT * 3.1 + rnd * 40.0 + tuft.x)) * uWind;
   vec2 lean = dir * aB.z * 0.55 + vec2(0.92, 0.38) * sway * 0.75; vec2 push = (mk.yz * 2.0 - 1.0) * 1.1 + dir * 0.5;
@@ -163,8 +152,8 @@ void blade(){
   gNor = normalize(vec3(gLand.y + lean.x * 0.25 * t, 1.0, gLand.z + lean.y * 0.25 * t));
   vec3 base = fieldTint(tuft); float dry = smoothstep(0.62, 0.9, rnd * 0.5 + vn(tuft / 5.0) * 0.5);
   vCol = mix(vec3(0.17, 0.19, 0.045), vec3(0.40, 0.32, 0.13), dry * 0.7) * base * 1.35 * mix(0.5, 1.3, t) * (0.85 + 0.3 * rnd) * (1.0 + sway * 0.35 * t);
-  vCol = mix(vCol, vec3(0.52, 0.36, 0.11) * mix(0.35, 1.25, t) * (0.85 + 0.3 * rnd), plot.y); vCol = mix(vCol, vec3(0.16, 0.12, 0.06), mk.x * 0.55);
-  float fl = hsh(tuft * 3.7 + 5.0); if (plot.y < 0.2 && fl > 0.985 && t > 0.9 && mk.x < 0.3 && dist < 40.0) vCol = fl > 0.995 ? vec3(0.75, 0.10, 0.05) : fl > 0.99 ? vec3(0.85, 0.80, 0.68) : vec3(0.80, 0.55, 0.08); // wildflowers
+  vCol = mix(vCol, vec3(0.16, 0.12, 0.06), mk.x * 0.55);
+  float fl = hsh(tuft * 3.7 + 5.0); if (fl > 0.985 && t > 0.9 && mk.x < 0.3 && dist < 40.0) vCol = fl > 0.995 ? vec3(0.75, 0.10, 0.05) : fl > 0.99 ? vec3(0.85, 0.80, 0.68) : vec3(0.80, 0.55, 0.08); // wildflowers
 }`).replace('#include <beginnormal_vertex>', 'blade(); vec3 objectNormal = gNor;').replace('#include <begin_vertex>', 'vec3 transformed = gPos;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vCol;').replace('#include <color_fragment>', 'diffuseColor.rgb = vCol;')
         .replace('#include <normal_fragment_begin>', 'float faceDirection = 1.0; vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;'); // both sides of a blade are lit like the field

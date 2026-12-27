@@ -151,10 +151,6 @@ export class Fx {
   }
   dust(pos: THREE.Vector3, amount: number) { if (Math.random() < amount) this.spawn(this.puff(), pos, new THREE.Vector3(rnd(-1, 1), rnd(1, 2), rnd(-1, 1)), rnd(2, 4), 1.5, 2.4, 0x9a8a70, 0xb0a48e, 0.3, 0.42); }
   smoke(pos: THREE.Vector3, dark: boolean, size = 1) { this.spawn(this.puff(), pos, new THREE.Vector3(rnd(-0.75, 0.75), rnd(3, 5), rnd(-0.75, 0.75)), rnd(4, 7.5), 1.5 * size, 0.95 * size, dark ? 0x2a2622 : 0xc8c0b4, dark ? 0x5a5650 : 0xe0d8d0, 1.2, dark ? 0.62 : 0.5); }
-  /** a cloud of ink: thick, dark, slow */
-  ink(pos: THREE.Vector3, size: number) { this.spawn(this.puff(), pos, new THREE.Vector3(rnd(-0.6, 0.6), rnd(-0.1, 0.5), rnd(-0.6, 0.6)), rnd(2.4, 3.6), size, size * 0.12, 0x1c1a26, 0x34303c, 0.05, 0.78); }
-  /** a tall column that leans with the wind: something burning a long way off, or a chimney */
-  column(pos: THREE.Vector3, size = 1) { this.spawn(this.puff(), pos, new THREE.Vector3(rnd(1.2, 2.2), rnd(5, 7) , rnd(0.2, 0.9)), 11 * Math.sqrt(size), 2.6 * size, 1.5 * size, 0x26221f, 0x6a645e, 0.55, 0.55); }
   /** a missile's trail: thin, white, and it hangs where it was laid */
   trail(pos: THREE.Vector3) { this.spawn(this.puff(), pos, V0, rnd(1.8, 2.6), 0.9, 1.5, 0xe8e4dc, 0xd0ccc4, 0, 0.7); this.spawn(GLOW, pos, V0, 0.07, 3, 0, 0xffc070, 0xff7020); }
   fire(pos: THREE.Vector3) { this.spawn(this.fireball(), tv.set(pos.x + rnd(-0.5, 0.5), pos.y + Math.random(), pos.z + rnd(-0.5, 0.5)), new THREE.Vector3(0, 2.5, 0), 0.55, 1.6, 1.2, 0xffffff, 0xc04010); }

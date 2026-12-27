@@ -7,9 +7,9 @@ import { getGL } from '../../../engine/gl';
 import { SIZE, N, CELL, HALF, heightAt, normalAt, mulberry, distToPolyline, type Terrain } from './terrain';
 import type { Physics } from './physics';
 import { makeBridge } from './models';
-import { Building, windowGlow } from './buildings';
-import { placeKit, mergeKit, at as put, type KitPart } from '../../../engine/kit';
-import { Marks, Grass, FIELD, ROAD, landMap } from './ground';
+import { Building } from './buildings';
+import { placeKit } from '../../../engine/kit';
+import { Marks, Grass, FIELD, ROAD, roadMap } from './ground';
 import { broadleaf, pine, instanceTrees, type TreeType } from './trees';
 import grassC from '../../../assets/textures/iron/grass_color.jpg?url';
 import grassN from '../../../assets/textures/iron/grass_normal.jpg?url';
@@ -23,11 +23,15 @@ import dirtN from '../../../assets/textures/iron/dirt_normal.jpg?url';
 import mudN from '../../../assets/textures/iron/mud_normal.jpg?url';
 import mossC from '../../../assets/textures/iron/moss_color.jpg?url';
 import mossN from '../../../assets/textures/iron/moss_normal.jpg?url';
-import { MOODS, type Mood } from './moods';
-import { Dressing } from './dressing';
+import skyU from '../../../assets/textures/iron/sky.webp?url';
 
 const L = new THREE.TextureLoader();
 function tex(url: string, srgb: boolean) { const t = L.load(url); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; }
+
+/** where the sun stands in the sky picture, as a fraction of its width */
+const SKY_SUN = 0.498;
+export const HAZE = 0xb4bdc2;
+const SUN = new THREE.Vector3(450, 620, -640).normalize();
 
 export interface Tree { x: number; z: number; y: number; s: number; rot: number; down: number; chunk: number; type: number; idx: number }
 export interface House { x: number; z: number; w: number; d: number; h: number; rot: number; obj: Building; body: import('cannon-es').Body; hp: number; ruined: boolean; kind: number }
@@ -49,35 +53,35 @@ export class BattleWorld {
   private chunks: { g: THREE.Group; x: number; z: number; ims: THREE.InstancedMesh[][] }[] = [];
   water!: THREE.Mesh;
   private waterNormal!: THREE.Texture; private waterT = { value: 0 };
-  constructor(public T: Terrain, public P: Physics, public quality: 'low' | 'medium' | 'high', calm = false, readonly mood: Mood = MOODS.day) {
-    const S = this.scene, HAZE = mood.haze, SUN = new THREE.Vector3(...mood.sun).normalize(), glare = new THREE.Color(mood.sunC).multiplyScalar(mood.glare);
+  constructor(public T: Terrain, public P: Physics, public quality: 'low' | 'medium' | 'high', calm = false) {
+    const S = this.scene;
     S.background = new THREE.Color(HAZE);
-    S.fog = new THREE.FogExp2(HAZE, mood.fog * (quality === 'low' ? 1.45 : 1));
-    // sky: a photograph (ambientCG, CC0) turned so that its sun is the sun that casts the shadows, sinking into haze
-    const skyT = L.load(mood.sky, () => this.lightFrom(sky)); skyT.colorSpace = THREE.SRGBColorSpace; skyT.wrapS = THREE.RepeatWrapping; skyT.generateMipmaps = false; skyT.minFilter = THREE.LinearFilter;
+    S.fog = new THREE.FogExp2(HAZE, quality === 'low' ? 0.0011 : 0.00075);
+    // sky: a photographed afternoon (ambientCG, CC0) turned so that its sun is the sun that casts the shadows, sinking into haze
+    const skyT = L.load(skyU, () => this.lightFrom(sky)); skyT.colorSpace = THREE.SRGBColorSpace; skyT.wrapS = THREE.RepeatWrapping; skyT.generateMipmaps = false; skyT.minFilter = THREE.LinearFilter;
     const sky = new THREE.Mesh(new THREE.SphereGeometry(5000, 32, 16), new THREE.ShaderMaterial({
       side: THREE.BackSide, depthWrite: false, fog: false,
-      uniforms: { tSky: { value: skyT }, hz: { value: new THREE.Color(HAZE) }, sunDir: { value: SUN }, turn: { value: mood.skySun - Math.atan2(SUN.z, SUN.x) / (Math.PI * 2) }, ground: { value: 0 }, gain: { value: mood.gain }, glare: { value: glare } },
+      uniforms: { tSky: { value: skyT }, hz: { value: new THREE.Color(HAZE) }, sunDir: { value: SUN }, turn: { value: SKY_SUN - Math.atan2(SUN.z, SUN.x) / (Math.PI * 2) }, ground: { value: 0 } },
       vertexShader: 'varying vec3 vD; void main(){ vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: `uniform sampler2D tSky; uniform vec3 hz; uniform vec3 sunDir; uniform float turn; uniform float ground; uniform float gain; uniform vec3 glare; varying vec3 vD;
+      fragmentShader: `uniform sampler2D tSky; uniform vec3 hz; uniform vec3 sunDir; uniform float turn; uniform float ground; varying vec3 vD;
         void main(){ vec3 d = normalize(vD); vec2 uv = vec2(fract(atan(d.z, d.x) / 6.2831853 + turn), clamp(asin(clamp(d.y, 0.0, 1.0)) / 1.5707963, 0.004, 0.996));
         vec3 c = texture2D(tSky, uv).rgb; c = c * (1.0 + 1.6 * dot(c, vec3(0.33)) * dot(c, vec3(0.33))); // give the bright clouds their light back
-        c = mix(hz, c * 1.15 * gain, smoothstep(0.0, 0.2, d.y)); c = mix(c, vec3(0.13, 0.12, 0.06), ground * smoothstep(0.0, -0.08, d.y)); float s = max(dot(d, sunDir), 0.0);
-        c += glare * (pow(s, 1800.0) * 4.0 + pow(s, 24.0) * 0.18); gl_FragColor = vec4(c, 1.0);
+        c = mix(hz, c * 1.15, smoothstep(0.0, 0.2, d.y)); c = mix(c, vec3(0.13, 0.12, 0.06), ground * smoothstep(0.0, -0.08, d.y)); float s = max(dot(d, sunDir), 0.0);
+        c += vec3(1.0, 0.92, 0.78) * (pow(s, 1800.0) * 4.0 + pow(s, 24.0) * 0.18); gl_FragColor = vec4(c, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
         }`,
     }));
     sky.name = 'sky'; S.add(sky);
-    S.add(new THREE.HemisphereLight(...mood.hemi)); windowGlow(mood.lamps);
-    this.sun = new THREE.DirectionalLight(mood.sunC, mood.sunI);
-    this.sun.position.set(...mood.sun);
+    S.add(new THREE.HemisphereLight(0xc4d4e4, 0x5a4a30, 0.45));
+    this.sun = new THREE.DirectionalLight(0xffeccc, 3.0);
+    this.sun.position.set(450, 620, -640);
     if (quality !== 'low') {
       this.sun.castShadow = true; this.sun.shadow.mapSize.set(quality === 'high' ? 4096 : 2048, quality === 'high' ? 4096 : 2048);
       const c = this.sun.shadow.camera; c.left = -140; c.right = 140; c.top = 140; c.bottom = -140; c.near = 10; c.far = 2000; this.sun.shadow.bias = -0.0004; this.sun.shadow.normalBias = 0.25;
     }
     S.add(this.sun); S.add(this.sun.target);
-    this.road = new THREE.DataTexture(landMap(T), ROAD, ROAD); this.road.magFilter = this.road.minFilter = THREE.LinearFilter; this.road.needsUpdate = true;
+    this.road = new THREE.DataTexture(roadMap(T), ROAD, ROAD, THREE.RedFormat); this.road.magFilter = this.road.minFilter = THREE.LinearFilter; this.road.needsUpdate = true;
     this.buildTerrain();
     this.marks = new Marks(T).paint(); S.add(this.marks.mesh);
     for (const v of T.villages) for (const h of v.houses) this.marks.floor(h.x, h.z, h.w + 0.8, h.d + 0.8, h.rot);
@@ -87,29 +91,13 @@ export class BattleWorld {
     this.buildVillages();
     void this.buildForests();
     this.buildRocks();
-    this.dressing = new Dressing(T, P, quality); S.add(this.dressing.group);
-    if (mood.rain) this.buildRain(quality === 'low' ? 700 : 2200);
-    // night: lights that have to exist from the start (adding one mid-battle would rebuild every shader): the lantern, and two starshells
-    if (mood.sight < 300) { this.lamp = new THREE.PointLight(0xffc070, 0, 230, 1.6); S.add(this.lamp); for (let i = 0; i < 2; i++) { const l = new THREE.PointLight(0xfff0d8, 0, 420, 1.5); S.add(l); this.shells.push(l); } }
   }
-  private lamp: THREE.PointLight | null = null; private shells: THREE.PointLight[] = []; private glow: THREE.Sprite | null = null;
-  /** the lantern at p: the light it throws, and its glow in the haze */
-  beacon(p: THREE.Vector3) {
-    this.lamp?.position.copy(p); const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d')!, g = x.createRadialGradient(32, 32, 1, 32, 32, 32); g.addColorStop(0, 'rgba(255,214,140,0.9)'); g.addColorStop(0.25, 'rgba(255,180,90,0.32)'); g.addColorStop(1, 'rgba(255,150,60,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64);
-    this.glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); this.glow.position.copy(p); this.glow.scale.setScalar(26); this.scene.add(this.glow); this.beaconPower(1);
-  }
-  beaconPower(k: number) { if (this.lamp) this.lamp.intensity = 420 * k; if (this.glow) this.glow.material.opacity = k; }
-  /** starshells drifting down under their parachutes */
-  starlight(S: { pos: THREE.Vector3; life: number }[]) { this.shells.forEach((l, i) => { const s = S[i]; l.intensity = s ? 2600 * Math.min(1, s.life / 3) * (0.9 + 0.1 * Math.sin(s.life * 23)) : 0; if (s) l.position.copy(s.pos); }); }
-  /** the mist thins as the morning goes on */
-  setFog(k: number) { (this.scene.fog as THREE.FogExp2).density = this.mood.fog * (this.quality === 'low' ? 1.45 : 1) * k; }
-  readonly dressing: Dressing;
 
   readonly road: THREE.DataTexture; readonly marks: Marks; readonly grass: Grass;
   /** the sky lights the metal, the mud and the shade: the same picture, with the field below it, as image-based light */
   private lightFrom(sky: THREE.Mesh) {
     const m = (sky.material as THREE.ShaderMaterial).clone(), pm = new THREE.PMREMGenerator(getGL().renderer), s = new THREE.Scene(); m.uniforms.ground.value = 1; m.toneMapped = false;
-    s.add(new THREE.Mesh(new THREE.SphereGeometry(50, 32, 16), m)); this.scene.environment = pm.fromScene(s, 0.02, 0.1, 100).texture; this.scene.environmentIntensity = this.mood.env; m.dispose(); pm.dispose();
+    s.add(new THREE.Mesh(new THREE.SphereGeometry(50, 32, 16), m)); this.scene.environment = pm.fromScene(s, 0.02, 0.1, 100).texture; this.scene.environmentIntensity = 0.75; m.dispose(); pm.dispose();
   }
 
   private buildTerrain() {
@@ -119,14 +107,14 @@ export class BattleWorld {
     geo.setAttribute('splat', new THREE.Float32BufferAttribute(T.splat, 4));
     geo.computeVertexNormals();
     const low = this.quality === 'low', mat = new THREE.MeshStandardMaterial({ map: tex(grassC, true), roughness: 1, metalness: 0 });
-    const u: Record<string, THREE.IUniform> = { tDirt: { value: tex(dirtC, true) }, tMud: { value: tex(mudC, true) }, tRock: { value: tex(rockC, true) }, tGravel: { value: tex(gravelC, true) }, tMoss: { value: tex(mossC, true) }, tRoad: { value: this.road }, uWet: { value: this.mood.wet } };
+    const u: Record<string, THREE.IUniform> = { tDirt: { value: tex(dirtC, true) }, tMud: { value: tex(mudC, true) }, tRock: { value: tex(rockC, true) }, tGravel: { value: tex(gravelC, true) }, tMoss: { value: tex(mossC, true) }, tRoad: { value: this.road } };
     if (!low) Object.assign(u, { nGrass: { value: tex(grassN, false) }, nDirt: { value: tex(dirtN, false) }, nMud: { value: tex(mudN, false) }, nRock: { value: tex(rockN, false) }, nGravel: { value: tex(gravelN, false) }, nMoss: { value: tex(mossN, false) } });
     mat.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, u);
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 splat; varying vec4 vSplat; varying vec3 vWP; varying vec3 vWN;')
         .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvSplat = splat; vWP = (modelMatrix * vec4(transformed, 1.0)).xyz; vWN = normalize(mat3(modelMatrix) * objectNormal);');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-uniform sampler2D tDirt; uniform sampler2D tMud; uniform sampler2D tRock; uniform sampler2D tGravel; uniform sampler2D tMoss; uniform sampler2D tRoad; uniform float uWet;
+uniform sampler2D tDirt; uniform sampler2D tMud; uniform sampler2D tRock; uniform sampler2D tGravel; uniform sampler2D tMoss; uniform sampler2D tRoad;
 ${low ? '' : 'uniform sampler2D nGrass; uniform sampler2D nDirt; uniform sampler2D nMud; uniform sampler2D nRock; uniform sampler2D nGravel; uniform sampler2D nMoss;'}
 varying vec4 vSplat; varying vec3 vWP; varying vec3 vWN; float kMoss, kDirt, kMud, kRoad, kRock, gRough; vec3 rw; ${FIELD}
 float lum(vec3 c){ return dot(c, vec3(0.3, 0.6, 0.1)); }
@@ -139,8 +127,8 @@ vec2 wp = vWP.xz; float away = length(vViewPosition);
 float mv = vn(wp / 90.0) * 0.5 + vn(wp / 23.0) * 0.3 + vn(wp / 3.1) * 0.2, big = smoothstep(20.0, 160.0, away);
 vec3 grass = mix(texture2D(map, wp / 5.0).rgb, texture2D(map, mat2(0.8, 0.6, -0.6, 0.8) * wp / 43.0).rgb * 0.5 + texture2D(map, mat2(0.28, -0.96, 0.96, 0.28) * wp / 101.0).rgb * 0.5, 0.25 + big * 0.7) * fieldTint(wp);
 vec3 moss = mix(texture2D(tMoss, wp / 4.6).rgb, texture2D(tMoss, wp / 27.0).rgb, big * 0.6) * vec3(0.72, 0.68, 0.5);
-vec2 wq = bent(wp); float km = smoothstep(0.4, 0.66, vn(wq / 19.0) * 0.5 + vn(mat2(0.6, -0.8, 0.8, 0.6) * wq / 6.7) * 0.3 + vn(wp / 2.3) * 0.2); kMoss = mix(meet(km, lum(moss) * 2.0, lum(grass) * 2.0), 0.36 + km * 0.2, big);
-vec3 col = mix(grass, moss, kMoss * 0.85); vec3 plot = texture2D(tRoad, wp / ${SIZE.toFixed(1)} + 0.5).xyz; col = crop(col, plot.y); float under = lum(col) * 2.2;
+float km = smoothstep(0.42, 0.62, vn(wp / 17.0) * 0.6 + vn(wp / 5.3) * 0.4); kMoss = mix(meet(km, lum(moss) * 2.0, lum(grass) * 2.0), 0.3 + km * 0.35, big);
+vec3 col = mix(grass, moss, kMoss * 0.85); float under = lum(col) * 2.2;
 // under the blades it is darker: they shade their own roots
 col *= mix(0.72, 1.0, smoothstep(8.0, 60.0, away) );
 vec3 dirt = mix(texture2D(tDirt, wp / 5.0).rgb, texture2D(tDirt, wp / 37.0).rgb, 0.15 + big * 0.5);
@@ -148,15 +136,11 @@ vec3 mud = texture2D(tMud, wp / 4.5).rgb * 0.8, gravel = mix(texture2D(tGravel, 
 rw = pow(abs(vWN), vec3(4.0)); rw /= rw.x + rw.y + rw.z; vec3 rock = texture2D(tRock, vWP.zy / 14.0).rgb * rw.x + texture2D(tRock, wp / 14.0).rgb * rw.y + texture2D(tRock, vWP.xy / 14.0).rgb * rw.z;
 rock = mix(rock, (texture2D(tRock, vWP.zy / 61.0).rgb * rw.x + texture2D(tRock, wp / 61.0).rgb * rw.y + texture2D(tRock, vWP.xy / 61.0).rgb * rw.z), 0.25 + big * 0.35) * mix(vec3(0.72, 0.68, 0.62), vec3(1.05, 1.0, 0.95), mv);
 float kd = clamp(vSplat.x * 0.9 + (mv - 0.5) * 0.7, 0.0, 1.0); kDirt = mix(meet(kd, lum(dirt) * 2.2, under), smoothstep(0.1, 0.9, kd), big); col = mix(col, dirt, kDirt);
-// ploughed land: brown, in furrows you can see from close by
-float fur = 0.5 + 0.5 * sin((wp.x + vn(wp / 9.0) * 0.8) * 5.2); col = mix(col, dirt * vec3(0.78, 0.68, 0.6) * mix(1.0, 0.62 + 0.6 * fur, 1.0 - smoothstep(25.0, 110.0, away)), plot.z * (1.0 - plot.x)); kDirt = max(kDirt, plot.z);
 kMud = meet(clamp(vSplat.w * 1.15 + (mv - 0.5) * 0.4, 0.0, 1.0), lum(mud) * 2.0, under); col = mix(col, mud, kMud);
-kRoad = meet(clamp(plot.x * 1.15 + (mv - 0.5) * 0.4 - 0.05, 0.0, 1.0), lum(gravel) * 1.8, under); col = mix(col, mix(gravel, dirt, 0.35 + 0.3 * vn(wp / 6.0)), kRoad);
+kRoad = meet(clamp(texture2D(tRoad, wp / ${SIZE.toFixed(1)} + 0.5).x * 1.15 + (mv - 0.5) * 0.4 - 0.05, 0.0, 1.0), lum(gravel) * 1.8, under); col = mix(col, mix(gravel, dirt, 0.35 + 0.3 * vn(wp / 6.0)), kRoad);
 kRock = meet(clamp(vSplat.y * 1.1 + (mv - 0.5) * 0.45, 0.0, 1.0), lum(rock) * 1.8, under); col = mix(col, rock, kRock);
 // wet mud shines, and lies in puddled patches
-float wet = kMud * smoothstep(0.5, 0.85, vn(wp / 11.0) * 0.55 + vn(wp / 2.7) * 0.25 + (1.0 - lum(mud) * 3.5) * 0.25) * smoothstep(0.5, 1.0, vSplat.w) * (1.0 - kRoad) * (1.0 - kRock); 
-// rain: everything darker and smoother, and standing water in the ruts of the road
-wet = max(wet, uWet * smoothstep(0.52, 0.66, vn(wp / 7.0) * 0.6 + vn(wp / 1.9) * 0.4) * max(kRoad, kMud) * 0.95); col *= (1.0 - 0.3 * wet) * (1.0 - 0.24 * uWet); gRough = mix(0.95 - 0.35 * uWet * (0.4 + 0.6 * mv), mix(0.28, 0.08, uWet), wet);
+float wet = kMud * smoothstep(0.5, 0.85, vn(wp / 11.0) * 0.55 + vn(wp / 2.7) * 0.25 + (1.0 - lum(mud) * 3.5) * 0.25) * smoothstep(0.5, 1.0, vSplat.w) * (1.0 - kRoad) * (1.0 - kRock); col *= 1.0 - 0.3 * wet; gRough = mix(0.95, 0.28, wet);
 diffuseColor.rgb *= col;`)
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gRough;')
         .replace('#include <normal_fragment_maps>', low ? '' : `
@@ -235,16 +219,12 @@ vec3 wcol = mix(vec3(0.115, 0.10, 0.052), vec3(0.018, 0.042, 0.036), smoothstep(
       const wm = [v.x + v.r * 0.85, v.z - v.r * 0.4];
       void placeKit(this.scene, 'town', 'windmill', 'iron', wm[0], heightAt(T, wm[0], wm[1]) - 0.3, wm[1], R() * 6, 9, (o) => { o.name = 'windmill'; });
       this.P.box(wm[0], heightAt(T, wm[0], wm[1]) + 8, wm[1], 7, 16, 7, 0, 'house');
-      // the street: what people left outside when they went down to the cellars, in a few merged meshes a village
-      const props: [string, string, number][] = [['town', 'cart', 3.2], ['town', 'cart-high', 3.2], ['town', 'stall-red', 3.4], ['town', 'stall-green', 3.4], ['survival', 'barrel', 2.4], ['survival', 'box-large', 2.6], ['graveyard', 'hay-bale', 3], ['town', 'fence-broken', 3.5], ['survival', 'resource-wood', 3], ['town', 'planks', 2.8], ['graveyard', 'lightpost-single', 3], ['survival', 'resource-planks', 3], ['town', 'wall-broken', 3], ['graveyard', 'bench', 2.8], ['survival', 'bucket', 2.4], ['graveyard', 'debris-wood', 3.2]], parts: KitPart[] = [];
-      const lay = (n: [string, string, number], x: number, z: number, rot: number) => parts.push({ pack: n[0], name: n[1], m: put(x, heightAt(T, x, z), z, rot, n[2]) });
-      for (let i = 0; i < 26; i++) {
-        const a = R() * Math.PI * 2, d = 12 + R() * (v.r - 18), x = v.x + Math.cos(a) * d, z = v.z + Math.sin(a) * d;
-        if (distToPolyline(x, z, T.road).d > 6 && !v.houses.some((h) => Math.hypot(h.x - x, h.z - z) < Math.hypot(h.w, h.d) / 2 + 1)) lay(props[i % props.length], x, z, R() * 6);
+      const props: [string, string, number][] = [['town', 'cart', 3.2], ['town', 'cart-high', 3.2], ['town', 'stall-red', 3.4], ['town', 'stall-green', 3.4], ['survival', 'barrel', 2.4], ['survival', 'box-large', 2.6], ['graveyard', 'hay-bale', 3], ['town', 'fence-broken', 3.5], ['survival', 'resource-wood', 3]];
+      for (let i = 0; i < 14; i++) {
+        const [pack, name, sc] = props[i % props.length], a = R() * Math.PI * 2, d = 12 + R() * (v.r - 20), x = v.x + Math.cos(a) * d, z = v.z + Math.sin(a) * d;
+        if (distToPolyline(x, z, T.road).d < 6) continue;
+        void placeKit(this.scene, pack, name, 'iron', x, heightAt(T, x, z), z, R() * 6, sc);
       }
-      // against the houses: a woodpile, a barrel, a bench by the door
-      for (const h of v.houses) for (let k = 0; k < 2; k++) { const s = R() < 0.5 ? 1 : -1, o = (R() - 0.5) * h.w * 0.7, e = h.d / 2 + 0.9; lay(props[[4, 8, 13, 14, 5, 11][Math.floor(R() * 6)]], h.x + Math.cos(h.rot) * o + Math.sin(h.rot) * e * s, h.z - Math.sin(h.rot) * o + Math.cos(h.rot) * e * s, h.rot + (s > 0 ? 0 : Math.PI)); }
-      void mergeKit(parts, 'iron', { shadows: this.quality !== 'low' }).then((g) => this.scene.add(g));
       void placeKit(this.scene, 'town', 'fountain-round-detail', 'iron', v.x + 8, heightAt(T, v.x + 8, v.z + 8), v.z + 8, 0, 3.2);
     }
     // a watermill on the river by the first village
@@ -309,17 +289,6 @@ vec3 wcol = mix(vec3(0.115, 0.10, 0.052), vec3(0.018, 0.042, 0.036), smoothstep(
     }
     return false;
   }
-  /** rain: short streaks in a box that travels with the eye, one draw */
-  private rainT = { value: 0 }; private rainM: THREE.LineSegments | null = null;
-  private buildRain(n: number) {
-    const R = mulberry(5), P = new Float32Array(n * 6), E = new Float32Array(n * 2); for (let i = 0; i < n; i++) { const a = [R(), R(), R()]; P.set([...a, ...a], i * 6); E[i * 2 + 1] = 1; }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('e', new THREE.BufferAttribute(E, 1));
-    this.rainM = new THREE.LineSegments(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uT: this.rainT, uC: { value: new THREE.Color(this.mood.haze).multiplyScalar(1.5) }, uA: { value: 0.16 + this.mood.rain * 0.22 }, uN: { value: this.mood.rain } },
-      vertexShader: `attribute float e; uniform float uT; uniform float uN; varying float vA; void main(){ vec3 box = vec3(46.0, 26.0, 46.0), v = vec3(4.0, -26.0, 1.5); float sp = 0.8 + 0.4 * fract(position.x * 37.0);
-        vec3 p = mod(position * box + v * uT * sp - cameraPosition, box) - box * 0.5 + cameraPosition - v * e * 0.028; vA = step(fract(position.z * 91.0), uN) * (1.0 - e * 0.8) * smoothstep(1.0, 4.0, distance(p, cameraPosition)); gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0); }`,
-      fragmentShader: 'uniform vec3 uC; uniform float uA; varying float vA; void main(){ if (vA < 0.01) discard; gl_FragColor = vec4(uC, vA * uA);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' }));
-    this.rainM.frustumCulled = false; this.rainM.renderOrder = 7; this.scene.add(this.rainM);
-  }
   private rocks: { x: number; z: number; r: number }[] = [];
   private buildRocks() {
     const T = this.T, R = mulberry(T.seed * 53 + 1), shapes = [1, 2, 3, 4].map(boulder), per: THREE.Matrix4[][] = shapes.map(() => []);
@@ -346,7 +315,7 @@ vec3 ms = texture2D(tMoss, vRP.xz / 3.0).rgb; diffuseColor.rgb = mix(rk * 1.25, 
 
   /** per frame: falling trees, the sun's shadow box follows the camera's target, distant chunks are culled */
   update(dt: number, cam: THREE.Camera, focus: THREE.Vector3) {
-    const S = this.mood.sun; this.sun.position.set(focus.x + S[0], focus.y + S[1], focus.z + S[2]); this.rainT.value += dt; this.dressing.update(dt, cam.position); this.sun.target.position.copy(focus);
+    this.sun.position.set(focus.x + 450, focus.y + 620, focus.z - 640); this.sun.target.position.copy(focus);
     this.waterT.value += dt;
     for (const t of this.trees) if (t.down > 0 && t.down < 1) {
       t.down = Math.min(1, t.down + dt * (0.6 + t.down * 2.5));

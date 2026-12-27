@@ -6,7 +6,7 @@ export type Pose = 'ready' | 'windup' | 'open' | 'guard' | 'hurt' | 'stumble' | 
 /** x runs along the plank from its middle; the left fencer faces +x */
 export interface Fencer { seat: number; x: number; from: number; to: number; stT: number; cd: number; pose: Pose; poseT: number; guardT: number; tired: number }
 export interface Bout { f: [Fencer, Fencer]; hits: [number, number]; /** seconds since the lamp began to warm; negative while they rest */ t: number; green: number; over: number; winner: number; no: number; lastPose: string }
-export interface DuelState extends Round { stage: number; bouts: [Bout, Bout]; breakT: number; wins: number[]; hits: number[]; taken: number[]; early: number[]; blocked: number[]; early1: number[]; lost: string[] }
+export interface DuelState extends Round { stage: number; bouts: [Bout, Bout]; breakT: number; wins: number[]; hits: number[]; taken: number[]; early: number[]; blocked: number[]; /** duels won because they fell in by themselves */ gift: number[]; /** who knocked each seat in last, and how */ beat: number[]; lost: string[] }
 
 const PAIRS: [[number, number], [number, number]][] = [[[0, 1], [2, 3]], [[0, 2], [3, 1]], [[3, 0], [1, 2]]];
 const wet = (s: DuelState) => s.layout === 'wet', gapOf = (s: DuelState) => (s.layout === 'rope' ? 2.35 : BD.gap);
@@ -25,7 +25,7 @@ function bout(s: DuelState, p: [number, number], first: boolean): Bout {
 function point(s: DuelState, bi: number, k: number, how: string) { // fencer k wins the exchange
   const b = s.bouts[bi], w = b.f[k], l = b.f[1 - k]; b.hits[k]++; s.hits[w.seat]++; s.taken[l.seat]++;
   if (how !== 'early') { w.pose = 'won'; w.poseT = 0; } b.lastPose = how;
-  if (b.hits[k] >= BD.need) { b.over = 0.001; b.winner = w.seat; s.wins[w.seat]++; s.lost[l.seat] = how; l.pose = 'fall'; l.poseT = 0; s.ev.push({ k: 'fall', i: l.seat, j: w.seat, x: l.x, y: bi }); }
+  if (b.hits[k] >= BD.need) { b.over = 0.001; b.winner = w.seat; s.wins[w.seat]++; s.lost[l.seat] = how; s.beat[l.seat] = w.seat; if (how === 'early') s.gift[w.seat]++; l.pose = 'fall'; l.poseT = 0; s.ev.push({ k: 'fall', i: l.seat, j: w.seat, x: l.x, y: bi }); }
   else { l.pose = how === 'early' ? 'stumble' : 'hurt'; l.poseT = 0; s.ev.push({ k: how === 'early' ? 'early' : 'hit', i: w.seat, j: l.seat, x: l.x, y: bi }); }
 }
 
@@ -33,7 +33,7 @@ export const duel: MiniGame<DuelState> = {
   id: 'duel', name: 'Bridge Duel', verb: 'WAIT', secs: 150, layouts: ['plank', 'wet', 'rope'], keys: [['Space', 'strike'], ['E', 'guard'], ['A D', 'step']],
   trick: 'Win a duel by letting them fall.',
   create(seed, layout, players) {
-    const z = () => players.map(() => 0), s = { ...round(seed, layout, players), stage: 0, breakT: 0, wins: z(), hits: z(), taken: z(), early: z(), blocked: z(), early1: z(), lost: players.map(() => '') } as unknown as DuelState;
+    const z = () => players.map(() => 0), s = { ...round(seed, layout, players), stage: 0, breakT: 0, wins: z(), hits: z(), taken: z(), early: z(), blocked: z(), gift: z(), beat: players.map(() => -1), lost: players.map(() => ''), bouts: [] } as unknown as DuelState;
     s.bouts = [bout(s, PAIRS[0][0], true), bout(s, PAIRS[0][1], true)]; return s;
   },
   step(s, dt, input) {
@@ -101,11 +101,8 @@ export const duel: MiniGame<DuelState> = {
   lead: (s) => s.wins.map((w, i) => w * 10 + s.hits[i] - s.taken[i]),
   done(s) { return s.over ? places(s.wins.map((w, i) => w * 100 + s.hits[i] - s.taken[i]), s.seed) : null; },
   cause(s, i) {
-    const h = s.lost[i], who = s.players.map((_, j) => j).filter((j) => j !== i).sort((a, b) => s.wins[b] - s.wins[a])[0];
+    const h = s.lost[i], who = s.beat[i];
     if (!h) return 'Fewer clean strikes. That’s all.'; if (s.early[i] >= 2 || h === 'early') return 'Struck before the green.'; if (h === 'open') return 'You struck an umbrella.'; return `${nameOf(s, who)} saw it first.`.replace(/^./, (c) => c.toUpperCase());
   },
-  tricked: (s, i) => s.lost.some((h, j) => j !== i && h === 'early' && met(s, i, j)),
+  tricked: (s, i) => s.gift[i] > 0,
 };
-/** did i beat j? (each pair meets once; the loser remembers how) */
-function met(s: DuelState, i: number, j: number) { return s.wins[i] > 0 && s.beat?.[j] === i; }
-declare module './duel' { interface DuelState { beat?: Record<number, number> } }
