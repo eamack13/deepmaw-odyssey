@@ -174,7 +174,7 @@ export class Plaza {
     const slabG = new THREE.ExtrudeGeometry(shape, { depth: 2.4, bevelEnabled: true, bevelSize: 0.3, bevelThickness: 0.2, bevelSegments: 1 });
     { const u = slabG.getAttribute('uv') as THREE.BufferAttribute; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) / 1.8, u.getY(i) / 1.8); } // brick at its real size (Feedback #4: no flat walls)
     const slab = new THREE.Mesh(slabG, stoneMat('Brick', 0xb8b0c4));
-    slab.rotation.x = -Math.PI / 2; slab.position.y = GROUND_Y - 2.4; slab.receiveShadow = true; S.add(slab);
+    slab.rotation.x = -Math.PI / 2; slab.position.y = GROUND_Y - 2.62; /* the bevel adds 0.2 above the depth: the slab's top stays just under the cobbles */ slab.receiveShadow = true; S.add(slab);
     const topG = new THREE.ShapeGeometry(shape); const uv = topG.getAttribute('uv') as THREE.BufferAttribute, pp = topG.getAttribute('position') as THREE.BufferAttribute;
     for (let i = 0; i < uv.count; i++) uv.setXY(i, pp.getX(i) / 4.2, pp.getY(i) / 4.2);
     const ground = new THREE.Mesh(topG, A.plazaCobble());

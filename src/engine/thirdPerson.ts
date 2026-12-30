@@ -92,9 +92,9 @@ export class Body {
     return false;
   }
   /** the highest floor at or below maxY under the body's footprint (its centre and eight points around its rim) */
-  footGround(x: number, z: number, maxY: number): number | null {
+  footGround(x: number, z: number, maxY: number, r = RADIUS * 0.92): number | null {
     let best = this.world.groundAt(x, z, maxY);
-    const r = RADIUS * 0.92, d = r * 0.7071;
+    const d = r * 0.7071;
     for (const [ox, oz] of [[r, 0], [-r, 0], [0, r], [0, -r], [d, d], [-d, d], [d, -d], [-d, -d]]) { const g = this.world.groundAt(x + ox, z + oz, maxY); if (g !== null && (best === null || g > best)) best = g; }
     return best;
   }
@@ -112,6 +112,8 @@ export class Body {
     const up = this.grounded ? STEP_UP : 0.02;
     for (const [ox, oz] of [[0, 0], [RADIUS, 0], [-RADIUS, 0], [0, RADIUS], [0, -RADIUS], [d, d], [-d, d], [d, -d], [-d, -d]]) if (W.blocked(x + ox, z + oz, this.y, up)) return false;
     if (this.grounded && this.footGround(x, z, this.y + STEP_UP) === null) return false; // don't walk off into the sea (the same footprint rule as landing)
+    // and don't step out until only the rim of the footprint is over the ground: that reads as standing on air
+    if (this.grounded && this.footGround(x, z, this.y + STEP_UP, 0.18) === null && this.footGround(this.x, this.z, this.y + STEP_UP, 0.18) !== null) return false;
     return true;
   }
 }

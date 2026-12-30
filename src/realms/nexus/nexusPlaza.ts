@@ -9,6 +9,7 @@ import { Hints } from '../../engine/hints';
 import type { CharId, GameState } from '../../state/gamestate';
 import { TRAIT_KEYS } from '../../state/gamestate';
 import { Plaza, GROUND_Y, NOTES, KEYS, type Spot } from './plaza';
+import { auditFloors, walkable } from './floorAudit';
 import { Body, OrbitCam } from '../../engine/thirdPerson';
 import type { Scene } from '../../story/dialogue';
 import { CLUES, MYSTERY_QUESTION, THEORY_AT, cluesFound, canAskWren } from '../../systems/mystery';
@@ -559,6 +560,8 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
   }
 
   realm.debug = {
+    /** is the floor you see the floor you stand on, everywhere? (floorAudit.ts) */
+    audit() { const z = P3(), o = z.diver?.group ? [z.diver.group] : [], d = (z.diverModel as { group?: THREE.Object3D } | undefined)?.group; return auditFloors(z.renderer, z.scene, z.world, walkable(z.world, 0, 6), [...o, ...(d ? [d] : []), ...z.people.map((q) => q.model.group), ...z.people.map((q) => q.fig().group)]); },
     get P() { return P; }, get dlg() { return dlg; }, get panel() { return panel; }, set panel(p: Panel) { panel = p; }, get cine() { return cine; },
     get plaza() { return plaza; }, get body() { return B(); }, get cam() { return cam; }, startScene, interact, sceneForNpc, startKindle, collectKey, keyCount, get recoveries() { return recoveries; },
     walkTo(x: number, z: number) { P.target = new THREE.Vector3(x, 0, z); },

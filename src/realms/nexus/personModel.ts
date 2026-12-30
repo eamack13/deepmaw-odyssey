@@ -220,7 +220,7 @@ export class PersonModel {
   update(dt: number, talking: boolean) {
     if (!this.ready) return;
     this.t += dt;
-    if (talking !== this.talking) { this.talking = talking; const [a, b] = talking ? [this.idle, this.talk] : [this.talk, this.idle]; b.setEffectiveWeight(1); a.crossFadeTo(b, 0.35, false); }
+    if (talking !== this.talking) { this.talking = talking; const [a, b] = talking ? [this.idle, this.talk] : [this.talk, this.idle]; b.enabled = true; /* a faded-out action switches itself off: without this nobody drives the skeleton, and it snaps to a T-pose */ b.setEffectiveTimeScale(1).setEffectiveWeight(1); a.crossFadeTo(b, 0.35, false); }
     this.mixer.update(dt);
     if (this.claw) { const k = (this.t % 7) / 1.1; this.claw.rotation.z = k < 1 ? Math.sin(k * Math.PI * 4) * 0.35 * (1 - k) : 0; } // Mortimer snips at the air now and then
     if (this.lanternFlame) { const k = 0.8 + 0.2 * Math.sin(this.t * 13) * Math.sin(this.t * 7); this.lanternFlame.scale.set(0.22 * k, 0.26 * k, 1); }
