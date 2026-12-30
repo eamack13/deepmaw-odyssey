@@ -119,6 +119,8 @@ let concMat: THREE.MeshStandardMaterial | null = null;
 let stoneM: THREE.MeshStandardMaterial | null = null, cobM: THREE.MeshStandardMaterial | null = null;
 export const stone = () => stoneM ??= new THREE.MeshStandardMaterial({ map: tex(stoneC, true), normalMap: tex(stoneN, false), color: 0xe4dcc8, roughness: 0.93 }), cobble = () => cobM ??= new THREE.MeshStandardMaterial({ map: tex(gravelC, true), normalMap: tex(gravelN, false), color: 0xffffff, roughness: 0.95 });
 export function concrete() { return concMat ??= new THREE.MeshStandardMaterial({ map: tex(concreteC, true), normalMap: tex(concreteN, false), color: 0xb4aa98, roughness: 0.9 }); }
+/** where along a bridge its two piers stand (the river breaks on them: world3d) */
+export const pierSpots = (len: number) => { const s = (len * 0.72 - 8) / 3; return [-(s + 4) / 2, (s + 4) / 2]; };
 /** a stone road bridge: three arches standing in the river, cutwaters, parapets with posts, a worn cobbled deck */
 export function makeBridge(len: number, drop: number): THREE.Group {
   const g = new THREE.Group(), st = stone(), n = 3, pier = 4, span = (len * 0.72 - pier * (n - 1)) / n, x0 = -(span * n + pier * (n - 1)) / 2, spring = -drop * 0.55, rise = Math.min(span / 2, drop * 0.55 - 1.1);

@@ -6,7 +6,7 @@ import { mergeVertices, toCreasedNormals } from 'three/examples/jsm/utils/Buffer
 import { getGL } from '../../../engine/gl';
 import { SIZE, N, CELL, HALF, heightAt, normalAt, mulberry, distToPolyline, type Terrain } from './terrain';
 import type { Physics } from './physics';
-import { makeBridge, makeWindmill } from './models';
+import { makeBridge, pierSpots, makeWindmill } from './models';
 import { Building, windowGlow } from './buildings';
 import { placeKit, mergeKit, at as put, type KitPart } from '../../../engine/kit';
 import { Sun, Contact, bakeShade } from './shade';
@@ -237,11 +237,13 @@ normal = normalize((viewMatrix * vec4(normalize(vWN + dn + vec3(roadN.x, 0.0, ro
     for (let j2 = 0; j2 < 256; j2++) for (let i = 0; i < 256; i++) { const o = (j2 * 256 + i) * 4, q = (a: number, b: number) => H[((b + 256) % 256) * 256 + ((a + 256) % 256)]; img.data[o] = 128 + (q(i - 1, j2) - q(i + 1, j2)) * 330; img.data[o + 1] = 128 + (q(i, j2 - 1) - q(i, j2 + 1)) * 330; img.data[o + 2] = Math.min(255, Math.max(0, H[j2 * 256 + i] * 125)); img.data[o + 3] = 255; }
     x.putImageData(img, 0, 0); this.waterNormal = new THREE.CanvasTexture(c); this.waterNormal.wrapS = this.waterNormal.wrapT = THREE.RepeatWrapping; this.waterNormal.anisotropy = 4;
     const wm = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.08, metalness: 0, transparent: true, side: THREE.DoubleSide, envMapIntensity: 1.35 });
+    // the bridge's piers stand in the current: white where it breaks on them, and a torn wake behind
+    const piers = T.bridges.slice(0, 4).flatMap((b) => pierSpots(b.len + 20).map((z) => new THREE.Vector4(b.x + z * Math.sin(b.rot), b.z + z * Math.cos(b.rot), Math.cos(b.rot), Math.sin(b.rot)))); if (!piers.length) piers.push(new THREE.Vector4(1e5, 1e5, 1, 0));
     wm.onBeforeCompile = (sh) => {
-      Object.assign(sh.uniforms, { tLand: { value: this.grass.land }, tRip: { value: this.waterNormal }, uT: this.waterT, uY: { value: T.waterY } });
+      Object.assign(sh.uniforms, { tLand: { value: this.grass.land }, tRip: { value: this.waterNormal }, uT: this.waterT, uY: { value: T.waterY }, uPier: { value: piers } });
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 flow; varying vec2 vFlow; varying vec3 vWP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvFlow = flow; vWP = position;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-uniform highp sampler2D tLand; uniform sampler2D tRip; uniform float uT; uniform float uY; varying vec2 vFlow; varying vec3 vWP; float foam; vec2 rip;
+uniform highp sampler2D tLand; uniform sampler2D tRip; uniform float uT; uniform float uY; varying vec2 vFlow; varying vec3 vWP; float foam; vec2 rip; uniform vec4 uPier[${piers.length}];
 float bed(vec2 p){ if (max(abs(p.x), abs(p.y)) > ${(HALF - 0.5).toFixed(1)}) return uY - 2.0; vec2 g = (p + ${HALF.toFixed(1)}) / ${CELL.toFixed(5)}, f = fract(g); ivec2 c = ivec2(clamp(floor(g), 0.0, ${(N - 2).toFixed(1)}));
   float a = texelFetch(tLand, c, 0).x, b = texelFetch(tLand, c + ivec2(1, 0), 0).x, d = texelFetch(tLand, c + ivec2(0, 1), 0).x, e = texelFetch(tLand, c + ivec2(1, 1), 0).x;
   return f.x + f.y < 1.0 ? a + f.x * (b - a) + f.y * (d - a) : e + (1.0 - f.x) * (d - e) + (1.0 - f.y) * (b - e); }`)
@@ -250,10 +252,14 @@ vec2 fl = normalize(vFlow), wq = vWP.xz; vec3 r1 = texture2D(tRip, wq / 15.0 - f
 float deep = max(0.0, uY - bed(wq) + (r1.z - 0.4) * 0.12); rip = (r1.xy - 0.5) * 1.2 + (vec2(r2.y, -r2.x) + vec2(-0.5, 0.5)) * 0.9; rip *= mix(1.0, 0.3, smoothstep(60.0, 500.0, length(vViewPosition)));
 float lap = 0.5 + 0.5 * sin(uT * 1.3 + r2.z * 4.0), edge = (1.0 - smoothstep(0.02, 0.10 + 0.12 * lap, deep)) * smoothstep(0.35, 0.75, r1.z * 0.6 + r2.z * 0.6), streak = smoothstep(0.62, 0.9, r1.z * 0.7 + r2.z * 0.5) * smoothstep(1.8, 0.5, deep);
 foam = clamp(edge * (0.35 + 0.9 * r2.z) + streak * 0.16, 0.0, 0.85);
+for (int i = 0; i < ${piers.length}; i++) { vec4 P = uPier[i]; vec2 o = wq - P.xy; if (dot(o, o) > 900.0) continue; vec2 q = vec2(o.x * P.z - o.y * P.w, o.x * P.w + o.y * P.z), way = vec2(fl.x * P.z - fl.y * P.w, fl.x * P.w + fl.y * P.z); if (way.x < 0.0) { q.x = -q.x; way.x = -way.x; }
+  float d = length(max(abs(q) - vec2(4.6, 1.5), 0.0)) - 0.5, tear = r1.z * 0.65 + r2.z * 0.6, s = q.x - 4.5, wide = 1.6 + s * 0.10, side = abs(q.y - way.y / max(way.x, 0.3) * max(s, 0.0));
+  float ring = smoothstep(1.1, 0.1, d - (q.x < -4.0 ? 0.7 : 0.0)) * smoothstep(0.5, 0.86, tear + 0.10), wake = step(0.0, s) * smoothstep(20.0, 2.0, s) * smoothstep(wide + 1.0, wide - 0.6, side) * smoothstep(0.56, 0.92, tear + 0.20 * smoothstep(wide - 1.4, wide, side));
+  foam = max(foam, clamp(ring * 0.8 + wake * 0.6, 0.0, 0.85)); }
 vec3 wcol = mix(vec3(0.115, 0.10, 0.052), vec3(0.018, 0.042, 0.036), smoothstep(0.1, 2.4, deep)); diffuseColor.rgb = mix(wcol, vec3(0.62, 0.63, 0.58), foam); diffuseColor.a = max(smoothstep(0.0, 0.05, deep) * (1.0 - exp(-deep * 1.9 - 0.25)), foam * smoothstep(0.0, 0.04, deep));`)
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(0.07, 0.8, foam);').replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(normalize(vec3(rip.x * 0.55, 1.0, rip.y * 0.55)), 0.0)).xyz);');
     };
-    wm.customProgramCacheKey = () => 'iron-river'; const flow: number[] = []; for (let i = 0; i < pts.length; i++) { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], q = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; for (let k = 0; k < 2; k++) flow.push((b[0] - a[0]) / q, (b[1] - a[1]) / q); }
+    wm.customProgramCacheKey = () => 'iron-river' + piers.length; const flow: number[] = []; for (let i = 0; i < pts.length; i++) { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], q = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; for (let k = 0; k < 2; k++) flow.push((b[0] - a[0]) / q, (b[1] - a[1]) / q); }
     g.setAttribute('flow', new THREE.Float32BufferAttribute(flow, 2)); this.water = new THREE.Mesh(g, wm); this.water.renderOrder = 2; this.water.name = 'river';
     this.water.receiveShadow = true; this.scene.add(this.water);
   }

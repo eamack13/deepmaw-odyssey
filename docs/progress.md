@@ -71,7 +71,7 @@ Reference while working on any area: [polish-notes.md](polish-notes.md) (the own
 - [x] Owner: planes must not be turned round at the edge of the map; the land has to carry on past it
 - [x] Found on the way: a Maus could be caught for good on a bridge’s end post; village windmills were a pair of sails lying in the grass with an unseen block round them (now real windmills that turn); convoy, lantern and the first missions retuned for the better enemy
 - [x] Section 12.4: ground, road, grass, mud, rock, river bank (`docs/shots/it-road.png`, `it-river.png`; ruts are shaded, decision 164)
-- [~] Section 12.4 leftovers: ploughed lines, orchards and water columns done (`docs/shots/tide-*.jpg`); still: foam at the piers
+- [x] Section 12.4 leftovers: ploughed lines, orchards and water columns done (`docs/shots/tide-*.jpg`), white water at the bridge piers done
 - [x] Section 12.5: the Maus and the other tanks: materials, detail, mud, dust, soot and wet by where they drive, scars where shells struck, a whipping aerial (`it-tank-wear.png`)
 - [x] Section 12.5 leftovers: skirt flaps that move, sagging tracks (done: road wheels follow the ground, belts bend, skirts swing)
 - [x] Section 12.6: effects (muzzle blast, pressure wave through the grass, sun-lit smoke that thins into the ground, explosions in four beats, a look for every impact; `it-blast.png`)

@@ -255,6 +255,8 @@ export function grottoRealm(game: Game): Realm {
     render() {
       const V = D.V, ctx = D.ctx, G = g(), l = L();
       D.setView();
+      // while somebody speaks (or the night's card is up) a click is theirs: it must not also buy a helper or leave by the well
+      const held = dlg || slept ? D.Input.clicks.splice(0) : [];
       // the cave
       ctx.fillStyle = D.ui.grad(0, 0, 0, V.h, [[0, '#04161a'], [0.55, '#0a2a2c'], [1, '#06181a']]); ctx.fillRect(0, 0, V.w, V.h);
       const sw = V.w - l.pw;
@@ -293,14 +295,15 @@ export function grottoRealm(game: Game): Realm {
       hud(); if (on(s, 'g-tidal')) tideGauge();
       shop();
       // bottom-left buttons
-      if (D.ui.button(16, V.h - 60, 150, 44, 'Up the Well', { size: 14 })) { goUp(); return; }
-      if (D.ui.button(176, V.h - 60, 170, 44, `Achievements ${G.ach.length}/${ACHIEVEMENTS.length}`, { size: 13 })) showAch = !showAch;
+      if (!dlg && D.ui.button(16, V.h - 60, 150, 44, 'Up the Well', { size: 14 })) { goUp(); return; }
+      if (!dlg && D.ui.button(176, V.h - 60, 170, 44, `Achievements ${G.ach.length}/${ACHIEVEMENTS.length}`, { size: 13 })) showAch = !showAch;
       if (showAch) {
         const w = Math.min(520, sw - 40), x = (sw - w) / 2, y = 120, h = 30 + ACHIEVEMENTS.length * 24;
         D.ui.rr(x, y, w, h, 16); ctx.fillStyle = 'rgba(8,30,32,0.95)'; ctx.fill();
         ACHIEVEMENTS.forEach((a, i) => D.ui.txt(`${G.ach.includes(a.id) ? '✦' : '·'}  ${G.ach.includes(a.id) ? a.name : '???'}`, x + 24, y + 26 + i * 24, 14, G.ach.includes(a.id) ? '#fff1c8' : 'rgba(232,255,248,0.35)', 'left', D.util.FONT_U, 600));
         if (D.Input.clicks.length) { D.Input.clicks.length = 0; showAch = false; }
       }
+      if (held.length) D.Input.clicks.push(...held);
       if (slept) { sleptCard(); return; }
       if (dlg) { dialogueBox(); return; }
       // input

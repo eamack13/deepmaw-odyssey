@@ -44,6 +44,11 @@ module.exports.run = async (g) => {
   await g.advance(5); await g.shot('m5-04-a-busy-grotto');
   assert(await R('S.grotto.glow') > 5e6, 'helpers make glow over time');
   assert(await R('r.debug.dlg && r.debug.dlg.scene.id') === 'gardener_form', 'the Gardener notices you evolved');
+  { // a click that turns the page belongs to the speaker: it must not also buy what lies under it, or leave by the well
+    const before = await R('JSON.stringify(S.grotto.helpers)'), size = await g.eval(() => [innerWidth, innerHeight]);
+    for (const [x, y] of [[size[0] - 150, 175], [90, size[1] - 38]]) if (await R('!!r.debug.dlg')) { await g.page.mouse.click(x, y); await g.advance(0.1); }
+    assert(await g.realm() === 'grotto' && await R('JSON.stringify(S.grotto.helpers)') === before, 'clicks while the Gardener speaks buy nothing and go nowhere');
+  }
   await runDialogue(g);
   // golden pearl
   await R('r.debug.spawnGolden()'); await g.advance(0.1);
