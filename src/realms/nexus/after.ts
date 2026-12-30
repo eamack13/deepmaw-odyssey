@@ -10,12 +10,23 @@ import { buildNest, loadNest } from '../skyward/nestModels';
 import { canvasTex } from './diverModel';
 
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
-export const STAIR = { x: -4.1, z: -14.1 }, TABLE = { x: -8.4, z: 7.1 };
+export const STAIR = { x: -4.1, z: -14.1 }, TABLE = { x: -8.4, z: 7.1 }, FOLD = { x: 2.95, z: 12.2 };
+/** the founders' plate on the Salt Steps: everywhere you've ever been, one press away, once the crystal has turned */
 const SEVEN = ['#e8604a', '#f0924a', '#f4cf6a', '#8ac87a', '#5ab8c8', '#6a86d8', '#a878d0'];
 
+/** a sloping brass plate on an iron post, at the top of the Salt Steps */
+export class FoldPlate {
+  readonly group = new THREE.Group(); readonly hit: THREE.Mesh;
+  constructor(scene: THREE.Scene, y: number) {
+    const P = [dye(new THREE.CylinderGeometry(0.13, 0.17, 0.09, 16), '#2a2e38', M4(0, 0.045, 0)), dye(new THREE.CylinderGeometry(0.045, 0.06, 0.94, 12), '#343946', M4(0, 0.52, 0)), dye(new THREE.TorusGeometry(0.06, 0.018, 8, 18).rotateX(Math.PI / 2), '#a8874a', M4(0, 0.9, 0)), dye(new THREE.BoxGeometry(0.66, 0.045, 0.46), '#2a2e38', M4(0, 1.02, 0, 0.6))];
+    this.hit = fuse(P, { roughness: 0.55, metalness: 0.35 });
+    const tex = canvasTex(384, 256, (g) => { const G = g.createLinearGradient(0, 0, 384, 256); G.addColorStop(0, '#c79a4a'); G.addColorStop(0.45, '#e6c678'); G.addColorStop(1, '#a87c36'); g.fillStyle = G; g.fillRect(0, 0, 384, 256); g.strokeStyle = '#5a3f18'; g.lineWidth = 5; g.strokeRect(12, 12, 360, 232); g.fillStyle = '#4a3212'; g.textAlign = 'center'; g.font = '700 30px Georgia, serif'; g.fillText('YOU HAVE BEEN', 192, 58); g.font = '600 17px Georgia, serif'; ['THE DEEP  ·  SKYWARD', 'THE GROTTO  ·  IRON TIDE', 'THE RUSH  ·  THE GREY WATER', 'THE SMALL WORLD'].forEach((l, i) => g.fillText(l, 192, 98 + i * 30)); g.font = 'italic 16px Georgia, serif'; g.fillText('and may again', 192, 226); }, 4);
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.4), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.42, metalness: 0.45 })); m.rotation.x = -Math.PI / 2 + 0.6; m.position.set(0, 1.048, 0.014); this.group.add(this.hit, m); this.group.position.set(FOLD.x, y, FOLD.z); this.group.visible = false; scene.add(this.group);
+  }
+}
 /** an iron door with seven panes over it, on the Lighthouse's foot */
 export class StairDoor {
-  readonly group = new THREE.Group(); readonly hit: THREE.Mesh; private glow = new THREE.PointLight('#ffe2b0', 0, 6, 1.7); private fan: THREE.Mesh; private steam: THREE.Mesh[] = [];
+  readonly group = new THREE.Group(); readonly hit: THREE.Mesh; private glow = new THREE.PointLight('#ffe2b0', 0, 6, 1.7); private fan: THREE.Mesh; private hat: THREE.Mesh; private steam: THREE.Mesh[] = [];
   constructor(scene: THREE.Scene, y: number) {
     const P: THREE.BufferGeometry[] = [], box = (w: number, h: number, d: number, c: string, X: number, Y: number, Z: number, rz = 0) => P.push(dye(new THREE.BoxGeometry(w, h, d), c, M4(X, Y, Z, 0, 0, rz)));
     box(1.7, 2.3, 2.6, '#4a4654', 0, 1.15, -1.36); for (const q of [-1, 1]) for (let i = 0; i < 6; i++) box(0.26 + (i % 2) * 0.07, 0.33, 0.32, i % 2 ? '#6a6474' : '#5c5666', q * 0.68, 0.17 + i * 0.335, 0.02);
@@ -23,11 +34,14 @@ export class StairDoor {
     box(1.5, 0.1, 0.5, '#565060', 0, 0.05, 0.2); for (let i = 0; i < 4; i++) box(0.26, 1.86, 0.07, i % 2 ? '#2c313c' : '#333946', -0.4 + i * 0.267, 1.03, 0.02); for (const Y of [0.32, 1.02, 1.74]) { box(1.06, 0.09, 0.04, '#1e222b', 0, Y, 0.07); for (let i = 0; i < 6; i++) P.push(dye(new THREE.SphereGeometry(0.024, 8, 6), '#a8874a', M4(-0.45 + i * 0.18, Y, 0.095))); }
     P.push(dye(new THREE.TorusGeometry(0.075, 0.014, 8, 20), '#d9b45a', M4(0.36, 1.18, 0.12)), dye(new THREE.SphereGeometry(0.03, 8, 6), '#d9b45a', M4(0.36, 1.26, 0.1))); for (let i = 1; i < 7; i++) { const a = (i / 7) * Math.PI; P.push(dye(new THREE.CylinderGeometry(0.014, 0.014, 0.54, 6), '#1c1e26', M4(Math.cos(a) * 0.29, 2.05 + Math.sin(a) * 0.29, 0.07, 0, 0, a - Math.PI / 2))); }
     for (const [x, c] of [[0.86, '#c8d0d8'], [1.08, '#b87a5a']] as [number, string][]) { P.push(dye(new THREE.CylinderGeometry(0.055, 0.048, 0.12, 14), c, M4(x, 0.5, 0.35)), dye(new THREE.TorusGeometry(0.033, 0.009, 6, 12), c, M4(x + 0.06, 0.5, 0.35)), dye(new THREE.CylinderGeometry(0.046, 0.046, 0.01, 12), '#5a3018', M4(x, 0.555, 0.35))); } box(0.52, 0.06, 0.34, '#7a5638', 0.97, 0.41, 0.35); for (const e of [-1, 1]) for (const z of [0.22, 0.48]) box(0.05, 0.4, 0.05, '#5e4028', 0.97 + e * 0.21, 0.2, z);
+    // the hook that has always been empty, and the hat that may hang there
+    P.push(dye(new THREE.BoxGeometry(0.09, 0.2, 0.03), '#22252e', M4(-1.16, 1.72, -0.02)), dye(new THREE.CylinderGeometry(0.013, 0.013, 0.17, 8), '#2c303a', M4(-1.16, 1.7, 0.07, Math.PI / 2 - 0.25)), dye(new THREE.SphereGeometry(0.024, 10, 8), '#a8874a', M4(-1.16, 1.725, 0.155)));
+    const H = [dye(new THREE.CylinderGeometry(0.21, 0.215, 0.014, 28), '#2a2430'), dye(new THREE.CylinderGeometry(0.112, 0.125, 0.15, 24), '#2f2836', M4(0, 0.08, 0)), dye(new THREE.CylinderGeometry(0.127, 0.129, 0.035, 24), '#a8874a', M4(0, 0.027, 0))]; this.hat = fuse(H, { roughness: 0.92 }); this.hat.position.set(-1.16, 1.67, 0.1); this.hat.rotation.set(1.25, 0, 0.12); this.hat.visible = false; this.group.add(this.hat);
     this.hit = fuse(P, { roughness: 0.62, metalness: 0.12 }); this.group.add(this.hit); const fans = SEVEN.map((c, i) => dye(new THREE.CircleGeometry(0.56, 5, (i / 7) * Math.PI, Math.PI / 7), new THREE.Color(c).multiplyScalar(1.5))); const f = fuse(fans); f.material = new THREE.MeshBasicMaterial({ vertexColors: true }); f.position.set(0, 2.05, 0.05); f.castShadow = false; this.fan = f; this.group.add(f);
     const st = canvasTex(32, 64, (g) => { const l = g.createRadialGradient(16, 34, 1, 16, 34, 16); l.addColorStop(0, 'rgba(255,244,226,0.5)'); l.addColorStop(1, 'rgba(255,244,226,0)'); g.fillStyle = l; g.fillRect(0, 0, 32, 64); }, 1); for (const x of [0.86, 1.08]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(0.12, 0.32), new THREE.MeshBasicMaterial({ map: st, transparent: true, depthWrite: false })); m.position.set(x, 0.72, 0.35); this.group.add(m); this.steam.push(m); }
     this.glow.position.set(0, 1.9, 1); this.group.add(this.glow); this.group.position.set(STAIR.x, y, STAIR.z); this.group.visible = false; scene.add(this.group);
   }
-  update(t: number, on: boolean, calm: boolean) { this.group.visible = on; this.glow.intensity = on ? 3.4 : 0; this.steam.forEach((m, i) => { m.position.y = 0.72 + (calm ? 0 : Math.sin(t * 0.9 + i * 2) * 0.03); m.scale.x = 1 + (calm ? 0 : Math.sin(t * 1.7 + i) * 0.25); }); void this.fan; }
+  update(t: number, on: boolean, calm: boolean, hat = false) { this.group.visible = on; this.hat.visible = hat; this.glow.intensity = on ? 3.4 : 0; this.steam.forEach((m, i) => { m.position.y = 0.72 + (calm ? 0 : Math.sin(t * 0.9 + i * 2) * 0.03); m.scale.x = 1 + (calm ? 0 : Math.sin(t * 1.7 + i) * 0.25); }); void this.fan; }
 }
 
 /** kelp with a door in it, PATIENCE at last, or an old heron: whichever one you're responsible for */

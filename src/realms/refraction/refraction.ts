@@ -74,7 +74,7 @@ export function refractionRealm(game: Game): Realm {
   function toWindow(i = pane) { mode = 'window'; pane = i; panel = null; lens!.shot = lens!.atWindow; lens!.pick(i); clean(); }
   function lensStep(dt: number) {
     const L = lens!, free = !dlg && !paused && !onWipe && mode === 'lens'; if (free && queue.length) { talk(queue.shift()!); return; } const u = L.walk(dt, free); if (!u) return;
-    if (u === 'down') cut(() => toStair(true)); else if (u === 'wheel') cut(() => toBeam()); else if (u === 'window') toWindow(); else if (u === 'crystal') { if (mayTurn()) { L.setPlans(plans); toWindow(OFFERS[0]); } else if (F().tideList) talk('turn'); else talk('gem_wait'); }
+    if (u === 'down') cut(() => toStair(true)); else if (u === 'wheel') cut(() => toBeam()); else if (u === 'window') { if (mayTurn()) L.setPlans(plans); toWindow(); } else if (u === 'crystal') { if (mayTurn()) { L.setPlans(plans); toWindow(OFFERS[0]); } else if (F().tideList) talk('turn'); else talk('gem_wait'); }
   }
   function windowStep(dt: number) {
     const L = lens!, I = D.Input, P = I.pressed; noT = Math.max(0, noT - dt); if (dlg || paused || onWipe) return; L.walk(dt, false);
@@ -183,6 +183,6 @@ export function refractionRealm(game: Game): Realm {
     exit(): RealmResult { removeEventListener('keydown', onKey, true); drop(); dlg = null; load = null; panel = null; showGL(false); return {}; },
     get capturesText() { return panel === 'pen'; }, get panelOpen() { return !!panel; }, get holdToasts() { return mode === 'load' || mode === 'turn' || mode === 'login'; }, debug: null,
   };
-  realm.debug = { get mode() { return mode; }, get stair() { return stair; }, get lens() { return lens; }, get roofs() { return roofs; }, get era() { return era; }, get dlg() { return dlg; }, get panel() { return panel; }, get crane() { return crane; }, get queue() { return queue; }, get wiping() { return !!onWipe || wipe > 0; }, get lines() { return lines; }, get turnT() { return turnT; }, set turnT(x: number) { turnT = x; }, get pane() { return pane; }, get calls() { return getGL().renderer.info.render.calls; }, toStair, toLens, toBeam, toEra, toWindow, talk, cut };
+  realm.debug = { get mode() { return mode; }, get plans() { return plans; }, get stair() { return stair; }, get lens() { return lens; }, get roofs() { return roofs; }, get era() { return era; }, get dlg() { return dlg; }, get panel() { return panel; }, get crane() { return crane; }, get queue() { return queue; }, get wiping() { return !!onWipe || wipe > 0; }, get lines() { return lines; }, get turnT() { return turnT; }, set turnT(x: number) { turnT = x; }, get pane() { return pane; }, get calls() { return getGL().renderer.info.render.calls; }, toStair, toLens, toBeam, toEra, toWindow, talk, cut };
   return realm;
 }

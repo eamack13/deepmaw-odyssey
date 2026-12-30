@@ -13,7 +13,7 @@ export const HALF = ['odyssey', 'rel', 'grotto', 'refraction', 'loops', 'lastSee
 /** Flags that aren't progress: hints already learned, things bought to wear, the choice of picture. */
 export const FLAG_STAYS = /^(hint_|cos_|bought_|opt_|unlockFuture$|paintStyle$)/;
 /** People you have met are still people you've met: nobody introduces the city to you twice. */
-export const FLAG_KNOWN = ['arrived', 'metWren', 'metCass', 'metPainter', 'metBrine', 'sawFountain', 'sawTideGate', 'sawWell', 'sawSkyStair', 'folded', 'readNoteD', 'flyTutorial'];
+export const FLAG_KNOWN = ['arrived', 'metWren', 'metCass', 'metPainter', 'metBrine', 'sawFountain', 'sawTideGate', 'sawWell', 'sawSkyStair', 'folded', 'keeperHat', 'readNoteD', 'flyTutorial'];
 export const PAST = 40, NOTE = 60;
 
 /** The word left for whoever wakes up: one short line of plain text. */

@@ -19,6 +19,20 @@ export function getGL() {
 /** z-onecolour: the scenery goes grey; names, signs and prompts are on the other canvas and keep their colour */
 let grey = false;
 export function greyGL(on: boolean) { if (on === grey) return; grey = on; getGL().canvas.style.filter = on ? 'saturate(0.06) contrast(1.06)' : ''; }
+/** the same, where people are about: the picture just drawn goes grey, and then `keep` is drawn again over it in its own colours */
+const KEEP = 5; let grab: { t: THREE.FramebufferTexture; s: THREE.Scene; c: THREE.Camera; lit: WeakSet<THREE.Object3D> } | null = null;
+export function greyPass(scene: THREE.Scene, cam: THREE.Camera, keep: (THREE.Object3D | null | undefined)[]) {
+  const R = getGL().renderer, z = R.getDrawingBufferSize(new THREE.Vector2());
+  if (!grab || grab.t.image.width !== z.x || grab.t.image.height !== z.y) {
+    grab?.t.dispose(); const t = new THREE.FramebufferTexture(z.x, z.y), s = new THREE.Scene();
+    const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: { m: { value: t } }, depthTest: false, depthWrite: false, vertexShader: 'varying vec2 v; void main() { v = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: 'varying vec2 v; uniform sampler2D m; void main() { vec3 c = texture2D(m, v).rgb; float l = dot(c, vec3(0.3, 0.55, 0.15)); gl_FragColor = vec4(mix(vec3(l), c, 0.05), 1.0); }' }));
+    q.frustumCulled = false; s.add(q); grab = { t, s, c: new THREE.Camera(), lit: new WeakSet() };
+  }
+  if (!grab.lit.has(scene)) { grab.lit.add(scene); scene.traverse((o) => { if ((o as THREE.Light).isLight) o.layers.enable(KEEP); }); }
+  R.copyFramebufferToTexture(grab.t); const bg = scene.background, ac = R.autoClear, sm = R.shadowMap.autoUpdate, mask = cam.layers.mask; R.autoClear = false; R.shadowMap.autoUpdate = false; R.render(grab.s, grab.c);
+  for (const k of keep) k?.traverse((o) => o.layers.enable(KEEP)); scene.background = null; cam.layers.set(KEEP); R.render(scene, cam);
+  cam.layers.mask = mask; scene.background = bg; R.autoClear = ac; R.shadowMap.autoUpdate = sm;
+}
 export function showGL(on: boolean) { getGL().canvas.style.display = on ? 'block' : 'none'; }
 /** Size the renderer to the window at the quality's pixel ratio; returns the aspect ratio. */
 export function sizeGL(quality: 'low' | 'medium' | 'high', scale = 1): number {

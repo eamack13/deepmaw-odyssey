@@ -35,7 +35,7 @@ it('every rule that can be dealt exists', () => { expect(LIVE.length).toBe(14); 
 
 describe('from the second Facet on', () => {
   it('forty ways to be half remembered, none too long for the box', () => { const all = Object.values(KNOWS).flat(); expect(all.length).toBe(40); for (const l of all) expect(JSON.stringify(l).length).toBeLessThan(400); });
-  it('nobody is asked twice, and the table waits for whoever said yes', () => { const s = freshState(0); const all = toAsk(s); expect(all.length).toBeGreaterThan(0); expect(all.length).toBeLessThanOrEqual(Object.keys(GUESTS).length); expect(guests(s).length).toBe(0); s.odyssey.flags['asked_' + all[0]] = true; expect(asked(s).length + toAsk(s).length).toBeGreaterThan(0); });
+  it('nobody is asked twice', () => { const s = freshState(0), all = toAsk(s); expect(all).toEqual(guests(s)); expect(all.length).toBeLessThanOrEqual(GUESTS.length); s.refraction.told.push(all[0]); expect(asked(s, all[0])).toBe(true); expect(toAsk(s)).not.toContain(all[0]); });
   it('scenes name each other correctly', () => { for (const sc of Object.values(FACETS)) { if (sc.next) expect(FACETS[sc.next], sc.next).toBeTruthy(); for (const c of sc.choices ?? []) if (c.to) expect(FACETS[c.to], c.to).toBeTruthy(); } });
   it('lamps come back in handfuls: five sums for twelve lamps', () => { expect(GROUP[GROUP.length - 1]).toBe(12); expect(POOL.length).toBe(GROUP.length); expect([...POOL].sort((a, b) => a - b)).toEqual(POOL); const s = freshState(0); s.loops = 1; expect(canKindle(s)).toBeFalsy(); expect(pooled(s)).toBeTruthy(); });
   it('no door shuts again once the crystal has turned', () => { const s = freshState(0); s.odyssey.lampsLit = 0; expect(doorsLit(s)).toBe(0); s.loops = 1; expect(doorsLit(s)).toBeGreaterThanOrEqual(7); });

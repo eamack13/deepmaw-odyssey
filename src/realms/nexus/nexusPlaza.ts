@@ -1,4 +1,6 @@
 import { clear2D, getGL, showGL, sizeGL } from '../../engine/gl';
+import { reachedNow } from '../../refraction/newFacet';
+import { on } from '../../refraction/mutators';
 // The Nexus, always in 3D (owner's direction, 2026-11-28): the Lighthouse Plaza of Vey.
 // Third-person (docs/design.md §12): WASD walks relative to the camera; arrow keys spin and tilt the camera;
 // click-and-drag also turns it (optional); Space jumps; click the ground to walk there; click or E to interact.
@@ -36,7 +38,7 @@ import { ROMAN } from './draw';
 
 /** true: worlds after Skyward are locked doors, whatever the lamps say. Off since the worlds behind them were finished (decision 184) */
 export const FIRST_RELEASE = false;
-type Panel = null | 'lamp' | 'studio' | 'archive' | 'menu' | 'mystery' | 'account' | 'wardrobe' | 'collections' | 'market';
+type Panel = null | 'lamp' | 'studio' | 'archive' | 'menu' | 'mystery' | 'account' | 'wardrobe' | 'collections' | 'market' | 'fold';
 const QUEST_SPOT: Record<string, string> = { q_wren: 'wren', q_painter: 'studio', q_lamp: 'wren', q_sky: 'skystair', q_fly: 'skystair', q_defend: 'skystair', q_race: 'skystair', q_lamp2: 'wren', q_lamp3: 'wren', q_well: 'well', q_lamp4: 'wren', q_mercy: 'irongate', q_lamp6: 'wren', q_roots: 'well', q_terms: 'studio', q_lamp7: 'wren', q_iron: 'irongate', q_lamp5: 'wren', q_drain: 'drain', q_under: 'drain', q_lamp8: 'wren' };
 const AFTER_LAMP = ['', 'wren_after_lamp', 'wren_after_lamp2', 'wren_after_lamp3', 'wren_after_lamp4', 'wren_after_lamp5'];
 const BRASS = '#c9a24a', PARCH = '#f1e6d0', CANDLE = '#ffb35a';
@@ -207,6 +209,7 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
     const card = ({ skystair: 'pip', irongate: 'gallow', well: 'gardener' } as Record<string, string>)[id]; if (card && tableOut() && !s.refraction.aim && toAsk(s).includes(card as never)) { startScene('sup_' + card); return; }
     switch (id) {
       case 'lantern': toLantern(); return;
+      case 'fold': panel = 'fold'; return;
       case 'table': if (s.refraction.aim) { say('Somebody’s left you the last of the jam', '#f4e0b0'); return; } if (toAsk(s).length) startScene('table_empty'); else startSupper(); return;
       case 'note': startScene('note_d'); return;
       case 'fountain': startScene('fountain'); return;
@@ -393,7 +396,7 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
       const npcs = { wren: true, cassius: !f.chapter1Done || true, painter: !!f.metPainter };
       // waking: the Diver lies on the Salt Steps, then stands
       const since = Math.max(0, Math.min(0.1, t - drawnAt)); drawnAt = t;
-      pz.render({ camMode, talkWho: dlg ? (dlg.scene.who ?? (dlg.line && dlg.line.s)) ?? undefined : undefined, t, dt: since, lit: litShown, doors: doorsLit(s), px: P.x, py: P.y, pz: P.z, heading: P.heading, walk: P.walk, moving: P.moving, air: !P.grounded, look, camHigh, cam: cam.position(P.x, P.y, P.z), camLook: cam.lookAt(P.x, P.y, P.z), flash: sky.flash * flashOf(game), noteRead: !!f.readNoteD, readNotes: readNotes(), npcs });
+      pz.render({ camMode, talkWho: dlg ? (dlg.scene.who ?? (dlg.line && dlg.line.s)) ?? undefined : undefined, t, dt: since, lit: litShown, grey: on(s, 'z-onecolour'), doors: doorsLit(s), px: P.x, py: P.y, pz: P.z, heading: P.heading, walk: P.walk, moving: P.moving, air: !P.grounded, look, camHigh, cam: cam.position(P.x, P.y, P.z), camLook: cam.lookAt(P.x, P.y, P.z), flash: sky.flash * flashOf(game), noteRead: !!f.readNoteD, readNotes: readNotes(), npcs });
       if (cine?.kind === 'wake') { const k = Math.max(0, Math.min(1, (cine.t - 6.2) / 1.4)); pz.diver.group.rotation.x = -(1 - D.util.easeOut(k)) * 1.45; pz.diver.group.position.y = P.y + (1 - k) * 0.25; } else pz.diver.group.rotation.x = 0;
       // the 2D canvas is a transparent layer for labels, HUD, dialogue and panels
       ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, D.cv.width, D.cv.height); ctx.restore();
@@ -422,7 +425,7 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
   // ---------------- interaction ----------------
   function visibleSpots(): Spot[] {
     const f = s.odyssey.flags;
-    return P3().spots.filter((sp) => (sp.id === 'painter' ? !!f.metPainter : sp.id === 'ledger' ? ledgerDoor() : sp.id === 'lantern' ? lantern() : sp.id === 'table' ? tableOut() : sp.id === 'note' ? true : true));
+    return P3().spots.filter((sp) => (sp.id === 'painter' ? !!f.metPainter : sp.id === 'ledger' ? ledgerDoor() : sp.id === 'lantern' ? lantern() : sp.id === 'table' ? tableOut() : sp.id === 'fold' ? s.loops > 0 : sp.id === 'note' ? true : true));
   }
   /** it was never not there; you hadn't the light to see it by */
   const lantern = () => s.odyssey.lampsLit >= 12 || s.loops > 0, tableOut = () => s.loops > 0 && s.refraction.plan?.frame === 'return' && s.refraction.recognised === s.loops;
@@ -505,8 +508,16 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
     if (panel === 'wardrobe') { const w = Math.min(520, V.w * 0.46), h = Math.min(660, V.h - 60), x = V.w - w - 30, y = V.h / 2 - h / 2; gothicPanel(D, x, y, w, h, 0.94); if (wardrobePanel(D, s, x, y, w, h)) { P3().refreshDiver(s); game.markDirty(); } closeBtn(x + w - 138, y + h - 78); return; }
     ctx.fillStyle = 'rgba(4,2,10,0.6)'; ctx.fillRect(0, 0, V.w, V.h);
     const w = Math.min(1000, V.w - 60), h = Math.min(620, V.h - 60), x = V.w / 2 - w / 2, y = V.h / 2 - h / 2;
-    gothicPanel(D, x, y, w, h);
-    if (panel === 'studio') studioPanel(x, y, w, h); else if (panel === 'archive') archivePanel(x, y, w, h); else if (panel === 'mystery') mysteryPanel(x, y, w, h); else if (panel === 'market') marketPanel(x, y, w, h); else if (panel === 'account') { accountPanel(D, s, x, y, w, h); closeBtn(x + w - 140, y + h - 60); } else if (panel === 'collections') { collectionsPanel(D, s, x, y, w, h); closeBtn(x + w - 140, y + h - 60); } else menuPanel(x, y, w, h);
+    if (panel !== 'fold') gothicPanel(D, x, y, w, h);
+    if (panel === 'fold') foldPanel(); else if (panel === 'studio') studioPanel(x, y, w, h); else if (panel === 'archive') archivePanel(x, y, w, h); else if (panel === 'mystery') mysteryPanel(x, y, w, h); else if (panel === 'market') marketPanel(x, y, w, h); else if (panel === 'account') { accountPanel(D, s, x, y, w, h); closeBtn(x + w - 140, y + h - 60); } else if (panel === 'collections') { collectionsPanel(D, s, x, y, w, h); closeBtn(x + w - 140, y + h - 60); } else menuPanel(x, y, w, h);
+  }
+  /** everywhere you've ever been, from the second Facet on: no key and no lamp is asked for twice */
+  function foldPanel() {
+    const V = D.V, go: [string, string, string, () => void][] = [['deep', 'The Deep', 'where you started, every time', dive], ['skyward', 'Skyward', 'up the stair, all at once', climb], ['grotto', 'The Still Grotto', 'down the well', descend], ['irontide', 'Iron Tide', 'through the gate', toIron], ['rush', 'The Rush', 'closed for fun; open for you', toRush], ['armada', 'The Grey Armada', 'the end of the pier', toArmada], ['smallworld', 'The Small World', 'through the telescope', toSmall]];
+    const been = reachedNow(s), list = go.filter(([id]) => been.includes(id)), rowH = Math.min(56, (V.h - 230) / Math.max(1, list.length)), w = Math.min(620, V.w - 40), h = 176 + list.length * rowH, x = V.w / 2 - w / 2, y = Math.max(8, V.h / 2 - h / 2); gothicPanel(D, x, y, w, h);
+    D.ui.txt('You have been', x + 30, y + 42, 28, PARCH, 'left', FONT_G, 700); D.ui.txt('Put a hand on a name, and you’re there. You know the way.', x + 30, y + 72, 14, 'rgba(241,230,208,0.75)');
+    list.forEach(([, name, sub, f], i) => { const Y = y + 94 + i * rowH; if (D.ui.button(x + 28, Y, w - 56, rowH - 8, `${i + 1}   ${name}`, { size: 16 }) || D.Input.pressed['Digit' + (i + 1)]) { panel = null; D.Input.pressed = {}; f(); } void sub; });
+    closeBtn(x + w - 138, y + h - 62);
   }
   function lampPanel(x: number, y: number, w: number, h: number) {
     const ctx = D.ctx;
@@ -517,7 +528,11 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
     LAMPS.forEach((_, i) => { const a = -Math.PI / 2 + (i / 14) * Math.PI * 2, lx = cx + Math.cos(a) * R, ly = cy + Math.sin(a) * R, on = i < s.odyssey.lampsLit; if (on) D.ui.glow(lx, ly, 26, '#fff1c8', 0.9); ctx.fillStyle = on ? '#fff6d8' : i === 13 ? 'rgba(255,120,140,0.4)' : 'rgba(255,241,200,0.16)'; ctx.beginPath(); ctx.arc(lx, ly, on ? 8 : 6.5, 0, Math.PI * 2); ctx.fill(); D.ui.txt(ROMAN[i + 1], cx + Math.cos(a) * (R + 22), cy + Math.sin(a) * (R + 22), 11, on ? '#fff1c8' : 'rgba(255,241,200,0.4)', 'center', FONT_G, 700); });
     D.ui.txt(`${s.odyssey.lampsLit} / 14`, cx, cy, 26, PARCH, 'center', FONT_G, 700);
     const L = nextLamp(s), rx = x + 28, rw = w - 56; let yy = cy + R + 54;
-    if (L && L.world !== 'none' && L.world !== 'refraction') {
+    if (s.loops > 0 && s.odyssey.lampsLit < 12) {
+      const p = pooled(s), ready = canKindle(s); D.ui.txt('They remember being lit', rx, yy, 20, PARCH, 'left', FONT_G, 700); yy += 28; D.ui.txt('Light from anywhere will do, and they come back in handfuls', rx, yy, 15, '#f4eef8'); yy += 18;
+      D.ui.rr(rx, yy, rw, 10, 5); ctx.fillStyle = 'rgba(255,255,255,0.1)'; ctx.fill(); D.ui.rr(rx, yy, rw * Math.min(1, p.have / Math.max(1, p.need)), 10, 5); ctx.fillStyle = '#fff1c8'; ctx.fill(); yy += 26; D.ui.txt(`${Math.floor(p.have * 10) / 10} / ${p.need}`, rx + rw, yy - 4, 12, 'rgba(255,241,200,0.7)', 'right');
+      D.ui.wrap(ready ? 'There’s enough. Put your hand on the glass.' : 'Play anything you like, anywhere you like.', rx, yy + 8, rw, 13.5, ready ? '#9fe0c0' : 'rgba(241,230,208,0.7)'); if (D.ui.button(rx, y + h - 74, 200, 48, ready ? 'Kindle the lamps' : 'Not yet', { primary: ready, disabled: !ready, size: 16 })) startKindle();
+    } else if (L && L.world !== 'none' && L.world !== 'refraction') {
       const names: Record<string, string> = { deep: 'the Deep', skyward: 'Skyward', irontide: 'Iron Tide', grotto: 'the Grotto', armada: 'the Grey Armada', smallworld: 'the Small World' };
       const have = worldLight(s, L.world as never), built = (L.world === 'deep' || L.world === 'skyward') || L.world === 'armada' || L.world === 'smallworld' || ((L.world === 'irontide' || L.world === 'grotto') && !futureLocked());
       D.ui.txt(`Lamp ${ROMAN[L.n]}  \u00b7  Chapter ${L.chapter}`, rx, yy, 20, PARCH, 'left', FONT_G, 700); yy += 28;

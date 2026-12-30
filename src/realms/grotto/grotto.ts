@@ -94,7 +94,7 @@ export function grottoRealm(game: Game): Realm {
   function snow(sw: number) {
     const ctx = D.ctx, V = D.V, still = s.settings.reducedMotion; ctx.fillStyle = 'rgba(240,250,255,0.8)';
     for (let i = 0; i < 90; i++) { const sp = 18 + (i * 13) % 26, x = ((i * 137.5 + (still ? 0 : Math.sin(t * 0.5 + i) * 18)) % sw + sw) % sw, y = 70 + ((i * 71 + (still ? 0 : t * sp)) % (V.h * 0.78 - 70)); ctx.globalAlpha = 0.3 + (i % 5) * 0.12; ctx.beginPath(); ctx.arc(x, y, 1 + (i % 3) * 0.8, 0, 7); ctx.fill(); }
-    ctx.globalAlpha = 0.85; ctx.fillStyle = '#dcecf4'; ctx.beginPath(); ctx.moveTo(0, V.h); for (let x = 0; x <= sw; x += 24) ctx.lineTo(x, V.h * 0.93 + Math.sin(x * 0.021) * 9 + Math.sin(x * 0.053) * 4); ctx.lineTo(sw, V.h); ctx.fill(); ctx.globalAlpha = 1;
+    ctx.globalAlpha = 0.85; ctx.fillStyle = '#dcecf4'; ctx.beginPath(); ctx.moveTo(0, V.h); for (let x = 0; x <= sw; x += 24) ctx.lineTo(x, V.h - 11 + Math.sin(x * 0.021) * 5 + Math.sin(x * 0.053) * 3); ctx.lineTo(sw, V.h - 8); ctx.lineTo(sw, V.h); ctx.fill(); ctx.globalAlpha = 1;
   }
 
   function shop() {
