@@ -17,7 +17,7 @@ export function tankSize(k: TankKind) { return SIZE[k]; }
 export function tankTracks(k: TankKind): [number, number] { const w = SPEC[k].tw; return [SIZE[k][1] / 2 - w / 2, w]; }
 /** paint, camouflage colour, how much camouflage */
 const PAINT: Record<TankKind, [number, number, number]> = {
-  maus: [0x9a6a4a, 0x40342c, 0.75], minnow: [0x7b8078, 0x50564f, 0.45], crab: [0x8a8562, 0x5c5a40, 0.45], eel: [0x7c8460, 0x4b5238, 0.6],
+  maus: [0x8d7355, 0x3f392e, 0.75], minnow: [0x7b8078, 0x50564f, 0.45], crab: [0x8a8562, 0x5c5a40, 0.45], eel: [0x7c8460, 0x4b5238, 0.6],
   octopus: [0x8f8064, 0x5f5340, 0.4], puffer: [0x7c7868, 0x54524a, 0.35], squid: [0x68745a, 0x414a36, 0.55], gallow: [0x6a5248, 0x3a2b27, 0.6],
 };
 
@@ -33,8 +33,15 @@ export interface TankModel {
   far(metres: number): void;
   /** 0 = in service, 1 = burnt out */
   burn(v: number): void;
+  /** a shell struck here: a hole with a hot rim if it went through, a bright gouge along `dir` if it skated off */
+  scar(at: THREE.Vector3, dir: THREE.Vector3, size: number, through: boolean): void;
+  /** what the ground and the weather have done to it; the aerial bends with `whip` (sideways, along) */
+  readonly wear: { mud: number; dust: number; wet: number; soot: number; whip: [number, number] };
+  /** once a frame: hot metal cools, and the wear is handed to the graphics card */
+  age(dt: number): void;
   dispose(): void;
 }
+const SCARS = 10;
 
 // ---------------------------------------------------------------- the paint shop
 interface Style { c: number; k?: number; metal: number; rough: number; paint: number }
@@ -42,21 +49,23 @@ const PNT = (c: number, k = 1): Style => ({ c, k, metal: 0.12, rough: 0.72, pain
 const STEEL: Style = { c: 0x5a5854, metal: 0.75, rough: 0.42, paint: 0 }, DARK: Style = { c: 0x24221f, metal: 0.4, rough: 0.75, paint: 0 }, HOLE: Style = { c: 0x050505, metal: 0, rough: 1, paint: 0 };
 const RUBBER: Style = { c: 0x1c1b1a, metal: 0, rough: 0.92, paint: 0 }, WOOD: Style = { c: 0x7a5a38, metal: 0, rough: 0.85, paint: 0 }, CLOTH: Style = { c: 0x8a8060, metal: 0, rough: 0.98, paint: 0 }, GLASS: Style = { c: 0xcfd8d0, metal: 0.1, rough: 0.12, paint: 0 }, RUST: Style = { c: 0x6a3c22, metal: 0.25, rough: 0.9, paint: 0 };
 
+/** the strength of the thin light round a tank's upper edges, so it stands clear of dark woods; the mission's mood sets it */
+export const RIM = new THREE.Color(0.1, 0.115, 0.13);
 let rustT: THREE.Texture | null = null;
 function tankMaterial(camo: number, amount: number) {
   rustT ??= (() => { const t = new THREE.TextureLoader().load(rustC); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; return t; })();
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1 });
-  const u = { tRust: { value: rustT }, uCamo: { value: new THREE.Color(camo) }, uAmt: { value: amount }, uBurn: { value: 0 } };
+  const u = { tRust: { value: rustT }, uCamo: { value: new THREE.Color(camo) }, uAmt: { value: amount }, uBurn: { value: 0 }, uWear: { value: new THREE.Vector4(0.35, 0.4, 0, 0) }, uWhip: { value: new THREE.Vector4() }, uN: { value: 0 }, uScar: { value: Array.from({ length: SCARS }, () => new THREE.Vector4()) }, uGash: { value: Array.from({ length: SCARS }, () => new THREE.Vector4()) }, uMuz: { value: 9 }, uRim: { value: RIM } };
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, u);
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aP; attribute vec3 aS; varying vec3 vP; varying vec3 vS; varying vec3 vON;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvP = aP; vS = aS; vON = normal;');
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aP; attribute vec3 aS; varying vec3 vP; varying vec3 vS; varying vec3 vON; uniform vec4 uWhip;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvP = aP; vS = aS; vON = normal; if (aS.z < 0.0) { float k = max(0.0, aP.y - uWhip.z) * uWhip.w; transformed.xz += uWhip.xy * k * k; transformed.y -= dot(uWhip.xy, uWhip.xy) * k * k * 0.35; }');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-uniform sampler2D tRust; uniform vec3 uCamo; uniform float uAmt; uniform float uBurn; varying vec3 vP; varying vec3 vS; varying vec3 vON;
+uniform sampler2D tRust; uniform vec3 uCamo; uniform float uAmt; uniform float uBurn; uniform vec4 uWear; uniform int uN; uniform vec4 uScar[10]; uniform vec4 uGash[10]; uniform float uMuz; uniform vec3 uRim; varying vec3 vP; varying vec3 vS; varying vec3 vON;
 float tHash(vec3 p){ p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float tNoise(vec3 x){ vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(mix(tHash(i), tHash(i + vec3(1,0,0)), f.x), mix(tHash(i + vec3(0,1,0)), tHash(i + vec3(1,1,0)), f.x), f.y), mix(mix(tHash(i + vec3(0,0,1)), tHash(i + vec3(1,0,1)), f.x), mix(tHash(i + vec3(0,1,1)), tHash(i + vec3(1,1,1)), f.x), f.y), f.z); }
-float tRough, tMetal, tH;`)
+float tRough, tMetal, tH; vec3 tHot;`)
       .replace('#include <color_fragment>', `
 vec3 an = abs(vON); an = pow(an, vec3(4.0)); an /= an.x + an.y + an.z;
 vec3 rs = texture2D(tRust, vP.zy * 0.45).rgb * an.x + texture2D(tRust, vP.xz * 0.45).rgb * an.y + texture2D(tRust, vP.xy * 0.45).rgb * an.z;
@@ -64,24 +73,32 @@ float rl = dot(rs, vec3(0.33)) * 3.0; // the photo averages about a third grey
 float n1 = tNoise(vP * 1.1 + 3.0), n2 = tNoise(vP * 4.3), n3 = tNoise(vP * 17.0);
 vec3 pc = vColor.rgb; tRough = vS.y; tMetal = vS.x;
 float blot = smoothstep(0.47, 0.53, tNoise(vec3(vP.x * 0.9, vP.y * 1.3, vP.z * 0.75) + 9.0) * 0.8 + n2 * 0.2);
-pc = mix(pc, uCamo * (0.7 + 0.5 * dot(vColor.rgb, vec3(0.6))), blot * uAmt * vS.z);
-pc *= 0.74 + 0.34 * n1 + 0.2 * (n3 - 0.5) + 0.3 * (rl - 1.0) * vS.z;
+pc = mix(pc, uCamo * (0.7 + 0.5 * dot(vColor.rgb, vec3(0.6))), blot * uAmt * max(vS.z, 0.0));
+pc *= 0.74 + 0.34 * n1 + 0.2 * (n3 - 0.5) + 0.3 * (rl - 1.0) * max(vS.z, 0.0);
 // rain streaks down the sides, chips and rust where the paint has gone
 float side = 1.0 - an.y, streak = smoothstep(0.55, 0.9, tNoise(vec3(vP.x * 9.0, vP.y * 0.7, vP.z * 9.0))) * side;
-pc = mix(pc, vec3(0.10, 0.05, 0.028), 0.5 * streak * vS.z);
-float chip = smoothstep(0.6, 0.7, n2 * 0.5 + n3 * 0.5 + (rl - 1.0) * 0.2) * vS.z;
+pc = mix(pc, vec3(0.085, 0.06, 0.042), 0.5 * streak * max(vS.z, 0.0));
+float chip = smoothstep(0.6, 0.7, n2 * 0.5 + n3 * 0.5 + (rl - 1.0) * 0.2) * max(vS.z, 0.0);
 pc = mix(pc, vec3(0.17, 0.075, 0.035) * (0.7 + 0.6 * n3), chip * 0.85); tRough = mix(tRough, 0.88, chip); tMetal = mix(tMetal, 0.35, chip);
 // dust settles on top; mud climbs from below
-float dust = smoothstep(0.55, 0.95, vON.y) * (0.22 + 0.3 * n1); pc = mix(pc, vec3(0.42, 0.34, 0.235), dust * 0.55); tRough = mix(tRough, 0.95, dust); tMetal *= 1.0 - dust * 0.7;
-float mud = smoothstep(1.5, 0.2, vP.y + (n1 - 0.5) * 0.9 + (n2 - 0.5) * 0.45); mud *= 0.55 + 0.45 * n2; pc = mix(pc, vec3(0.115, 0.078, 0.047) * (0.75 + 0.5 * n3), mud * 0.88); tRough = mix(tRough, 0.96, mud); tMetal *= 1.0 - mud;
+float dust = smoothstep(0.55, 0.95, vON.y) * (0.14 + 0.3 * n1 + 0.75 * uWear.y * smoothstep(0.35, 0.7, n1 * 0.7 + n2 * 0.3)) * (1.0 - 0.8 * uWear.z); pc = mix(pc, vec3(0.42, 0.34, 0.235), dust * 0.55); tRough = mix(tRough, 0.95, dust); tMetal *= 1.0 - dust * 0.7;
+float mud = smoothstep(1.05 + 1.5 * uWear.x, 0.15 + 0.6 * uWear.x, vP.y + (n1 - 0.5) * 0.9 + (n2 - 0.5) * 0.45); mud *= mix(0.35, 0.8, uWear.x) + 0.3 * n2; pc = mix(pc, vec3(0.115, 0.078, 0.047) * (0.75 + 0.5 * n3), mud * 0.88); tRough = mix(tRough, 0.96, mud); tMetal *= 1.0 - mud;
 pc *= 0.62 + 0.38 * smoothstep(-0.9, 0.15, vON.y); // undersides sit in shade
 float soot = uBurn * (0.75 + 0.25 * n1); pc = mix(pc, mix(vec3(0.018, 0.016, 0.015), vec3(0.16, 0.07, 0.035), smoothstep(0.55, 0.8, n2) * 0.55), soot); tRough = mix(tRough, 0.95, uBurn); tMetal *= 1.0 - 0.8 * uBurn;
+// where shells have struck: soot, torn metal, a rim that glows and cools; a skid leaves bare bright steel
+tHot = vec3(0.0); for (int i = 0; i < uN; i++) { vec3 q = vP - uScar[i].xyz; float sz = uScar[i].w, d = length(q); if (d > sz * 5.0) continue; float jag = sz * (0.7 + 0.6 * tNoise(q * 9.0 / sz * 0.35 + float(i) * 7.0));
+  if (uGash[i].w < 0.0) { float along = dot(q, uGash[i].xyz), off = length(q - uGash[i].xyz * along), g = smoothstep(jag * 0.42, jag * 0.12, off) * smoothstep(sz * 3.4, sz * 1.5, abs(along)); pc = mix(pc, vec3(0.40, 0.38, 0.35) * (0.6 + 0.6 * n3), g * 0.9); tRough = mix(tRough, 0.34, g); tMetal = mix(tMetal, 0.85, g); }
+  else { float so = smoothstep(sz * 4.6, sz * 0.8, d) * (0.6 + 0.5 * n2); pc = mix(pc, vec3(0.022, 0.020, 0.018), min(1.0, so * 0.95)); float rim = smoothstep(jag * 1.35, jag * 1.05, d), core = smoothstep(jag * 0.95, jag * 0.8, d); pc = mix(pc, vec3(0.26, 0.22, 0.19), rim * 0.8); tMetal = mix(tMetal, 0.7, rim); pc = mix(pc, vec3(0.004), core); tRough = mix(tRough, 1.0, core); tHot += vec3(3.2, 0.75, 0.12) * uGash[i].w * uGash[i].w * smoothstep(jag * 1.3, jag * 0.95, d) * (1.0 - core * 0.93); } }
+// gun smoke blackens the muzzle; water darkens everything and makes it shine
+pc = mix(pc, vec3(0.03, 0.028, 0.026), uWear.w * smoothstep(uMuz - 1.3, uMuz - 0.1, vP.z) * 0.85);
+float wetT = uWear.z * (0.65 + 0.35 * n1); pc *= 1.0 - 0.38 * wetT; tRough = mix(tRough, 0.22, wetT * 0.75);
 tH = (rl * 0.35 + n3 * 0.4 + mud * n2 * 1.4 - chip * 0.8) * 0.006;
 diffuseColor.rgb *= pc;`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = tRough;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = tMetal;')
       .replace('#include <normal_fragment_maps>', `{ // the same grime, felt as relief
 vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), r1 = cross(sy, normal), r2 = cross(normal, sx); float dt = dot(sx, r1);
-float fade = 1.0 - smoothstep(12.0, 40.0, length(vViewPosition)); vec3 gr = sign(dt) * (dFdx(tH) * r1 + dFdy(tH) * r2); normal = normalize(abs(dt) * normal - gr * fade); }`);
+float fade = 1.0 - smoothstep(12.0, 40.0, length(vViewPosition)); vec3 gr = sign(dt) * (dFdx(tH) * r1 + dFdy(tH) * r2); normal = normalize(abs(dt) * normal - gr * fade); }`)
+      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += tHot + uRim * pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 3.0) * smoothstep(-0.2, 0.7, vON.y) * (1.0 - 0.7 * uBurn);');
   };
   m.customProgramCacheKey = () => 'iron-tank'; m.userData.u = u; return m;
 }
@@ -246,7 +263,7 @@ export function makeTank(kind: TankKind, cargo = false): TankModel {
   const isCase = sp.turret === 'case', ty = deck, T = isCase ? H : new Shop(0, ty, tz), at = (x: number, y: number, z: number, rx = 0, ry = 0, rz = 0) => isCase ? M4(x, y + ty, z + tz, rx, ry, rz) : M4(x, y, z, rx, ry, rz);
   let gy = ht * 0.46, gz = b * 0.86, roof = ht;
   const cupola = (x: number, z: number, y: number, r = 0.34) => { T.add(cyl(r * 1.05, r, 0.24, 16), PD, at(x, y + 0.1, z)); T.add(cyl(r * 0.94, r * 0.86, 0.06, 16), PL, at(x, y + 0.25, z)); for (let i = 0; i < 7; i++) { const q = (i / 7) * 6.283; T.add(box(0.15, 0.08, 0.05), GLASS, at(x + Math.sin(q) * r * 1.0, y + 0.15, z + Math.cos(q) * r * 1.0, 0, q)); } T.add(rod([[x - 0.1, y + 0.28, z], [x, y + 0.35, z], [x + 0.1, y + 0.28, z]], 0.015, 6), STEEL); };
-  const antenna = (x: number, z: number, y: number, h = 2.2) => { T.add(cyl(0.05, 0.04, 0.14, 8), DARK, at(x, y + 0.05, z)); T.add(cyl(0.012, 0.005, h, 4), DARK, at(x, y + h / 2, z - h * 0.05, -0.1)); };
+  const antenna = (x: number, z: number, y: number, h = 2.2) => { T.add(cyl(0.05, 0.04, 0.14, 8), DARK, at(x, y + 0.05, z)); T.add(new THREE.CylinderGeometry(0.005, 0.012, h, 4, 7), { ...DARK, paint: -1 }, at(x, y + h / 2, z - h * 0.05, -0.1)); (mat.userData.u.uWhip.value as THREE.Vector4).set(0, 0, ty + y, 1 / h); };
   const rail = (s: number, z0: number, z1: number, x: number, y: number) => { T.add(isCase ? rod([[s * x, y + ty, z0 + tz], [s * (x + 0.08), y + ty, z0 + tz + 0.05], [s * (x + 0.08), y + ty, z1 + tz - 0.05], [s * x, y + ty, z1 + tz]], 0.018, 12) : rod([[s * x, y, z0], [s * (x + 0.08), y, z0 + 0.05], [s * (x + 0.08), y, z1 - 0.05], [s * x, y, z1]], 0.018, 12), STEEL); };
   if (cargo) { // a supply carrier: a bed with a canvas tilt on hoops
     const w = wid * 0.86, L = len * 0.62, tilt = new THREE.CylinderGeometry(w / 2, w / 2, L, 14, 1, true, -Math.PI / 2, Math.PI); tilt.rotateX(-Math.PI / 2); tilt.scale(1, 0.8, 1);
@@ -328,5 +345,11 @@ export function makeTank(kind: TankKind, cargo = false): TankModel {
   const modules = [mod('driver', 'hull', -up * 0.22, my, l - gl - 0.35, 0.3, hy * 0.7, 0.35), mod('engine', 'hull', 0, my, -l + (heavy ? 1.5 : 1.05), up * 0.27, hy * 0.7, heavy ? 1.0 : 0.65), mod('ammo', 'hull', up * 0.3, th * 0.95, tz - b * 0.2, 0.2, 0.24, heavy ? 0.7 : 0.45), mod('fuel', 'hull', -up * 0.32, th * 0.95, -l + (heavy ? 2.9 : 1.95), 0.18, 0.24, 0.35)];
   if (!cargo) modules.push(mod('ring', 'turret', 0, -0.02, 0, a * 0.8, 0.07, b * 0.7), mod('breech', 'turret', 0, gy, gz - 0.75, 0.2, 0.2, 0.5), mod('gunner', 'turret', -a * 0.45, ht * 0.4, b * 0.05, 0.24, ht * 0.32, 0.26), mod('loader', 'turret', a * 0.45, ht * 0.4, -b * 0.25, 0.24, ht * 0.32, 0.26));
   const key = kind + (cargo ? '+' : ''), armour = (ARMOUR[key] ??= { parts: forms.map((f) => ({ id: f.id, space: f.space, faces: faces(f.id, f.pos) })), forms, modules, frame: { turret: new THREE.Vector3(0, ty, tz), gun: new THREE.Vector3(0, gy, gz), cal: sp.cal * 1000 } });
-  return { armour, low: low - 0.03, far: (d) => { const cast = d < 240; if (cast !== casts) { casts = cast; group.traverse((o) => { if ((o as THREE.InstancedMesh).isMesh && !(o as THREE.InstancedMesh).isInstancedMesh) o.castShadow = cast; }); } links.visible = d < 60; wheels.visible = d < 140; belts.scale.x = d < 60 ? 1 : 1.06; }, group, hull, turret, gun, barrel, muzzle, run, roll, burn: (v) => { mat.userData.u.uBurn.value = v; }, dispose: () => { own.forEach((g) => g.dispose()); mat.dispose(); links.dispose(); wheels.dispose(); } };
+  const U = mat.userData.u, wear = { mud: 0.35, dust: 0.4, wet: 0, soot: 0, whip: [0, 0] as [number, number] }; let next = 0; if (sp.turret !== 'flak' && !cargo) U.uMuz.value = tz + gz + L; const hot = new Float32Array(SCARS);
+  const scar = (at: THREE.Vector3, dir: THREE.Vector3, size: number, through: boolean) => {
+    group.updateMatrixWorld(true); const p = hull.worldToLocal(at.clone()), up = p.y > ty && !isCase && !cargo, on = up ? turret : hull; if (up) p.copy(turret.worldToLocal(at.clone())).add(new THREE.Vector3(0, ty, tz));
+    const d = dir.clone().transformDirection(on.matrixWorld.clone().invert()), i = next++ % SCARS; U.uScar.value[i].set(p.x, p.y, p.z, size); hot[i] = through ? 1 : -1; U.uGash.value[i].set(d.x, d.y, d.z, hot[i]); U.uN.value = Math.min(SCARS, next);
+  };
+  const age = (dt: number) => { U.uWear.value.set(wear.mud, wear.dust, wear.wet, wear.soot); U.uWhip.value.x = wear.whip[0]; U.uWhip.value.y = wear.whip[1]; for (let i = 0; i < U.uN.value; i++) if (hot[i] > 0) { hot[i] = Math.max(0.0001, hot[i] - dt / 9); U.uGash.value[i].w = hot[i]; } };
+  return { armour, scar, wear, age, low: low - 0.03, far: (d) => { const cast = d < 240; if (cast !== casts) { casts = cast; group.traverse((o) => { if ((o as THREE.InstancedMesh).isMesh && !(o as THREE.InstancedMesh).isInstancedMesh) o.castShadow = cast; }); } links.visible = d < 60; wheels.visible = d < 140; belts.scale.x = d < 60 ? 1 : 1.06; }, group, hull, turret, gun, barrel, muzzle, run, roll, burn: (v) => { mat.userData.u.uBurn.value = v; }, dispose: () => { own.forEach((g) => g.dispose()); mat.dispose(); links.dispose(); wheels.dispose(); } };
 }

@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
 import { RANGE_SCRIPT, levelRange } from './range';
-import { generate, heightAt, normalAt, mulberry, distToPolyline, forestAt, going, HALF, type Terrain } from './terrain';
+import { generate, heightAt, normalAt, mulberry, distToPolyline, forestAt, going, groundOf, HALF, type Terrain } from './terrain';
 import { Physics, TankBody, GRAVITY, type TankSpec } from './physics';
 import { BattleWorld } from './world3d';
 import { makeTank, makeMissile, makeBomb, makePlane, tankSize, tankTracks, type TankKind, type TankModel, type PlaneModel } from './models';
@@ -119,7 +119,7 @@ export class Battle3D {
     this.P = new Physics(this.T);
     this.W = new BattleWorld(this.T, this.P, quality, calm, MOODS[def.mood]);
     this.scene = this.W.scene; this.nav = new Nav(this.T, this.W.rocks); this.minds = new Minds(this);
-    this.fx = new Fx(this.scene, this.T); this.fx.onCrater = (x, z, r) => this.W.marks.press(x, z, r * 0.9, 1);
+    this.fx = new Fx(this.scene, this.T); this.fx.onCrater = (x, z, r) => this.W.marks.press(x, z, r * 0.9, 1); this.W.lightSmoke(this.fx); this.fx.onWave = (x, z, k) => this.W.grass.wave(x, z, k);
     const u = L.up, c = L.crew;
     this.mods = { armor: 1 + (u.plates ?? 0) * 0.12, reload: (1 - (u.pump ?? 0) * 0.07) * (c.loader >= 2 ? 0.94 : 1), speed: 1 + (u.engine ?? 0) * 0.08, pen: 1 + (u.caps ?? 0) * 0.07, side: 1 + (u.coral ?? 0) * 0.3, turn: c.driver >= 2 ? 1.12 : 1, traverse: c.gunner >= 2 ? 1.2 : 1 };
     if (L.heroic) this.lives = 1;
@@ -424,7 +424,7 @@ export class Battle3D {
     if ((S.res.what === 'bounced' || (onMe && this.now.puff > 0 && !burst)) && s.bounced < 1) {
       // it skates off, and flies on
       s.vel.reflect(S.n).multiplyScalar(0.55); s.bounced++; s.pos.copy(at).addScaledVector(S.n, 0.3);
-      this.fx.spark(at, small ? 3 : 12); if (onMe) this.struck(from, 0.12); if (hot) { this.event('ricochet', at, `Bounced: ${S.res.why.toLowerCase()}`, true); this.bark(onMe ? 'saved' : 'bounce'); } this.sound?.('ping', at, small ? 0.3 : 1);
+      if (!small) u.model.scar(at, S.n.clone().multiplyScalar(-dir.dot(S.n)).add(dir).normalize(), 0.13, false); this.fx.spark(at, small ? 3 : 12); if (onMe) this.struck(from, 0.12); if (hot) { this.event('ricochet', at, `Bounced: ${S.res.why.toLowerCase()}`, true); this.bark(onMe ? 'saved' : 'bounce'); } this.sound?.('ping', at, small ? 0.3 : 1);
       return 'bounce';
     }
     const last = (this.crew.gunner >= 3 && mine ? 9 : 6), through = S.res.what === 'penetrated', tell = (t: string, k: keyof typeof BARKS) => { if (hot) this.event('module', at, t, true); if (onMe) this.bark(k); };
@@ -434,7 +434,7 @@ export class Battle3D {
     if (hot) { if (through) { if (mine) this.event('hit', at, `${S.plate[0].toUpperCase() + S.plate.slice(1)} pierced  −${Math.round(dmg)}`, true); } else if (S.res.what !== 'broke' || burst) { this.event('nopen', at, burst ? `Burst on the ${S.plate}  −${Math.round(dmg)}` : S.res.why, true); if (mine && !burst) this.bark('bounce'); } }
     if (through && mine && !small && S.enter) this.xray = { u, s: S, pose: this.stance(u), t: this.t };
     if ((mine || onMe) && through && s.dmg > 200) this.jolt = Math.max(this.jolt, 0.045);
-    this.fx.spark(at, small ? 3 : 10); if (!small) this.sound?.(through ? 'pierce' : 'clank', at, 1);
+    if (!small) u.model.scar(at, dir, through ? 0.1 + (s.cal ?? 75) / 1600 : burst ? 0.2 : 0.11, through); this.fx.spark(at, small ? 3 : 10); if (!small) this.sound?.(through ? 'pierce' : 'clank', at, 1);
     this.damage(u, dmg, s.owner, from); if (u.alive) for (const m of broke) this.wreckPart(u, m, S, s.owner, last, tell);
   }
   /** a tank on fire: slow harm until it burns out or the pump puts it out */
@@ -537,13 +537,25 @@ export class Battle3D {
     for (const m of this.missiles) this.poseOf(m, m.pos, null); for (const w of this.falls) this.poseOf(w.f, w.f.pos, w.f.q);
   }
   /** set the models k of the way from the last step's start to its end */
+  /** what driving does to a tank: mud where it is soft, dust where it is dry, a wash in the river; and the aerial whips */
+  private weather(u: Unit) {
+    const w = u.model.wear, L = this.worn.get(u) ?? { t: this.t, v: 0, w: 0, o: 0, p: 0 }, dt = Math.min(0.1, this.t - L.t); L.t = this.t; this.worn.set(u, L); if (dt <= 0) return;
+    const p = u.body.chassis.position, v = Math.abs(u.body.speed), g = groundOf(this.T, p.x, p.z), rate = dt * Math.min(1, v / 5), rain = this.W.mood.wet;
+    const to = (k: 'mud' | 'dust' | 'wet', x: number, s: number) => { w[k] += (x - w[k]) * (1 - Math.exp(-s)); };
+    if (g === 'water') { to('wet', 1, dt * 2); to('mud', 0.12, rate * 0.35); to('dust', 0, dt * 0.6); } else { to('wet', rain * 0.85, dt * 0.045); if (g === 'mud') to('mud', 1, rate * 0.12); else if (rain > 0.3) to('mud', 0.8, rate * 0.05); else to('dust', g === 'road' ? 1 : 0.45, rate * 0.05); if (rain > 0.3) to('dust', 0, dt * 0.2); }
+    w.soot = Math.max(0, w.soot - dt * 0.004); if (u.reload > u.st.reload * 0.97) w.soot = Math.min(1, w.soot + dt * 4);
+    // the aerial: a spring pulled back by speed, and thrown forward by a stop or a shot
+    const a = (u.body.speed - L.v) / dt; L.v = u.body.speed; const kick = u.reload > u.st.reload * 0.97 ? 30 : 0; L.w += (-L.p * 90 - L.w * 3.2 - Math.max(-14, Math.min(14, a)) * 0.9 - kick - u.body.speed * 0.35) * dt; L.p = Math.max(-1, Math.min(1, L.p + L.w * dt));
+    const yaw = u.model.turret.rotation.y; w.whip[0] = -Math.sin(yaw) * L.p; w.whip[1] = Math.cos(yaw) * L.p; w.whip[0] += Math.sin(this.t * 2.1 + p.x) * 0.02; u.model.age(dt);
+  }
+  private worn = new Map<Unit, { t: number; v: number; w: number; o: number; p: number }>();
   private pose(k: number) {
     const S = this.fx.streaks; S.length = 0; for (const s of this.shells) if (s.kind !== 'bomb' && !s.dark) S.push({ p: s.pos.clone().addScaledVector(s.vel, -STEP * (1 - k)), d: s.vel.clone().normalize(), far: Math.max(1, (s.far ?? 0) - s.vel.length() * STEP * (1 - k)), kind: s.kind === 'ap' || s.kind === 'he' ? 'shell' : 'bullet', col: s.team === 0 ? 0xffe0a0 : 0xff9a70 });
     this.sync();
     const back = (o: object, g: THREE.Object3D) => { const s = this.poses.get(o); if (!s || s.p.distanceToSquared(g.position) > 400) return null; g.position.lerpVectors(s.p, g.position, k); return s; }; // (a jump, like a respawn, is not smeared)
     const q = new THREE.Quaternion(), turn = (g: THREE.Object3D, s: Pose | null) => { if (s) { q.copy(g.quaternion); g.quaternion.slerpQuaternions(s.q, q, k); } };
     for (const u of this.units) { const s = back(u, u.model.group); turn(u.model.group, s); if (s) { let d = u.yaw - s.yaw; d -= Math.round(d / (Math.PI * 2)) * Math.PI * 2; u.model.turret.rotation.y = s.yaw + d * k; u.model.gun.rotation.x = -(s.pitch + (u.pitch - s.pitch) * k); } }
-    for (const u of this.units) { const d = u.model.group.position.distanceTo(this.eye), f = d > 140; u.model.far(d); if (!f) u.model.roll(); }
+    for (const u of this.units) { const d = u.model.group.position.distanceTo(this.eye), f = d > 140; u.model.far(d); if (!f) { u.model.roll(); this.weather(u); } }
     for (const p of this.planes) turn(p.model.group, back(p.a, p.model.group)); if (this.plane) turn(this.plane.model.group, back(this.plane.a, this.plane.model.group)); for (const w of this.falls) if (!w.f.down) turn(w.group, back(w.f, w.group));
     this.missiles.forEach((m, i) => { const g = this.missileMeshes[i] ??= (() => { const n = makeMissile(); this.scene.add(n); return n; })(); g.visible = true; g.position.copy(m.pos); back(m, g); g.lookAt(tmp.copy(g.position).add(m.vel)); });
     for (let i = this.missiles.length; i < this.missileMeshes.length; i++) this.missileMeshes[i].visible = false;
@@ -622,7 +634,7 @@ export class Battle3D {
       if (wood > 0) { u.body.chassis.velocity.scale(1 - Math.min(0.3, (0.03 + wood * 0.17) * light), u.body.chassis.velocity); if (u.player && wood > 0.6) this.jolt = Math.max(this.jolt, 0.03); this.sound?.('crack', new THREE.Vector3(p.x, p.y, p.z), 0.3 + wood * 0.4); }
       if (sp > 1 && this.W.dressing.crush(p.x, p.z, u.st.spec.wid * 0.7, u.body.forward().x, u.body.forward().z)) { u.body.chassis.velocity.scale(1 - 0.05 * light, u.body.chassis.velocity); this.sound?.('crack', new THREE.Vector3(p.x, p.y, p.z), 0.35); }
       if (u.body.opened) for (const s of [-0.6, 0.6]) { const f = u.body.forward(), r = u.st.spec.wid * 0.5 * s; this.fx.smoke(new THREE.Vector3(p.x - f.x * u.st.spec.len * 0.48 + f.z * r, p.y + u.st.spec.hgt * 0.4, p.z - f.z * u.st.spec.len * 0.48 - f.x * r), true, 0.5); }
-      if (sp > 2 && u.body.going > 0.55 && Math.random() < (u.body.going > 0.95 ? 1 : 0.6)) this.fx.dust(new THREE.Vector3(p.x - u.body.forward().x * u.st.spec.len * 0.5, heightAt(this.T, p.x, p.z) + 0.6, p.z - u.body.forward().z * u.st.spec.len * 0.5), Math.min(1, sp / 10) * 0.6);
+      if (sp > 1.2) { const f = u.body.forward(), g = groundOf(this.T, p.x, p.z), w = u.st.spec.wid * 0.38, rev = -Math.sign(u.body.speed || 1), back = new THREE.Vector3(f.x * rev, 0, f.z * rev), k = Math.min(1, sp / 9) * (u.kind === 'maus' ? 1.3 : 1); for (const s of [-1, 1]) if (Math.random() < 0.55) { const x = p.x + back.x * u.st.spec.len * 0.46 + f.z * w * s, z = p.z + back.z * u.st.spec.len * 0.46 - f.x * w * s; this.fx.track(tmp.set(x, Math.max(heightAt(this.T, x, z), g === 'water' ? this.T.waterY : -1e9) + 0.35, z), back, g, k, this.W.mood.wet); } }
       // fell in deep water or out of the map: drown out
       if (p.y < this.T.waterY - 3) this.kill(u, null);
     }

@@ -11,8 +11,8 @@ const FIRE = 4, SPARK = 6, GLOW = 7;
 const MAX_SMOKE = 900, MAX_GLOW = 420, MAX_DEBRIS = 160, MAX_TRACERS = 160, MAX_CRATERS = 120;
 
 const VERT = /* glsl */`
-attribute vec4 aPos; attribute vec4 aCol; attribute vec2 aRot; // aPos: centre + size; aRot: angle, atlas cell
-varying vec4 vCol; varying vec2 vUv2; varying float vTop;
+attribute vec4 aPos; attribute vec4 aCol; attribute vec4 aRot; // aPos: centre + size; aRot: angle, atlas cell, age 0..1, heat inside
+uniform vec3 uSun; varying vec4 vCol; varying vec2 vUv2; varying vec2 vP; varying vec3 vSun; varying vec3 vUp; varying vec3 vEye; varying vec3 vAge;
 #include <fog_pars_vertex>
 void main() {
   vec4 mvPosition = viewMatrix * vec4(aPos.xyz, 1.0);
@@ -24,17 +24,25 @@ void main() {
   #else
     vCol.a *= smoothstep(1.0, 3.0 + aPos.w, -mvPosition.z);
   #endif
-  vTop = p.y;
+  vP = p * 2.0; vSun = mat3(viewMatrix) * uSun; vUp = mat3(viewMatrix) * vec3(0.0, 1.0, 0.0); vEye = normalize(mvPosition.xyz); vAge = vec3(aRot.z, aRot.w, fract(aPos.w * 0.13 + aRot.x));
   mvPosition.xy += p * aPos.w;
   vec2 cell = vec2(mod(aRot.y, 4.0), 1.0 - floor(aRot.y / 4.0)); vUv2 = (cell + uv) / vec2(4.0, 2.0);
   gl_Position = projectionMatrix * mvPosition;
   #include <fog_vertex>
 }`;
 const FRAG = /* glsl */`
-uniform sampler2D map; varying vec4 vCol; varying vec2 vUv2; varying float vTop;
+uniform sampler2D map; uniform vec3 uSunC; uniform vec3 uAmb; varying vec4 vCol; varying vec2 vUv2; varying vec2 vP; varying vec3 vSun; varying vec3 vUp; varying vec3 vEye; varying vec3 vAge;
 #include <fog_pars_fragment>
 void main() {
-  vec4 t = texture2D(map, vUv2); float a = t.a * vCol.a; if (a < 0.004) discard;
+  #ifndef GLOWS
+    // the cloud turns over on itself: the picture is stirred by a slower, larger copy of itself as it ages
+    vec2 cell0 = floor(vUv2 * vec2(4.0, 2.0)) / vec2(4.0, 2.0), in0 = vUv2 - cell0, stir = texture2D(map, cell0 + clamp(vec2(in0.y * 2.0, in0.x * 0.5) * 0.5 + vec2(0.06, 0.12), vec2(0.005), vec2(0.245, 0.495))).ra - 0.5;
+    vec4 t = texture2D(map, cell0 + clamp(in0 + stir * vec2(0.030, 0.060) * (0.4 + vAge.x), vec2(0.003), vec2(0.247, 0.497)));
+    // it does not fade like a picture: it frays, thin parts first
+    float gone = vAge.x * vAge.x * 0.75, a = smoothstep(gone, gone + 0.95, t.a * (0.8 + 0.4 * t.r)); a = a * (1.25 - 0.25 * a) * vCol.a; if (a < 0.004) discard;
+  #else
+    vec4 t = texture2D(map, vUv2); float a = t.a * vCol.a; if (a < 0.004) discard;
+  #endif
   #ifdef GLOWS
     gl_FragColor = vec4(t.rgb * vCol.rgb * 3.4, a);
     #ifdef USE_FOG
@@ -43,15 +51,21 @@ void main() {
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   #else
-    gl_FragColor = vec4(t.rgb * vCol.rgb * (0.86 + 0.42 * vTop), a); // lit from the sky: brighter on top, darker underneath
+    // each puff is lit as a lumpy ball: warm on the sun's side, the sky's colour above, dark below, and edged with light when the sun is behind it
+    float rr = min(1.0, dot(vP, vP)); vec3 n = normalize(vec3(vP * 0.95 + (t.r - 0.5) * 0.9, sqrt(1.0 - rr) + 0.25));
+    float sun = smoothstep(-0.55, 1.0, dot(n, vSun)), through = pow(max(dot(vEye, vSun), 0.0), 6.0) * (1.0 - t.a * 0.75) * 1.6, up = 0.72 + 0.38 * dot(n, vUp);
+    vec3 heat = vAge.y * vAge.y * mix(vec3(0.9, 0.10, 0.01), vec3(5.0, 2.1, 0.5), clamp((t.r * 1.5 + (1.0 - rr) * 0.5 - 0.45) * vAge.y, 0.0, 1.0)) * smoothstep(0.25, 0.7, t.r + 0.35 * (1.0 - rr));
+    gl_FragColor = vec4((0.55 + 0.45 * t.rgb) * vCol.rgb * (uAmb * up + uSunC * (sun + through)) + heat, a);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
     #include <fog_fragment>
   #endif
 }`;
 
-interface P { x: number; y: number; z: number; vx: number; vy: number; vz: number; life: number; max: number; size: number; grow: number; rise: number; rot: number; spin: number; cell: number; a: number; c0: THREE.Color; c1: THREE.Color; d: number }
+interface P { x: number; y: number; z: number; vx: number; vy: number; vz: number; life: number; max: number; size: number; grow: number; rise: number; rot: number; spin: number; cell: number; a: number; c0: THREE.Color; c1: THREE.Color; d: number; heat: number }
 
+/** the wind that blows over the whole field: the smoke, the grass, the reeds and the dust all go the same way, m/s */
+export const WIND: [number, number] = [1.7, 0.7];
 /** one instanced batch of camera-facing puffs */
 class Puffs {
   readonly mesh: THREE.Mesh; private live: P[] = []; private free: P[] = [];
@@ -59,21 +73,21 @@ class Puffs {
   constructor(private max: number, map: THREE.Texture, private glow: boolean) {
     const q = new THREE.PlaneGeometry(1, 1); this.geo.index = q.index; this.geo.setAttribute('position', q.getAttribute('position')); this.geo.setAttribute('uv', q.getAttribute('uv'));
     const at = (n: number) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(max * n), n); a.setUsage(THREE.DynamicDrawUsage); return a; };
-    this.aPos = at(4); this.aCol = at(4); this.aRot = at(2); this.geo.setAttribute('aPos', this.aPos); this.geo.setAttribute('aCol', this.aCol); this.geo.setAttribute('aRot', this.aRot); this.geo.instanceCount = 0;
-    const m = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { map: { value: null } }]), defines: glow ? { GLOWS: '' } : {}, transparent: true, depthWrite: false, fog: true, blending: glow ? THREE.AdditiveBlending : THREE.NormalBlending });
+    this.aPos = at(4); this.aCol = at(4); this.aRot = at(4); this.geo.setAttribute('aPos', this.aPos); this.geo.setAttribute('aCol', this.aCol); this.geo.setAttribute('aRot', this.aRot); this.geo.instanceCount = 0;
+    const m = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { map: { value: null }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uSunC: { value: new THREE.Color(0.6, 0.56, 0.48) }, uAmb: { value: new THREE.Color(0.6, 0.64, 0.7) } }]), defines: glow ? { GLOWS: '' } : {}, transparent: true, depthWrite: false, fog: true, blending: glow ? THREE.AdditiveBlending : THREE.NormalBlending });
     m.uniforms.map.value = map; this.mesh = new THREE.Mesh(this.geo, m); this.mesh.frustumCulled = false; this.mesh.renderOrder = glow ? 6 : 5;
   }
   get count() { return this.live.length; }
   add(): P {
     let p = this.free.pop();
-    if (!p) p = this.live.length >= this.max ? this.live.shift()! : { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, life: 0, max: 1, size: 1, grow: 0, rise: 0, rot: 0, spin: 0, cell: 0, a: 1, c0: new THREE.Color(), c1: new THREE.Color(), d: 0 };
+    if (!p) p = this.live.length >= this.max ? this.live.shift()! : { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, life: 0, max: 1, size: 1, grow: 0, rise: 0, rot: 0, spin: 0, cell: 0, a: 1, c0: new THREE.Color(), c1: new THREE.Color(), d: 0, heat: 0 };
     this.live.push(p); return p;
   }
   update(dt: number) {
-    const drag = Math.exp(-0.8 * dt); let n = 0;
+    const drag = Math.exp(-(this.glow ? 0.8 : 1.5) * dt), wx = this.glow ? 0 : WIND[0], wz = this.glow ? 0 : WIND[1]; let n = 0;
     for (const p of this.live) {
       p.life -= dt; if (p.life <= 0) { this.free.push(p); continue; }
-      p.vy = (p.vy + p.rise * dt) * drag; p.vx *= drag; p.vz *= drag; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.size += p.grow * dt; p.rot += p.spin * dt; this.live[n++] = p;
+      p.vy = (p.vy + p.rise * dt) * drag; p.vx = wx + (p.vx - wx) * drag; p.vz = wz + (p.vz - wz) * drag; if (p.heat > 0) p.heat = Math.max(0, p.heat - dt * 1.9); p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.size += p.grow * dt; p.rot += p.spin * dt; this.live[n++] = p;
     }
     this.live.length = n;
   }
@@ -83,8 +97,8 @@ class Puffs {
     const A = this.aPos.array, C = this.aCol.array, R = this.aRot.array;
     L.forEach((p, i) => {
       const k = 1 - p.life / p.max; A[i * 4] = p.x; A[i * 4 + 1] = p.y; A[i * 4 + 2] = p.z; A[i * 4 + 3] = p.size;
-      C[i * 4] = p.c0.r + (p.c1.r - p.c0.r) * k; C[i * 4 + 1] = p.c0.g + (p.c1.g - p.c0.g) * k; C[i * 4 + 2] = p.c0.b + (p.c1.b - p.c0.b) * k; C[i * 4 + 3] = p.a * Math.min(1, (1 - k) * 1.6);
-      R[i * 2] = p.rot; R[i * 2 + 1] = p.cell;
+      C[i * 4] = p.c0.r + (p.c1.r - p.c0.r) * k; C[i * 4 + 1] = p.c0.g + (p.c1.g - p.c0.g) * k; C[i * 4 + 2] = p.c0.b + (p.c1.b - p.c0.b) * k; C[i * 4 + 3] = p.a * Math.min(1, (1 - k) * (this.glow ? 1.6 : 2.6)) * (this.glow ? 1 : Math.min(1, 0.35 + (p.max - p.life) * 7));
+      R[i * 4] = p.rot; R[i * 4 + 1] = p.cell; R[i * 4 + 2] = k; R[i * 4 + 3] = p.heat;
     });
     this.geo.instanceCount = L.length; this.aPos.needsUpdate = this.aCol.needsUpdate = this.aRot.needsUpdate = true;
   }
@@ -92,6 +106,8 @@ class Puffs {
 }
 
 const rnd = (a: number, b: number) => a + Math.random() * (b - a), V0 = new THREE.Vector3(), tv = new THREE.Vector3(), tw = new THREE.Vector3(), tc = new THREE.Color();
+/** a broken clod or splinter: no two sides alike */
+function shard() { const g = new THREE.IcosahedronGeometry(0.15, 0), P = g.getAttribute('position') as THREE.BufferAttribute; for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), k = 0.75 + 0.5 * Math.abs(Math.sin(x * 71 + y * 53 + z * 37)); P.setXYZ(i, x * k * 1.35, y * k * 0.7, z * k); } g.computeVertexNormals(); return g; }
 const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), SC = new THREE.Vector3(), UP = new THREE.Vector3(0, 0, 1), NONE = new THREE.Matrix4().makeScale(0, 0, 0);
 export class Fx {
   private map: THREE.Texture; private smokes: Puffs; private glows: Puffs;
@@ -103,7 +119,7 @@ export class Fx {
   constructor(public scene: THREE.Scene, public T: Terrain) {
     this.map = new THREE.TextureLoader().load(puffsUrl); this.map.colorSpace = THREE.SRGBColorSpace;
     this.smokes = new Puffs(MAX_SMOKE, this.map, false); this.glows = new Puffs(MAX_GLOW, this.map, true);
-    this.bitMesh = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.24, 0), new THREE.MeshStandardMaterial({ color: 0x4a3a2c, roughness: 0.95, flatShading: true }), MAX_DEBRIS); this.bitMesh.castShadow = true;
+    this.bitMesh = new THREE.InstancedMesh(shard(), new THREE.MeshStandardMaterial({ color: 0x4a3a2c, roughness: 0.95, flatShading: true }), MAX_DEBRIS); this.bitMesh.castShadow = true;
     const cc = document.createElement('canvas'); cc.width = cc.height = 128; const x = cc.getContext('2d')!;
     for (let i = 0; i < 26; i++) { const a = (i / 26) * 6.283, r = 40 + Math.random() * 22; x.strokeStyle = `rgba(34,26,18,${0.12 + Math.random() * 0.2})`; x.lineWidth = 5 + Math.random() * 7; x.lineCap = 'round'; x.beginPath(); x.moveTo(64, 64); x.lineTo(64 + Math.cos(a) * r, 64 + Math.sin(a) * r); x.stroke(); } // thrown earth
     const g = x.createRadialGradient(64, 64, 4, 64, 64, 50); g.addColorStop(0, 'rgba(16,11,7,0.95)'); g.addColorStop(0.55, 'rgba(32,24,16,0.72)'); g.addColorStop(1, 'rgba(40,30,20,0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 128);
@@ -117,34 +133,57 @@ export class Fx {
   }
   /** how much is alive (tests and the performance budget) */
   get load() { return { smoke: this.smokes.count, glow: this.glows.count }; }
-  private spawn(cell: number, pos: THREE.Vector3, v: THREE.Vector3, life: number, size: number, grow: number, col0: number, col1: number, rise = 0, alpha = 1) {
+  private spawn(cell: number, pos: THREE.Vector3, v: THREE.Vector3, life: number, size: number, grow: number, col0: number, col1: number, rise = 0, alpha = 1, heat = 0) {
     const p = (cell >= FIRE ? this.glows : this.smokes).add();
-    p.x = pos.x; p.y = pos.y; p.z = pos.z; p.vx = v.x; p.vy = v.y; p.vz = v.z; p.life = p.max = life; p.size = size; p.grow = grow; p.rise = rise; p.a = alpha; p.cell = cell; p.rot = Math.random() * 6.28; p.spin = cell < FIRE ? rnd(-0.25, 0.25) : 0; p.c0.setHex(col0); p.c1.setHex(col1);
+    p.x = pos.x; p.y = pos.y; p.z = pos.z; p.vx = v.x; p.vy = v.y; p.vz = v.z; p.life = p.max = life; p.size = size; p.grow = grow; p.rise = rise; p.a = alpha; p.cell = cell; p.rot = Math.random() * 6.28; p.spin = cell < FIRE ? rnd(-0.25, 0.25) : 0; p.c0.setHex(col0); p.c1.setHex(col1); p.heat = heat;
   }
   private puff() { return (Math.random() * 4) | 0; }
   /** the view flinches from a big one */
   onBlast?: (at: THREE.Vector3, size: number, shell: boolean) => void;
   private fireball() { return FIRE + ((Math.random() * 2) | 0); }
   flashLight(pos: THREE.Vector3, power: number) { const L = this.lights.reduce((a, b) => (a.life < b.life ? a : b)); L.l.position.copy(pos); L.l.intensity = power; L.life = 0.12; }
+/** the sun and the sky that light the smoke (set by the world) */
+  light(sun: THREE.Vector3, sunC: THREE.Color, amb: THREE.Color) { const u = (this.smokes.mesh.material as THREE.ShaderMaterial).uniforms; u.uSun.value.copy(sun); u.uSunC.value.copy(sunC); u.uAmb.value.copy(amb); }
+  /** air pushed outward along the ground: the grass lies down in a ring as it passes */
+  onWave?: (x: number, z: number, power: number) => void;
+  private ring(pos: THREE.Vector3, n: number, v: number, size: number, alpha: number) { // dust blown off the ground, running outward
+    for (let i = 0; i < n; i++) { const a = (i + Math.random()) / n * 6.283, x = pos.x + Math.cos(a) * size, z = pos.z + Math.sin(a) * size; this.spawn(this.puff(), tv.set(x, heightAt(this.T, x, z) + 0.35, z), new THREE.Vector3(Math.cos(a) * v * rnd(0.7, 1.2), rnd(0.2, 0.9), Math.sin(a) * v * rnd(0.7, 1.2)), rnd(1.1, 2.2), size * 0.8, size * 0.9, 0x9a8a70, 0xb0a48e, 0.1, alpha); }
+  }
   muzzle(pos: THREE.Vector3, dir: THREE.Vector3, big: number, sighting = false) { // (at the sight the smoke is drawn thin on the glass instead, so you can follow your shell)
-    if (sighting) { this.flashLight(pos, 60 * big); this.onBlast?.(pos, big, false); return; }
-    this.spawn(GLOW, tv.copy(pos).addScaledVector(dir, 0.6 * big), V0, 0.08, 5 * big, 10, 0xffd090, 0xff7020);
-    for (let i = 0; i < 3; i++) this.spawn(this.fireball(), tv.copy(pos).addScaledVector(dir, (0.5 + i * 0.9) * big), dir.clone().multiplyScalar(8), 0.1 + i * 0.02, (2.2 - i * 0.5) * big, 6, 0xffffff, 0xff8030);
-    for (let i = 0; i < 7; i++) this.spawn(this.puff(), tv.copy(pos).addScaledVector(dir, 1 + i * 0.5), dir.clone().multiplyScalar(6 + i * 2).add(new THREE.Vector3(rnd(-1.5, 1.5), rnd(1, 2), rnd(-1.5, 1.5))), rnd(1.6, 2.8), 1.5 * big, 3 * big, 0xd8d0c0, 0x8a8478, 0.6, 0.6);
+    this.onWave?.(pos.x, pos.z, 0.7 * big); if (sighting) { this.flashLight(pos, 60 * big); this.onBlast?.(pos, big, false); return; }
+    const side = new THREE.Vector3(dir.z, 0, -dir.x).normalize(), v = (f: number, s: number, j: number) => dir.clone().multiplyScalar(f).addScaledVector(side, s).add(new THREE.Vector3(rnd(-j, j), rnd(-j, j) * 0.6 + 0.4, rnd(-j, j)));
+    this.spawn(GLOW, tv.copy(pos).addScaledVector(dir, 0.5 * big), V0, 0.07, 4.5 * big, 14, 0xffd090, 0xff7020);
+    // a tongue of flame ahead, and a jet out of each side of the brake
+    for (let i = 0; i < 4; i++) this.spawn(this.fireball(), tv.copy(pos).addScaledVector(dir, (0.3 + i * 0.8) * big), dir.clone().multiplyScalar(14), 0.07 + i * 0.02, (1.9 - i * 0.3) * big, 5, 0xffffff, 0xff8030);
+    for (const k of [-1, 1]) for (let i = 0; i < 2; i++) this.spawn(this.fireball(), tv.copy(pos).addScaledVector(dir, -0.25 * big).addScaledVector(side, k * (0.6 + i * 0.7) * big), v(-1, k * 12, 0), 0.08 + i * 0.02, (1.3 - i * 0.3) * big, 4, 0xffffff, 0xff8030);
+    // the smoke: driven forward, stopped by the air, then carried off by the wind
+    for (let i = 0; i < 9; i++) this.spawn(this.puff(), tv.copy(pos).addScaledVector(dir, 0.6 + i * 0.35), v((7 + i * 3.4) * Math.sqrt(big), 0, 1.6), rnd(2, 4.2), (0.8 + i * 0.09) * big, rnd(1.1, 1.8) * big, 0xe4dccd, 0xa8a297, 0.35, 0.62, 0.75 - i * 0.05);
+    for (const k of [-1, 1]) for (let i = 0; i < 4; i++) this.spawn(this.puff(), tv.copy(pos).addScaledVector(side, k * 0.4), v(-1.5, k * (7 + i * 3.5) * Math.sqrt(big), 1), rnd(1.3, 2.4), 0.75 * big, 1.3 * big, 0xe4dccd, 0xa8a297, 0.3, 0.55, 0.6);
+    if (big >= 1 && pos.y - heightAt(this.T, pos.x, pos.z) < 5) this.ring(pos, 9, 9 * big, 1.6 * big, 0.36);
     this.flashLight(pos, 60 * big); if (big > 1) this.onBlast?.(pos, big, false);
   }
   explosion(pos: THREE.Vector3, size: number, dirt = true) {
-    const at = (s: number) => tv.set(pos.x + rnd(-s, s), pos.y + rnd(0, s), pos.z + rnd(-s, s));
-    this.spawn(GLOW, tv.copy(pos).setY(pos.y + 0.5), V0, 0.16, 7 * size, 12 * size, 0xffc890, 0xc04010, 0, 0.7);
-    for (let i = 0; i < 4 + size * 2; i++) this.spawn(this.fireball(), at(size * 1.1), new THREE.Vector3(rnd(-3, 3) * size, rnd(1, 6) * size, rnd(-3, 3) * size), rnd(0.35, 0.75), rnd(1.4, 2.4) * size, 2.2 * size, 0xffe8d0, 0x902006, 0, 0.62);
-    for (let i = 0; i < 8 + size * 4; i++) { const a = Math.random() * 6.28, sp = rnd(2, 2 + 6 * size); this.spawn(SPARK, pos, new THREE.Vector3(Math.cos(a) * sp, rnd(4, 4 + 10 * size), Math.sin(a) * sp), rnd(0.5, 1), 0.5, 0, 0xffe0a0, 0xff6020, -16); }
-    for (let i = 0; i < 9 + size * 4; i++) { const a = Math.random() * 6.28, sp = rnd(1, 4); this.spawn(this.puff(), at(size), new THREE.Vector3(Math.cos(a) * sp, rnd(2, 6), Math.sin(a) * sp), rnd(2.5, 5.5), 2.6 * size, 2.6 * size, dirt ? 0x5a4a3a : 0x322c28, 0x9a948a, 0.8, 0.85); }
-    if (dirt) for (let i = 0; i < 8 + size * 3; i++) {
-      const b = this.bits[this.nextBit]; this.nextBit = (this.nextBit + 1) % MAX_DEBRIS; const a = Math.random() * 6.28, sp = rnd(3, 10);
-      b.p.copy(pos); b.v.set(Math.cos(a) * sp, rnd(6, 16), Math.sin(a) * sp); b.w.set(rnd(-9, 9), rnd(-9, 9), rnd(-9, 9)); b.s = 0.5 + Math.random() * size * 0.7; b.life = 3;
-    }
+    const at = (s: number) => tv.set(pos.x + rnd(-s, s), pos.y + rnd(0, s), pos.z + rnd(-s, s)), low = pos.y - heightAt(this.T, pos.x, pos.z) < 4;
+    // one: a white flash, gone in a blink, and the air it pushes
+    this.spawn(GLOW, tv.copy(pos).setY(pos.y + 0.5), V0, 0.1, 9 * size, 20 * size, 0xfff0d8, 0xff8030, 0, 0.9); if (low) { this.onWave?.(pos.x, pos.z, size * 1.2); this.ring(pos, 8 + Math.round(size * 4), 7 + 5 * size, 1.1 * size, 0.5); }
+    // two: the fire, rolling upward inside its own smoke
+    for (let i = 0; i < 3 + size * 2; i++) this.spawn(this.fireball(), at(size * 0.9), new THREE.Vector3(rnd(-3, 3) * size, rnd(2, 6) * size, rnd(-3, 3) * size), rnd(0.18, 0.42), rnd(1.3, 2.1) * size, 3 * size, 0xffe8d0, 0x902006, 0, 0.7);
+    for (let i = 0; i < 7 + size * 4; i++) { const a = Math.random() * 6.28, sp = rnd(1, 4.5) * Math.sqrt(size); this.spawn(this.puff(), at(size * 0.8), new THREE.Vector3(Math.cos(a) * sp, rnd(2, 7) * Math.sqrt(size), Math.sin(a) * sp), rnd(2.6, 5), 2 * size, rnd(1.2, 1.9) * size, dirt ? 0x4c4034 : 0x2c2826, 0x8c867c, 1.5, 0.88, rnd(0.8, 1.25)); }
+    for (let i = 0; i < 8 + size * 4; i++) { const a = Math.random() * 6.28, sp = rnd(2, 2 + 6 * size); this.spawn(SPARK, pos, new THREE.Vector3(Math.cos(a) * sp, rnd(4, 4 + 10 * size), Math.sin(a) * sp), rnd(0.5, 1), 0.42, 0, 0xffe0a0, 0xff6020, -16); }
+    // three: earth thrown up in spikes, falling back
+    if (dirt) { for (let j = 0; j < 4 + size * 2; j++) { const a = Math.random() * 6.28, lean = rnd(0.1, 0.55), sp = rnd(11, 19) * Math.sqrt(size); for (let i = 0; i < 4; i++) { const f = sp * (0.45 + i * 0.2); this.spawn(this.puff(), pos, new THREE.Vector3(Math.cos(a) * lean * f, f, Math.sin(a) * lean * f), rnd(1, 1.7), (1.1 - i * 0.18) * size, 0.7 * size, 0x3e3022, 0x6a5a46, -15, 0.85); } }
+      for (let i = 0; i < 10 + size * 5; i++) { const b = this.bits[this.nextBit]; this.nextBit = (this.nextBit + 1) % MAX_DEBRIS; const a = Math.random() * 6.28, sp = rnd(3, 11); b.p.copy(pos); b.v.set(Math.cos(a) * sp, rnd(7, 18), Math.sin(a) * sp); b.w.set(rnd(-9, 9), rnd(-9, 9), rnd(-9, 9)); b.s = 0.4 + Math.random() * Math.random() * size * 1.1; b.life = 3.5; } }
+    // four: a haze that hangs over the place and drifts away
+    if (size >= 1) for (let i = 0; i < 2 + size; i++) this.spawn(this.puff(), at(size * 2), new THREE.Vector3(rnd(-0.5, 0.5), rnd(0.3, 1), rnd(-0.5, 0.5)), rnd(12, 20), 4 * size, 0.55 * size, 0x8a8174, 0xa8a298, 0.02, 0.2);
     this.flashLight(pos, 200 * size); if (size > 1) this.onBlast?.(pos, size, true);
-    if (dirt && pos.y - heightAt(this.T, pos.x, pos.z) < 1.5) this.crater(pos.x, pos.z, 1.5 + size * 1.2);
+    if (dirt && low) this.crater(pos.x, pos.z, 1.5 + size * 1.2);
+  }
+  /** what a turning track throws up behind it: dust off a road, clods from mud, spray from a ford, a little chaff from grass */
+  track(pos: THREE.Vector3, back: THREE.Vector3, on: 'water' | 'mud' | 'road' | 'rock' | 'grass', k: number, wet: number) {
+    const v = new THREE.Vector3(back.x * rnd(1, 3) * k + rnd(-0.6, 0.6), rnd(0.6, 1.6), back.z * rnd(1, 3) * k + rnd(-0.6, 0.6));
+    if (on === 'water') { v.y = rnd(2, 5) * k; this.spawn(this.puff(), pos, v, rnd(0.5, 0.9), 0.6, 1.6, 0xe8f0f0, 0xb8c8cc, -8, 0.6); return; }
+    if (on === 'mud' || (wet > 0.5 && on !== 'rock')) { if (Math.random() < 0.6 * k) { const b = this.bits[this.nextBit]; this.nextBit = (this.nextBit + 1) % MAX_DEBRIS; b.p.copy(pos); b.v.set(v.x * 1.6, rnd(2, 5.5) * k, v.z * 1.6); b.w.set(rnd(-9, 9), rnd(-9, 9), rnd(-9, 9)); b.s = rnd(0.25, 0.7); b.life = 1.6; } if (Math.random() < 0.3) this.spawn(this.puff(), pos, v, 0.6, 0.5, 0.8, 0x4a3a28, 0x5a4a38, -7, 0.5 * k); return; }
+    if (on === 'grass' && Math.random() < 0.55) return; this.spawn(this.puff(), pos, v, rnd(2, 4) * (on === 'road' ? 1.2 : 0.7), 0.9, rnd(1.3, 2.3), 0x9a8a70, 0xb0a48e, 0.25, (on === 'road' ? 0.5 : 0.24) * k);
   }
   /** a scorch on the ground, lying along the slope */
   crater(x: number, z: number, r: number) { this.onCrater?.(x, z, r);

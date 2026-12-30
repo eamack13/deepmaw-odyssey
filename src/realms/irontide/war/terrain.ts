@@ -210,6 +210,11 @@ export function going(T: Terrain, x: number, y: number, z: number) {
   const g = heightAt(T, x, z); if (y > g + 2.4) return 1; if (g < T.waterY - 0.15) return 0.5; const i = Math.round((x + HALF) / CELL), j = Math.round((z + HALF) / CELL); if (i < 0 || j < 0 || i >= N || j >= N) return 0.9;
   const o = (j * N + i) * 4, S = T.splat, road = Math.min(1, S[o + 2]), mud = Math.min(1, S[o + 3]) * (g < T.waterY + 5 || S[o + 3] > 0.95 ? 1 : 0.35); return 0.9 * (1 - road) * (1 - mud) + road + 0.65 * mud * (1 - road);
 }
+/** what lies under a track here */
+export function groundOf(T: Terrain, x: number, z: number): 'water' | 'mud' | 'road' | 'rock' | 'grass' {
+  const g = heightAt(T, x, z); if (g < T.waterY - 0.15) return 'water'; const i = Math.round((x + HALF) / CELL), j = Math.round((z + HALF) / CELL); if (i < 0 || j < 0 || i >= N || j >= N) return 'rock';
+  const o = (j * N + i) * 4, S = T.splat; return S[o + 2] > 0.4 ? 'road' : S[o + 3] > 0.45 && g < T.waterY + 4 ? 'mud' : S[o + 1] > 0.5 ? 'rock' : 'grass';
+}
 export function onRoad(T: Terrain, x: number, z: number) { return distToPolyline(x, z, T.road).d; }
 export { distToPolyline };
 
