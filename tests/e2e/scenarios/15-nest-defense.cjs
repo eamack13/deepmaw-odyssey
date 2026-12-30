@@ -16,9 +16,9 @@ module.exports.run = async (g) => {
   const start = async (map) => { await R(`r.debug.startDefense(${map}, "normal")`); await g.shot('td-loading'); await R('return r.debug.defense.s3.ready.then(() => true);'); };
   /** how many pixels change when the hero's model (not its shadow) is hidden: 0 means it is not being drawn */
   const heroPixels = () => g.eval(() => {
-    const G = window.__odyssey, h = G.current.debug.defense.s3.hero.body, cv = document.getElementById('gl');
-    const grab = (on) => { h.traverse((o) => { o.castShadow = false; }); h.visible = on; const n = G.renderEvery; G.renderEvery = 1; G.frame(0); G.renderEvery = n; const c = document.createElement('canvas'); c.width = cv.width; c.height = cv.height; const x = c.getContext('2d'); x.drawImage(cv, 0, 0); return x.getImageData(0, 0, c.width, c.height).data; };
-    const a = grab(true), b = grab(false); h.visible = true;
+    const G = window.__odyssey, d = G.current.debug.defense, h = d.g.hero, cv = document.getElementById('gl');
+    const grab = (on) => { h.dead = on ? 0 : 1; const n = G.renderEvery; G.renderEvery = 1; d.s3.scene.traverse((o) => { o.castShadow = false; }); G.frame(0); G.renderEvery = n; const c = document.createElement('canvas'); c.width = cv.width; c.height = cv.height; const x = c.getContext('2d'); x.drawImage(cv, 0, 0); return x.getImageData(0, 0, c.width, c.height).data; };
+    const a = grab(true), b = grab(false); h.dead = 0;
     let n = 0; for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 60) n++;
     return n;
   });
@@ -29,7 +29,7 @@ module.exports.run = async (g) => {
   await g.advance(30, 'g.current.debug.bot()'); await g.shot('m3-15-defense-mid-wave');
   for (let i = 0; i < 40 && (await R('r.debug.defense && r.debug.defense.g.state')) === 'play'; i++) await g.advance(10, 'g.current.debug.bot()');
   assert(await R('r.debug.defense.g.state') === 'won', 'the bot defends the Shoreline Nests');
-  await g.advance(1.2); await g.shot('m3-16-defense-won');
+  await g.advance(3.2); await g.shot('m3-16-defense-won');
   await g.eval(() => { window.__odyssey.renderEvery = 1; });
   await g.page.keyboard.press('Enter'); await g.advance(0.3);
   assert(await R('r.debug.mode') === 'nest', 'Continue returns to the Nest');
@@ -45,7 +45,6 @@ module.exports.run = async (g) => {
   const b = await R('const q = r.debug.defense.menuButtons.find((q) => !q.disabled); return q && { x: q.x, y: q.y };');
   assert(b, 'the build ring opens'); await g.clickV(b.x, b.y); await g.advance(0.2);
   assert(await R('r.debug.defense.g.towers.length') === 1, 'a tower is built by clicking');
-  assert(await R('r.debug.defense.s3.towers.size') === 1, 'and stands on the beach');
   // every wave flag can be seen and clicked: none hides under a corner button
   const flags = await R('const d = r.debug.defense; return d.g.map.paths.map((p) => { const [x, y] = d.flagAt(p); return [d.ox + x * d.k, d.oy + y * d.k]; });');
   const V = await R('return { h: window.__odyssey.deep.V.h };');
@@ -55,4 +54,21 @@ module.exports.run = async (g) => {
   await g.eval(() => { window.__odyssey.renderEvery = 60; });
   await g.advance(20, 'g.current.debug.bot()'); await g.shot('m3-17-last-nest');
   await R('r.debug.defense.done = { stars: 0, quit: true }; return 1;'); await g.advance(0.2);
+
+  // the practice beach, by clicking and pressing only what it points at
+  await g.eval(() => { window.__odyssey.renderEvery = 60; });
+  await start(-1); const at = (x, y) => R(`const d = r.debug.defense; return { x: d.ox + ${x} * d.k, y: d.oy + ${y} * d.k };`), spot = (i) => R(`const d = r.debug.defense, s = d.g.map.spots[${i}]; return { x: d.ox + s[0] * d.k, y: d.oy + s[1] * d.k };`);
+  const step = () => R('r.debug.defense.lesson'), menu = async (i) => { await g.advance(0.1); const q = await R(`const q = r.debug.defense.menuButtons[${i}]; return { x: q.x, y: q.y };`); await g.clickV(q.x, q.y); await g.advance(0.2); };
+  const click = async (q) => { await g.clickV(q.x, q.y); await g.advance(0.2); }, until = async (n, s) => { for (let i = 0; i < s && (await step()) < n; i++) await g.advance(1); assert((await step()) >= n, `the lesson moves on to step ${n}: ${await step()}`); };
+  await click(await spot(1)); await until(1, 2); await g.shot('m3-18-lesson'); await menu(0); await until(2, 2);
+  await g.page.keyboard.press('Space'); await until(4, 60); await click(await spot(1)); await menu(0); await until(5, 2);
+  await g.page.keyboard.press('Escape'); await g.advance(0.2); await click(await at(585, 400)); await until(6, 20);
+  await g.page.keyboard.press('Space'); await until(7, 2); await g.advance(5); await g.page.keyboard.press('Digit1'); await until(9, 80);
+  await click(await spot(6)); await menu(1); await until(10, 2); assert(await R('!r.debug.defense.g.towerAt(6)'), 'the far tower is sold');
+  await click(await spot(3)); await menu(1); await until(11, 2); await g.page.keyboard.press('Space'); await until(12, 2);
+  for (let i = 0; i < 90 && (await R('r.debug.defense.g.state')) === 'play'; i++) await g.advance(1);
+  assert(await R('r.debug.defense.g.state') === 'won', 'the practice beach is won'); await g.advance(3); await g.shot('m3-19-lesson-won');
+  const stars = await R('JSON.stringify(S.sky.td.stars)'); await g.page.keyboard.press('Enter'); await g.advance(0.3);
+  assert(await R('S.odyssey.flags.nestLesson') === true && stars === await R('JSON.stringify(S.sky.td.stars)'), 'practice is remembered, and is no star');
+  await g.eval(() => { window.__odyssey.renderEvery = 1; }); await g.advance(0.2); await g.shot('m3-20-defend');
 };

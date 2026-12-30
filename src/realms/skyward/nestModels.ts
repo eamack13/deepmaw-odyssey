@@ -15,13 +15,16 @@ function rim(m: THREE.MeshStandardMaterial, k: number) {
   };
   m.customProgramCacheKey = () => 'rim' + k; return m;
 }
-export const NEST_MATS: Record<MatName, THREE.Material> = {
+const makeMats = (): Record<MatName, THREE.Material> => ({
   matte: rim(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78 }), 0.7),
   gloss: rim(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.24 }), 0.6),
   metal: rim(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.34, metalness: 0.62 }), 0.5),
   glow: new THREE.MeshBasicMaterial({ vertexColors: true, color: new THREE.Color(1.7, 1.7, 1.7) }),
   glass: rim(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.12, transparent: true, opacity: 0.86, depthWrite: false }), 1.6),
-};
+});
+export const NEST_MATS = makeMats();
+/** the same five for the herd, which draws every copy of a piece at once (a material that switches between the two recompiles) */
+export const HERD_MATS = makeMats();
 
 const ready = new Map<string, NestModel>(), pending = new Map<string, Promise<NestModel>>();
 export const nestNames = () => Object.keys(URLS).map((k) => k.split('/').pop()!.replace('.glb', ''));

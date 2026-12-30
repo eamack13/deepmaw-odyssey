@@ -22,14 +22,15 @@ import {
   skyLight, recordRun, recordDefense, planeStats, totalUpLevels, MAX_UP_LEVELS, type UpId, type DefMode,
   recommendUpgrade,
 } from '../../systems/skyward';
-import { MAPS, TOWERS, TOWER_ORDER } from './defenseData';
+import { ENEMIES, ENEMY_ORDER, MAPS, TOWERS, TOWER_ORDER, type EnemyId } from './defenseData';
+import { nestPortrait } from './nestPortrait';
 import { FlightRun } from './flight';
-import { DefenseView } from './defenseView';
+import { DefenseView, seenKey } from './defenseView';
 import { botTurn } from './defenseSim';
 import { drawPenguin, drawCraft, drawPilot, cloud, feltPanel, puffButton, type PenguinKind } from './art';
 
 type Mode = 'nest' | 'flight' | 'results' | 'defense';
-type Panel = null | 'zones' | 'hangar' | 'maps' | 'menu';
+type Panel = null | 'zones' | 'hangar' | 'maps' | 'creatures' | 'menu';
 const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI'];
 const BUOY_LORE = ['BUOY-I', 'BUOY-II', 'BUOY-III', 'BUOY-IV', 'BUOY-V', 'BUOY-VI'];
 
@@ -128,7 +129,8 @@ export function skywardRealm(game: Game): Realm {
   function endDefense() {
     const d = defense!.done!;
     const { map, mode: m } = defArgs!;
-    if (!d.quit || defense!.g.state === 'lost') {
+    if (map < 0) { if (defense!.g.state === 'won' && !s.odyssey.flags.nestLesson) { s.wallet.mats.paper = (s.wallet.mats.paper || 0) + 20; say('+20 paper', '#5a6a8a'); } if (!d.quit || defense!.lesson > 7) s.odyssey.flags.nestLesson = true; }
+    else if (!d.quit || defense!.g.state === 'lost') {
       const r = recordDefense(s, map, m, defense!.g.state === 'won' ? d.stars : 0);
       if (defense!.g.state === 'won') {
         say(`+${r.paper} paper${r.pearls ? `, +${r.pearls} pearls` : ''}`, '#5a6a8a');
@@ -367,8 +369,13 @@ export function skywardRealm(game: Game): Realm {
   }
   function mapsPanel() {
     const sk = sky();
-    const { x, y, w, h } = panelFrame('Defend the Nests', 'Things are crawling up out of the sea after the eggs. Three stars each; Heroic and Iron for the brave.');
+    const { x, y, w, h } = panelFrame('Defend the Nests', 'Things are crawling up out of the sea after the eggs.');
     const cw = (w - 68 - 16) / 2, ch = (h - 130) / 2;
+    // the practice beach, and the book of everything that has come up the sand
+    const taught = !!s.odyssey.flags.nestLesson, met = ENEMY_ORDER.filter((id) => s.odyssey.flags[seenKey(id)]).length;
+    if (!taught) D.ui.glow(x + w - 372, y + 45, 100, '#ffb060', 0.35 + 0.15 * Math.sin(t * 4));
+    if (puffButton(D, x + w - 456, y + 20, 168, 50, 'Practice beach', { col: taught ? '#fff1c8' : '#ffb36a', size: 15, sub: taught ? 'again, with Bramble' : 'start here' })) startDefense(-1, 'normal');
+    if (puffButton(D, x + w - 278, y + 20, 124, 50, 'Creatures', { col: '#cfe8f0', size: 14, sub: `${met} of ${ENEMY_ORDER.length}` })) { panel = 'creatures'; D.Input.clicks.length = 0; return; }
     MAPS.forEach((m, i) => {
       const cx = x + 34 + (i % 2) * (cw + 16), cy = y + 100 + Math.floor(i / 2) * (ch + 14), open = mapScouted(sk, i);
       D.ui.rr(cx, cy, cw, ch, 18); D.ctx.fillStyle = open ? m.ground : '#e8e0e4'; D.ctx.fill(); D.ctx.strokeStyle = 'rgba(120,100,120,0.4)'; D.ctx.lineWidth = 2; D.ctx.stroke();
@@ -389,9 +396,23 @@ export function skywardRealm(game: Game): Realm {
       const by = cy + ch - 58;
       if (puffButton(D, cx + 16, by, 120, 46, 'Defend', { col: '#b8e8a0', size: 16 })) startDefense(i, 'normal');
       const ho = heroicOpen(sk, i);
-      if (puffButton(D, cx + 146, by, 110, 46, 'Heroic', { col: ho ? '#ffb0a0' : '#e8e0e4', disabled: !ho, size: 14, sub: '3 eggs, tougher' })) startDefense(i, 'heroic');
+      if (puffButton(D, cx + 146, by, 110, 46, 'Heroic', { col: ho ? '#ffb0a0' : '#e8e0e4', disabled: !ho, size: 14, sub: '5 eggs, tougher' })) startDefense(i, 'heroic');
       if (puffButton(D, cx + 266, by, 110, 46, 'Iron', { col: ho ? '#c8c8d8' : '#e8e0e4', disabled: !ho, size: 14, sub: '5 towers, 1 wave' })) startDefense(i, 'iron');
     });
+  }
+  /** everyone who has come up the beach so far: who they are and what stops them */
+  function creaturesPanel() {
+    const { x, y, w, h } = panelFrame('Up from the sea', 'Everyone who has come for the eggs so far, and what stops them.'), n = 4, cw = (w - 68 - (n - 1) * 10) / n, rows = Math.ceil(ENEMY_ORDER.length / n), ch = (h - 122) / rows; let tip: EnemyId | null = null;
+    if (puffButton(D, x + w - 258, y + 20, 104, 50, 'Back', { col: '#fff1c8', size: 15 })) { panel = 'maps'; D.Input.clicks.length = 0; return; }
+    ENEMY_ORDER.forEach((id, i) => {
+      const e = ENEMIES[id], met = !!s.odyssey.flags[seenKey(id)], cx = x + 34 + (i % n) * (cw + 10), cy = y + 96 + Math.floor(i / n) * ch, hh = ch - 10, over = met && D.hover(cx, cy, cw, hh);
+      D.ui.rr(cx, cy, cw, hh, 14); D.ctx.fillStyle = met ? (over ? '#ffffff' : e.boss ? '#ffe8dc' : '#f4f8f0') : 'rgba(220,214,222,0.6)'; D.ctx.fill();
+      const p = nestPortrait(e.model); if (p) { D.ctx.save(); if (!met) { D.ctx.globalAlpha = 0.5; D.ctx.filter = 'brightness(0)'; } D.ctx.drawImage(p, cx + 6, cy + hh / 2 - Math.min(74, hh) / 2, Math.min(74, hh), Math.min(74, hh)); D.ctx.restore(); }
+      const tx = cx + Math.min(74, hh) + 12; D.ui.txt(met ? e.name : '…', tx, cy + hh / 2 - 12, 13.5, '#3a2a4a', 'left', D.util.FONT_U, 800);
+      if (met) D.ui.wrap(over ? e.tip : e.trait || 'nothing special', tx, cy + hh / 2 + 6, cw - Math.min(74, hh) - 18, 11, over ? '#3a6a4a' : '#8a5a4a', 1.2, 'left', 600);
+      if (over) tip = id;
+    });
+    if (tip) { const e = ENEMIES[tip as EnemyId]; D.ui.txt(e.desc, x + w / 2, y + h - 16, 13, '#5a4a6a', 'center', D.util.FONT_U, 600); }
   }
   function star(x: number, y: number, r: number) { const ctx = D.ctx; ctx.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + (i * Math.PI) / 5, rr = i % 2 ? r * 0.45 : r; ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } ctx.closePath(); ctx.fill(); }
 
@@ -480,7 +501,7 @@ export function skywardRealm(game: Game): Realm {
       applyEffects(s, { lore: ['SKY-1'] });
       checkStory();
     },
-    get holdToasts() { return mode === 'flight'; }, // a card and rings are up there: news waits until you are down
+    get holdToasts() { return mode === 'flight' || mode === 'defense'; }, // a card and rings are up there: news waits until you are down
     update(dt) {
       t += dt; arriveT += dt;
       if (dlg) { dlg.tick(dt); flush(); }
@@ -502,6 +523,7 @@ export function skywardRealm(game: Game): Realm {
         case 'zones': zonesPanel(); break;
         case 'hangar': hangarPanel(); break;
         case 'maps': mapsPanel(); break;
+        case 'creatures': creaturesPanel(); break;
         default: nestInput();
       }
     },
