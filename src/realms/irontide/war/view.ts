@@ -199,7 +199,7 @@ export class BattleView3D {
       const foe = b.planes.filter((p) => p.a.alive && p.a.team === 1).sort((x, y) => x.a.pos.distanceTo(A.pos) - y.a.pos.distanceTo(A.pos))[0]; this.watch += ((this.watching && foe ? 1 : 0) - this.watch) * (1 - Math.exp(-dt * 7));
       if (this.watch > 0.01 && foe) { const d = foe.a.pos.clone().sub(pg.position).normalize(), eye = pg.position.clone().addScaledVector(d, -20); eye.y += 6; const g2 = heightAt(b.T, eye.x, eye.z) + 3; if (eye.y < g2) eye.y = g2; const q0 = cam.quaternion.clone(); cam.position.lerp(eye, this.watch); cam.up.set(0, 1, 0); cam.lookAt(foe.a.pos); cam.quaternion.slerpQuaternions(q0, cam.quaternion.clone(), this.watch); }
       // it shakes before the wing lets go, and when it goes too fast
-      const rough = Math.max(Math.min(1, A.buffet * 1.6), Math.min(1, Math.max(0, A.speed - 135) / 40)); if (rough > 0.05 && !this.calm) { const s = b.t * 47, k = rough * 0.007; cam.rotateX(Math.sin(s) * k); cam.rotateY(Math.sin(s * 1.37 + 1) * k); }
+      const rough = Math.max(b.W.clouds.thick(A.pos) * 0.4, Math.min(1, A.buffet * 1.6), Math.min(1, Math.max(0, A.speed - 135) / 40)); if (rough > 0.05 && !this.calm) { const s = b.t * 47, k = rough * 0.007; cam.rotateX(Math.sin(s) * k); cam.rotateY(Math.sin(s * 1.37 + 1) * k); }
       if (rough > 0.12 && b.t > this.buffeting) { this.buffeting = b.t + 0.11; this.D.audio.noise(0.09, 0.05 + 0.08 * rough, 170, 0.8, 'lowpass', 0, 0.6); }
       this.lens(dt, 60 + (this.calm ? 0 : 12 * Math.max(0, Math.min(1, (A.speed - 60) / 80))));
     } else {
@@ -300,7 +300,7 @@ const eye = b.sightEye(u); this.mag += (ZOOMS[this.zoom] - this.mag) * (1 - Math
     const stTop = b.script.status(b).replace(/\d+ : \d+|\d+:\d+/g, ''), stTank = `${Math.round(u.hp / 40)} ${b.ammo} ${u.reload > 0} ${b.lives} ${u.tracks > 0} ${u.fire > 0} ${u.jam > 0}`; if (this.seen.was[0] !== stTop) { this.seen.was[0] = stTop; this.seen.top = 7; } if (this.seen.was[1] !== stTank) { this.seen.was[1] = stTank; this.seen.tank = 5; } this.seen.top -= dt; this.seen.tank -= dt;
     const fade = (t: number, low: number) => low + (1 - low) * Math.max(0, Math.min(1, t)), edge = (on: boolean) => { ctx.shadowColor = on ? 'rgba(0,0,0,0.9)' : 'transparent'; ctx.shadowBlur = on ? 4 : 0; };
     // everything drawn straight onto the world gets a dark edge, so it reads against bright cloud as well as dark hills
-    const sighting = b.scope && !b.plane && u.alive; // in the sight only the glass, the range, the shell and her health are drawn
+    this.cloudHud(); const sighting = b.scope && !b.plane && u.alive; // in the sight only the glass, the range, the shell and her health are drawn
     if (!b.scope || b.plane) { ctx.shadowColor = 'rgba(0,0,0,0.9)'; ctx.shadowBlur = 5; }
     // markers over units: nearest first; a label that would sit on another is left out, so a column reads as a column
     const used: [number, number, number, number][] = [], room = (x: number, y: number, w: number, h: number) => { if (used.some((q) => x < q[0] + q[2] && q[0] < x + w && y < q[1] + q[3] && q[1] < y + h)) return false; used.push([x, y, w, h]); return true; };
@@ -382,6 +382,14 @@ const eye = b.sightEye(u); this.mag += (ZOOMS[this.zoom] - this.mag) * (1 - Math
     ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.beginPath(); ctx.moveTo(cp.x, cp.y); ctx.lineTo(cp.x + fw.x * 16, cp.y + fw.z * 16); ctx.stroke();
   }
   /** being hit: a red arc on the side the blow came from; it turns with the view, so turning toward it brings it to the top */
+  /** inside a cloud everything goes white, and rags of it stream past */
+  private cloudHud() {
+    const { ctx, V } = this.D, b = this.b, a = b.plane?.a; if (!a) { this.white = 0; return; } const k = b.W.clouds.thick(this.camera.position); this.white += (k - this.white) * 0.12; if (this.white < 0.01) return;
+    const m = b.W.mood, g = m.sunI < 1 && m.wet < 0.5 ? [40, 48, 62] : m.gain < 0.7 ? [150, 158, 164] : [226, 228, 228], col = (q: number) => `rgba(${g.join(',')},${q})`; ctx.fillStyle = col(0.78 * this.white); ctx.fillRect(0, 0, V.w, V.h); if (this.calm) return;
+    for (let i = 0; i < 26; i++) { const h = Math.sin(i * 127.1) * 43758.5, an = (h - Math.floor(h)) * 6.283, t = (b.t * (1.1 + (i % 5) * 0.23) + i * 0.37) % 1, R = Math.hypot(V.w, V.h) * 0.55, r0 = R * t * t, r1 = r0 + 30 + 240 * t; ctx.strokeStyle = `rgba(255,255,255,${0.11 * this.white * t * (1 - t) * 4})`; ctx.lineWidth = 6 + 26 * t; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(V.w / 2 + Math.cos(an) * r0, V.h / 2 + Math.sin(an) * r0); ctx.lineTo(V.w / 2 + Math.cos(an) * r1, V.h / 2 + Math.sin(an) * r1); ctx.stroke(); }
+  }
+  private white = 0;
+  /** being hit: the edges of the screen say how bad it is */
   private hurtHud() {
     const { ctx, V } = this.D, b = this.b, f = new THREE.Vector3(0, 0, -1).applyQuaternion(this.camera.quaternion), me = b.plane ? b.plane.a.pos : b.unitPos(b.player), r = Math.min(V.w, V.h) * (b.scope && !b.plane ? 0.37 : 0.235);
     for (const h of b.hurts) {

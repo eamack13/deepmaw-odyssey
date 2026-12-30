@@ -11,6 +11,8 @@ import { Building, windowGlow } from './buildings';
 import { placeKit, mergeKit, at as put, type KitPart } from '../../../engine/kit';
 import { Sun, Contact, bakeShade } from './shade';
 import { Bank } from './bank';
+import { Clouds } from './clouds';
+import { layHaze } from './haze';
 import { RIM } from './tankModel';
 import { Marks, Grass, FIELD, ROAD, landMap, sideMap, groundAt } from './ground';
 import { Forest, KINDS, BUSH, SNAG, blow, whip, type Tree } from './trees';
@@ -65,7 +67,7 @@ export class BattleWorld {
   constructor(public T: Terrain, public P: Physics, public quality: 'low' | 'medium' | 'high', private calm = false, readonly mood: Mood = MOODS.day) {
     const S = this.scene, HAZE = air(mood.haze), SUN = new THREE.Vector3(...mood.sun).normalize(), glare = new THREE.Color(mood.sunC).multiplyScalar(mood.glare);
     S.background = new THREE.Color(HAZE);
-    S.fog = new THREE.FogExp2(HAZE, mood.fog * THIN * (quality === 'low' ? 1.45 : 1));
+    layHaze(); S.fog = new THREE.FogExp2(HAZE, -mood.fog * THIN * (quality === 'low' ? 1.45 : 1));
     // sky: a photograph (ambientCG, CC0) turned so that its sun is the sun that casts the shadows, sinking into haze
     const skyT = L.load(mood.sky, () => this.lightFrom(sky)); skyT.colorSpace = THREE.SRGBColorSpace; skyT.wrapS = THREE.RepeatWrapping; skyT.generateMipmaps = false; skyT.minFilter = THREE.LinearFilter;
     const sky = new THREE.Mesh(new THREE.SphereGeometry(5000, 32, 16), new THREE.ShaderMaterial({
@@ -86,6 +88,7 @@ export class BattleWorld {
     RIM.set(HAZE).multiplyScalar(0.24 * Math.min(1, mood.gain) * mood.env);
     this.sun = new Sun(S, mood.sun, mood.sunC, mood.sunI, quality, mood.glare > 0.4 ? 0.62 : 0);
     const land = landMap(T); this.road = new THREE.DataTexture(land, ROAD, ROAD); this.road.magFilter = this.road.minFilter = THREE.LinearFilter; this.road.needsUpdate = true;
+    this.clouds = new Clouds(T.seed, mood, quality); S.add(this.clouds.mesh);
     this.buildTerrain();
     this.marks = new Marks(T).paint(); S.add(this.marks.mesh);
     for (const v of T.villages) for (const h of v.houses) this.marks.floor(h.x, h.z, h.w + 0.8, h.d + 0.8, h.rot);
@@ -114,8 +117,8 @@ export class BattleWorld {
   /** starshells drifting down under their parachutes */
   starlight(S: { pos: THREE.Vector3; life: number }[]) { this.shells.forEach((l, i) => { const s = S[i]; l.intensity = s ? 2600 * Math.min(1, s.life / 3) * (0.9 + 0.1 * Math.sin(s.life * 23)) : 0; if (s) l.position.copy(s.pos); }); }
   /** the mist thins as the morning goes on */
-  setFog(k: number) { (this.scene.fog as THREE.FogExp2).density = this.mood.fog * THIN * (this.quality === 'low' ? 1.45 : 1) * k; }
-  readonly dressing: Dressing;
+  setFog(k: number) { (this.scene.fog as THREE.FogExp2).density = -this.mood.fog * THIN * (this.quality === 'low' ? 1.45 : 1) * k; }
+  readonly dressing: Dressing; readonly clouds: Clouds;
 
   readonly road: THREE.DataTexture; readonly marks: Marks; readonly grass: Grass;
   /** the sky lights the metal, the mud and the shade: the same picture, with the field below it, as image-based light */
@@ -379,6 +382,6 @@ vec3 ms = texture2D(tMoss, vRP.xz / 3.0).rgb; diffuseColor.rgb = mix(rk * 1.25, 
     blow(dt); for (const t of this.falling) { t.down = Math.min(1, t.down + dt * (0.6 + t.down * 2.5)); this.treeMatrix(t); this.forest.touch(t); if (t.down >= 1) this.falling.delete(t); }
     this.forest.update(getGL().renderer, cam);
     for (const m of this.mills) m.rotation.z += dt * 0.32; for (const h of this.houses) h.obj.step(dt);
-    this.bank?.update(dt, cam.position); this.grass.update(dt, cam); if (!this.grass.group.visible) this.marks.follow(cam.position.x, cam.position.z);
+    this.bank?.update(dt, cam.position); this.clouds.update(dt, cam.position); this.grass.update(dt, cam); if (!this.grass.group.visible) this.marks.follow(cam.position.x, cam.position.z);
   }
 }
