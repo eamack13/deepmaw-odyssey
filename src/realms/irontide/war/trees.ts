@@ -94,7 +94,7 @@ function fir(seed: number, wide: number, tiers: number, ragged: number) {
   for (let k = 0; k < tiers; k++) {
     const q = k / (tiers - 1), y = 0.11 + ragged * 0.1 + q * (end - 0.17 - ragged * 0.1), L = wide * (Math.pow(1 - q, 0.8) * 0.92 + 0.1) * (0.9 + R() * 0.2), n = q > 0.8 ? 4 : q > 0.5 ? 6 : 7;
     for (let i = 0; i < n; i++) { if (R() < ragged * 0.5) continue; const a = (i / n) * 6.283 + k * 1.1 + R() * 0.5, o = V(Math.cos(a), 0, Math.sin(a)), dip = -0.5 + q * 1.1 + (R() - 0.5) * 0.25, l = L * (0.85 + R() * 0.3), d = o.clone().setY(dip);
-      T.spray(V(0, y + (R() - 0.5) * 0.02, 0), d, V(0, 1, 0).addScaledVector(o, -dip).add(V((R() - 0.5) * 0.5, 0, (R() - 0.5) * 0.5)).normalize(), l * 0.95, l * 1.12, 0.3, R() < 0.5 ? Cell.Bough : Cell.Bough2, o.clone().setY(0.55).normalize(), 0.62 + 0.38 * q, ++id, 0.02); }
+      T.spray(V(0, y + (R() - 0.5) * 0.045, 0), d, V(0, 1, 0).addScaledVector(o, -dip).add(V((R() - 0.5) * 0.5, 0, (R() - 0.5) * 0.5)).normalize(), l * 0.95, l * 1.12, 0.3, R() < 0.5 ? Cell.Bough : Cell.Bough2, o.clone().setY(0.55).normalize(), (0.62 + 0.38 * q) * (0.82 + R() * 0.3), ++id, 0.02); }
   }
   if (end === 1) for (let i = 0; i < 3; i++) T.spray(V(0, 0.86, 0), V(0, 1, 0), V(Math.cos(i * 1.05), 0, Math.sin(i * 1.05)), 0.09, 0.16, 0.05, Cell.Bough, V(0, 1, 0), 1, ++id, 0.02);
   return T.done();
@@ -170,7 +170,7 @@ export function instanceTrees(t: TreeType, mats: THREE.Matrix4[], seed: number, 
 const OAK = { trunk: 0.04, fork: 0.3, wide: 0.4, lobes: 9, sprays: 104, size: 0.24, bark: Cell.Bark, lean: 0.06, droop: 0 };
 /** the kinds in the valley: how to build one, how tall in metres, how much of the forest */
 export const KINDS: { name: string; tall: number; share: number; make: () => THREE.BufferGeometry }[] = [
-  { name: 'fir', tall: 20, share: 0.3, make: () => fir(1, 0.2, 17, 0) }, { name: 'old fir', tall: 23, share: 0.12, make: () => fir(2, 0.17, 18, 0.45) }, { name: 'pine', tall: 18, share: 0.16, make: () => pine(3) },
+  { name: 'fir', tall: 20, share: 0.3, make: () => fir(1, 0.21, 25, 0) }, { name: 'old fir', tall: 23, share: 0.12, make: () => fir(2, 0.185, 26, 0.42) }, { name: 'pine', tall: 18, share: 0.16, make: () => pine(3) },
   { name: 'oak', tall: 13, share: 0.22, make: () => round(4, OAK) }, { name: 'birch', tall: 14, share: 0.18, make: () => round(5, { trunk: 0.017, fork: 0.4, wide: 0.23, lobes: 9, sprays: 90, size: 0.17, bark: Cell.Birch, lean: 0.1, droop: 0.7 }) },
   { name: 'bush', tall: 2.3, share: 0, make: () => bushy(6) }, { name: 'snag', tall: 11, share: 0.02, make: () => snag(7) },
 ];

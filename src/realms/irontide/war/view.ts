@@ -237,6 +237,8 @@ const eye = b.sightEye(u); this.mag += (ZOOMS[this.zoom] - this.mag) * (1 - Math
     const i = this.info(); M.line = [`${Math.round((M.n * 1000) / T)} fps   slowest ${M.worst.toFixed(1)} ms`, `${i.calls} draws   ${(i.triangles / 1e6).toFixed(2)} M triangles`, `graphics ${(M.d / M.n).toFixed(1)} ms   physics ${(M.p / M.n).toFixed(1)} ms`, `${this.quality}   ${Math.round(innerWidth)}×${Math.round(innerHeight)} at ×${devicePixelRatio}`]; M.n = M.worst = M.p = M.d = 0; M.since = now;
   }
   private meterHud() { const { ctx, V, ui } = this.D, L = this.meter.line, w = 264, x = V.w - w - 14, y = this.b.scope && !this.b.plane ? 14 : 292; ctx.shadowColor = 'transparent'; ctx.fillStyle = 'rgba(0,0,0,0.75)'; ui.rr(x, y, w, L.length * 18 + 14, 6); ctx.fill(); L.forEach((s, i) => ui.txt(s, x + 12, y + 17 + i * 18, 12.5, '#c8ffc0', 'left', FONT, 700)); }
+  /** how bright the eye takes the scene to be */
+  get eye() { return this.picture.exposure(getGL().renderer); }
   info() { return { ...this.picture.cost }; }
   project(p: THREE.Vector3) { const q = p.clone().project(this.camera), V = this.D.V; return { x: (q.x * 0.5 + 0.5) * V.w, y: (-q.y * 0.5 + 0.5) * V.h, vis: q.z < 1 && q.z > -1 }; }
 

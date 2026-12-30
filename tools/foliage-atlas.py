@@ -29,14 +29,14 @@ def spray(seed):  # a broadleaf spray: twigs fanning from the bottom, leaves in 
     pts = [(x, y, q + s * random.uniform(.5, 1.3), k) for k in range(3) for (x, y, q) in tips for _ in (0, 1) for s in (-1, 1)]; pts.sort(key=lambda p: p[3])
     for (x, y, q, k) in pts:
         if random.random() < .12: continue
-        lf = random.choice(LV); g = random.uniform(.82, 1.12) * [.52, .78, 1.05][k]; paste(im, tone(lf, (.80, 1.0, .62), .95), x + random.uniform(-34, 34), y + random.uniform(-34, 34), N * random.uniform(.052, .08), -math.degrees(q) + random.uniform(-25, 25), g)
+        lf = random.choice(LV); g = random.uniform(.82, 1.12) * [.52, .78, 1.05][k]; paste(im, tone(lf, (.93, .98, .66), .8), x + random.uniform(-34, 34), y + random.uniform(-34, 34), N * random.uniform(.052, .08), -math.degrees(q) + random.uniform(-25, 25), g)
     return im
 def bough(seed, src, droop, dens, sz):  # a conifer bough: one stem up the middle, twigs in pairs shrinking to the tip
     random.seed(seed); im = Image.new('RGBA', (N, N)); from PIL import ImageDraw; d = ImageDraw.Draw(im); d.line([N / 2, N * .99, N / 2, N * .1], fill=(72, 56, 40, 255), width=9)
     for k in range(2):
         for i in range(dens):
             t = i / (dens - 1); y = N * (.88 - t * .72)
-            for s in (-1, 1): paste(im, random.choice(src), N / 2, y + random.uniform(-10, 10), N * sz * (1 - t * .55) * random.uniform(.85, 1.1), -s * (droop - t * 18 + random.uniform(-9, 9)), random.uniform(.9, 1.15) * [.6, 1.0][k])
+            for s in (-1, 1): paste(im, random.choice(src), N / 2, y + random.uniform(-10, 10), N * sz * (1 - t * .55) * random.uniform(.55, 1.25), -s * (droop - t * 18 + random.uniform(-9, 9)), random.uniform(.9, 1.15) * [.6, 1.0][k])
     paste(im, src[0], N / 2, N * .24, N * .22, 0, 1.05); return im
 def tuft(seed):  # a pine tuft: shoots bursting from one point, needles outward
     random.seed(seed); im = Image.new('RGBA', (N, N))

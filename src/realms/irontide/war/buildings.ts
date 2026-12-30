@@ -123,12 +123,13 @@ export class Building {
   /** how much of the walls still stands, 0..1 */
   get standing() { if (!this.chunks) return 1; let a = 0, n = 0; for (const c of this.chunks) if (c.part === 'wall') { n++; if (c.alive) a++; } return a / n; }
   get falling() { return this.falls.length; }
+  /** one mesh per material; beams and panes cast no shadow of their own, since the walls behind them already do */
   private show() {
     for (const m of [...this.group.children]) if (m.name === 'still') { this.group.remove(m); (m as THREE.Mesh).geometry.dispose(); }
     const by: Partial<Record<Mat, THREE.BufferGeometry[]>> = {}; const put = (m: Mat, g: THREE.BufferGeometry) => { (by[m] ??= []).push(g); };
     if (!this.chunks) for (const s of this.slabs) put(s.mat, prism(s.poly, s.thick, s.m, TILE[s.mat], true)); else for (const c of this.chunks) if (c.alive) put(c.mat, c.geo);
     for (const k of Object.keys(this.rest) as Mat[]) for (const g of this.rest[k]!) put(k, g);
-    const M = materials(); for (const k of Object.keys(by) as Mat[]) { const g = mergeGeometries(by[k]!, false)!, m = new THREE.Mesh(g, M[k]); m.castShadow = m.receiveShadow = true; m.name = 'still'; this.group.add(m); if (!this.chunks) by[k]!.forEach((x) => x.dispose()); }
+    const M = materials(); for (const k of Object.keys(by) as Mat[]) { const g = mergeGeometries(by[k]!, false)!, m = new THREE.Mesh(g, M[k]); m.castShadow = k !== 'glass' && k !== 'timber'; m.receiveShadow = true; m.name = 'still'; this.group.add(m); if (!this.chunks) by[k]!.forEach((x) => x.dispose()); }
   }
   private cut() {
     if (this.chunks) return this.chunks; const out: Chunk[] = [];

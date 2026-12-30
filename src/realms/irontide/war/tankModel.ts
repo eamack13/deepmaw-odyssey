@@ -312,6 +312,6 @@ export function makeTank(kind: TankKind, cargo = false): TankModel {
     }
   };
   roll();
-  let low = 9; for (let i = 0; i < 60; i++) low = Math.min(low, loop.at((i / 60) * loop.len)[1]);
-  return { low: low - 0.03, far: (d) => { links.visible = d < 60; wheels.visible = d < 140; belts.scale.x = d < 60 ? 1 : 1.06; }, group, hull, turret, gun, barrel, muzzle, run, roll, burn: (v) => { mat.userData.u.uBurn.value = v; }, dispose: () => { own.forEach((g) => g.dispose()); mat.dispose(); links.dispose(); wheels.dispose(); } };
+  let low = 9, casts = true; for (let i = 0; i < 60; i++) low = Math.min(low, loop.at((i / 60) * loop.len)[1]);
+  return { low: low - 0.03, far: (d) => { const cast = d < 240; if (cast !== casts) { casts = cast; group.traverse((o) => { if ((o as THREE.InstancedMesh).isMesh && !(o as THREE.InstancedMesh).isInstancedMesh) o.castShadow = cast; }); } links.visible = d < 60; wheels.visible = d < 140; belts.scale.x = d < 60 ? 1 : 1.06; }, group, hull, turret, gun, barrel, muzzle, run, roll, burn: (v) => { mat.userData.u.uBurn.value = v; }, dispose: () => { own.forEach((g) => g.dispose()); mat.dispose(); links.dispose(); wheels.dispose(); } };
 }
