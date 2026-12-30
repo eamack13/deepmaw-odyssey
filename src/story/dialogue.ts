@@ -1,4 +1,5 @@
 // The dialogue system: data-driven scenes, choices and their effects on the shared state.
+import { LORE_BY_ID } from '../lore/entries';
 import { perk } from '../systems/account';
 import type { CharId, GameState, Traits } from '../state/gamestate';
 import { clampTrait } from '../state/gamestate';
@@ -66,7 +67,7 @@ export function applyEffects(s: GameState, fx: Effects | undefined, rep: EffectR
     if (s.odyssey.quests[k] !== v) rep.messages.push({ text: v === 'done' ? `Done: ${questName(k)}` : `New: ${questName(k)}`, col: '#ffe28a' });
     s.odyssey.quests[k] = v;
   }
-  if (fx.lore) for (const id of fx.lore) if (!s.lore.found.includes(id)) { s.lore.found.push(id); rep.messages.push({ text: `Lore found: ${id}`, col: '#c8b8ff' }); }
+  if (fx.lore) for (const id of fx.lore) if (!s.lore.found.includes(id)) { s.lore.found.push(id); rep.messages.push({ text: `Lore found: ${LORE_BY_ID[id]?.title ?? id}`, col: '#c8b8ff' }); }
   if (fx.history) s.portrait.history.push(...fx.history);
   if (fx.tideMarks) { s.wallet.tideMarks += fx.tideMarks; rep.messages.push({ text: `+${fx.tideMarks} Tide Mark${fx.tideMarks > 1 ? 's' : ''}`, col: '#9fe0c0' }); }
   if (fx.pearls) { const n = fx.pearls > 0 ? Math.round(perk(s, 'heart', fx.pearls)) : fx.pearls; s.deep.pearls += n; rep.messages.push({ text: `${n > 0 ? '+' : ''}${n} pearls`, col: '#fff4d6' }); }

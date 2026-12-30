@@ -37,6 +37,11 @@ People walk set rounds (`Plaza.ROUNDS`): the quay, the Bureau's queue, the plaza
 | **Lantern Quarter** | west, through the Lantern Lane arch | the lane, the hidden niche, Lantern Court (shrine, the Grotto Well), the roof garden and plank bridge | existing, plus Quaternius ivy and iron fences |
 | **Archive Steps** | north-west of Lantern Court | broad stone steps up to the Archive's doors (the Archive opens from the menu; the Archive Below is future content) | Quaternius Medieval Village stairs, a brick façade with a round door |
 | **The canals** | between the plaza and the east districts | a canal with two bridges: the city is drowned, and water runs through it | canal water (the plaza's water material), bridge decks with railings |
+| **The Rush's door** | the Market's east quay | an arch, a plank stair over the water, a tent door with the big wheel behind it | our own |
+| **The Armada Pier** | the harbour's end | a steel pier, a signal lamp, the launch to the Second Bell | our own |
+| **The Drain** | Lantern Court | an iron lid with light under it, down to the Undertow | our own |
+| **The Observatory** | on a deck behind the Lighthouse | a brick drum with a copper dome and a telescope; the small planet hangs over it | our own |
+| **The Ledger Room** | a low door in the Lighthouse's foot | a stone porch outside; inside a round room, a lectern, a lamp and one book | our own |
 
 ## Rules (apply to every district)
 

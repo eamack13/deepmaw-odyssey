@@ -4,6 +4,9 @@ import { flyTo } from '../../src/realms/irontide/war/plane';
 import { Frame, from, ground, grid, gridAt, LANDS, landAt, N, place, R, Walker } from '../../src/systems/smallworld/ball';
 import { DAYS, freeDay, lapPlan, planFor } from '../../src/systems/smallworld/days';
 import { Ace, Flyer, FLOWER, sees, Sky, still } from '../../src/systems/smallworld/sky';
+import { LETTERS, nextLetter } from '../../src/story/letters';
+import { ledgerNames, NAMES_BEFORE } from '../../src/story/chapter12';
+import { freshState } from '../../src/state/gamestate';
 import { BUILDINGS, ERRANDS, freshSmall, smallLight } from '../../src/systems/smallworld/state';
 
 const DT = 1 / 60, days = DAYS.filter((d) => d.kind === 'air');
@@ -26,4 +29,10 @@ describe('the air', () => {
 });
 describe('the Light', () => {
   it('Lamp XI after four days and two buildings, Lamp XII after all ten and five; 28 at most', () => { const s = freshSmall(); for (const d of DAYS.slice(0, 4)) s.days[d.id] = true; s.built.lamp = s.built.chair = true; expect(smallLight(s)).toBe(8); for (const d of DAYS) s.days[d.id] = true; for (const b of BUILDINGS.slice(0, 5)) s.built[b.id] = true; expect(smallLight(s)).toBe(20); for (const b of BUILDINGS) s.built[b.id] = true; for (const e of ERRANDS) s.lands[e] = true; s.bestLap = 80; expect(smallLight(s)).toBe(28); });
+});
+
+describe('letters, errands and the Ledger', () => {
+  it('no letter comes twice until all of them have been read', () => { const s = freshSmall(), seen = new Set<number>(); for (let i = 0; i < LETTERS.length; i++) { const n = nextLetter(s.letters); expect(seen.has(n)).toBe(false); seen.add(n); s.letters.push(String(n)); } expect(seen.size).toBe(LETTERS.length); expect(LETTERS[nextLetter(s.letters)]).toBeTruthy(); });
+  it('every errand has three things on its own land, and a place to take them', () => { expect(ERRANDS.length).toBe(7); for (const e of ERRANDS) { expect(e.things.length).toBe(3); for (const [x, z] of [...e.things, e.goal]) { const n = place(e.land, x, z); expect(landAt(n).id).toBe(e.land); expect(ground(n)).toBeGreaterThan(0); } } });
+  it('the Ledger keeps every name that has been signed, and the last one is yours', () => { const s = freshState(); expect(ledgerNames(s).slice(0, NAMES_BEFORE.length)).toEqual(NAMES_BEFORE); s.ledger = ['Ada']; expect(ledgerNames(s).at(-1)).toBe('Ada'); expect(ledgerNames(s, true)).toEqual(NAMES_BEFORE); s.ledger.push('Bo'); expect(ledgerNames(s, true).at(-1)).toBe('Ada'); });
 });

@@ -38,7 +38,7 @@ Reference while working on any area: [polish-notes.md](polish-notes.md) (the own
 - [x] The Grey Armada (`docs/worlds/armada.md`): seven missions and a patrol, the deck to walk on, the plane, chapters IX and X, its pier in the harbour (e2e 33; `docs/shots/armada-*.jpg`)
 - [x] The Undertow (`docs/worlds/undertow.md`): 49 rooms, three tools, four keepers, the wreck of the First Bell, Chapter VIII, its drain in Lantern Court (e2e 34; `docs/shots/undertow-*.jpg`)
 - [x] Return to the Deep: six dark dives, one changed trick per keeper, a daily dive (e2e 35; `docs/shots/dark-*.jpg`)
-- [ ] The Small World
+- [x] The Small World (`docs/worlds/smallworld.md`): a planet to walk and fly round, ten days, seven errands, eight buildings, sixty letters, a lap; the Observatory and the Ledger Room in the hub; chapters XI and XII (e2e 36, 37; `docs/shots/small-*.jpg`)
 - [ ] The Refraction
 - [ ] Romance, lore and the last chapters
 - [ ] Last polish: 200 assets, accessibility, jank hunt

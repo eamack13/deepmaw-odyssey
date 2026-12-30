@@ -1,0 +1,21 @@
+// What both halves of the Small World's playthrough need (36 and 37): drawing as little as possible, talking, and one day from bell to chair.
+const { assert: check, runDialogue } = require('./lib.cjs');
+const assert = (ok, what) => { if (process.env.TRACE) console.log(new Date().toISOString().slice(14, 19), ok ? 'ok' : 'NO', what); check(ok, what); };
+module.exports = (g) => {
+  const R = (js) => g.eval(new Function('const G = window.__odyssey, r = G.current, S = G.state, d = r.debug; ' + (js.includes('return') ? js : 'return ' + js)));
+  const draw = (n) => g.eval(new Function('window.__odyssey.renderEvery = ' + n)), key = async (k) => { await g.page.keyboard.press(k); await g.advance(0.05); };
+  const until = async (js, n = 150) => { await draw(8); try { for (let i = 0; i < n; i++) { if (await R(js)) return true; await new Promise((q) => setTimeout(q, 60)); await g.advance(0.1); } return false; } finally { await draw(1e6); } };
+  const see = async (n) => { await draw(1); await g.advance(0.05); if (n) await g.shot(n); await draw(1e6); };
+  const talk = async (c = [0]) => { await R('d.view.render = () => {}; return 1'); for (let i = 0; i < 4 && await R('!!d.dlg'); i++) { await draw(1); await runDialogue(g, c); } await R('delete d.view.render; return 1'); await draw(1e6); };
+  // everything the morning or the evening has to say, and every letter
+  const said = []; const settle = async (c) => { let quiet = 0; for (let i = 0; i < 60 && quiet < 3; i++) { if (await R('!!d.dlg')) { said.push(await R('d.dlg.scene.id')); await talk(c); quiet = 0; } else if (await R('!!d.panel')) { await draw(1); await g.advance(0.6); await key('KeyE'); await g.advance(0.05); await draw(1e6); quiet = 0; } else { quiet = await R('d.queue.length > 0 || d.wiping') ? 0 : quiet + 1; await draw(6); await g.advance(0.7); await draw(1e6); } if (await R('d.mode') === 'air') return; } };
+  const days = [];
+  const day = async (id, shot) => {
+    await R('if (d.mode !== "foot") throw new Error("not on foot: " + d.mode); d.go("hill", 2.6, -0.6, 2.6, -1.5); return 1'); await draw(6); await g.advance(0.3); await draw(1e6); assert(await R('d.near && d.near.id') === 'bell', 'the bell for ' + id); await key('KeyE'); assert(await R('d.day && d.day.id') === id, id + ' ' + await R('d.day && d.day.id')); await draw(6); await g.advance(3); await draw(1e6); await settle();
+    if (await R('d.day && d.day.kind') !== 'air') return; for (let i = 0; i < 20 && await R('d.mode') !== 'air'; i++) await g.advance(0.3); assert(await R('d.mode') === 'air', 'up for ' + id);
+    if (id === 'noon') { await g.advance(1); const y0 = await R('d.sky.me.a.vel.length()'); await g.page.keyboard.down('ArrowLeft'); await g.advance(1.2); await g.page.keyboard.up('ArrowLeft'); assert(await R('d.sky.t') > 1.5 && y0 > 0, 'flying'); await see('small-5-air'); await g.page.keyboard.down('Space'); await g.advance(0.5); await g.page.keyboard.up('Space'); assert(await R('d.sky.shotsFired') > 0, 'Space shoots'); await key('Escape'); const t0 = await R('d.sky.t'); await g.advance(0.6); assert(await R('d.sky.t') === t0, 'Esc holds still'); await see('small-6-pause'); await key('Escape'); }
+    if (shot) { await R('d.bot = true; return 1'); for (let i = 0; i < 40; i++) { await g.advance(0.7); if (await R('const K = d.sky, T = K.target; return !!K.over || !!(T && K.me.see(T.f, T.h).length() < 30 && K.me.see(T.f, T.h).z > 9)')) break; } await draw(4); await g.advance(0.9); await see(shot); await R('d.bot = false; return 1'); }
+    let won = ''; for (let k = 0; k < 3 && won !== 'won'; k++) { await R('d.fast(420); return 1'); won = await R('d.sky.over'); if (won !== 'won') { days.push(id + ' again'); await R(`d.planFor("${id}"); return 1`); } } assert(won === 'won', id + ' can be won'); if (id === 'unsent') { await draw(1); await g.advance(0.2); await see('small-unsent-open'); } days.push([id, Math.round(await R('d.sky.t')), await R('d.sky.hearts'), await R('d.sky.glow')].join(' ')); await draw(8); await g.advance(3.6); await draw(1e6); assert(await R('d.mode') === 'foot', 'down again after ' + id); await settle(id === 'unsent' ? [0] : undefined); assert(await R(`!!S.small.days["${id}"]`), id + ' is done');
+  };
+  return { assert, R, draw, key, until, see, talk, said, settle, day, days };
+};
