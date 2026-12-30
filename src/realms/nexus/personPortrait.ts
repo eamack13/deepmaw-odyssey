@@ -5,7 +5,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { LOOKS, PersonModel, type PersonSpec } from './personModel';
 
 const SITTERS: Record<string, { look: PersonSpec; rim: number; /** where the camera aims, and how wide it frames */ y?: number; dist?: number; x?: number }> = {
-  wren: { look: LOOKS.wren, rim: 0xffd48a }, cassius: { look: LOOKS.cass, rim: 0x8fb0ff }, painter: { look: LOOKS.painter, rim: 0xe89ac8, dist: 1.5 }, brine: { look: LOOKS.brine, rim: 0x8fe0c0, dist: 1.45, x: 0.05 },
+  wren: { look: LOOKS.wren, rim: 0xffd48a }, cassius: { look: LOOKS.cass, rim: 0x8fb0ff }, painter: { look: LOOKS.painter, rim: 0xe89ac8, dist: 1.25, y: 0.09 }, brine: { look: LOOKS.brine, rim: 0x8fe0c0, dist: 1.22, x: 0.05 },
 };
 const W = 300, H = 296, shots: Record<string, HTMLCanvasElement> = {};
 let started = false;
@@ -20,7 +20,7 @@ async function photograph() {
     const m = new PersonModel(q.look, id); await m.loaded; m.group.rotation.y = 0.32; S.add(m.group);
     m.update(0.4, false); m.group.updateMatrixWorld(true);
     const head = new THREE.Vector3(); (m.group.getObjectByName('Head') ?? m.group).getWorldPosition(head);
-    const cam = new THREE.PerspectiveCamera(26, W / H, 0.1, 20); cam.position.set(head.x + 0.04, head.y + 0.03, head.z + (q.dist ?? 1.3)); cam.lookAt(head.x + (q.x ?? 0), head.y - 0.07 + (q.y ?? 0), head.z);
+    const cam = new THREE.PerspectiveCamera(26, W / H, 0.1, 20); cam.position.set(head.x + 0.04, head.y + 0.06, head.z + (q.dist ?? 1.08)); cam.lookAt(head.x + (q.x ?? 0), head.y - 0.01 + (q.y ?? 0), head.z);
     // the textures inside the build are still being decoded when the model is ready: take the picture once they are
     for (let k = 0; k < 60 && !texturesIn(m.group); k++) await new Promise((r) => setTimeout(r, 50));
     R.render(S, cam);

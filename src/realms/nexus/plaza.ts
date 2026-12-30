@@ -591,7 +591,7 @@ export class Plaza {
     let want = new THREE.Vector3(...o.cam);
     const look = o.look ? o.look.clone() : o.camLook ? new THREE.Vector3(...o.camLook) : new THREE.Vector3(o.px, o.py + 1.5, o.pz);
     if (o.camHigh > 0) { want.lerp(new THREE.Vector3(o.px * 0.5, 22, o.pz + 34), o.camHigh); look.lerp(new THREE.Vector3(0, 14, -12), o.camHigh); }
-    if (o.camMode === 'talk' && o.look) want = o.talkWho === 'brine' ? new THREE.Vector3(o.px + 1.35, GROUND_Y + 1.95, o.pz - 1.1) : new THREE.Vector3(o.look.x + 1.4, o.look.y + 0.9, o.look.z + 3.9);
+    if (o.camMode === 'talk' && o.look) want = o.talkWho === 'brine' ? new THREE.Vector3(o.px + 1.35, GROUND_Y + 1.95, o.pz - 1.1) : this.talkSpot(o.look, o.talkWho ?? '', o.px, o.pz);
     // the Wardrobe: face to face with the Diver, who stands left of the card; walls pull the camera in
     if (o.camMode === 'wardrobe') {
       const f = new THREE.Vector3(Math.sin(o.heading), 0, Math.cos(o.heading)), side = new THREE.Vector3(f.z, 0, -f.x); let d = 3.6;
@@ -606,6 +606,7 @@ export class Plaza {
       // never under the floor
       const gnd = this.world.groundAt(want.x, want.z, want.y + 0.3); if (gnd !== null && want.y < gnd + 0.35) want.y = gnd + 0.35;
     }
+    if (o.camMode !== 'talk') this.talkFor = '';
     if (this.camPos.lengthSq() === 0 || (o.camHigh <= 0 && Math.hypot(o.px - this.camFor.x, o.pz - this.camFor.z) > 6)) { // the first frame, or the Diver was carried far away: cut, don't fly through the walls
       this.camPos.copy(want); this.camLook.copy(look); }
     this.camFor.set(o.px, o.py, o.pz);
@@ -616,6 +617,23 @@ export class Plaza {
     if (this.diverModel?.ready) this.diverModel.group.visible = this.camPos.distanceTo(new THREE.Vector3(o.px, o.py + 1.5, o.pz)) > 0.85;
     this.rainMat.uniforms.uT.value = t; this.rainMat.uniforms.uC.value.copy(this.camPos);
     this.renderer.render(this.scene, this.camera);
+  }
+  private talkFor = ''; private talkAt = new THREE.Vector3();
+  /** where a conversation is filmed from: the first of these angles with nothing between the camera and the two of you (chosen once per talk) */
+  private talkSpot(look: THREE.Vector3, who: string, px: number, pz: number): THREE.Vector3 {
+    if (this.talkFor === who) return this.talkAt;
+    this.talkFor = who;
+    const from = look.clone(); from.y += 0.25; const skip = new Set<THREE.Object3D>(); for (const g of [...this.people.map((p) => p.model.group), this.wren.group, this.painter.group, this.cassius.group, this.brine.group, this.diver.group, this.diverModel?.group]) g?.traverse((c) => skip.add(c));
+    const solid: THREE.Object3D[] = []; this.scene.traverseVisible((c) => { const m = c as THREE.Mesh; if (m.isMesh && !skip.has(c) && !(m.material as THREE.Material).transparent) solid.push(c); });
+    // measured from the line between the two: square on first (both in profile), then over a shoulder, then close
+    const line = Math.atan2(look.x - px, look.z - pz), front = Math.cos(line + Math.PI / 2) >= 0 ? 1 : -1;
+    for (const [turn, up, far] of [[90, 0.6, 3.5], [-90, 0.6, 3.5], [120, 0.7, 3.6], [-120, 0.7, 3.6], [60, 0.7, 3.6], [-60, 0.7, 3.6], [90, 0.3, 2.6], [-90, 0.3, 2.6]]) {
+      const a = line + front * turn * Math.PI / 180; this.talkAt.set(look.x + Math.sin(a) * far, look.y + up, look.z + Math.cos(a) * far);
+      let clear = true; const ux = Math.sin(line), uz = Math.cos(line); // rays from the ground up, from one edge of the picture to the other, all meeting at the camera
+      for (const [side, y] of [[0, 0], [-0.9, 0], [0.9, 0], [-0.9, -0.9], [0.9, -0.9], [-2, 0], [2, 0]]) { const org = new THREE.Vector3(from.x + ux * side, from.y + y, from.z + uz * side), d = this.talkAt.clone().sub(org), far = d.length(); if (new THREE.Raycaster(org, d.normalize(), 0, far + 0.3).intersectObjects(solid, false).length) { clear = false; break; } }
+      if (clear) return this.talkAt;
+    }
+    return this.talkAt.set(look.x + 1.2, look.y + 0.35, look.z + 2.9);
   }
   /** the direction nearest `h` with three and a half clear, level metres in front: where the Wardrobe's camera can stand */
   clearHeading(px: number, py: number, pz: number, h: number): number {
