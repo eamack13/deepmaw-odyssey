@@ -19,9 +19,9 @@ export interface Mind {
   masked: number; aside: THREE.Vector3 | null; asideT: number; asideWhy: string; /** a carrier's health when it stopped to wait, and seconds left of pulling back from fire */ held?: number; backT?: number; /** one shot at a place an enemy vanished from */ guessed: number; clearT: number; /** only the top of it shows over the crest: aim there */ high: boolean; canPierce: boolean;
   /** what the commander gave it to do; the place it fights from, and when it took it; it has just fired and is backing into cover */
   /** how long its gun has been on you, and until when you count as warned of this crew */ laid: number; warned: number;
-  job: Job; spot: Spot | null; spotT: number; tuck: boolean; flankT: number; /** falling back until; not again before; places it was hit at; two shots from one place are enough for some */ backUntil: number; bold: number; sore: { x: number; z: number; t: number }[]; fired: number; /** how this crew is made: 0.8 to 1.2 */ nerve: number; helped: number;
+  job: Job; spot: Spot | null; spotT: number; tuck: boolean; /** seconds left of a short halt to fire; not another before; how far the gun is off its mark */ haltT: number; haltNext: number; off: number; flankT: number; /** falling back until; not again before; places it was hit at; two shots from one place are enough for some */ backUntil: number; bold: number; sore: { x: number; z: number; t: number }[]; fired: number; /** how this crew is made: 0.8 to 1.2 */ nerve: number; helped: number;
 }
-export const newMind = (R: () => number): Mind => ({ laid: 0, warned: -1, goal: null, target: null, mark: null, think: R() * 0.4, mineT: 20 + R() * 40, lane: 1 + Math.floor(R() * 6), move: null, shots: 0, raw: null, mem: new Map(), looked: 0, drv: newDrive(), gun: newGun(), state: 'wait', masked: 0, aside: null, asideT: 0, asideWhy: '', guessed: -99, clearT: 0, high: false, canPierce: true, job: 'reserve', spot: null, spotT: -99, tuck: false, flankT: -99, backUntil: -99, bold: 0, sore: [], fired: 0, nerve: 0.8 + R() * 0.4, helped: 0 });
+export const newMind = (R: () => number): Mind => ({ haltT: 0, haltNext: 0, off: 9, laid: 0, warned: -1, goal: null, target: null, mark: null, think: R() * 0.4, mineT: 20 + R() * 40, lane: 1 + Math.floor(R() * 6), move: null, shots: 0, raw: null, mem: new Map(), looked: 0, drv: newDrive(), gun: newGun(), state: 'wait', masked: 0, aside: null, asideT: 0, asideWhy: '', guessed: -99, clearT: 0, high: false, canPierce: true, job: 'reserve', spot: null, spotT: -99, tuck: false, flankT: -99, backUntil: -99, bold: 0, sore: [], fired: 0, nerve: 0.8 + R() * 0.4, helped: 0 });
 /** what a side has been told: who was seen, where, and when the word went out */
 export interface Report { pos: THREE.Vector3; vel: THREE.Vector3; t: number; first: number }
 /** things all crews share, kept once a step */
@@ -149,13 +149,16 @@ export function crewStep(b: Battle3D, u: Unit, dt: number) {
   const A = u.ai, me = b.unitPos(u); if (u.quarter || u.hulk) { A.state = 'out of it'; u.body.drive(0, 0, dt); return; }
   A.asideT -= dt; if (A.backT) A.backT = Math.max(0, A.backT - dt); if ((A.think -= dt) <= 0) { A.think = 0.3 + b.rnd() * 0.2; decide(b, u, me); }
   const f = u.body.forward(), tgt = A.target?.alive && !A.target.quarter && !A.target.parked ? A.target : null, know = tgt ? believes(b, u, tgt) : null; let throttle = 0, steer = 0;
-  if (u.tracks <= 0) {
+  // a short halt: with a loaded gun nearly on a far target it stops, lets the gun steady, fires, and is off again before it is found
+  A.haltT -= dt; const gap = know ? know.pos.distanceTo(me) : 0;
+  if (A.haltT <= 0 && b.t > A.haltNext && know?.vis && gap > 180 && gap < 640 && u.reload < 0.5 && A.masked <= 0 && A.off < 0.12 && A.backUntil < b.t && A.asideT <= 0 && !A.tuck && !u.truck && !u.st.lob && u.st.role !== 'flak' && u.kind !== 'eel' && u.tracks <= 0 && (tgt!.player ? b.minds.boss[u.team].may(u, gap) : true)) { A.haltT = 2.6; A.haltNext = b.t + 6; }
+  if (A.haltT > 0) A.drv.why = 'short halt'; else if (u.tracks <= 0) {
     const near = b.minds.others.filter((o) => o.id !== u.id && Math.abs(o.x - me.x) < 27 && Math.abs(o.z - me.z) < 27); for (const o of near) o.mate = o.team === u.team;
     const r = drive(A.drv, { id: u.id, x: me.x, y: me.y, z: me.z, fx: f.x, fz: f.z, speed: u.body.speed, mass: u.st.spec.mass, lane: u.truck ? 0 : A.lane, team: u.team, gap: u.truck ? 6 : 0 }, A.goal, b.nav, near, b.t, dt, know?.pos ?? null, () => touching(b, u), u.truck || A.tuck ? 5 : A.move ? 12 : 8);
     throttle = r.throttle; steer = r.steer; if (r.lost && !u.truck) { const a = b.rnd() * 6.283, [x, z] = b.nav.openNear(me.x + Math.cos(a) * 45, me.z + Math.sin(a) * 45); if (Math.max(Math.abs(x), Math.abs(z)) < HALF * 0.9) { A.aside = new THREE.Vector3(x, heightAt(b.T, x, z), z); A.asideT = 7; A.asideWhy = 'try another way'; A.think = 0; } }
   } else A.drv.why = 'tracks off';
   // standing still with somebody shooting at it, a tank with a turret turns its bows a little off the enemy: the shells glance
-  if (u.kind !== 'eel' && know?.vis && throttle === 0 && steer === 0 && u.st.role !== 'flak' && !u.st.lob) { let d = Math.atan2(know.pos.x - me.x, know.pos.z - me.z) - Math.atan2(f.x, f.z); d -= Math.round(d / 6.2832) * 6.2832; const w = d - Math.sign(d || 1) * 0.5; if (Math.abs(w) > 0.2) steer = clamp1(-w * 1.6); }
+  if (u.kind !== 'eel' && know?.vis && A.haltT <= 0 && throttle === 0 && steer === 0 && u.st.role !== 'flak' && !u.st.lob) { let d = Math.atan2(know.pos.x - me.x, know.pos.z - me.z) - Math.atan2(f.x, f.z); d -= Math.round(d / 6.2832) * 6.2832; const w = d - Math.sign(d || 1) * 0.5; if (Math.abs(w) > 0.2) steer = clamp1(-w * 1.6); }
   // an eel has no turret: once it stands still it must turn its whole hull to bear
   if (u.kind === 'eel' && know && throttle === 0 && steer === 0) { let d = Math.atan2(know.pos.x - me.x, know.pos.z - me.z) - Math.atan2(f.x, f.z); d -= Math.round(d / 6.2832) * 6.2832; if (Math.abs(d) > 0.12) steer = Math.max(-1, Math.min(1, -d * 2)); }
   u.body.drive(u.tracks > 0 ? 0 : throttle * (u.truck ? 0.75 : 1) * (u.engine > 0 ? 0.5 : 1), u.tracks > 0 ? 0 : steer, dt);
@@ -180,17 +183,17 @@ function gunner(b: Battle3D, u: Unit, me: THREE.Vector3, tgt: Unit | null, know:
   const d = at.distanceTo(me), lead = b.leadPos(u, at, v, lob ? 0.7 : 1), e = errorAt(g, d), nx = (at.z - me.z) / (d || 1), nz = -(at.x - me.x) / (d || 1); lead.x += nx * e.across; lead.z += nz * e.across; lead.y += lob ? 0 : e.up;
   // you get a warning: a glint off its sight for 0.6 s, and the first shell of a crew you had not noticed lands beside you
   const you = !!tgt?.player && !useMark && u.team === 1 && !lob, fresh = you && b.t > A.warned; if (fresh) { const k = (Math.sign(e.across) || 1) * (tgt!.st.spec.len * 0.5 + 2.2); lead.x += nx * k; lead.z += nz * k; }
-  const off = b.aimAt(u, lead, dt), need = Math.max(0.003, Math.min(0.03, (wide * 0.6) / Math.max(30, d))); g.settle = off < need ? g.settle + dt : 0;
+  const off = (A.off = b.aimAt(u, lead, dt)), need = Math.max(0.003, Math.min(0.03, (wide * 0.6) / Math.max(30, d))); g.settle = off < need ? g.settle + dt : 0;
   if (!you) A.laid = 0; else if (off < 0.05 && know!.vis && u.reload < 0.9) { if (A.laid === 0 && b.t > A.warned) b.glint(u); A.laid += dt; } else if (off > 0.2) A.laid = 0;
   if (off < 0.06 && A.clearT <= 0) { A.clearT = 0.35; const l = lane(b, u, at, tgt, useMark); if (l === 'clear') A.masked = 0; else { A.masked += 0.35; if (l === 'wall') A.high = !A.high; if (l === 'friend' && A.asideT <= 0 && !A.goal) { // (on the move the line clears by itself)
     const s = b.rnd() < 0.5 ? 1 : -1, [x, z] = b.nav.openNear(me.x + nx * s * 15, me.z + nz * s * 15); A.aside = new THREE.Vector3(x, heightAt(b.T, x, z), z); A.asideT = 5; A.asideWhy = 'clear a line'; A.think = 0; } } }
   if (d > 760 && u.st.role !== 'sniper' && !lob) return; // too far for a gun like this: close in first
-  if (!lob && u.kind !== 'puffer' && Math.tan(u.spread) * d > wide * 2.6) return; // let the gun steady first
+  if (!lob && u.kind !== 'puffer' && Math.tan(u.spread) * d > wide * (A.haltT > 0.4 ? 1.15 : 1.9)) return; // let the gun steady first
   if (u.reload > 0 || g.settle < [0.6, 0.4, 0.25][grade] || A.masked > 0 || u.stop) return;
   if (!useMark && !know!.vis && !lob) { if (know!.age > 3 || d > 450 || b.t - A.guessed < 12) return; A.guessed = b.t; } // one shell into the place it vanished from, now and then
   if (!useMark && !A.canPierce && !lob && A.state === 'flank' && d > 60 && u.st.pen < 130 && b.t - A.guessed < 9) return; // no plinking while it works round
   if (!lob && lane(b, u, at, tgt, useMark) !== 'clear') { A.clearT = 0; return; } // (somebody may have driven in front since)
   if (tgt?.player && !useMark && !b.minds.boss[u.team].may(u, d)) return; // enough guns are on you already
   if (fresh && A.laid < 0.65) return;
-  if (b.fire(u)) { if (you) A.warned = b.t + 25; A.fired++; if (u.reload > 2.6 && A.spot?.hide && u.kind !== 'eel') { A.tuck = true; A.think = 0; } if (!A.canPierce) A.guessed = b.t; g.land = Math.min(3, d / Math.max(90, b.shellSpeed(u)) + 0.5); b.afterShot(u, me); }
+  if (b.fire(u)) { A.haltT = 0; if (you) A.warned = b.t + 25; A.fired++; if (u.reload > 2.6 && A.spot?.hide && u.kind !== 'eel') { A.tuck = true; A.think = 0; } if (!A.canPierce) A.guessed = b.t; g.land = Math.min(3, d / Math.max(90, b.shellSpeed(u)) + 0.5); b.afterShot(u, me); }
 }
