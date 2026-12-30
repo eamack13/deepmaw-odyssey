@@ -11,7 +11,7 @@ interface Heap { x: number; y: number; z: number; r: number; d: number; puffs: {
 export class Clouds {
   readonly mesh: THREE.Mesh; readonly heaps: Heap[] = []; private at4: THREE.InstancedBufferAttribute; private at3: THREE.InstancedBufferAttribute; private t = 0;
   constructor(seed: number, mood: Mood, quality: 'low' | 'medium' | 'high') {
-    const R = mulberry(seed * 389 + 17), n = Math.round((quality === 'high' ? 24 : quality === 'medium' ? 18 : 9) * (mood.glare === 0 ? 1.3 : 1));
+    const R = mulberry(seed * 389 + 17), n = Math.round((quality === 'high' ? 24 : quality === 'medium' ? 18 : 9) * (mood.fog > 0.002 ? 0.3 : 1) * (mood.glare === 0 ? 1.3 : 1));
     for (let i = 0; i < n; i++) {
       const r = 110 + R() * R() * 230, puffs = Array.from({ length: PUFFS }, (_, k) => { const a = R() * 6.283, d = Math.sqrt(R()) * r * 1.15, h = R(); return { x: Math.cos(a) * d * 1.35, y: k < 4 ? 0 : h * r * 0.62 * (1 - d / r / 1.5), z: Math.sin(a) * d, s: r * (0.40 + R() * 0.42) * (1.15 - 0.45 * d / r), c: Math.floor(R() * 4), q: R() * 6.283 }; });
       this.heaps.push({ x: (R() - 0.5) * SPAN, y: 620 + R() * 520, z: (R() - 0.5) * SPAN, r, d: 0, puffs });
@@ -19,7 +19,7 @@ export class Clouds {
     const q = new THREE.PlaneGeometry(2, 2), g = new THREE.InstancedBufferGeometry(); g.index = q.index; g.setAttribute('position', q.getAttribute('position')); g.setAttribute('uv', q.getAttribute('uv'));
     this.at4 = new THREE.InstancedBufferAttribute(new Float32Array(n * PUFFS * 4), 4); this.at3 = new THREE.InstancedBufferAttribute(new Float32Array(n * PUFFS * 3), 3); this.at4.setUsage(THREE.DynamicDrawUsage); this.at3.setUsage(THREE.DynamicDrawUsage); g.setAttribute('aP', this.at4); g.setAttribute('aQ', this.at3); g.instanceCount = n * PUFFS;
     const map = new THREE.TextureLoader().load(puffsUrl); map.colorSpace = THREE.SRGBColorSpace; const lit = Math.min(1, mood.sunI / 3.4) * mood.gain, dim = mood.sunI < 1 && mood.wet < 0.5 ? 0.12 : 1;
-    const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, fog: true, uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { map: { value: null }, uSun: { value: new THREE.Vector3(...mood.sun).normalize() }, uSunC: { value: new THREE.Color(mood.sunC).multiplyScalar(0.62 * lit * dim) }, uSky: { value: new THREE.Color(mood.hemi[0]).lerp(new THREE.Color(1, 1, 1), 0.72).multiplyScalar(1.12 * mood.env * Math.min(1, mood.gain) * dim) } }]),
+    const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, fog: true, uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { map: { value: null }, uSun: { value: new THREE.Vector3(...mood.sun).normalize() }, uSunC: { value: new THREE.Color(mood.sunC).multiplyScalar(0.62 * lit * dim) }, uSky: { value: new THREE.Color(mood.hemi[0]).lerp(new THREE.Color(1, 1, 1), 0.72).multiplyScalar(1.4 * mood.env * Math.min(1, mood.gain) * dim) } }]),
       vertexShader: `attribute vec4 aP; attribute vec3 aQ; uniform vec3 uSun; varying vec2 vU; varying vec2 vC; varying vec3 vS; varying vec3 vY; varying float vA; varying float vH;
 #include <fog_pars_vertex>
 void main(){ vec4 mvPosition = viewMatrix * vec4(aP.xyz, 1.0); float d = length(mvPosition.xyz), c = cos(aQ.x), s = sin(aQ.x); vec2 p = mat2(c, s, -s, c) * position.xy; vC = p; vS = mat3(viewMatrix) * uSun; vY = mat3(viewMatrix) * vec3(0.0, 1.0, 0.0); vH = aQ.z;

@@ -8,7 +8,7 @@ module.exports.camp = async (g) => { // the map, with the story's first scene be
 };
 module.exports.battle = async (g, i = 0) => { // straight into a battle
   await module.exports.camp(g);
-  await g.eval((k) => { const c = window.__odyssey.current.debug.camp; c.sel = k; }, i); await g.page.keyboard.press('Enter'); await g.advance(0.3);
+  await g.eval((k) => { const c = window.__odyssey.current.debug.camp; c.sel = k; }, i); await g.page.keyboard.press('Enter'); for (let i = 0; i < 90 && await g.eval(() => window.__odyssey.current.debug.mode) !== 'battle'; i++) await g.advance(0.1); await g.advance(0.3);
   await g.eval(() => { window.__odyssey.renderEvery = 1e6; });
 };
 module.exports.run = async (g) => {

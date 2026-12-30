@@ -433,3 +433,14 @@ for 3 s and measures kit triangles (20,604 today, 15,000 required), and prints w
 162. **What fools a missile** (2026-12-30): real guidance at 22 g cannot be out-turned by this plane, so its eye is fooled by a turn that starts suddenly in the last second and
     a half, not by one it has had time to get used to. Flares work from 750 m in, unless it is straight ahead or astern. No dice for the turn: the same turn always works.
 163. **B drops one bomb; held, the rest follow a quarter of a second apart** (2026-12-30), so there is no switch to remember.
+164. **Ruts, crown and ditch are shaded, not modelled** (2026-12-30): a map of the distance to the road gives the ground its ruts and crumbling edges. A finer mesh round the
+    camera would show a few centimetres more and cost a second terrain; the physics ground is the ground you see.
+165. **The battle screen is clear by default** (2026-12-30): no panels and no button row for a keyboard player; buttons come with touch, with Tab, or when the pointer goes to
+    their corner. What has not changed for a while fades. N hides the map.
+166. **A tank dies of what was hit** (2026-12-30): ammunition throws the turret, fuel or engine burns, crew slumps, anything else is a blast. No dice. Your own wreck stays
+    where it fell; you are back on the road behind it in 7.5 s.
+167. **Two hazes, only in Iron Tide** (2026-12-30): a thin blue one with distance and a pale one lying in the valley, written into three.js's fog and switched on by a fog
+    density below zero, so no other realm's picture changes.
+168. **Sounds and strengths live in `war/feel.ts`** (2026-12-30): layers per sound, everything outside arrives at 340 m/s, the air takes the high notes first, 24 voices at most.
+169. **Houses are one batch per material** (2026-12-30): about 180 draws became about 12; a broken house swaps its own piece of the batch.
+170. **A card with the orders stands before each battle** (2026-12-30) until every shader is compiled, instead of a black first frame.

@@ -47,7 +47,8 @@ module.exports.run = async (g) => {
   const tr = await g.eval(() => { const V = window.__odyssey.deep.V, w = Math.min(268, (V.w - 48 - 54) / 4), h = Math.min(470, V.h - 210); return { x: V.w / 2 - (w * 4 + 54) / 2 + w / 2, y: 96 + h - 38 }; }); await g.clickV(tr.x, tr.y); await g.advance(0.1);
   assert(await R('S.iron.stripes === 0 && S.iron.crew.loader === 1'), 'a stripe trains the loader');
   await R('S.iron.crew.loader = 0; return 1;'); await g.page.keyboard.press('Digit1'); await g.advance(0.2);
-  await g.page.keyboard.press('Enter'); await g.advance(0.2);
+  await g.page.keyboard.press('Enter'); await g.advance(0.2); assert(await R('r.debug.mode') === 'orders', 'a card with the orders is up while the field is built'); await g.shot('m6-03d-orders');
+  for (let i = 0; i < 80 && await R('r.debug.mode') !== 'battle'; i++) await g.advance(0.15);
   assert(await R('r.debug.mode') === 'battle' && await R('r.debug.battle.def.name') === 'Kelpford', 'Roll out starts Kelpford');
   // the rebuilt battle (Owner Playtest Feedback #1, item 1): software rendering here is slow, so draw rarely
   await g.eval(() => { window.__odyssey.renderEvery = 40; });

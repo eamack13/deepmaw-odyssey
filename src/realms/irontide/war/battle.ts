@@ -885,7 +885,7 @@ export class Battle3D {
     if (this.botStall < 0) { this.botStall++; if (this.botStall < -60) { throttle = -1; steer = 0.7; } else throttle = 1, steer = this.botStall < -20 ? -0.4 : steer; } else if (throttle > 0.5 && u.alive && u.tracks <= 0 && Math.abs(u.body.speed) < 0.3) { if (++this.botStall > 70) this.botStall = -170; } else this.botStall = 0;
     return { throttle, steer, aim, fire: !!aim && lay && u.reload <= 0, flight: null, guns: false, bomb: false, missile: false };
   }
-  dispose() { this.fx.dispose(); this.W.dressing.dispose(); this.W.marks.map.dispose(); this.W.grass.land.dispose(); this.W.road.dispose(); this.scene.environment?.dispose(); for (const u of this.units) u.model.dispose(); this.scene.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.geometry?.dispose(); } }); }
+  dispose() { this.fx.dispose(); this.W.dressing.dispose(); this.W.row.dispose(); this.W.marks.map.dispose(); this.W.grass.land.dispose(); this.W.road.dispose(); this.scene.environment?.dispose(); for (const u of this.units) u.model.dispose(); this.scene.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.geometry?.dispose(); } }); }
 }
 
 const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3(), ZERO = new THREE.Vector3();

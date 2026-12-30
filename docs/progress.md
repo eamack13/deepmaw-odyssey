@@ -51,15 +51,18 @@ Reference while working on any area: [polish-notes.md](polish-notes.md) (the own
 - [ ] Sections 11.7 and 11.8: fair difficulty, F4 view of their minds, 20-seed battle test of every target
 - [x] Owner: planes must not be turned round at the edge of the map; the land has to carry on past it
 - [x] Found on the way: a Maus could be caught for good on a bridge’s end post; village windmills were a pair of sails lying in the grass with an unseen block round them (now real windmills that turn); convoy, lantern and the first missions retuned for the better enemy
-- [ ] Section 12.4: ground, road, grass, mud, rock, river bank, fields
-- [ ] Section 12.5: the Maus and the other tanks (separate materials, detail, wear, loose parts, tracks)
-- [ ] Section 12.6: effects (muzzle blast, pressure wave, lit smoke, explosions in four beats, impacts)
-- [ ] Section 12.8: camera and a clear screen
-- [ ] Section 10: weight, sound layers, late sound, a look, sound and word for every result
+- [x] Section 12.4: ground, road, grass, mud, rock, river bank (`docs/shots/it-road.png`, `it-river.png`; ruts are shaded, decision 164)
+- [ ] Section 12.4 leftovers: ploughed lines in the fields, orchards, tall columns from shells in water, foam at the piers
+- [x] Section 12.5: the Maus and the other tanks: materials, detail, mud, dust, soot and wet by where they drive, scars where shells struck, a whipping aerial (`it-tank-wear.png`)
+- [ ] Section 12.5 leftovers: skirt flaps that move, sagging tracks
+- [x] Section 12.6: effects (muzzle blast, pressure wave through the grass, sun-lit smoke that thins into the ground, explosions in four beats, a look for every impact; `it-blast.png`)
+- [x] Section 12.8: a closer camera and a clear screen
+- [x] Section 10: weight (`war/feel.ts`), layered and late sound, a reload you can hear, a look, sound and word for every result (`warfeel.test.ts`)
 - [ ] Section 7 + bugs 4, 5: the real wing, the helper, point-to-fly, buffet and stall, the camera, launching and landing. Done: the wing (every row of the handling table is a test), the helper, point-to-fly, buffet, stall warning, wingtip streaks, the camera, a landing strip in every battlefield that mends and rearms (L lands by itself: 60 of 60 approaches), C to look at the nearest enemy, wing damage above 160 m/s, engine and wind sound. To do: a launch run as an extra
 - [x] Section 8 + bug 10: guns that meet at 350 m, one lit round in four, too hot after 5 s; bombs with a marker that knows houses and trees (300 drops, worst miss 1 cm), a 1.2 s fuse, a string by holding B, deadly to 16 m and hurting to 30; missiles that run out of breath and can be beaten by flares or a late hard turn; flak that shoves
-- [ ] Section 12.7: air and sky (haze layers, real clouds, visible speed, a mood per mission)
-- [ ] Section 9 + bug 11: deaths with a cause (tanks, the Maus). Planes done: engine, wings and tail hurt separately; a wing or the tail breaks off, the rest falls burning, hits what is under it and stays as a wreck; the camera stays with yours for 2.5 s
+- [x] Section 12.7: two hazes, clouds you can fly into, wingtip streaks, a mood per mission (`it-haze.png`, `it-cloud.png`)
+- [ ] Section 12.7 leftover: sun shafts on High
+- [x] Section 9 + bug 11: deaths with a cause: thrown turrets, burnt-out hulls, crews that run for it, and a scene with a card when the Maus is lost (`it-deaths.png`, `it-maus-lost.png`, `wardeath.test.ts`). Planes: engine, wings and tail hurt separately; a wing or the tail breaks off, the rest falls burning, hits what is under it and stays as a wreck; the camera stays with yours for 2.5 s
 - [ ] Seen on the way: the river breaks into puddles in the valleys past the edge of the map
 - [ ] Section 12.9: quality levels, draws under 250 in all nine shots, F3 overlay, no per-frame garbage
 - [ ] Section 14: every listed test, the new-player play-through, an outside reviewer, and the plain-English summary

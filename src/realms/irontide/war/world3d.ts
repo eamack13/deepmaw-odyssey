@@ -11,6 +11,7 @@ import { Building, windowGlow } from './buildings';
 import { placeKit, mergeKit, at as put, type KitPart } from '../../../engine/kit';
 import { Sun, Contact, bakeShade } from './shade';
 import { Bank } from './bank';
+import { Row } from './row';
 import { Clouds } from './clouds';
 import { layHaze } from './haze';
 import { RIM } from './tankModel';
@@ -252,14 +253,14 @@ vec3 wcol = mix(vec3(0.115, 0.10, 0.052), vec3(0.018, 0.042, 0.036), smoothstep(
     }
   }
 
-  private mills: THREE.Object3D[] = [];
+  row!: Row; private mills: THREE.Object3D[] = [];
   private buildVillages() {
-    const T = this.T;
+    const T = this.T; this.row = new Row(T.villages.reduce((a, v) => a + v.houses.length, 0)); this.scene.add(this.row.group);
     for (const v of T.villages) {
       for (const hs of v.houses) {
         const y = heightAt(T, hs.x, hs.z);
         const obj = new Building(hs.w, hs.d, hs.h, hs.kind, Math.round(hs.x * 13 + hs.z * 7)); obj.group.position.set(hs.x, y - 0.1, hs.z); obj.group.rotation.y = hs.rot; this.scene.add(obj.group);
-        if (hs.ruined) { const q = hs.kind % 2 ? 1 : -1; obj.hit(new THREE.Vector3(q * hs.w * 0.42, hs.h * 0.95, hs.d * 0.2), 2.7, 0.7, true); obj.hit(new THREE.Vector3(-q * hs.w * 0.1, hs.h * 1.1, -hs.d * 0.4), 2.2, 0.6, true); } // already shelled once
+        if (hs.ruined) { const q = hs.kind % 2 ? 1 : -1; obj.hit(new THREE.Vector3(q * hs.w * 0.42, hs.h * 0.95, hs.d * 0.2), 2.7, 0.7, true); obj.hit(new THREE.Vector3(-q * hs.w * 0.1, hs.h * 1.1, -hs.d * 0.4), 2.2, 0.6, true); } obj.join(this.row); // (the ruined ones were shelled once already)
         const hb = hs.ruined ? hs.h * 0.7 : hs.h;
         const body = this.P.box(hs.x, y - 0.3 + hb / 2, hs.z, hs.w, hb, hs.d, hs.rot, 'house');
         this.houses.push({ ...hs, obj, body, hp: hs.ruined ? 260 : 600, ruined: false });

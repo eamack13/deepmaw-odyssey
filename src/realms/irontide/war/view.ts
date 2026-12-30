@@ -79,6 +79,8 @@ export class BattleView3D {
     }
     if (!a && u.alive && !b.lastFlight) { const v = Math.abs(u.body.speed), go = Math.min(1, v / u.st.spec.vmax); this.motor.run((21 + go * 17) * (u.engine > 0 ? 0.8 : 1), 0.03 + go * 0.035, 170 + go * 190, go * 0.12); }
   }
+  /** every shader the battle needs, compiled before it opens */
+  warm() { return getGL().renderer.compileAsync(this.b.scene, this.camera); }
   dispose() { this.motor.dispose(); const cv = this.D.cv; removeEventListener('keydown', this.onF3); this.picture.dispose(); this.hitcam.dispose(); cv.removeEventListener('pointerdown', this.onDown); removeEventListener('pointermove', this.onMove); removeEventListener('pointerup', this.onUp); cv.removeEventListener('wheel', this.onWheel); }
   /** a trackpad sends a stream of small scrolls: gather them into one step of the glass at a time */
   private notch(e: WheelEvent) {
@@ -250,6 +252,7 @@ const eye = b.sightEye(u); this.mag += (ZOOMS[this.zoom] - this.mag) * (1 - Math
       this.read = null; const on = hit && !soil ? hit.u : null;
       if (on && on.alive && on.team === 1 && !on.quarter && u.alive) { const J = b.judge(u, on, this.aim!); if (J) this.read = { u: on, plate: J.plate, eff: J.res.eff, ang: J.ang, why: J.res.why, what: J.res.what === 'broke' ? 'tracks' : J.res.near ? 'maybe' : J.res.what }; }
     }
+    { const n = b.plane && !this.free ? 2 : b.scope || this.free ? 0.5 : 1; if (cam.near !== n) { cam.near = n; cam.updateProjectionMatrix(); } } // the further off the picture starts, the finer the depth
     if (this.free) { b.player.model.group.visible = true; cam.up.set(0, 1, 0); cam.position.set(...this.free.at); cam.fov = this.free.fov ?? 58; cam.updateProjectionMatrix(); cam.lookAt(...this.free.to); }
     this.missileBeep(dt); b.eye.copy(cam.position); b.fx.pixel = (2 * Math.tan((cam.fov * Math.PI) / 360)) / Math.max(1, this.D.V.h); b.fx.draw(cam.position);
     leafClear.value = this.free ? 0 : b.plane ? 6 : b.scope ? 16 : cam.position.distanceTo(b.unitPos(b.player)) + 3;

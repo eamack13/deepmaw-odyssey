@@ -56,7 +56,7 @@ export class Crews {
     const parts = [tint(new THREE.CapsuleGeometry(0.21, 0.42, 3, 8).scale(1, 1, 0.75).translate(0, 1.05, 0), 0x4d4a3a), tint(new THREE.SphereGeometry(0.14, 9, 7).translate(0, 1.56, 0.02), 0x9a6a50), tint(new THREE.SphereGeometry(0.175, 9, 6, 0, 6.283, 0, 1.7).translate(0, 1.6, -0.01), 0x33291f), tint(new THREE.CapsuleGeometry(0.06, 0.42, 2, 6).rotateX(-0.9).translate(0.28, 1.12, 0.14), 0x45422f), tint(new THREE.CapsuleGeometry(0.06, 0.42, 2, 6).rotateX(0.7).translate(-0.28, 1.1, -0.1), 0x45422f)];
     const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 });
     this.body = new THREE.InstancedMesh(mergeGeometries(parts)!, m, max); this.legs = new THREE.InstancedMesh(tint(new THREE.CapsuleGeometry(0.085, 0.62, 2, 6).translate(0, -0.36, 0), 0x33302a), m, max * 2);
-    for (const k of [this.body, this.legs]) { k.castShadow = true; k.frustumCulled = false; k.count = 0; k.name = 'crews'; b.scene.add(k); }
+    for (const k of [this.body, this.legs]) { k.castShadow = true; k.frustumCulled = false; k.count = 0; k.visible = false; k.name = 'crews'; b.scene.add(k); }
   }
   bail(u: Unit, n: number, away: THREE.Vector3 | null) {
     const p = this.b.unitPos(u), a0 = away ? Math.atan2(p.x - away.x, p.z - away.z) : Math.random() * 6.283;
@@ -72,7 +72,7 @@ export class Crews {
       e.set((running ? 0.28 : 0.1) + lie * 1.25, r.h, 0); q.setFromEuler(e); this.body.setMatrixAt(n++, M.compose(o.set(r.p.x, r.p.y + bob - lie * 0.06 + lie * 0.22, r.p.z), q, one));
       for (const k of [-1, 1]) { const at = new THREE.Vector3(k * 0.11, 0.76, 0).applyQuaternion(q).add(o); e.set((running ? Math.sin(s) * k * 0.9 : 0.1 * k) + lie * 1.45, r.h, 0); this.legs.setMatrixAt(l++, M.compose(at, new THREE.Quaternion().setFromEuler(e), one)); }
     }
-    this.body.count = n; this.legs.count = l; this.body.instanceMatrix.needsUpdate = this.legs.instanceMatrix.needsUpdate = true;
+    this.body.visible = this.legs.visible = n > 0; this.body.count = n; this.legs.count = l; this.body.instanceMatrix.needsUpdate = this.legs.instanceMatrix.needsUpdate = true;
   }
 }
 
