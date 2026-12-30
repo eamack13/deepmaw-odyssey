@@ -299,7 +299,7 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
       for (const k of KEYS) if (s.odyssey.flags['key_' + k.id]) pz.hidePickup(k.id);
       pz.futureOpen = !futureLocked(); pz.calm = !!s.settings.reducedMotion; pz.drainOpen = !!s.odyssey.flags.drainOpen; pz.ledgerOpen = s.odyssey.lampsLit >= 11; pz.stairOpen = lantern(); pz.save = s; pz.setTable(tableOut());
       D.cv.addEventListener('pointerdown', onDown); addEventListener('pointermove', onMove); addEventListener('pointerup', onUp); D.cv.addEventListener('wheel', onWheel, { passive: false });
-      pendingClicks = []; lastDrag = false;
+      pendingClicks = []; lastDrag = false; D.Input.pressed = {}; D.Input.clicks.length = 0; // whatever was pressed to get here is spent
       litShown = s.odyssey.lampsLit; document.title = 'Deepmaw: Odyssey';
       D.data.STAGES.forEach((st: { id: string }, si: number) => (s.deep.relics[st.id] || []).forEach((on: boolean, k: number) => { if (on) { const id = relicLoreId(si, k); if (LORE_BY_ID[id] && !s.lore.found.includes(id)) s.lore.found.push(id); } }));
       if (from === 'deep') { B().place(0, 15.5); P.heading = Math.PI; cam.yaw = 0; }
