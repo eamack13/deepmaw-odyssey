@@ -307,7 +307,7 @@ const __api = {
   G, get PL() { return PL; }, get LV() { return LV; }, get SAVE() { return SAVE; }, set SAVE(s) { SAVE = s; },
   frame, startStage, freshSave, persist, resize, setView, checkFeats,
   V, ctx, cv, Input, ACT, hit, held, clickIn, hover, endInputFrame,
-  audio: { audioInit, tone, noise, musicSet, musicTick, setMuted, SFX, MOODS, midi, SCALES, get AC() { return AC; }, get musBus() { return musBus; }, get sfxBus() { return sfxBus; } },
+  audio: { audioInit, duck, tone, noise, musicSet, musicTick, setMuted, SFX, MOODS, midi, SCALES, get AC() { return AC; }, get musBus() { return musBus; }, get sfxBus() { return sfxBus; } },
   ui: { txt, wrap, panel, button, rr, pearlCount, showToast, drawToasts, drawUIParts, menuBackdrop, heroPreview, drawIcon, drawPearl, drawRelic, drawHeart, glow, grad, radial, eyeAt, drawHero, drawFish, ART, fmt, fmtTime },
   data: { STAGES, UPGRADES, ABILITIES, FEATS, HERO_FORMS, FORMS, EDEF, BOSS_MAKERS, totalRelics, starsFor },
   util: { clamp, lerp, damp, mulberry, easeOut, easeInOut, easeBack, mix, rgba, hex2rgb, TAU, FONT_T, FONT_U, RM },

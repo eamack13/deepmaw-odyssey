@@ -80,6 +80,7 @@ export interface DeepAPI {
   endInputFrame(): void;
   audio: {
     audioInit(): void;
+    duck(sec: number, to?: number): void;
     tone(freq: number, dur: number, type?: OscillatorType, vol?: number, slide?: number, delay?: number, filt?: number, bus?: AudioNode | null, at?: number): void;
     noise(dur: number, vol: number, freq: number, q?: number, type?: BiquadFilterType, delay?: number, sweep?: number, bus?: AudioNode | null, at?: number): void;
     musicSet(cfg: MusicCfg | null): void;
