@@ -2,9 +2,9 @@
 import type { LandId } from './ball';
 export interface SmallState {
   days: Record<string, boolean>; built: Record<string, boolean>; lands: Record<string, boolean>;
-  letters: string[]; replies: Record<string, string>; watered: number; bells: number; bestLap: number; seed: 'none' | 'taken' | 'left'; starsOut: number;
+  letters: string[]; replies: Record<string, string>; watered: number; bells: number; bestLap: number; seed: 'none' | 'taken' | 'left'; level: 'easy' | 'normal' | 'hard'; starsOut: number;
 }
-export function freshSmall(): SmallState { return { days: {}, built: {}, lands: {}, letters: [], replies: {}, watered: 0, bells: 0, bestLap: 0, seed: 'none', starsOut: 0 }; }
+export function freshSmall(): SmallState { return { days: {}, built: {}, lands: {}, letters: [], replies: {}, watered: 0, bells: 0, bestLap: 0, seed: 'none', level: 'normal', starsOut: 0 }; }
 export const STORY = ['noon', 'post', 'edge', 'rain', 'walls', 'sea', 'mirror', 'suns', 'kites', 'unsent'];
 export const ERRANDS: LandId[] = ['cap', 'wall', 'city', 'sand', 'isles', 'wood', 'quiet'];
 /** Light from the Small World, for Lamps XI (8) and XII (20): 1½ a story day, 1 a building, ½ a land and ½ for all seven, 1 for a lap under 100 seconds. 28 at most. */
