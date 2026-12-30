@@ -188,6 +188,11 @@ export class Battle3D {
   event(kind: Ev['kind'], pos: THREE.Vector3 | CANNON.Vec3, text: string, mine = false) { this.events.push({ kind, pos: new THREE.Vector3(pos.x, pos.y, pos.z), text: cast(text), t: 0, mine }); }
   unitPos(u: Unit) { const p = u.body.chassis.position; return new THREE.Vector3(p.x, p.y, p.z); }
   muzzlePos(u: Unit) { u.model.group.updateMatrixWorld(true); return u.model.muzzle.getWorldPosition(new THREE.Vector3()); }
+  /** how far a wall stands inside the gun's own length (0: the barrel is clear) */
+  gunIn(u: Unit) {
+    u.model.group.updateMatrixWorld(true); const a = u.model.gun.getWorldPosition(new THREE.Vector3()), b = u.model.muzzle.getWorldPosition(new THREE.Vector3()), d = b.clone().sub(a), L = d.length(); d.normalize();
+    const r = this.P.solid(a, b); return r.hasHit ? { push: Math.min(L - r.distance + 0.1, L * 0.55), at: a.addScaledVector(d, Math.max(0, r.distance - 0.06)) } : null;
+  }
   gunDir(u: Unit) { const q = new THREE.Quaternion(); u.model.muzzle.getWorldQuaternion(q); return new THREE.Vector3(0, 0, 1).applyQuaternion(q); }
 
   // ---------------------------------------------------------------- what is known, and what is said
@@ -299,7 +304,7 @@ export class Battle3D {
     if (!u.alive || u.reload > 0 || u.parked || u.quarter || u.hulk || u.breech > 0) return false;
     const he = u.player && this.ammo === 'he';
     const N = this.now; u.reload = u.st.reload * (he ? 0.8 : 1); if (u.player && N.rack > 0) { N.rack--; u.reload = 0.7; } u.shown = 4;
-    const mp = this.muzzlePos(u), dir = this.gunDir(u), v = this.shellSpeed(u), round = this.roundOf(u), charge = !!u.player && N.charge; if (charge) N.charge = false;
+    const wall = this.gunIn(u), mp = wall ? wall.at : this.muzzlePos(u), dir = this.gunDir(u), v = this.shellSpeed(u), round = this.roundOf(u), charge = !!u.player && N.charge; if (charge) N.charge = false;
     // the one bit of chance in a shot: somewhere inside the aiming circle, which is drawn exactly as wide as this
     dir.copy(stray(dir, u.spread, this.R(), this.R())); const S = steadyOf(u.st.spec.mass); if (u.kind !== 'puffer') u.spread = Math.min(S.min * LOOSE, u.spread + S.min * 3);
     this.shells.push({ pos: mp.clone(), vel: dir.clone().multiplyScalar(v), team: u.team, dmg: u.st.dmg * (he ? 0.75 : 1) * (charge ? 2 : 1), pen: round.pen, cal: round.cal, splash: he ? u.st.splash * 2.2 : u.st.splash, owner: u, life: u.st.lob ? 30 : 14, kind: u.kind === 'puffer' ? 'flak' : round.kind, bounced: 0 }); this.onShot?.(this.shells[this.shells.length - 1]);
@@ -682,7 +687,7 @@ export class Battle3D {
       if (p.y < this.T.waterY - 3) this.kill(u, null);
     }
     this.P.step(dt); this.collide(dt);
-    for (const u of this.units) { const v = u.body.speed, t = u.body.yawRate * u.st.spec.wid * 0.4, R = u.model.run; R[0] += (v + t) * dt; R[1] += (v - t) * dt; u.model.barrel.position.z *= Math.exp(-dt * 4.5);
+    for (const u of this.units) { const v = u.body.speed, t = u.body.yawRate * u.st.spec.wid * 0.4, R = u.model.run; R[0] += (v + t) * dt; R[1] += (v - t) * dt; u.model.barrel.position.z *= Math.exp(-dt * 4.5); if (u.alive && (u.player || this.unitPos(u).distanceToSquared(this.unitPos(this.player)) < 14400)) { const w = this.gunIn(u); if (w) u.model.barrel.position.z = Math.min(u.model.barrel.position.z, -w.push); }
       const c = u.body.chassis.position, f = u.body.forward(); if (!u.alive || u.parked || c.y - heightAt(this.T, c.x, c.z) > u.st.spec.hgt + 0.9) continue;
       const [tx, tw] = tankTracks(u.kind), fl = Math.hypot(f.x, f.z) || 1, dx = f.x / fl, dz = f.z / fl, b = -u.st.spec.len * 0.3; for (const s of [-1, 1]) this.W.marks.roll(u.id + (s < 0 ? 'l' : 'r'), c.x + dx * b + dz * s * tx, c.z + dz * b - dx * s * tx, dx, dz, tw); } // each track runs at its own speed, so a turn on the spot counter-rotates them
     this.sync();
