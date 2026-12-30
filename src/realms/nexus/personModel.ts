@@ -173,7 +173,7 @@ export class PersonModel {
     if (sp.wideHat) {
       const hm = new THREE.MeshStandardMaterial({ color: sp.wideHat, roughness: 0.8 }), hat = new THREE.Group();
       hat.add(new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.015, 32), hm)); const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 0.14, 24), hm); crown.position.y = 0.07; hat.add(crown);
-      attach(bone('Head'), hat, W(0, 1.79, -0.01, -0.08));
+      attach(bone('Head'), hat, W(0, 1.735, -0.015, -0.1));
     }
     if (sp.brush) {
       const bg = new THREE.Group(), wood = new THREE.MeshStandardMaterial({ color: 0x5a3a24, roughness: 0.6 });

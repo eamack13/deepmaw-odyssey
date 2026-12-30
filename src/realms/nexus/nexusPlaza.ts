@@ -14,6 +14,7 @@ import type { Scene } from '../../story/dialogue';
 import { CLUES, MYSTERY_QUESTION, THEORY_AT, cluesFound, canAskWren } from '../../systems/mystery';
 import { SCENES } from './nexus2d';
 import { DialogueRunner, applyEffects, questName } from '../../story/dialogue';
+import { portraitOf } from './personPortrait';
 import { drawDialogue } from '../../story/dialogueView';
 import { MARKET, JAR_LINES } from '../../story/market';
 import { CHARS, relName } from '../../story/characters';
@@ -113,6 +114,7 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
   let jarCount = 0, litShown = 0, kindled = 1, showPortrait = 0, archiveSel: string | null = null;
   const sky = { next: 7, flash: 0 };
   const P3 = () => plaza ??= new Plaza(D);
+  portraitOf('wren'); // have the portraits ready before the first conversation
   const say = (text: string, col = '#fff4d6') => D.ui.showToast(text, col);
   // contextual hints instead of a permanent controls bar (docs/research/onboarding-ui.md); the full list is in the menu
   const free = () => !dlg && !panel && !cine && s.odyssey.flags.arrived === true;
