@@ -191,11 +191,11 @@ export function generate(seed: number, rails = false): Terrain {
 export function inPlot(p: Plot, x: number, z: number): [number, number] { const dx = x - p.x, dz = z - p.z, c = Math.cos(p.rot), s = Math.sin(p.rot); return [dx * c - dz * s, dx * s + dz * c]; }
 
 /** terrain height at any x,z (bilinear) */
+/** the ground's height, on the very triangles that are drawn and that the tanks drive on (physics.ts splits its squares the same way) */
 export function heightAt(T: Terrain, x: number, z: number) {
   if (Math.abs(x) > HALF || Math.abs(z) > HALF) return T.beyond(x, z);
-  const fx = Math.max(0, Math.min(N - 1.001, (x + HALF) / CELL)), fz = Math.max(0, Math.min(N - 1.001, (z + HALF) / CELL));
-  const ix = Math.floor(fx), iz = Math.floor(fz), u = fx - ix, w = fz - iz, H = T.h;
-  return (H[iz * N + ix] * (1 - u) + H[iz * N + ix + 1] * u) * (1 - w) + (H[(iz + 1) * N + ix] * (1 - u) + H[(iz + 1) * N + ix + 1] * u) * w;
+  const fx = Math.max(0, Math.min(N - 1.001, (x + HALF) / CELL)), fz = Math.max(0, Math.min(N - 1.001, (z + HALF) / CELL)), i = Math.floor(fx), j = Math.floor(fz), u = fx - i, w = fz - j, H = T.h, o = j * N + i;
+  return u + w < 1 ? H[o] + u * (H[o + 1] - H[o]) + w * (H[o + N] - H[o]) : H[o + N + 1] + (1 - u) * (H[o + N] - H[o + N + 1]) + (1 - w) * (H[o + 1] - H[o + N + 1]);
 }
 export function normalAt(T: Terrain, x: number, z: number): [number, number, number] {
   const e = CELL * 0.5, dx = heightAt(T, x + e, z) - heightAt(T, x - e, z), dz = heightAt(T, x, z + e) - heightAt(T, x, z - e);
@@ -204,6 +204,11 @@ export function normalAt(T: Terrain, x: number, z: number): [number, number, num
 export function forestAt(T: Terrain, x: number, z: number) {
   const ix = Math.round((x + HALF) / CELL), iz = Math.round((z + HALF) / CELL);
   if (ix < 0 || iz < 0 || ix >= N || iz >= N) return 0; return T.forest[iz * N + ix];
+}
+/** how fast this ground lets a tank go, of its best: road 1, grass 0.9, rock and bare earth a little less, mud 0.65, shallow water 0.5 */
+export function going(T: Terrain, x: number, y: number, z: number) {
+  const g = heightAt(T, x, z); if (y > g + 2.4) return 1; if (g < T.waterY - 0.15) return 0.5; const i = Math.round((x + HALF) / CELL), j = Math.round((z + HALF) / CELL); if (i < 0 || j < 0 || i >= N || j >= N) return 0.9;
+  const o = (j * N + i) * 4, S = T.splat, road = Math.min(1, S[o + 2]), mud = Math.min(1, S[o + 3]) * (g < T.waterY + 5 || S[o + 3] > 0.95 ? 1 : 0.35); return 0.9 * (1 - road) * (1 - mud) + road + 0.65 * mud * (1 - road);
 }
 export function onRoad(T: Terrain, x: number, z: number) { return distToPolyline(x, z, T.road).d; }
 export { distToPolyline };

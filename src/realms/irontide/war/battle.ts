@@ -343,6 +343,22 @@ export class Battle3D {
   armourShape(u: Unit) {
     const { len, wid, hgt } = u.st.spec, a = u.st.armor, tint = (mm: number) => new THREE.MeshBasicMaterial({ color: new THREE.Color().setHSL(0.36 * (1 - Math.min(1, mm / 240)), 0.9, 0.5), transparent: true, opacity: 0.45, depthWrite: false, toneMapped: false }), side = tint(a[1]), g = new THREE.Group(), m = new THREE.Mesh(new THREE.BoxGeometry(wid, hgt, len), [side, side, tint(a[3]), tint(a[3]), tint(a[0]), tint(a[2])]); m.position.y = 0.2; g.add(m); return g;
   }
+  // ---------------------------------------------------------------- running into things
+  private bumps = new Map<string, number>(); private pushed = new Map<BattleWorld['houses'][number], number>();
+  /** tanks that meet at speed hurt each other, the light one most; a heavy tank leaning on a wall goes through it */
+  private collide(dt: number) {
+    for (const c of this.P.world.contacts) {
+      const a = this.bodyUnit.get(c.bi), b = this.bodyUnit.get(c.bj), n = c.ni;
+      if (a && b) {
+        const key = a.id < b.id ? `${a.id} ${b.id}` : `${b.id} ${a.id}`; if ((this.bumps.get(key) ?? -9) > this.t - 1) continue; const fa = a.body.forward(), fb = b.body.forward(), v = Math.abs((fa.x * a.body.last - fb.x * b.body.last) * n.x + (fa.z * a.body.last - fb.z * b.body.last) * n.z); if (v < 3.5) continue; this.bumps.set(key, this.t);
+        const at = new THREE.Vector3(c.bi.position.x + c.ri.x, c.bi.position.y + c.ri.y, c.bi.position.z + c.ri.z), ma = a.st.spec.mass, mb = b.st.spec.mass; this.fx.spark(at, 8); this.sound?.('clank', at, 1); if (a.player || b.player) this.jolt = Math.max(this.jolt, 0.05);
+        if (a.team === b.team || a.parked || b.parked) continue; for (const [u, o, m, M] of [[a, b, ma, mb], [b, a, mb, ma]] as const) if (u.alive && o.alive) { const d = Math.min(u.maxHp * 0.35, v * v * 3.2 * (M / (m + M))); if (o.player) this.event('hit', at, `Rammed  −${Math.round(d)}`, true); this.damage(u, d, o, this.unitPos(o)); }
+        continue;
+      }
+      const u = a ?? b; if (!u?.alive || u.st.spec.mass < 40000 || Math.abs(u.body.last) < 0.4) continue; const o = a ? c.bj : c.bi, h = this.W.houses.find((q) => q.body === o && !q.ruined); if (!h) continue; if ((this.pushed.get(h) ?? 0) > this.t) continue; this.pushed.set(h, this.t + 0.35);
+      const f = u.body.forward(), s = Math.sign(u.body.last), at = this.unitPos(u).add(new THREE.Vector3(f.x * s * u.st.spec.len * 0.5, 0.4, f.z * s * u.st.spec.len * 0.5)); h.hp -= 170; h.obj.hit(h.obj.group.worldToLocal(at.clone()), 2, 0.8); this.fx.smoke(at, false, 1.6); this.sound?.('crack', at, 1); if (u.player) this.jolt = Math.max(this.jolt, 0.03); if (h.hp <= 0 || h.obj.standing < 0.5) this.collapse(h, h.obj.group.worldToLocal(at.clone()));
+    }
+  }
   // ---------------------------------------------------------------- damage
   /** what a shell coming along `dir` would do to this tank at a surface facing `normal`: the crosshair shows it, hitTank does it */
   judge(u: Unit, dir: THREE.Vector3, normal: THREE.Vector3, pen: number, burst = false) {
@@ -521,13 +537,15 @@ export class Battle3D {
       if (!u.player) this.ai(u, dt);
       // tracks knock trees down; dust behind moving tanks
       const p = u.body.chassis.position, sp = Math.abs(u.body.speed);
-      if (sp > 1.2 && this.W.knockTrees(p.x, p.z, u.st.spec.len * 0.45, p.x - u.body.forward().x, p.z - u.body.forward().z) > 0) { u.body.chassis.velocity.scale(0.9, u.body.chassis.velocity); this.sound?.('crack', new THREE.Vector3(p.x, p.y, p.z), 0.6); }
-      if (sp > 1 && this.W.dressing.crush(p.x, p.z, u.st.spec.wid * 0.7, u.body.forward().x, u.body.forward().z)) this.sound?.('crack', new THREE.Vector3(p.x, p.y, p.z), 0.35);
-      if (sp > 2) this.fx.dust(new THREE.Vector3(p.x - u.body.forward().x * u.st.spec.len * 0.5, heightAt(this.T, p.x, p.z) + 0.6, p.z - u.body.forward().z * u.st.spec.len * 0.5), Math.min(1, sp / 10) * 0.6);
+      const wood = sp > 1.2 ? this.W.knockTrees(p.x, p.z, u.st.spec.len * 0.45, p.x - u.body.forward().x, p.z - u.body.forward().z) : 0, light = Math.min(1.5, 40000 / u.st.spec.mass);
+      if (wood > 0) { u.body.chassis.velocity.scale(1 - Math.min(0.3, (0.03 + wood * 0.17) * light), u.body.chassis.velocity); if (u.player && wood > 0.6) this.jolt = Math.max(this.jolt, 0.03); this.sound?.('crack', new THREE.Vector3(p.x, p.y, p.z), 0.3 + wood * 0.4); }
+      if (sp > 1 && this.W.dressing.crush(p.x, p.z, u.st.spec.wid * 0.7, u.body.forward().x, u.body.forward().z)) { u.body.chassis.velocity.scale(1 - 0.05 * light, u.body.chassis.velocity); this.sound?.('crack', new THREE.Vector3(p.x, p.y, p.z), 0.35); }
+      if (u.body.opened) for (const s of [-0.6, 0.6]) { const f = u.body.forward(), r = u.st.spec.wid * 0.5 * s; this.fx.smoke(new THREE.Vector3(p.x - f.x * u.st.spec.len * 0.48 + f.z * r, p.y + u.st.spec.hgt * 0.4, p.z - f.z * u.st.spec.len * 0.48 - f.x * r), true, 0.5); }
+      if (sp > 2 && u.body.going > 0.55 && Math.random() < (u.body.going > 0.95 ? 1 : 0.6)) this.fx.dust(new THREE.Vector3(p.x - u.body.forward().x * u.st.spec.len * 0.5, heightAt(this.T, p.x, p.z) + 0.6, p.z - u.body.forward().z * u.st.spec.len * 0.5), Math.min(1, sp / 10) * 0.6);
       // fell in deep water or out of the map: drown out
       if (p.y < this.T.waterY - 3) this.kill(u, null);
     }
-    this.P.step(dt);
+    this.P.step(dt); this.collide(dt);
     for (const u of this.units) { const v = u.body.speed, t = u.body.yawRate * u.st.spec.wid * 0.4, R = u.model.run; R[0] += (v + t) * dt; R[1] += (v - t) * dt; u.model.barrel.position.z *= Math.exp(-dt * 4.5);
       const c = u.body.chassis.position, f = u.body.forward(); if (!u.alive || u.parked || c.y - heightAt(this.T, c.x, c.z) > u.st.spec.hgt + 0.9) continue;
       const [tx, tw] = tankTracks(u.kind), fl = Math.hypot(f.x, f.z) || 1, dx = f.x / fl, dz = f.z / fl, b = -u.st.spec.len * 0.3; for (const s of [-1, 1]) this.W.marks.roll(u.id + (s < 0 ? 'l' : 'r'), c.x + dx * b + dz * s * tx, c.z + dz * b - dx * s * tx, dx, dz, tw); } // each track runs at its own speed, so a turn on the spot counter-rotates them

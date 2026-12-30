@@ -280,10 +280,11 @@ vec3 wcol = mix(vec3(0.115, 0.10, 0.052), vec3(0.018, 0.042, 0.036), smoothstep(
     m.compose(new THREE.Vector3(t.x, t.y - 0.2, t.z), q, new THREE.Vector3(t.s, t.s, t.s)).toArray(t.m);
   }
   /** a tank (or a shell blast) knocks trees down; returns how many fell */
+  /** how much wood came down: a bush or a sapling counts little, a full tree 1 */
   knockTrees(x: number, z: number, r: number, fromX = x, fromZ = z) {
     let n = 0;
     for (let gx = Math.floor((x - r) / 10); gx <= Math.floor((x + r) / 10); gx++) for (let gz = Math.floor((z - r) / 10); gz <= Math.floor((z + r) / 10); gz++)
-      for (const t of this.treeGrid.get(gx * 100003 + gz) ?? []) if (t.down === 0 && Math.hypot(t.x - x, t.z - z) < r) { t.down = 0.01; t.rot = Math.atan2(t.x - fromX, t.z - fromZ) + Math.PI / 2; this.falling.add(t); n++; }
+      for (const t of this.treeGrid.get(gx * 100003 + gz) ?? []) if (t.down === 0 && Math.hypot(t.x - x, t.z - z) < r) { t.down = 0.01; t.rot = Math.atan2(t.x - fromX, t.z - fromZ) + Math.PI / 2; this.falling.add(t); n = Math.max(n, t.type === BUSH ? 0.12 : Math.min(1, t.s / 11)); }
     return n;
   }
   /** a gun or a shell goes off at (x, z): trees whip back, and close to a shell they lose their leaves */
