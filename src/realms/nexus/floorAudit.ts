@@ -19,7 +19,7 @@ export function walkable(world: World, sx: number, sz: number, step = 0.5): [num
 }
 export function auditFloors(R: THREE.WebGLRenderer, scene: THREE.Scene, world: World, spots: [number, number, number][], skip: THREE.Object3D[]) {
   const hidden: THREE.Object3D[] = [], hide = (o: THREE.Object3D) => { if (o.visible) { o.visible = false; hidden.push(o); } };
-  skip.forEach(hide);
+  skip.forEach(hide); const sea = scene.getObjectByName('water'); if (sea) hide(sea); // the lowest Salt Steps lie under the tide, on purpose
   scene.traverse((o) => { const m = o as THREE.Mesh; if ((o as THREE.Sprite).isSprite || (o as THREE.Points).isPoints || (o as THREE.Line).isLine || (o as THREE.Light).isLight) hide(o); else if (m.isMesh) { const mt = [m.material].flat()[0] as THREE.MeshStandardMaterial; if ((mt.transparent && !mt.alphaTest) || !mt.visible || (mt as unknown as THREE.ShaderMaterial).isShaderMaterial) hide(o); } });
   const mat = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide }), N = 1024, SPAN = 64, rt = new THREE.WebGLRenderTarget(N, N, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }), px = new Uint8Array(N * N * 4);
   const cam = new THREE.OrthographicCamera(-SPAN / 2, SPAN / 2, SPAN / 2, -SPAN / 2, 0, 4), bg = scene.background, fog = scene.fog, cc = R.getClearColor(new THREE.Color()).clone(), ca = R.getClearAlpha(), sh = R.shadowMap.enabled;
@@ -30,12 +30,11 @@ export function auditFloors(R: THREE.WebGLRenderer, scene: THREE.Scene, world: W
     const [tx, tz, ty] = k.split(',').map(Number), cx = tx * 60 + 30, cz = tz * 60 + 30, top = ty * 0.2 + DOWN; cam.position.set(cx, top, cz); cam.updateMatrixWorld(true);
     R.setRenderTarget(rt); R.clear(); R.render(scene, cam); R.readRenderTargetPixels(rt, 0, 0, N, N, px);
     for (const [x, y, z] of list) {
-      // the best match within a hand's width: a crack between two stones is not a hole
-      let best: number | null = null; for (const [ox, oz] of [[0, 0], [0.12, 0], [-0.12, 0], [0, 0.12], [0, -0.12]]) {
-        const u = Math.floor(((x + ox - cx) / SPAN + 0.5) * N), v = Math.floor((0.5 - (z + oz - cz) / SPAN) * N), i = (v * N + u) * 4, d = px[i] / 255 + px[i + 1] / 255 / 256 + px[i + 2] / 255 / 65536; if (d >= 0.999) continue;
-        const seen = top - d * 4; if (best === null || Math.abs(seen - y) < Math.abs(best - y)) best = seen;
-      }
-      if (best === null || Math.abs(best - y) > 0.07) bad.push({ x: +x.toFixed(2), z: +z.toFixed(2), stand: +y.toFixed(2), seen: best === null ? null : +best.toFixed(2) });
+      const at = (ox: number, oz: number) => { const u = Math.floor(((x + ox - cx) / SPAN + 0.5) * N), v = Math.floor((0.5 - (z + oz - cz) / SPAN) * N), i = (v * N + u) * 4, d = px[i] / 255 + px[i + 1] / 255 / 256 + px[i + 2] / 255 / 65536; return d >= 0.999 ? null : top - d * 4; };
+      // you stand on the highest thing under your footprint: something there must really be at that height
+      const near: number[] = [], under: number[] = []; for (const r of [0, 0.12, 0.26, 0.4]) for (let a = 0; a < (r ? 8 : 1); a++) { const h = at(Math.cos(a * 0.785) * r, Math.sin(a * 0.785) * r); if (h === null) continue; under.push(h); if (r < 0.2) near.push(h); }
+      const best = under.length ? under.reduce((p, q) => (Math.abs(q - y) < Math.abs(p - y) ? q : p)) : null, sunk = near.length ? Math.min(...near) : -9; // sunk: everything right under you is above your soles
+      if (best === null || Math.abs(best - y) > 0.07 || sunk > y + 0.07) bad.push({ x: +x.toFixed(2), z: +z.toFixed(2), stand: +y.toFixed(2), seen: best === null ? null : +(sunk > y + 0.07 ? sunk : best).toFixed(2) });
     }
   }
   R.setRenderTarget(null); scene.overrideMaterial = null; scene.background = bg; scene.fog = fog; R.setClearColor(cc, ca); R.shadowMap.enabled = sh; hidden.forEach((o) => { o.visible = true; }); rt.dispose(); mat.dispose();

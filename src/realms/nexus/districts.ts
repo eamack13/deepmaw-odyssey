@@ -342,7 +342,7 @@ export async function plazaCore(c: DistrictCtx, DAIS: number) {
   // the flower seller: by the Iron Gate, a green-roofed stall with its cart and pots of flowers
   const flowers: [string, string, number, number, number, number, number, number][] = [
     ['town', 'stall-green', 9.2, 7.6, -Math.PI / 2, 2.1, 2.2, 2.6], ['town', 'cart-high', 7.5, 8.4, 0.25, 2.2, 1.4, 1.1],
-    ['qp', 'FarmCrate_Apple', 8.0, 6.7, 0.1, 1.3, 0.9, 0.4],
+    ['qp', 'FarmCrate_Apple', 8.0, 6.7, 0.1, 1.3, 0.9, 0.9],
   ];
   for (const [pack, name, x, z, r, sc, bw, h] of [...dock, ...flowers]) { parts.push({ pack, name, m: at(x, Y, z, r, sc) }); if (bw > 0) c.world.box(x, z, bw, bw, 0, Y + h); }
   for (const [x, z, f] of [[8.15, 6.55, 'flower_yellowA'], [7.85, 6.85, 'flower_redA'], [8.3, 6.95, 'flower_purpleA']] as [number, number, string][]) parts.push({ pack: 'nature', name: f, m: at(x, Y + 0.22, z, x * 3, 1.8) });
@@ -524,7 +524,7 @@ export async function lanternCourt(c: DistrictCtx) {
   const note = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.25), new THREE.MeshStandardMaterial({ map: ptex, roughness: 0.9, emissive: 0x2a2018, emissiveIntensity: 0.25 })); note.rotation.x = -Math.PI / 2 + 0.25; note.position.set(SX - 0.05, Y + 1.19, SZ + 0.48); S.add(note);
   const glass = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.06, 0.32), new THREE.MeshPhysicalMaterial({ color: 0xd8e8ff, roughness: 0.05, transmission: 0.6, transparent: true, opacity: 0.35, metalness: 0 })); glass.rotation.x = 0.25; glass.position.set(SX - 0.05, Y + 1.21, SZ + 0.48); S.add(glass);
   for (const sx of [-0.2, 0.2]) { const pin = new THREE.Mesh(new THREE.SphereGeometry(0.018, 6, 4), K.M.brass()); pin.position.set(SX - 0.05 + sx, Y + 1.25, SZ + 0.48); S.add(pin); }
-  c.world.box(SX, SZ, 2.6, 2.0, 0, Y + 0.3); c.world.box(SX, SZ - 0.1, 2.0, 1.45, 0, Y + 1.17); c.world.box(SX, SZ - 0.5, 1.5, 0.5, 0, Y + 4.1);
+  c.world.box(SX, SZ, 2.6, 2.0, 0, Y + 0.2); c.world.box(SX, SZ - 0.1, 2.0, 1.45, 0, Y + 1.17); c.world.box(SX, SZ - 0.5, 1.5, 0.5, 0, Y + 4.1);
   // flowers in stone urns either side (planters), and the lamp post on its own base
   for (const sx of [-1.55, 1.55]) { parts.push({ pack: 'graveyard', name: 'urn-square', m: at(SX + sx, Y, SZ + 0.6, 0, 2.2) }); parts.push({ pack: 'nature', name: sx < 0 ? 'flower_redA' : 'flower_purpleA', m: at(SX + sx, Y + 0.5, SZ + 0.6, 0.6, 2.0) }); c.world.box(SX + sx, SZ + 0.6, 0.6, 0.6, 0, Y + 0.7); }
   add(texBox(0.7, 0.35, 0.7, stone, { per: 1, band: SLAB }), -31.0, Y + 0.175, -8.6);
