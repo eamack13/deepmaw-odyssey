@@ -1,6 +1,7 @@
 // One street, fourteen times. A small copy of a Nexus street that can be dressed as any of the ways it might have gone,
 // and photographed once for each pane of the Fourteenfold Window.
 import * as THREE from 'three';
+import { softTex } from '../nexus/kit3d';
 import type { GameState } from '../../state/gamestate';
 import type { FacetPlan } from '../../refraction/plan';
 import { PALETTES } from '../../refraction/frames';
@@ -45,7 +46,7 @@ export class Street {
     this.tower = lighthouse().group; this.tower.scale.setScalar(0.8); this.tower.position.set(1.5, -1.5, -58); this.tower2 = this.tower.clone(); this.tower2.position.set(-9, -1.5, -70); S.add(this.tower, this.tower2);
     for (const [x, z] of [[-3, -8], [3, -17], [-3, -27]]) { const on = lampPost(true), off = lampPost(false); for (const o of [on, off]) { o.position.set(x, 0, z); S.add(o); } this.lamps.push({ on, off }); }
     this.sea = new THREE.Mesh(new THREE.PlaneGeometry(60, 90).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#1c5a6a', roughness: 0.08, metalness: 0.5, transparent: true, opacity: 0.88 })); this.sea.position.z = -30; S.add(this.sea);
-    const R = mulberry32(8), p = new Float32Array(700 * 3); for (let i = 0; i < 700; i++) p.set([(R() - 0.5) * 12, R() * 9, -1.5 - R() * 24], i * 3); const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.BufferAttribute(p, 3)); this.fall = new THREE.Points(pg, new THREE.PointsMaterial({ size: 0.09, color: '#fff', transparent: true, opacity: 0.95 })); S.add(this.fall);
+    const R = mulberry32(8), p = new Float32Array(700 * 3); for (let i = 0; i < 700; i++) p.set([(R() - 0.5) * 12, R() * 9, -1.5 - R() * 24], i * 3); const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.BufferAttribute(p, 3)); this.fall = new THREE.Points(pg, new THREE.PointsMaterial({ map: softTex('glow'), depthWrite: false, size: 0.09, color: '#fff', transparent: true, opacity: 0.95 })); S.add(this.fall);
     const mg = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshStandardMaterial({ color: '#4a7a3a', roughness: 1, flatShading: true }), 90), m = new THREE.Matrix4(); for (let i = 0; i < 90; i++) { const q = i % 2 ? 1 : -1, r = 0.35 + R() * 0.9; m.makeScale(r, r * (0.6 + R() * 0.7), r); m.setPosition(q * (3.2 + R() * 1.6), R() < 0.4 ? R() * 0.4 : R() * 7, -4 - R() * 40); mg.setMatrixAt(i, m); } this.moss = mg; S.add(mg);
     this.you = new DiverModel(diverLook(s)); this.you.group.position.set(0.7, 0, -4.4); this.you.group.rotation.y = Math.PI; S.add(this.you.group);
     const parts: KitPart[] = []; for (const [x, z, n, st, seed] of [[-6.9, -6, 3, 3, 21], [-6.9, -12.4, 3, 4, 22], [-6.9, -18.8, 3, 3, 23], [-6.9, -25.2, 3, 4, 24], [-6.9, -31.6, 3, 3, 25], [6.9, -4.6, 3, 4, 31], [6.9, -11, 3, 3, 32], [6.9, -17.4, 3, 3, 33], [6.9, -23.8, 3, 4, 34], [6.9, -30.2, 3, 3, 35]] as number[][]) townhouse(parts, x, 0, z, x < 0 ? Math.PI / 2 : -Math.PI / 2, n, st, seed);
@@ -55,7 +56,7 @@ export class Street {
   dress(d: Dress) {
     const u = (this.sky.material as THREE.ShaderMaterial).uniforms; u.a.value.set(d.top); u.b.value.set(d.low); (this.scene.fog as THREE.FogExp2).color.set(d.low); (this.scene.fog as THREE.FogExp2).density = d.fog; this.light1.color.set(d.sun); this.light1.intensity = d.power; this.light1.position.set(...d.sunAt).multiplyScalar(10); this.hemi.intensity = d.sky; this.hemi.color.set(d.low).lerp(new THREE.Color('#ffffff'), 0.45); this.tower.visible = !d.no; this.tower2.visible = !!d.two; this.you.group.visible = !!d.you; this.moss.visible = !!d.green;
     for (const l of this.lamps) { l.on.visible = !!d.lamps; l.off.visible = !d.lamps; } this.sea.visible = d.sea != null; if (d.sea != null) { this.sea.position.y = d.sea - 0.5; (this.sea.material as THREE.MeshStandardMaterial).color.set(d.seaCol!); }
-    this.fall.visible = !!d.fall; const m = this.fall.material as THREE.PointsMaterial; m.color.set({ snow: '#ffffff', paper: '#fff8e4', ash: '#2a1c18', leaf: '#e0a83a', rain: '#c8d8f0' }[d.fall ?? 'snow']); m.size = { snow: 0.075, paper: 0.2, ash: 0.07, leaf: 0.12, rain: 0.045 }[d.fall ?? 'snow'];
+    this.fall.visible = !!d.fall; const m = this.fall.material as THREE.PointsMaterial; m.color.set({ snow: '#ffffff', paper: '#fff8e4', ash: '#2a1c18', leaf: '#e0a83a', rain: '#c8d8f0' }[d.fall ?? 'snow']); m.size = { snow: 0.13, paper: 0.26, ash: 0.12, leaf: 0.2, rain: 0.08 }[d.fall ?? 'snow'];
     this.cam.position.set(-0.3, d.sea != null ? 2.5 : 1.75, 1.2); this.cam.up.set(0, d.over ? -1 : 1, 0); this.cam.lookAt(0.55, 3.6, -20);
   }
   /** one photograph */
