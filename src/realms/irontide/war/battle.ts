@@ -14,7 +14,7 @@ import { Nav } from './ai/nav';
 import { crewStep, felt, newMind, Minds, type Mind } from './ai/brain';
 import { MOODS } from './moods';
 import { BARKS, SCRIPTS, cutLine, type MissionDef, type Script } from './missions';
-import { blast, facing, mmOf, shoot, type ModuleId, type Shot, type Stance } from './armour';
+import { blast, facing, mmOf, shoot, weakSpot, type ModuleId, type Shot, type Stance } from './armour';
 import { PROJ, alongPath, fallTo, gunAngles, intercept, layOn, solveCharge, solveElevation, stepBallistic, shotResult, toward, G, type Round } from './ballistics';
 import type { CarKind } from './models';
 import { CREW, tankDef, type PlayDef, type Skill } from '../../../systems/irontide';
@@ -353,7 +353,7 @@ export class Battle3D {
         for (const g of part.faces) { if (g === f) continue; const out: THREE.Vector3[] = []; for (let k = 0; k < poly.length; k++) { const p = poly[k], q = poly[(k + 1) % poly.length], dp = g.n.dot(p) - g.d, dq = g.n.dot(q) - g.d; if (dp <= 1e-6) out.push(p); if ((dp <= 1e-6) !== (dq <= 1e-6)) out.push(p.clone().lerp(q, dp / (dp - dq))); } poly = out; }
         c.setHSL(0.36 * (1 - Math.min(1, mmOf(f, u.st.armor) / 200)), 0.9, 0.5); for (let k = 1; k + 1 < poly.length; k++) for (const v of [poly[0], poly[k], poly[k + 1]]) { P.push(v.x, v.y, v.z); C.push(c.r, c.g, c.b); } }
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); to[part.space].add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.42, depthWrite: false, toneMapped: false })));
-      to[part.space].add(new THREE.LineSegments(new THREE.EdgesGeometry(g, 24), new THREE.LineBasicMaterial({ color: 0x10140e, transparent: true, opacity: 0.6, toneMapped: false })));
+      to[part.space].add(new THREE.LineSegments(new THREE.EdgesGeometry(g, 15), new THREE.LineBasicMaterial({ color: 0x10140e, transparent: true, opacity: 0.6, toneMapped: false })));
     }
     for (const m of A.modules) { const b = new THREE.Mesh(new THREE.BoxGeometry(m.h.x * 2, m.h.y * 2, m.h.z * 2), new THREE.MeshBasicMaterial({ color: 0x58b8ff, transparent: true, opacity: 0.55, depthTest: false, depthWrite: false, toneMapped: false })); b.position.copy(m.c); b.name = m.id; b.renderOrder = 2; to[m.space].add(b); }
     return { root, turret, gun };
@@ -757,6 +757,8 @@ export class Battle3D {
   }
 
   /** the bot pilot (tests and the demo): drive the Maus like an ally, aim at what it would aim at, keep firing */
+  /** the middle of a tank, where the turret sits on the hull: inside the armour whichever way you look */
+  heart(u: Unit) { const S = this.stance(u); return S.pos.clone().add(tmp.copy(u.model.turret.position).setY(u.model.turret.position.y + 0.1).applyQuaternion(S.q)); }
   botInput(): BattleInput {
     const u = this.player; let aim: THREE.Vector3 | null = null, throttle = 0, steer = 0;
     if (u.alive) {
@@ -765,7 +767,7 @@ export class Battle3D {
       const near = tgt ? this.unitPos(tgt).distanceTo(me) : 1e9, prop = this.props.filter((p) => p.alive && p.team === 1 && (!p.car || p.car.on)).sort((a, b) => a.pos.distanceTo(me) - b.pos.distanceTo(me))[0];
       const goalObj = this.def.kind === 'assault' ? this.objectives.find((o) => o.owner !== 0) : this.def.kind === 'bridge' || this.def.kind === 'night' ? this.objectives[0] : this.objectives.find((o) => o.owner === 1 && o.kind !== 'destination');
       const goal = (goalObj?.kind === 'search' ? goalObj.prop?.pos : goalObj?.pos) ?? (tgt ? this.unitPos(tgt) : null);
-      if (tgt && near < 700) aim = this.unitPos(tgt).add(new THREE.Vector3(0, 1.2, 0)); if (prop && prop.pos.distanceTo(me) < Math.min(260, near)) aim = prop.pos.clone();
+      if (tgt && near < 700) aim = this.leadPos(u, weakSpot(tgt.model.armour, tgt.st.armor, this.stance(tgt), this.muzzlePos(u), this.roundOf(u)).at, tgt.body.chassis.velocity); if (prop && prop.pos.distanceTo(me) < Math.min(260, near)) aim = prop.pos.clone();
       if (goal && me.distanceTo(goal) > (tgt && this.unitPos(tgt).distanceTo(me) < 300 ? 9999 : 25)) {
         const f = u.body.forward(), want = Math.atan2(goal.x - me.x, goal.z - me.z), cur = Math.atan2(f.x, f.z); let d = want - cur; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2;
         steer = Math.max(-1, Math.min(1, -d * 2)); throttle = Math.abs(d) > 1.2 ? 0.2 : 1;

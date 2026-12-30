@@ -146,7 +146,7 @@ export class BattleView3D {
   private assisted() {
     this.snap = null; const b = this.b, V = this.D.V; if (!this.opts.assist || b.scope || !this.aim) return this.aim;
     let best = 34; for (const u of b.units) if (u.alive && u.team === 1 && u.spotted && !u.quarter) { const p = b.unitPos(u); if (p.distanceTo(this.camera.position) > 900) continue; const q = this.project(p), d = Math.hypot(q.x - V.w / 2, q.y - V.h / 2); if (q.vis && d < best && !b.inked(this.camera.position, p)) { best = d; this.snap = u; } }
-    if (!this.snap) return this.aim; const p = b.unitPos(this.snap); p.y += 0.5; const v = this.snap.body.chassis.velocity; return b.player.st.lob ? p : b.leadPos(b.player, p, { x: v.x, y: 0, z: v.z });
+    if (!this.snap) return this.aim; const p = b.heart(this.snap); const v = this.snap.body.chassis.velocity; return b.player.st.lob ? p : b.leadPos(b.player, p, { x: v.x, y: 0, z: v.z });
   }
   repair() { const u = this.b.player; if (u.repairCd > 0 || !u.alive) return; u.repairCd = 30; u.tracks = u.jam = u.engine = u.breech = u.fire = u.loader = u.gunner = u.driver = 0; u.hp = Math.min(u.maxHp, u.hp + 300); this.b.event('info', this.b.unitPos(u), 'Bilge pump: repaired', true); }
 
