@@ -15,7 +15,7 @@ export const SAVE_VERSION = 4;
 export type WorldId = 'deep' | 'nexus' | 'skyward' | 'irontide' | 'grotto' | 'armada' | 'smallworld' | 'refraction';
 export const WORLD_IDS: WorldId[] = ['deep', 'nexus', 'skyward', 'irontide', 'grotto', 'armada', 'smallworld', 'refraction'];
 
-export type CharId = 'wren' | 'cassius' | 'keeper' | 'painter' | 'brine' | 'pip' | 'bramble' | 'ilse' | 'gallow' | 'gardener' | 'echo' | 'fennimore' | 'mara';
+export type CharId = 'wren' | 'cassius' | 'keeper' | 'painter' | 'brine' | 'pip' | 'bramble' | 'ilse' | 'gallow' | 'gardener' | 'echo' | 'fennimore' | 'mara' | 'aster';
 
 /** Personality axes fed by choices. Each runs roughly -10..10 and drives the Portrait's expression. */
 export interface Traits {
@@ -112,7 +112,7 @@ export function freshDeep(): DeepSave {
   };
 }
 
-const CHARS: CharId[] = ['wren', 'cassius', 'keeper', 'painter', 'brine', 'pip', 'bramble', 'ilse', 'gallow', 'gardener', 'echo', 'fennimore', 'mara'];
+const CHARS: CharId[] = ['wren', 'cassius', 'keeper', 'painter', 'brine', 'pip', 'bramble', 'ilse', 'gallow', 'gardener', 'echo', 'fennimore', 'mara', 'aster'];
 
 export function freshState(now = Date.now(), seed = (Math.random() * 2 ** 31) | 0): GameState {
   const byWorld = {} as Record<WorldId, number>;

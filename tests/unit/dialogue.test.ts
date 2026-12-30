@@ -14,8 +14,10 @@ import { CHAPTER6 } from '../../src/story/chapter6';
 import { CHAPTER7 } from '../../src/story/chapter7';
 import { CHAPTER9 } from '../../src/story/chapter9';
 import { CHAPTER10 } from '../../src/story/chapter10';
+import { CHAPTER11 } from '../../src/story/chapter11';
+import { CHAPTER12 } from '../../src/story/chapter12';
 
-const SC = { ...CHAPTER1, ...MISC, ...CHAPTER2, ...CHAPTER4, ...CHAPTER5, ...CHAPTER6, ...CHAPTER7, ...CHAPTER9, ...CHAPTER10, ...MYSTERY };
+const SC = { ...CHAPTER1, ...MISC, ...CHAPTER2, ...CHAPTER4, ...CHAPTER5, ...CHAPTER6, ...CHAPTER7, ...CHAPTER9, ...CHAPTER10, ...CHAPTER11, ...CHAPTER12, ...MYSTERY };
 function play(s: ReturnType<typeof freshState>, id: string, choices: number[] = []) {
   const d = new DialogueRunner(s, SC, id);
   let ci = 0, guard = 0;
