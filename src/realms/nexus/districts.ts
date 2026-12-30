@@ -336,8 +336,8 @@ export async function plazaCore(c: DistrictCtx, DAIS: number) {
   // ---- vignettes
   // the dock edge: by the south-west parapet, where the quay meets the sea: barrels, a crate of bottles, rope, a capstan-bollard
   const dock: [string, string, number, number, number, number, number, number][] = [
-    ['pirate', 'barrel', -9.4, 8.0, 0, 1.3, 0.9, 1.0], ['pirate', 'barrel', -8.55, 8.15, 0.6, 1.3, 0.9, 1.0], ['pirate', 'crate-bottles', -10.4, 7.85, 0.2, 1.2, 1.0, 0.9],
-    ['qp', 'Rope_3', -7.6, 8.3, 1.1, 1.3, 0, 0], ['qp', 'Bucket_Wooden_1', -8.9, 7.3, 0, 1.2, 0, 0],
+    ['pirate', 'barrel', -9.55, 8.0, 0, 1.3, 0.9, 1.0], ['pirate', 'barrel', -7.95, 8.15, 0.6, 1.3, 0.9, 1.0], ['pirate', 'crate-bottles', -10.4, 7.85, 0.2, 1.2, 1.0, 0.9],
+    ['qp', 'Rope_3', -6.7, 8.2, 1.1, 1.3, 0, 0], ['qp', 'Bucket_Wooden_1', -8.9, 7.3, 0, 1.2, 0, 0],
   ];
   // the flower seller: by the Iron Gate, a green-roofed stall with its cart and pots of flowers
   const flowers: [string, string, number, number, number, number, number, number][] = [
@@ -555,7 +555,7 @@ export async function lanternCourt(c: DistrictCtx) {
   archway(c, -27.5, -3.7, 1.8, 1.15, 1.2, 3.0);
   // ---- the quay on the south edge: coping, a brick face down to the water, an iron railing
   add(texBox(10.4, 0.2, 0.5, stone, { per: 2, band: SLAB }), -32, Y + 0.1, 4.8);
-  add(texBox(10.4, Y + 1.25, 0.35, brick, { per: 1.6 }), -32, (Y - 1.25) / 2, 5.12);
+  add(texBox(10.4, Y + 1.23, 0.35, brick, { per: 1.6 }), -32, (Y - 1.27) / 2, 5.12);
   for (let k = 0; k < 9; k++) parts.push({ pack: 'graveyard', name: 'iron-fence-border', m: at(-36.5 + k * 1.125, Y + 0.2, 5.15, 0, 1.125, 1.1, 1) });
   c.world.box(-32, 4.8, 10.4, 0.5, 0, Y + 1.2);
   c.world.box(-31.5, 4.15, 2.6, 0.9, 0, Y + 1.0); // the well stands close to the quay: no slot narrower than the Diver between them

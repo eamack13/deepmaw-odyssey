@@ -9,6 +9,9 @@ module.exports.run = async (g) => {
   const r = await g.eval(() => window.__odyssey.current.debug.audit());
   assert(r.spots > 5000, 'the audit walked the city: ' + r.spots);
   assert(r.bad.length <= 5, r.bad.length + ' spots where the floor you see is not the floor you stand on: ' + JSON.stringify(r.bad.slice(0, 12)));
+  // ---- no two surfaces of the city lie in the same plane on top of each other
+  const co = await g.eval(require('../coplanar.cjs')); assert(co.faces > 50000, 'looked at the city: ' + co.faces);
+  assert(co.spots.length <= 2, 'surfaces overlap in one plane: ' + JSON.stringify(co.spots));
   // ---- the hands of everyone, against their own height (a T-pose holds them at the shoulders)
   const hands = () => g.eval(() => window.__odyssey.current.debug.plaza.people.map((p) => { const G = p.model.group; G.updateMatrixWorld(true); const V = G.position.constructor, y = (n) => { const b = G.getObjectByName(n), v = new V(); b.getWorldPosition(v); return v.y; };
     return { id: p.id, hand: Math.max(y('hand_l'), y('hand_r')) - y('foot_l'), wide: (() => { const a = new V(), b = new V(); G.getObjectByName('hand_l').getWorldPosition(a); G.getObjectByName('hand_r').getWorldPosition(b); return a.distanceTo(b); })() }; }));

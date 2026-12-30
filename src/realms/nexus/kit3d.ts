@@ -428,9 +428,9 @@ export function skyStair(open: boolean) {
   const steps = new THREE.InstancedMesh(new THREE.BoxGeometry(1.8, 0.22, 0.75), M.stone(), 70), m4 = new THREE.Matrix4(), q = new THREE.Quaternion();
   for (let i = 0; i < 70; i++) { const a = i * 0.42, y = 0.3 + i * 0.36; q.setFromEuler(new THREE.Euler(0, -a, 0)); m4.compose(new THREE.Vector3(Math.cos(a) * 1.3, y, Math.sin(a) * 1.3), q, new THREE.Vector3(1, 1, 1)); steps.setMatrixAt(i, m4); }
   g.add(steps);
-  const cloudMat = new THREE.MeshStandardMaterial({ color: open ? 0xf4f0ff : 0x5a5468, emissive: open ? 0xffe8c0 : 0x000000, emissiveIntensity: open ? 0.35 : 0, roughness: 1, flatShading: true });
-  const R = mulberry32(8);
-  for (let i = 0; i < 7; i++) { const c = new THREE.Mesh(new THREE.IcosahedronGeometry(2 + R() * 2.2, 1), cloudMat); c.position.set((R() - 0.5) * 7, 25 + R() * 2.5, (R() - 0.5) * 5); c.scale.y = 0.55; g.add(c); }
+  // the cloud it climbs into: soft puffs, darker beneath (it was a heap of faceted lumps)
+  const R = mulberry32(8), puff = (c: number, o: number) => new THREE.SpriteMaterial({ map: softTex('glow'), color: c, transparent: true, opacity: o, depthWrite: false }), under = puff(open ? 0x8a80a8 : 0x3a3450, 0.55), top = puff(open ? 0xe8e0f4 : 0x5a5470, open ? 0.5 : 0.42);
+  for (let i = 0; i < 13; i++) { const lo = i < 5, c = new THREE.Sprite(lo ? under : top), w = 4 + R() * 4; c.scale.set(w * 1.5, w * 0.8, 1); c.position.set((R() - 0.5) * 9, (lo ? 24.6 : 25.6) + R() * 2, (R() - 0.5) * 7); g.add(c); }
   if (open) { const glow = new THREE.Sprite(M.glow(0xfff3c0, 0.7)); glow.scale.set(16, 10, 1); glow.position.y = 26; g.add(glow); }
   return g;
 }
