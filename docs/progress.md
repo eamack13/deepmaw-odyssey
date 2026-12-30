@@ -41,7 +41,7 @@ Reference while working on any area: [polish-notes.md](polish-notes.md) (the own
 - [x] Section 11.1: AI driving (cost grid, A*, danger cost, spacing, stuck ladder). Five missions, three minutes each: crawling 19.5% before, 7.2% after; longest jam 32.5 s before, 3.9 s after; bunched 53.7% before, 10.9% after
 - [x] Section 11.2: AI seeing, hearing and remembering, with no cheating
 - [x] Section 11.4: AI gunnery (target value, drifting aim error, line of fire). Shots that hit: 18.2% before, 25.8% after; hits that hurt 62% before, 83% after; hits on friends 11 before, 1 after; still target at 400 m: 46 to 84% by gun
-- [ ] Section 6 + bug 3: player driving (coasting, braking, ground types, slopes, ramming, wheels on the drawn ground)
+- [x] Section 6 + bug 3: player driving (rolls on 15 to 28 m, brakes in under 1.4 s to half speed, 0.2 s pause before reverse, squat, dip and lean, ground types, slopes, ramming, walls give way, wheels on the drawn ground). Mud thrown by the outside track and the change of sound by ground come with sections 12.6 and 10. Enemy crawling fell from 7.2% to 4.5%, because wheel rays no longer miss the ground
 - [ ] Section 5 + bugs 8, 9: armour plates, one `shotResult()`, internal parts, honest blast, hit camera
 - [ ] Section 3: drop, shell visuals, near-miss crack, impacts by surface, the aiming circle
 - [ ] Section 4: the scope (two marks, drop marks, range finder and sight setting, will-it-go-through mark, clear glass)

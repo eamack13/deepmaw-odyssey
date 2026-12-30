@@ -10,7 +10,8 @@ const tank = () => { const P = new Physics(T), b = new TankBody(P, spec, X, heig
 
 describe('a tank that is knocked over', () => {
   for (const [name, x, z] of [['on its nose', 1.4, 0], ['on its side', 0, 1.5], ['on its back', 0, 3.1]] as [string, number, number][]) it(name + ': rolls back onto its tracks smoothly, without a snap', () => {
-    const { P, b } = tank(); b.chassis.quaternion.setFromEuler(x, 0, z); let last = b.up(), jump = 0;
+    const { P, b } = tank(); b.chassis.position.y += 1.5; b.chassis.quaternion.setFromEuler(x, 0, z); // clear of the ground, not dug into it
+    let last = b.up(), jump = 0;
     for (let i = 0; i < 60 * 6; i++) { b.drive(0, 0, 1 / 60); P.world.step(1 / 60); const u = b.up(); jump = Math.max(jump, Math.acos(Math.min(1, u.dot(last)))); last = u; }
     expect(b.up().y).toBeGreaterThan(0.85); expect(jump).toBeLessThan(0.12);
   });

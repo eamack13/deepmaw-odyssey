@@ -5,14 +5,9 @@
 //  Grass  two instanced patches (near: bent blades; far: single wide ones) laid out in tiles round the camera. The graphics
 //         card stands each tuft on the terrain, sways it and presses it down, so the processor only picks the tiles.
 import * as THREE from 'three';
-import { SIZE, N, CELL, HALF, mulberry, inPlot, type Terrain } from './terrain';
+import { SIZE, N, CELL, HALF, heightAt as groundAt, mulberry, inPlot, type Terrain } from './terrain';
 
-/** the ground's height on the triangles that are actually drawn (heightAt is bilinear, which can float or sink by decimetres) */
-export function groundAt(T: Terrain, x: number, z: number) {
-  if (Math.abs(x) > HALF || Math.abs(z) > HALF) return T.beyond(x, z);
-  const fx = Math.max(0, Math.min(N - 1.001, (x + HALF) / CELL)), fz = Math.max(0, Math.min(N - 1.001, (z + HALF) / CELL)), i = Math.floor(fx), j = Math.floor(fz), u = fx - i, w = fz - j, H = T.h, o = j * N + i;
-  return u + w < 1 ? H[o] + u * (H[o + 1] - H[o]) + w * (H[o + N] - H[o]) : H[o + N + 1] + (1 - u) * (H[o + N] - H[o + N + 1]) + (1 - w) * (H[o + 1] - H[o + N + 1]);
-}
+export { heightAt as groundAt } from './terrain';
 /** the road as a smooth line, not a staircase of height samples: 0..255 at every 2.3 m, for the ground and the grass alike */
 export const ROAD = 1024;
 export function roadMap(T: Terrain) {
