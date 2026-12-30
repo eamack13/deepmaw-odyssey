@@ -629,13 +629,13 @@ export class Plaza {
     this.flames.forEach((f, i) => { const k = 0.75 + 0.25 * Math.sin(t * 11 + i * 2.3) * Math.sin(t * 7.3 + i); f.scale.set(0.22 * k, 0.36 * k, 1); (f.material as THREE.SpriteMaterial).opacity = 0.7 + 0.3 * k; });
     this.swayT.value = t;
     this.mist.forEach((m) => { const mp = (m.material as THREE.MeshBasicMaterial).map!; mp.offset.x += (m.userData.speed as number) * dt; });
-    const portal = this.gate.userData.portal as THREE.Mesh, ptex = (portal.material as THREE.MeshBasicMaterial).map!; ptex.center.set(0.5, 0.5); ptex.rotation = t * 0.2;
+    const portal = this.gate.userData.portal as THREE.Mesh, ptex = (portal.material as THREE.MeshBasicMaterial).map!; ptex.center.set(0.5, 0.5); ptex.rotation = t * 0.2; portal.visible = dk.k < 0.5;
     this.sea.mesh.position.y = -0.2 + Math.sin(t * 0.6) * 0.05 - THREE.MathUtils.smoothstep(dk.sea, 0, 1) * 13.4; this.sea.update(t, o.flash); this.sky.update(t, o.flash, this.camPos);
     const ng = this.scene.getObjectByName('note')!.getObjectByName('glow') as THREE.Sprite; ng.visible = !o.noteRead; (ng.material as THREE.SpriteMaterial).opacity = 0.35 + 0.25 * Math.sin(t * 3);
     for (const n of NOTES) { const g = this.scene.getObjectByName(n.id)?.getObjectByName('glow'); if (g) g.visible = !o.readNotes.has(n.id); }
     animateFountain(this.fountain, t);
     const bell = this.scene.getObjectByName('bell'); if (bell) { this.bellSwing = Math.max(0, this.bellSwing - dt * 0.25); bell.rotation.z = Math.sin(t * 5.5) * 0.5 * this.bellSwing + Math.sin(t * 0.7) * 0.02; }
-    for (const p of this.pickups) if (p.obj.visible) { for (const c of p.obj.children) c.visible = Math.hypot(p.pos.x - o.px, p.pos.z - o.pz) < 45; p.obj.rotation.y = t * 1.6; p.obj.position.y = p.pos.y + 0.9 + Math.sin(t * 2 + p.pos.x) * 0.08; }
+    for (const p of this.pickups) if (p.obj.visible) { for (const c of p.obj.children) c.visible = Math.hypot(p.pos.x - o.px, p.pos.z - o.pz) < 45 && !this.eve; p.obj.rotation.y = t * 1.6; p.obj.position.y = p.pos.y + 0.9 + Math.sin(t * 2 + p.pos.x) * 0.08; }
     const m4 = new THREE.Matrix4();
     this.rippleState.forEach((r, i) => {
       r.t += dt * 1.4;

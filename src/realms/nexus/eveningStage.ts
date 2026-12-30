@@ -8,8 +8,8 @@ export interface StageDef { me: P4; them: P4; sit: boolean; cam: [number, number
 const G = GROUND_Y, TOP = G - 2.1 + 30.8;
 /** the Dark Hour (src/story/darkHour.ts): the top of the Steps looking out through the Tide Gate; and forty feet down, at a blue door */
 export const DARK: { steps: StageDef; door: StageDef } = {
-  steps: { me: [-0.85, G - 0.16, 12.5, 0.1], them: [0.75, G - 0.16, 12.45, -0.1], sit: false, cam: [1.9, G + 3.5, 7.6], look: [0, G - 2.6, 24], drift: [0.35, 0.1], music: 'studio' },
-  door: { me: [1.5, -12, 65.7, 0.45], them: [2.35, -12, 66.5, -0.9], sit: false, cam: [-2.5, -9.75, 61.2], look: [0.45, -10.95, 68], drift: [0.3, 0.08], music: 'studio' },
+  steps: { me: [-2.15, G - 0.96, 16.6, 0.22], them: [2.1, G - 0.96, 16.55, -0.22], sit: false, cam: [0.15, G + 3.0, 10.2], look: [0, G - 2.2, 22.4], drift: [0.22, 0.1], music: 'studio' },
+  door: { me: [1.5, -12, 65.7, 0.45], them: [2.75, -12, 64.7, -0.65], sit: false, cam: [-2.5, -9.75, 61.2], look: [0.45, -10.95, 68], drift: [0.3, 0.08], music: 'studio' },
 };
 export const STAGES: Record<Stage, StageDef> = {
   // the top of the Salt Steps, looking in at the two of you with the town and the Lighthouse behind
