@@ -89,7 +89,7 @@ export class Sea {
     this.wave = L.wave;
     this.u = { ...skyUniforms(L), uT: { value: 0 }, uCam: { value: new THREE.Vector3() }, uSpan: { value: 1.2 }, uNear: { value: 20 }, uLevel: { value: level }, uShallow: { value: hexCol(L.sea[0]) }, uDeep: { value: hexCol(L.sea[1]) }, uSunCol: { value: hexCol(L.sunCol) }, uNight: { value: L.night }, uWave: { value: L.wave }, uFoam: { value: L.foam }, uGlit: { value: L.glitter },
       uBed: { value: L.bed }, uBedCol: { value: hexCol(L.bedCol) }, uPlank: { value: L.plankton }, uHaze: { value: new THREE.Vector2(...L.haze) }, uRip: { value: ripples() }, uShore: { value: this.shores }, uFlash: { value: 0 },
-      uBoss: { value: null }, uBossAt: { value: new THREE.Vector4(0, 0, 1, 0) }, uBossK: { value: 0 }, uBeam: { value: new THREE.Vector3(0, 0, 0) },
+      uBoss: { value: null }, uBossAt: { value: new THREE.Vector4(0, 0, 1, 0) }, uBossK: { value: 0 }, uCut: { value: 1e9 }, uBeam: { value: new THREE.Vector3(0, 0, 0) },
       uW: { value: W.map((q) => new THREE.Vector4(q.x, q.z, q.k, q.a)) }, uWs: { value: W.map((q) => q.w) } };
     const m = new THREE.ShaderMaterial({ uniforms: this.u,
       vertexShader: `uniform vec3 uCam; uniform float uT, uSpan, uNear, uLevel, uWave; uniform vec4 uW[6]; uniform float uWs[6]; varying vec3 vP; varying vec2 vQ; varying float vH;
@@ -100,9 +100,10 @@ export class Sea {
           for (int i = 0; i < 4; i++) { vec4 w = uW[i]; float fade = smoothstep(w.z * step_, w.z * step_ * 2.0, 1.6) * uWave, ph = dot(w.xy, p) * w.z - uWs[i] * uT; y += sin(ph) * w.w * fade; o += w.xy * cos(ph) * w.w * fade * 0.85; }
           vH = y; vP = vec3(p.x + o.x, uLevel + y, p.y + o.y); gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.0);
         }`,
-      fragmentShader: `uniform float uT, uNight, uWave, uFoam, uGlit, uBed, uPlank, uFlash, uLevel, uBossK; uniform vec3 uCam, uShallow, uDeep, uSunCol, uBedCol, uBeam; uniform vec2 uHaze; uniform vec4 uW[6]; uniform float uWs[6]; uniform sampler2D uRip, uBoss; uniform vec4 uShore[${MAX_SHORES}], uBossAt;
+      fragmentShader: `uniform float uCut, uT, uNight, uWave, uFoam, uGlit, uBed, uPlank, uFlash, uLevel, uBossK; uniform vec3 uCam, uShallow, uDeep, uSunCol, uBedCol, uBeam; uniform vec2 uHaze; uniform vec4 uW[6]; uniform float uWs[6]; uniform sampler2D uRip, uBoss; uniform vec4 uShore[${MAX_SHORES}], uBossAt;
         varying vec3 vP; varying vec2 vQ; varying float vH; ${SKY_GLSL} ${NOISE_GLSL}
         void main(){
+          if (vP.z > uCut) discard; // a flight sees the sea cut open along its own plane (section.ts)
           vec3 V = uCam - vP; float dist = length(V); V /= dist; vec2 p = vQ; vec2 fx = dFdx(p), fy = dFdy(p); float px = max(length(fx), length(fy));
           // --- the shape of the water: swells, then three sizes of ripple; whatever is too small to see turns into gloss
           vec2 g = vec2(0.0); float crest = 0.0, lost = 0.0015;

@@ -17,10 +17,11 @@ import { Birds, Particles, SP, Trails, Wakes } from './fx';
 import { landmarks, shaftMat, type Piece } from './landmarks';
 import { grass, HOME, homeIsland, merged, noise3, rockMat, shade, stack, woodMat } from './rock';
 import { makeProp } from './skyModels';
+import { SeaSection } from './section';
 import { ZONE_LOOKS, type AirLook } from './zoneLooks';
 export { buildCraft, scarfT } from './craft';
 
-const FOV = 38, TAN = Math.tan(THREE.MathUtils.degToRad(FOV / 2)), TAU = Math.PI * 2;
+export const FOV = 22; const TAN = Math.tan(THREE.MathUtils.degToRad(FOV / 2)), TAU = Math.PI * 2;
 export type Quality = 'low' | 'medium' | 'high';
 export type FlightFx = 'ring' | 'lure' | 'paper' | 'skip' | 'splash' | 'boost' | 'flock' | 'grab' | 'launch' | 'loop' | 'goal';
 export interface FlightFrame {
@@ -63,13 +64,13 @@ function scrapGeometry() { const g = new THREE.PlaneGeometry(4.2, 5.4, 10, 12), 
 
 export class FlightScene3D {
   readonly scene = new THREE.Scene(); readonly cam = new THREE.PerspectiveCamera(FOV, 1.6, 1, 60000); readonly L: AirLook;
-  private sky: ReturnType<typeof makeSky>; private sea: Sea; private clouds: Clouds; private pieces: Piece[]; private env: THREE.WebGLRenderTarget; private lights: ReturnType<typeof skyLights>;
+  private sky: ReturnType<typeof makeSky>; private sea: Sea; private section: SeaSection; private clouds: Clouds; private pieces: Piece[]; private env: THREE.WebGLRenderTarget; private lights: ReturnType<typeof skyLights>;
   private hold = new THREE.Group(); private craft: Craft | null = null; private craftKey = ''; private shadow: THREE.Mesh; private buoys: THREE.Group[] = []; private lh: THREE.Group; private beam: THREE.Mesh; private lamp: THREE.PointLight;
   readonly parts: Particles; private trails: Trails; private wakes: Wakes; private terns: Birds; private flash = 0; private nextFlash = 5; private bolt: THREE.Mesh | null = null; private shake = 0; private roll = 0; private beamX = 0; private wind = 0; private skim = 0; private rays: THREE.Mesh | null = null;
   private popped: { x: number; y: number; t: number; lure: boolean }[] = [];
   constructor(readonly Z: ZoneDef, rampH: number, goals: number[], readonly quality: Quality) {
     const S = this.scene, L = (this.L = ZONE_LOOKS[Z.i]), night = L.night > 0.5;
-    this.sky = makeSky(L); this.sea = new Sea(L, quality); S.add(this.sky.mesh, this.sea.mesh); this.clouds = new Clouds(L, skyPuffs(L, Z.i * 977 + 3)); S.add(this.clouds.mesh);
+    this.sky = makeSky(L); this.sea = new Sea(L, quality); this.section = new SeaSection(this.sea.u, L.moss); this.sea.u.uCut.value = 0; S.add(this.sky.mesh, this.sea.mesh, this.section.mesh); this.clouds = new Clouds(L, skyPuffs(L, Z.i * 977 + 3)); S.add(this.clouds.mesh);
     S.fog = hazeFog(L); this.lights = skyLights(S, L); this.env = skyEnvironment(S, L, night ? 0.9 : 0.55);
     S.add(homeIsland(L, rampH - 3)); this.ramp(rampH); void this.dress(rampH - 3);
     this.pieces = landmarks(Z.idea, L, quality === 'low'); for (const p of this.pieces) S.add(p.o);
@@ -225,10 +226,11 @@ export class FlightScene3D {
     const shores: [number, number, number, number][] = [[HOME.cx, HOME.cz, HOME.rx * 0.97, HOME.rz * 0.97]]; for (const p of this.pieces) { const x = p.x + p.span * Math.floor((cx - p.x) / p.span + 0.5); p.o.position.x = x; p.o.visible = x + p.span > cx && Math.abs(x - cx) < (o.Vw / o.ppm / 2) * ((D - p.z) / D) + 260 + (p.foot?.[0] ?? 80); if (p.o.visible && p.foot) shores.push([x, p.z, p.foot[0], p.foot[1]]); }
     if (cx - o.Vw / o.ppm > HOME.cx + HOME.rx + 200) shores.shift(); const far = shores.slice(0, MAX_SHORES); this.sea.shores.forEach((v, i) => (far[i] ? v.set(...far[i]) : v.set(0, 0, 0, 0)));
     // the thing below keeps pace with you, sometimes sinking out of sight
-    { const u = this.sea.u, at = u.uBossAt.value as THREE.Vector4, big = at.z; at.x += (cx + Math.sin(o.t * 0.13) * o.Vw / o.ppm * 0.3 - at.x) * Math.min(1, dt * 0.5) + dt * 3; if (Math.abs(at.x - cx) > 900) at.x = cx - 200; at.y = -big * 0.33 - 26 - Math.sin(o.t * 0.11) * 18; u.uBossK.value = 0.86 * THREE.MathUtils.smoothstep(Math.sin(o.t * 0.21 - 0.9) + (this.Z.boss === 'leviathan' ? 0.7 : 0.35), -0.3, 0.5); }
+    { const u = this.sea.u, at = u.uBossAt.value as THREE.Vector4, big = at.z; at.x += (cx + Math.sin(o.t * 0.13) * o.Vw / o.ppm * 0.3 - at.x) * Math.min(1, dt * 0.5) + dt * 3; if (Math.abs(at.x - cx) > 900) at.x = cx - 200; at.y = -big * 0.1 - 12 - Math.sin(o.t * 0.11) * 6; u.uBossK.value = 0.86 * THREE.MathUtils.smoothstep(Math.sin(o.t * 0.21 - 0.9) + (this.Z.boss === 'leviathan' ? 0.7 : 0.35), -0.3, 0.5); }
     // the Lighthouse sweeps; at night its beam is what you fly by
     { const half = o.Vw / o.ppm / 2; this.beamX = night ? cx + Math.sin(o.t * 0.5) * half * 0.95 : cx + Math.sin(o.t * 0.35) * 2400; const from = this.beam.position, to = new THREE.Vector3(this.beamX, night ? 26 : 200, night ? 0 : -400), d = to.sub(from).normalize(); this.beam.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), d); (this.sea.u.uBeam.value as THREE.Vector3).set(this.beamX, 46, night ? 0.75 : 0); }
     this.sea.update({ t: o.t, cam: c.position, flash: fl }, c);
+    this.section.update(cx, o.Vw / o.ppm, (o.wy - o.Vh) / o.ppm, o.ppm);
     const wave = L.wave, sy = (x: number, z: number) => seaHeight(x, z, o.t, wave);
     for (const b of this.buoys) { const x = b.position.x; b.position.y = sy(x, 0) * 0.8; b.rotation.z = Math.sin(o.t * 1.3 + x) * 0.08; b.rotation.x = Math.sin(o.t * 0.9 + x) * 0.05; }
 

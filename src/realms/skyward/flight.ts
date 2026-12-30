@@ -8,13 +8,13 @@ import { mulberry32, hashString } from '../../engine/rng';
 import { totalRelics } from '../../systems/light';
 import { feltPanel } from './art';
 import { label } from './hud';
-import { FlightScene3D, type FlightFx } from './flight3d';
+import { FlightScene3D, FOV, type FlightFx } from './flight3d';
 import { clear2D } from '../../engine/gl';
 
 const TS = 2.6; // physics seconds per real second: flights last tens of seconds, not minutes
 const TAU = Math.PI * 2;
 /** the furthest the camera pulls back: past this it climbs with you instead, so the craft never shrinks to a speck */
-const MIN_PPM = 3;
+const MIN_PPM = 3, SEA = 150; // SEA: how much of the sea cut open shows under the waterline, in pixels, when you are low
 
 interface Ring { x: number; y: number; taken: boolean; lure?: boolean }
 interface Scrap { x: number; y: number; taken: boolean; ph: number }
@@ -219,7 +219,7 @@ export class FlightRun {
   /** where the camera is (docs/research/launch-upgrade.md rule 7): zoom to fit height and speed, look ahead of the craft, climb
    *  with it, and never let it leave the middle 70% of the screen */
   private frame(dt: number) {
-    const { D, p } = this, V = D.V, lead = D.util.clamp(p.vx * 0.6, 0, 60), base = V.h - 96;
+    const { D, p } = this, V = D.V, lead = D.util.clamp(p.vx * 0.6, 0, 60), base = V.h - SEA;
     this.camKick = Math.max(0, this.camKick - dt * 1.4); const kick = this.s.settings.reducedMotion ? 0 : this.camKick * this.camKick;
     const want = D.util.clamp((V.h * 0.5) / (Math.max(p.y, 10) + 22 + lead * 0.3), MIN_PPM, 7) * (1 - kick * 0.12);
     this.ppm = dt ? D.util.damp(this.ppm, want, 2.2, dt) : want;
@@ -281,17 +281,17 @@ export class FlightRun {
   // ---------------------------------------------------------------- drawing
   sx(x: number) { return (x - this.camX) * this.ppm; }
   sy(y: number) { return this.waterY() - y * this.ppm; }
-  waterY() { return this.D.V.h - 96 + this.camY * this.ppm; }
+  waterY() { return this.D.V.h - SEA + this.camY * this.ppm; }
 
   render() {
     const { D, p, t, ppm } = this, V = D.V, ctx = D.ctx, Z = ZONES[this.zone], wy = this.waterY(), dt = Math.max(0, t - this.drawnT), set = this.s.settings; this.drawnT = t;
     if (!this.s3) { this.s3 = new FlightScene3D(Z, this.st.rampH, [Z.goal, Z.goal * FAR_MULT], set.quality); this.s3.weather(this.storms, this.drafts); }
     const s3 = this.s3, cx = this.camX + V.w / 2 / ppm, next = this.rings.reduce((m, r) => (!r.taken && !r.lure && r.x > p.x && r.x < m ? r.x : m), Infinity);
     s3.reach(this.reaches, this.reaches.map((r) => (r.kind === 'kelp' ? r.h * (0.55 + 0.45 * Math.sin(p.t * 0.9 + r.ph)) : r.h * r.rise)));
-    s3.pickups(this.rings, this.scraps, t, cx, V.h / ppm / 2 / Math.tan(0.3316), next); // half the 38° view
+    s3.pickups(this.rings, this.scraps, t, cx, V.h / ppm / 2 / Math.tan((FOV * Math.PI) / 360), next); // half the 38° view
     s3.birds(this.flocks.map((f) => ({ x: f.x + f.vx * p.t + f.ox, y: f.y + Math.sin(p.t * 0.8 + f.ph) * 6 + f.oy, ph: f.ph, k: f.k })), t, cx, V.w / ppm);
     if (this.rivalP) s3.rival(this.rivalP.x, this.rivalP.y, this.craftPx() / ppm, t, dt);
-    s3.render({ camX: this.camX, ppm, Vw: V.w, Vh: V.h, wy, horizon: V.h * 0.6, x: p.x, y: p.y, vx: p.vx, vy: p.vy, pitch: p.pitch, stick: this.stick, t, dt, tier: this.tier, morph: this.morph, up: this.s.sky.up, boosts: p.boosts, burning: this.burning, warn: this.warn, flying: this.phase === 'ready' || this.phase === 'fly', phase: this.phase, ride: this.flockRide, quality: set.quality, reduced: set.reducedMotion, craftPx: this.craftPx() });
+    s3.render({ camX: this.camX, ppm, Vw: V.w, Vh: V.h, wy, horizon: Math.min(V.h * 1.15, wy - V.h * 0.05 - this.camY * ppm * 0.5), x: p.x, y: p.y, vx: p.vx, vy: p.vy, pitch: p.pitch, stick: this.stick, t, dt, tier: this.tier, morph: this.morph, up: this.s.sky.up, boosts: p.boosts, burning: this.burning, warn: this.warn, flying: this.phase === 'ready' || this.phase === 'fly', phase: this.phase, ride: this.flockRide, quality: set.quality, reduced: set.reducedMotion, craftPx: this.craftPx() });
     clear2D(ctx);
     // the edges: something slightly off. A faint wrong grey creeps in from the corners; at night, the dark does.
     const night = Z.idea === 'night', vg = ctx.createRadialGradient(V.w * 0.45, V.h * 0.45, V.h * 0.45, V.w / 2, V.h / 2, V.w * 0.72), c = night ? '2,4,16' : '110,108,126';
