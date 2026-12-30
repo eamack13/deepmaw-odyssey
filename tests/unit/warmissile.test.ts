@@ -18,7 +18,7 @@ function shoot(from: number, d: number, o: { breakAt?: number; flareAt?: number;
 describe('missiles', () => {
   it('one that is ignored hits, from any side', () => { for (const f of [0, 40, 90, 140, 180]) for (const d of [700, 1200]) expect([f, d, shoot(f, d).near < 8]).toEqual([f, d, true]); });
   it('a hard turn across its path in the last two seconds beats it; begun far too early, with it behind you, it does not', () => { const t = (at: number, A: number[]) => A.flatMap((f) => [800, 1200].map((d) => shoot(f, d, { breakAt: at }).near >= 8)).filter(Boolean).length; const good = t(1.7, [20, 40, 60, 90, 120]), early = t(6, [20, 40, 60]); expect(good).toBeGreaterThanOrEqual(8); expect(early).toBeLessThanOrEqual(2); });
-  it('flares beat it when it is close and you are not in line with it', () => { const n = (f: number, at: number) => [...Array(10)].filter((_, i) => shoot(f, at > 5 ? 1800 : 1100, { flareAt: at, seed: i + 1 }).near >= 8).length; const side = n(70, 2.5), tail = n(0, 2.5), soon = n(70, 14); expect(side).toBeGreaterThanOrEqual(8); expect(tail).toBeLessThan(side); expect(soon).toBeLessThan(side - 3); });
+  it('flares beat it when it is close and you are not in line with it', () => { const n = (f: number, at: number) => [...Array(10)].filter((_, i) => shoot(f, at > 5 ? 1800 : 1100, { flareAt: at, seed: i + 1 }).decoy).length; const side = n(70, 2.5), tail = n(0, 2.5), soon = n(70, 14); expect(side).toBeGreaterThanOrEqual(8); expect(tail).toBeLessThan(side); expect(soon).toBeLessThan(side - 3); });
   it('from too far astern it runs out of breath', () => { expect(shoot(0, 2300).near).toBeGreaterThan(8); });
 });
 describe('guns and bombs', () => {
