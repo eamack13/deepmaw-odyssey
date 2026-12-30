@@ -28,4 +28,6 @@ export interface Realm {
   readonly capturesText?: boolean;
   /** True while a large panel covers the middle of the screen (toasts move out of its way). */
   readonly panelOpen?: boolean;
+  /** True while nothing may cover the view (a battle): toasts wait, and are shown afterwards. */
+  readonly holdToasts?: boolean;
 }

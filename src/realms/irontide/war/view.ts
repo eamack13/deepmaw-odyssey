@@ -16,7 +16,7 @@ import { BATTLE_SIGHT, bearing, dropMarks, sightFov, sightPoint, ZOOMS } from '.
 import { groundHit, heightAt, N, HALF, SIZE } from './terrain';
 import { Battle3D, type BattleInput, type Unit } from './battle';
 import { leafClear } from './trees';
-import { PilotAssist, pointFly } from './plane';
+import { PilotAssist, flyTo } from './plane';
 import { CREW, type Skill } from '../../../systems/irontide';
 import { CHARS } from '../../../story/characters';
 
@@ -30,7 +30,7 @@ export class BattleView3D {
   finder = { t: 0, held: 0 }; private recoil = 0; private wasReload = 0;
   look = { yaw: 0, pitch: 0 }; // free look while flying
   aim: THREE.Vector3 | null = null; range = 0;
-  throttle = 0.85; private assist = new PilotAssist(); private beepT = 0;
+  throttle = 0.85; private keyT = 0; private flying: object | null = null; private buffeting = 0; private assist = new PilotAssist(); private beepT = 0;
   private drag: { x: number; y: number; moved: boolean } | null = null; private lastDrag = false; private pending: { x: number; y: number }[] = [];
   private mm: HTMLCanvasElement;
   private camPos = new THREE.Vector3(); private shake = 0; private shakeT = 0; calm = false; /** the shake slider, 0..1 */ shakeAmt = 1;
@@ -92,10 +92,11 @@ export class BattleView3D {
     if (b.plane) {
       if (K['KeyW']) this.throttle = Math.min(1, this.throttle + dt * 0.6); if (K['KeyS']) this.throttle = Math.max(0, this.throttle - dt * 0.6);
       const on = (a: string, z: string) => (K[a] ? 1 : 0) - (K[z] ? 1 : 0);
-      let stick = { pitch: on('ArrowUp', 'ArrowDown'), roll: on('ArrowRight', 'ArrowLeft'), yaw: on('KeyD', 'KeyA') };
+      const stick = { pitch: on('ArrowUp', 'ArrowDown'), roll: on('ArrowRight', 'ArrowLeft'), yaw: on('KeyD', 'KeyA') };
       if (P['KeyV']) { this.opts.mouse = !this.opts.mouse; b.event('info', b.plane.a.pos, this.opts.mouse ? 'The plane follows the pointer' : 'Flying by keys', true); }
-      if (this.opts.mouse && !stick.pitch && !stick.roll) stick = this.pointer(stick.yaw);
-      out.flight = this.assist.step(dt, { ...stick, free: !!(K['ShiftLeft'] || K['ShiftRight']) }, b.plane.a, this.throttle);
+      // flying by pointer: a held key wins at once, and pointing takes over again half a second after it is let go
+      this.keyT = stick.pitch || stick.roll ? 0.5 : this.keyT - dt; out.flight = this.assist.step(dt, { ...stick, free: !!(K['ShiftLeft'] || K['ShiftRight']) }, b.plane.a, this.throttle);
+      if (this.opts.mouse && this.keyT <= 0) out.flight = { ...this.pointer(), yaw: out.flight.yaw };
       if (this.opts.mouse && I.mdown && I.my < this.D.V.h - 140) out.guns = true; if (this.opts.mouse) I.clicks.length = Math.min(I.clicks.length, 1);
       out.guns ||= !!K['Space']; out.bomb = !!P['KeyB']; out.missile = !!P['KeyR'];
       if (P['KeyF']) b.planeFlares(b.plane.a);
@@ -123,12 +124,13 @@ export class BattleView3D {
     if (!I.mdown) { if (!this.lastDrag && this.pending.length) out.fire = true; this.pending = []; this.lastDrag = false; }
     this.tools?.guard(out); return out;
   }
-  /** the stick, from where the pointer is: the plane turns toward it, measured from the gun cross, so resting it on the cross flies straight on */
-  private pointer(yaw: number) {
+  /** the plane flies to where the pointer is, measured from the gun cross, so resting it on the cross flies straight on */
+  private pointer() {
     const a = this.b.plane!.a, V = this.D.V, I = this.D.Input, n = this.project(a.pos.clone().addScaledVector(a.forward(), 400)), cam = this.camera, k = Math.tan(cam.fov * Math.PI / 360) / (V.h / 2);
     let dx = (I.mx - n.x) * k, dy = (n.y - I.my) * k; if (Math.hypot(dx, dy) < 0.03 || !n.vis) dx = dy = 0;
     const want = a.forward().addScaledVector(new THREE.Vector3(1, 0, 0).applyQuaternion(cam.quaternion), dx).addScaledVector(new THREE.Vector3(0, 1, 0).applyQuaternion(cam.quaternion), dy).normalize();
-    const s = pointFly(a, want); return yaw ? { ...s, yaw } : s;
+    want.addScaledVector(a.vel, 1 / Math.max(1, a.speed)).sub(a.forward()).normalize(); // (it is the nose that goes there: the path runs a little below it)
+    return flyTo(a, want, this.throttle, undefined, 1.6);
   }
   trick(id: Skill | 'special') { if (!this.b.trick(id, this.aim) && (id === 'special' || this.b.crew[id])) this.D.audio.tone(170, 0.08, 'square', 0.03, 0.8); }
   /** which way the camera looks */
@@ -162,14 +164,19 @@ export class BattleView3D {
       // follow the plane as it is drawn (between two physics steps), so the picture never judders
       const pg = b.plane.model.group, up = new THREE.Vector3(0, 1, 0).applyQuaternion(pg.quaternion);
       const q = pg.quaternion.clone().multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(this.look.pitch, this.look.yaw, 0, 'YXZ')));
-      const back = new THREE.Vector3(0, 0, -1).applyQuaternion(q);
+      const back = new THREE.Vector3(0, 0, -1).applyQuaternion(q), A = b.plane.a;
       const want = pg.position.clone().addScaledVector(back, 20).addScaledVector(up, 5);
       const gy = heightAt(b.T, want.x, want.z) + 3; if (want.y < gy) want.y = gy;
-      if (this.camPos.distanceToSquared(want) > 90000) this.camPos.copy(want); this.camPos.lerp(want, 1 - Math.exp(-dt * 6)); cam.position.copy(this.camPos);
-      cam.up.copy(up.lerp(new THREE.Vector3(0, 1, 0), 0.4)); cam.lookAt(pg.position.clone().addScaledVector(new THREE.Vector3(0, 0, 1).applyQuaternion(q), 40));
-      this.lens(dt, 64 + (this.calm ? 0 : 10 * Math.max(0, Math.min(1, (b.plane.a.speed - 70) / 90))));
+      if (this.camPos.distanceToSquared(want) > 2025 || this.flying !== A) this.camPos.copy(want); this.flying = A; this.camPos.addScaledVector(A.vel, dt * 0.85); /* it goes along with the plane, and only the turns lag */ this.camPos.lerp(want, 1 - Math.exp(-dt * 6)); cam.position.copy(this.camPos);
+      // the horizon tips with the plane, but only by a third of the way
+      const ahead = new THREE.Vector3(0, 0, 1).applyQuaternion(pg.quaternion), roll = Math.atan2(-A.right().y, up.y); if (Math.abs(ahead.y) < 0.8 && Math.abs(roll) < 1.7) cam.up.set(0, 1, 0).applyAxisAngle(ahead, roll * 0.35); else cam.up.copy(up.lerp(new THREE.Vector3(0, 1, 0), 0.4));
+      cam.lookAt(pg.position.clone().addScaledVector(new THREE.Vector3(0, 0, 1).applyQuaternion(q), 40));
+      // it shakes before the wing lets go, and when it goes too fast
+      const rough = Math.max(Math.min(1, A.buffet * 1.6), Math.min(1, Math.max(0, A.speed - 135) / 40)); if (rough > 0.05 && !this.calm) { const s = b.t * 47, k = rough * 0.007; cam.rotateX(Math.sin(s) * k); cam.rotateY(Math.sin(s * 1.37 + 1) * k); }
+      if (rough > 0.12 && b.t > this.buffeting) { this.buffeting = b.t + 0.11; this.D.audio.noise(0.09, 0.05 + 0.08 * rough, 170, 0.8, 'lowpass', 0, 0.6); }
+      this.lens(dt, 60 + (this.calm ? 0 : 12 * Math.max(0, Math.min(1, (A.speed - 60) / 80))));
     } else {
-      cam.up.set(0, 1, 0);
+      if (this.flying) { this.flying = null; this.camPos.y += 1e4; } cam.up.set(0, 1, 0);
       const u = b.player; u.model.group.visible = !(b.scope && u.alive); // the sight looks past her own barrel
       if (u.reload > this.wasReload + 0.3 && b.scope) this.recoil = 1; this.wasReload = u.reload;
       const c = b.drawnPos(u), tgt = new THREE.Vector3(c.x, c.y + 2.4, c.z);
@@ -428,12 +435,14 @@ const eye = b.sightEye(u); this.mag += (ZOOMS[this.zoom] - this.mag) * (1 - Math
     D.ui.txt(`${Math.round(a.speed * 3.6)} km/h`, cx - 210, cy, 16, green, 'right', FONT, 800);
     D.ui.txt(`${Math.round(a.pos.y)} m`, cx + 210, cy, 16, green, 'left', FONT, 800);
     D.ui.txt(`${Math.round(a.pos.y - gy)} m above ground`, cx + 210, cy + 20, 11, green, 'left', FONT, 600);
-    D.ui.txt(`throttle ${Math.round(this.throttle * 100)}%${a.stall ? '   STALL' : ''}`, cx - 210, cy + 20, 11, a.stall ? '#ff6a5a' : green, 'right', FONT, 700);
+    D.ui.txt(`throttle ${Math.round(this.throttle * 100)}%`, cx - 210, cy + 20, 11, a.buffet > 0.12 ? '#ff6a5a' : green, 'right', FONT, 700);
+    D.ui.txt(`${a.g.toFixed(1)} g`, cx - 210, cy + 37, 11, Math.abs(a.g) > 4 ? '#ffd08a' : green, 'right', FONT, 700); if (a.buffet > 0.12) D.ui.txt(a.stall ? 'STALL · let go of the keys' : 'STALL', cx, cy + 104, 18, '#ff6a5a', 'center', FONT, 800);
+    if (!this.calm && a.g > 4) { const e = Math.min(1, (a.g - 4) / 1.2) * 0.55, r = ctx.createRadialGradient(cx, cy, V.h * 0.38, cx, cy, V.w * 0.62); r.addColorStop(0, 'rgba(0,0,0,0)'); r.addColorStop(1, `rgba(0,0,0,${e})`); ctx.fillStyle = r; ctx.fillRect(0, 0, V.w, V.h); }
     if (this.opts.mouse) { const I = D.Input; ctx.strokeStyle = green; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(I.mx, I.my, 6, 0, 6.3); ctx.stroke(); if (nose.vis) { ctx.globalAlpha = 0.35; ctx.beginPath(); ctx.moveTo(nose.x, nose.y); ctx.lineTo(I.mx, I.my); ctx.stroke(); ctx.globalAlpha = 1; } }
     D.ui.txt(`plane ${Math.max(0, Math.round(a.hp))}%   ·   bombs ${a.bombs}   ·   missiles ${a.missiles}   ·   flares ${a.flares}   ·   V: ${this.opts.mouse ? 'fly by keys' : 'fly by pointer'}`, cx, V.h - 96, 12, green, 'center', FONT, 700);
     if (b.groundWarning() !== null && Math.sin(b.t * 16) > -0.4) D.ui.txt('PULL UP', cx, cy + 74, 22, '#ff6a4a', 'center', FONT, 800);
-    // a horizon bar that rolls with you
-    const roll = Math.atan2(-a.right().y, a.up().y); ctx.save(); ctx.translate(cx, cy); ctx.rotate(-roll); ctx.strokeStyle = 'rgba(150,255,180,0.65)'; ctx.beginPath(); ctx.moveTo(-160, 0); ctx.lineTo(-60, 0); ctx.moveTo(60, 0); ctx.lineTo(160, 0); ctx.stroke(); ctx.restore();
+    // a bar level with the real horizon, whatever the camera does
+    const Q = this.camera.quaternion, roll = Math.atan2(-new THREE.Vector3(1, 0, 0).applyQuaternion(Q).y, new THREE.Vector3(0, 1, 0).applyQuaternion(Q).y); ctx.save(); ctx.translate(cx, cy); ctx.rotate(-roll); ctx.strokeStyle = 'rgba(150,255,180,0.65)'; ctx.beginPath(); ctx.moveTo(-160, 0); ctx.lineTo(-60, 0); ctx.moveTo(60, 0); ctx.lineTo(160, 0); ctx.stroke(); ctx.restore();
   }
   private minimap() {
     const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d')!, T = this.b.T, img = x.createImageData(256, 256);

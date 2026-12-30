@@ -11,14 +11,14 @@ import { BattleWorld } from './world3d';
 import { makeTank, makeMissile, makePlane, tankSize, tankTracks, type TankKind, type TankModel, type PlaneModel } from './models';
 import { Fx } from './fx';
 import { Nav } from './ai/nav';
-import { crewStep, felt, newMind, Minds, type Mind } from './ai/brain';
+import { crewStep, felt, newMind, Minds, type Mind, lane } from './ai/brain';
 import { MOODS } from './moods';
 import { BARKS, SCRIPTS, cutLine, type MissionDef, type Script } from './missions';
 import { blast, facing, mmOf, shoot, weakSpot, type ModuleId, type Shot, type Stance } from './armour';
 import { LOOSE, PROJ, alongPath, fallTo, gunAngles, intercept, layOn, looseness, steady, steadyOf, stray, solveCharge, solveElevation, stepBallistic, shotResult, toward, G, type Round } from './ballistics';
 import type { CarKind } from './models';
 import { CREW, tankDef, type PlayDef, type Skill } from '../../../systems/irontide';
-import { Aircraft, aiPilot, steerMissile, type Ctrl, type Missile } from './plane';
+import { Aircraft, fighter, newFighter, steerMissile, type Fighter, type Ctrl, type Missile } from './plane';
 
 export interface Stats { hp: number; armor: [number, number, number, number]; shellV: number; pen: number; dmg: number; reload: number; splash: number; traverse: number; elev: [number, number]; lob?: number; role: 'player' | 'assault' | 'sniper' | 'artillery' | 'flak' | 'boss' | 'convoy'; spec: TankSpec }
 const spec = (k: TankKind, mass: number, wheels: number, accel: number, vmax: number, turn: number): TankSpec => { const [len, wid, hgt] = tankSize(k); return { name: k, len, wid, hgt, mass, wheels, accel, vmax, turn }; };
@@ -75,7 +75,7 @@ let nextId = 1;
 export class Battle3D {
   T: Terrain; P: Physics; W: BattleWorld; fx: Fx; scene: THREE.Scene;
   units: Unit[] = []; shells: Shell[] = []; mines: Mine[] = []; flares: Flare[] = []; missiles: Missile[] = [];
-  planes: { a: Aircraft; model: PlaneModel; respawn: number; /** on the range: flies this circle, whatever happens */ ring?: { x: number; z: number; r: number; alt: number; v: number } }[] = [];
+  planes: { a: Aircraft; model: PlaneModel; respawn: number; mind?: Fighter; /** on the range: flies this circle, whatever happens */ ring?: { x: number; z: number; r: number; alt: number; v: number } }[] = [];
   objectives: Objective[] = [];
   events: Ev[] = [];
   /** blows the player has just taken: where from, how hard (0..1), how long ago */
@@ -163,7 +163,7 @@ export class Battle3D {
   spawnFighter(team: 0 | 1) {
     const side = team === 1 ? -1 : 1, p = new THREE.Vector3((this.R() - 0.5) * 800, 700 + this.R() * 400, side * (HALF - 200));
     const a = new Aircraft(p, team === 1 ? 0 : Math.PI, 100, team, { hp: 70, missiles: 2 }), model = makePlane(team === 1);
-    this.scene.add(model.group); this.planes.push({ a, model, respawn: 0 });
+    this.scene.add(model.group); this.planes.push({ a, model, respawn: 0, mind: newFighter(this.R()) });
   }
   event(kind: Ev['kind'], pos: THREE.Vector3 | CANNON.Vec3, text: string, mine = false) { this.events.push({ kind, pos: new THREE.Vector3(pos.x, pos.y, pos.z), text, t: 0, mine }); }
   unitPos(u: Unit) { const p = u.body.chassis.position; return new THREE.Vector3(p.x, p.y, p.z); }
@@ -579,6 +579,7 @@ export class Battle3D {
       if (input.guns) this.planeGuns(a);
       if (input.bomb) this.planeBomb(a);
       if (input.missile) this.planeMissile(a, this.lockTarget());
+      if (a.g > 3 || a.g < -1.2) for (const s of [-1, 1]) this.fx.wisp(a.pos.clone().addScaledVector(a.right(), s * 3.8), Math.min(1, (Math.abs(a.g) - 1.2) / 3)); // white streaks off the wingtips
       if (r === 'crash' || !a.alive) { this.fx.explosion(a.pos.clone(), 2, true); this.land('down'); }
     }
     this.minds.tick();
@@ -695,12 +696,14 @@ export class Battle3D {
       let target: { pos: THREE.Vector3; vel: THREE.Vector3 } | null = null;
       if (myPlane && a.team !== 0) target = myPlane;
       else { const g = this.units.filter((u) => u.alive && u.team !== a.team && !u.parked).sort((x, y) => this.unitPos(x).distanceTo(a.pos) - this.unitPos(y).distanceTo(a.pos))[0]; if (g) target = { pos: this.unitPos(g).add(new THREE.Vector3(0, 2, 0)), vel: new THREE.Vector3(g.body.chassis.velocity.x, 0, g.body.chassis.velocity.z) }; }
-      const { c, fire } = aiPilot(a, target, myPlane && a.team !== 0 ? myPlane : null, heightAt(this.T, a.pos.x, a.pos.z), this.t + a.pos.x);
+      // one presses the attack on you at a time: the nearest, unless you are behind it; then it leads you on and its partner comes down
+      const free = (q: (typeof this.planes)[number]) => q.mind?.mode !== 'evade', turn = target !== myPlane || !this.planes.some((q) => q !== p && q.a.alive && q.a.team === a.team && (free(q) !== free(p) ? free(q) : q.a.pos.distanceToSquared(target!.pos) < a.pos.distanceToSquared(target!.pos)));
+      const guns = a.team === 1 ? this.units.filter((u) => u.alive && u.team === 1 && u.st.role === 'flak').map((u) => this.unitPos(u)).sort((x, y) => x.distanceToSquared(a.pos) - y.distanceToSquared(a.pos))[0] ?? null : null;
+      const ahead = a.vel.clone().multiplyScalar(2.5).add(a.pos), low = Math.max(heightAt(this.T, a.pos.x, a.pos.z), heightAt(this.T, ahead.x, ahead.z)); // it sees the hill it is flying at
+      const { c, fire } = fighter((p.mind ??= newFighter(0.5)), a, target, myPlane && a.team !== 0 ? myPlane : null, low, this.t, dt, { lead: turn, flak: guns && guns.distanceTo(a.pos) < 1600 ? guns : null });
       const r = a.step(dt, c, heightAt(this.T, a.pos.x, a.pos.z));
       if (r === 'crash') { this.planeDown(a, null); continue; }
-      // one fighter presses the attack on you at a time (the nearest); the others circle for their turn
-      const turn = target !== myPlane || !this.planes.some((o) => o !== p && o.a.alive && o.a.team === a.team && o.a.pos.distanceToSquared(target!.pos) < a.pos.distanceToSquared(target!.pos));
-      if (fire && turn && Math.sin(this.t * 2.4 + this.planes.indexOf(p) * 2.1) > 0.2) this.planeGuns(a, 0.022); // short bursts, not a hose
+      if (fire && turn) this.planeGuns(a, 0.022); // short bursts, not a hose
       if (target && a.missiles > 0 && a.missileCd <= 0 && target.pos.distanceTo(a.pos) < 1400 && (target !== myPlane || this.threatCd <= 0) && this.R() < dt * 0.15) { if (target === myPlane) this.threatCd = 10; this.planeMissile(a, target === myPlane ? myPlane : { pos: target.pos.clone() }); if (target === myPlane || this.player.alive) this.event('info', a.pos, 'Missile launch!', true); }
     }
     // missiles
@@ -776,24 +779,34 @@ export class Battle3D {
   /** the bot pilot (tests and the demo): drive the Maus like an ally, aim at what it would aim at, keep firing */
   /** the middle of a tank, where the turret sits on the hull: inside the armour whichever way you look */
   heart(u: Unit) { const S = this.stance(u); return S.pos.clone().add(tmp.copy(u.model.turret.position).setY(u.model.turret.position.y + 0.1).applyQuaternion(S.q)); }
-  private botStall = 0;
+  private botStall = 0; /** how long it has had something in sight that its gun cannot reach; below zero it drives on instead */ private botVain = 0; /** ... or that something stands in front of */ private botJam = 0; private botPilot = newFighter(0.3);
+  /** the bot's own flying, by the same rules as the fighters it meets */
+  private botFly(a: Aircraft): BattleInput {
+    const foe = this.planes.filter((p) => p.a.alive && p.a.team === 1).sort((p, q) => p.a.pos.distanceTo(a.pos) - q.a.pos.distanceTo(a.pos))[0]?.a ?? null, back = this.planes.find((p) => p.a.alive && p.a.team === 1 && p.mind?.mode === 'dive' && p.a.pos.distanceTo(a.pos) < 650)?.a ?? null;
+    const o = fighter(this.botPilot, a, foe, back, heightAt(this.T, a.pos.x, a.pos.z), this.t, STEP, { lead: true, flak: null }), lk = this.lockTarget(); if (this.incoming()) this.planeFlares(a);
+    return { throttle: 0, steer: 0, aim: null, fire: false, flight: o.c, guns: o.fire, bomb: false, missile: !!lk && !!foe && lk.pos === foe.pos && foe.pos.distanceTo(a.pos) < 900 && a.missileCd <= 0 };
+  }
   botInput(): BattleInput {
-    const u = this.player; let aim: THREE.Vector3 | null = null, throttle = 0, steer = 0;
+    const u = this.player; let aim: THREE.Vector3 | null = null, throttle = 0, steer = 0, lay = true;
+    const air = this.def.kind === 'air' && this.planeKills < this.need; if (air && !this.plane) this.takeOff(); else if (!air && this.plane) this.land('back'); if (this.plane) return this.botFly(this.plane.a);
     if (u.alive) {
       const me = this.unitPos(u);
       const tgt = this.units.filter((e) => e.alive && e.team === 1 && !e.quarter && !(this.unitPos(e).distanceTo(me) < 45 && this.unitPos(e).y < me.y - 5)).sort((a, b) => this.unitPos(a).distanceTo(me) - this.unitPos(b).distanceTo(me))[0];
       const near = tgt ? this.unitPos(tgt).distanceTo(me) : 1e9, prop = this.props.filter((p) => p.alive && p.team === 1 && (!p.car || p.car.on)).sort((a, b) => a.pos.distanceTo(me) - b.pos.distanceTo(me))[0];
       const goalObj = this.def.kind === 'assault' ? this.objectives.find((o) => o.owner !== 0) : this.def.kind === 'bridge' || this.def.kind === 'night' ? this.objectives[0] : this.objectives.find((o) => o.owner === 1 && o.kind !== 'destination');
-      const goal = (this.def.kind !== 'bridge' && this.def.kind !== 'night' && tgt && near < 260 ? this.unitPos(tgt) : null) ?? (goalObj?.kind === 'search' ? goalObj.prop?.pos : goalObj?.pos) ?? (this.def.kind === 'convoy' ? this.units.filter((e) => e.truck && e.alive && !e.arrived).map((e) => this.roadAt(Math.max(0, this.roadProgress(this.unitPos(e)) - 0.09)))[0] : null) ?? (tgt ? this.unitPos(tgt) : null);
-      if (tgt && near < 700) aim = this.leadPos(u, weakSpot(tgt.model.armour, tgt.st.armor, this.stance(tgt), this.muzzlePos(u), this.roundOf(u)).at, tgt.body.chassis.velocity); if (prop && prop.pos.distanceTo(me) < Math.min(260, near)) aim = prop.pos.clone();
-      if (goal && me.distanceTo(goal) > (tgt && near < 300 && this.los(u, tgt) ? 9999 : 25)) {
+      let goal = (this.def.kind !== 'bridge' && this.def.kind !== 'night' && tgt && near < 260 ? this.unitPos(tgt) : null) ?? (goalObj?.kind === 'search' ? goalObj.prop?.pos : goalObj?.pos) ?? (this.def.kind === 'convoy' ? this.units.filter((e) => e.truck && e.alive && !e.arrived).map((e) => this.roadAt(Math.max(0, this.roadProgress(this.unitPos(e)) - 0.09)))[0] : null) ?? (tgt ? this.unitPos(tgt) : null);
+      if (tgt && near < 700) aim = this.leadPos(u, weakSpot(tgt.model.armour, tgt.st.armor, this.stance(tgt), this.muzzlePos(u), this.roundOf(u)).at, tgt.body.chassis.velocity); if (prop && prop.pos.distanceTo(me) < (this.def.kind === 'train' && near > 120 ? 450 : Math.min(260, near))) aim = prop.pos.clone();
+      if (this.def.kind === 'night' && goal && tgt && near < 500 && !this.los(u, tgt)) goal = goal.clone().addScaledVector(this.unitPos(tgt).sub(goal).setY(0).normalize(), 75); // out to where it can see them
+      const off = aim ? this.gunDir(u).angleTo(aim.clone().sub(this.muzzlePos(u))) : 0; if (this.botVain < 0) this.botVain += STEP * 2; else if (aim && off > 0.06) { if ((this.botVain += STEP * 2) > 6) this.botVain = -10; } else this.botVain = 0; if (off > 0.06) lay = false; else if (aim && u.reload <= 0.05) { lay = lane(this, u, aim, tgt ?? null, prop && aim.equals(prop.pos) ? prop : null) === 'clear'; if (!lay && (this.botJam += STEP * 2) > 5) { this.botJam = 0; this.botVain = -8; } }
+      if (this.botVain < 0 && tgt && (!goalObj || near > 120)) goal = goalObj?.prop?.pos ?? goalObj?.pos ?? goal;
+      if (goal && me.distanceTo(goal) > (this.botVain >= 0 && tgt && near < 300 && this.los(u, tgt) ? 9999 : 25)) {
         const f = u.body.forward(), want = Math.atan2(goal.x - me.x, goal.z - me.z), cur = Math.atan2(f.x, f.z); let d = want - cur; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2;
         steer = Math.max(-1, Math.min(1, -d * 2)); throttle = Math.abs(d) > 1.2 ? 0.2 : 1;
       }
     }
     // held up by a wall: back off with the wheel over, then try again
     if (this.botStall < 0) { this.botStall++; if (this.botStall < -60) { throttle = -1; steer = 0.7; } else throttle = 1, steer = this.botStall < -20 ? -0.4 : steer; } else if (throttle > 0.5 && u.alive && u.tracks <= 0 && Math.abs(u.body.speed) < 0.3) { if (++this.botStall > 70) this.botStall = -170; } else this.botStall = 0;
-    return { throttle, steer, aim, fire: !!aim && u.reload <= 0, flight: null, guns: false, bomb: false, missile: false };
+    return { throttle, steer, aim, fire: !!aim && lay && u.reload <= 0, flight: null, guns: false, bomb: false, missile: false };
   }
   dispose() { this.fx.dispose(); this.W.dressing.dispose(); this.W.marks.map.dispose(); this.W.grass.land.dispose(); this.W.road.dispose(); this.scene.environment?.dispose(); for (const u of this.units) u.model.dispose(); this.scene.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.geometry?.dispose(); } }); }
 }

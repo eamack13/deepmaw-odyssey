@@ -16,9 +16,9 @@ describe('the plane under the keys', () => {
     const { a, p } = start(); fly(a, p, 12);
     expect(Math.abs(bank(a))).toBeLessThan(0.03); expect(Math.abs(heading(a))).toBeLessThan(0.05); expect(Math.abs(a.pos.y - 600)).toBeLessThan(60);
   });
-  it('a tap is gentle: a tenth of a second rolls it under half as far as the raw key did', () => {
-    const { a, p } = start(); fly(a, p, 0.1, { roll: 1 });
-    const raw = start().a; for (let i = 0; i < 6; i++) raw.step(1 / 60, { pitch: 0, roll: 1, yaw: 0, throttle: 0.85 }, 0);
+  it('a tap is gentle: a tenth of a second rolls it under half as far as holding the raw stick', () => {
+    const { a, p } = start(); fly(a, p, 0.1, { roll: 1 }); fly(a, p, 0.1);
+    const raw = start().a; for (let i = 0; i < 18; i++) raw.step(1 / 60, { g: 1, roll: 1, yaw: 0, throttle: 0.85 }, 0);
     expect(bank(a)).toBeGreaterThan(0.01); expect(bank(a)).toBeLessThan(bank(raw) * 0.5);
   });
   it('holding right banks (never past ~70°), turns right and keeps its height; letting go levels it', () => {

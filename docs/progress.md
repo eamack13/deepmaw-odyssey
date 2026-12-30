@@ -47,7 +47,7 @@ Reference while working on any area: [polish-notes.md](polish-notes.md) (the own
 - [x] Section 4: the scope (two marks, drop marks, range finder and sight setting, will-it-go-through mark in colour and shape, thin smoke on the glass so you can follow your shell)
 - [ ] Section 11.3: AI choosing positions (cover, hull-down, peek and shoot, angling, falling back): built and measured; still to be watched by an outside eye
 - [ ] Section 11.5: AI teamwork (commander, base of fire, flankers, reserve, attack limits, radio lines): built; flankers reach a side in 6 of 13 attacks (target 40%), crawling 3.7%, bunched 10.7% (target under 10% everywhere; the convoy is 21%), 5 hits on friends in 660 shots; outside eye still to come
-- [ ] Section 11.6: a personality for each enemy (crab, squid, eel and Gallow done), allies on the same brain (done), fighters that use height (to do)
+- [ ] Section 11.6: a personality for each enemy (crab, squid, eel and Gallow done), allies on the same brain (done), fighters that use height (done: climb, dive, a short burst, up and away; dodge or lead you over their flak when followed)
 - [ ] Sections 11.7 and 11.8: fair difficulty, F4 view of their minds, 20-seed battle test of every target
 - [x] Owner: planes must not be turned round at the edge of the map; the land has to carry on past it
 - [x] Found on the way: a Maus could be caught for good on a bridge’s end post; village windmills were a pair of sails lying in the grass with an unseen block round them (now real windmills that turn); convoy, lantern and the first missions retuned for the better enemy
@@ -56,7 +56,7 @@ Reference while working on any area: [polish-notes.md](polish-notes.md) (the own
 - [ ] Section 12.6: effects (muzzle blast, pressure wave, lit smoke, explosions in four beats, impacts)
 - [ ] Section 12.8: camera and a clear screen
 - [ ] Section 10: weight, sound layers, late sound, a look, sound and word for every result
-- [ ] Section 7 + bugs 4, 5: the real wing, the helper, point-to-fly, buffet and stall, the camera, launching and landing
+- [ ] Section 7 + bugs 4, 5: the real wing, the helper, point-to-fly, buffet and stall, the camera, launching and landing. Done: the wing (every row of the handling table is a test), the helper, point-to-fly, buffet, stall warning, wingtip streaks, the camera. To do: the launch strip and landing to rearm, hold C to look at the enemy, wing damage above 160 m/s, engine and wind sound
 - [ ] Section 8 + bug 10: plane guns, bombs, energy-limited missiles, flak that walks
 - [ ] Section 12.7: air and sky (haze layers, real clouds, visible speed, a mood per mission)
 - [ ] Section 9 + bug 11: deaths with a cause (tanks, the Maus, planes that fall and crash)

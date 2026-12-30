@@ -190,7 +190,7 @@ export class Game {
     if (!r.ownsInputFrame) {
       D.setView();
       D.ui.drawUIParts(dt);
-      D.ui.drawToasts(dt, r.panelOpen);
+      if (!r.holdToasts) D.ui.drawToasts(dt, r.panelOpen);
       if (draw) D.endInputFrame();
     }
     this.saveT += dt;
