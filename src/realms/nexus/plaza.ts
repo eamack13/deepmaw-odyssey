@@ -390,6 +390,11 @@ export class Plaza {
     [[-8.6, 5.4], [-9.6, -3.6], [-8.6, -10.6], [-9.8, -3.4], [-9.4, 4.6], [0.6, 6.6], [6.6, 5.2], [0.4, 5.6]],
     [[31, 11], [44, 11.5], [46, 14.5], [33, 15]],
   ];
+  /** the rain stops at every roof (the 'barrier' columns mark them) */
+  private keepDry() {
+    const roofs = this.world.blocks.filter((b) => b.tag === 'barrier'); if (roofs.length > 40) console.warn(`rain: ${roofs.length} roofs, 40 kept dry`);
+    roofs.sort((a, b) => (b.x1 - b.x0) * (b.z1 - b.z0) - (a.x1 - a.x0) * (a.z1 - a.z0)).slice(0, 40).forEach((b, i) => (this.rainMat.uniforms.uRoof.value as THREE.Vector4[])[i].set(b.x0, b.x1, b.z0, b.z1));
+  }
   private peopleOut() {
     Plaza.ROUNDS.forEach((path, r) => { const n = [7, 4, 5, 6][r]; for (let i = 0; i < n; i++) { const at = Math.floor((i / n) * path.length), a = path[(at + path.length - 1) % path.length], b = path[at], k = (i * 0.37) % 1; this.crowd.add({ ...soul(a[0] + (b[0] - a[0]) * k, GROUND_Y, a[1] + (b[1] - a[1]) * k, 0, 100 + r * 20 + i, path), at }); } });
     this.crowd.add(soul(31.7, GROUND_Y, -25.2, 1.2, 77), soul(52.6, GROUND_Y, -29.6, -1.2, 78), soul(39.6, GROUND_Y, -36.8, 3.0, 79), soul(-9.2, GROUND_Y, 1.4, 1.9, 80), soul(37, GROUND_Y, 9.4, 2.6, 81), soul(38, GROUND_Y, 9.0, -1.2, 82));
@@ -398,7 +403,7 @@ export class Plaza {
     const c: DistrictCtx = { scene: this.scene, world: this.world, Y: GROUND_Y, quality: this.quality, spots: this.spots, flames: this.flames, lampPosts: this.lampPosts,
       solid: (cx, cz, w, d, y0, y1, mat, tag) => this.solid(cx, cz, w, d, y0, y1, mat, tag) };
     this.ready = Promise.all([...this.people.map((p) => p.model.loaded), plazaCore(c, DAIS), skyline(c), studioInterior(c, this.portrait).then((d) => { this.studioDoor = d; }), studioRow(c), bureau(c, this.crowd), market(c), harbour(c), archiveSteps(c), lanternCourt(c), saltSteps(c), Promise.resolve(archway(c, -12.4, -3.7, 3.2, 0.75, 1.21, 3.2)), this.diverModel?.loaded]).catch((e) => console.warn(String(e)))
-      .then(() => Promise.all(castleLoads)).then(() => { this.mergeStatics(); return this.crowd.load(this.scene); });
+      .then(() => Promise.all(castleLoads)).then(() => { this.mergeStatics(); this.keepDry(); return this.crowd.load(this.scene); });
     this.peopleOut();
   }
 
@@ -500,10 +505,12 @@ export class Plaza {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     this.rainMat = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false,
-      uniforms: { uT: { value: 0 }, uC: { value: new THREE.Vector3() } },
-      vertexShader: `uniform float uT; uniform vec3 uC; varying float vA;
+      uniforms: { uT: { value: 0 }, uC: { value: new THREE.Vector3() }, uRoof: { value: Array.from({ length: 40 }, () => new THREE.Vector4(0, 0, 0, 0)) } },
+      vertexShader: `uniform float uT; uniform vec3 uC; uniform vec4 uRoof[40]; varying float vA;
         void main(){ vec3 p = position; p.y = mod(p.y - uT * 24.0, 30.0) - 4.0; p.x = mod(p.x - uC.x + 25.0, 50.0) - 25.0 + uC.x; p.z = mod(p.z - uC.z + 25.0, 50.0) - 25.0 + uC.z;
-        float d = length(p.xz - uC.xz); vA = clamp(1.0 - d / 22.0, 0.0, 1.0) * clamp(d / 1.5, 0.0, 1.0); gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0); }`,
+        float d = length(p.xz - uC.xz); vA = clamp(1.0 - d / 22.0, 0.0, 1.0) * clamp(d / 1.5, 0.0, 1.0);
+        for (int i = 0; i < 40; i++) { vec4 r = uRoof[i]; if (p.x > r.x && p.x < r.y && p.z > r.z && p.z < r.w) vA = 0.0; } // no rain under a roof
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0); }`,
       fragmentShader: `varying float vA; void main(){ gl_FragColor = vec4(0.7, 0.7, 0.88, 0.24 * vA); }`,
     });
     const rain = new THREE.LineSegments(g, this.rainMat); rain.frustumCulled = false; this.scene.add(rain);
@@ -631,7 +638,7 @@ export class Plaza {
     this.camera.position.copy(this.camPos); this.camera.lookAt(this.camLook);
     // never look out from inside the Diver: when walls pull the camera right in, the Diver steps out of the shot
     if (this.diverModel?.ready) this.diverModel.group.visible = this.camPos.distanceTo(new THREE.Vector3(o.px, o.py + 1.5, o.pz)) > 0.85;
-    this.crowd.update(dt, o.px, o.pz, this.camera);
+    this.crowd.update(dt, o.px, o.pz, this.camera, (x, z) => !this.world.blocked(x, z, GROUND_Y) && this.world.groundAt(x, z, GROUND_Y + 0.3) !== null);
     this.rainMat.uniforms.uT.value = t; this.rainMat.uniforms.uC.value.copy(this.camPos);
     this.renderer.render(this.scene, this.camera);
   }

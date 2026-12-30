@@ -18,6 +18,11 @@ describe('third-person controller', () => {
     expect(air / 60).toBeGreaterThan(0.6);
     expect(b.grounded).toBe(true); expect(b.y).toBe(0);
   });
+  it('is put down inside a hall, not on its roof (the Bureau of Arrivals)', () => {
+    const w = flat(); w.box(0, 0, 10, 10, 8, 60, 'barrier'); w.box(20, 0, 10, 10, 0, 8); w.box(20, 0, 10, 10, 8, 60, 'barrier');
+    const b = new Body(w); b.place(0, 0); expect(b.y).toBe(0);
+    b.place(20, 0); expect(b.y).toBe(8); // on a roof you can stand on, under its closed column
+  });
   it('walks up steps lower than 0.46 m, but not up a wall', () => {
     const w = flat(); for (let i = 0; i < 5; i++) w.box(2 + i, 0, 1, 2, 0, 0.4 * (i + 1));
     const b = new Body(w); b.place(0, 0);

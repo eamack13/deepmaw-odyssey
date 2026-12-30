@@ -32,6 +32,8 @@ export interface PersonSpec {
   brush?: boolean; smudge?: string;
   /** the Bureau's round hat, the same for everyone */
   bowler?: string;
+  /** an overcoat cut straight from the shoulder: no waist */
+  box?: boolean;
   /** Mother Brine: layered shawls, and Mortimer the crab on her shoulder */
   shawls?: string[]; crab?: boolean;
   /** breadth: 1 is the base body */
@@ -116,6 +118,8 @@ export class PersonModel {
       // cloth: smoothed and loosened a little (no sculpted muscle reading through a wool coat)
       // a modest, tailored front (Feedback #6): the base sculpt's chest is drawn in to one plane, as heavy wool wears it
       for (let i = 0; i < pos.count; i++) { if (region[i] !== 1) continue; const z = pos.getZ(i), f = chestFront(pos.getX(i), pos.getY(i)); if (z > f) pos.setZ(i, f + (z - f) * 0.15); }
+      if (sp.box) for (let i = 0; i < pos.count; i++) { const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i); if (region[i] !== 1 || y < 0.9 || y > 1.36 || Math.abs(x) > 0.24) continue;
+        const k = Math.min(1, (y - 0.9) / 0.08) * Math.min(1, (1.36 - y) / 0.12), e = Math.hypot(x / 0.172, z / 0.128); if (e > 0.05 && e < 1) { pos.setX(i, x * (1 + (1 / e - 1) * k)); pos.setZ(i, z * (1 + (1 / e - 1) * k)); } }
       smoothSuit(g, (i) => region[i] !== 0, 12);
       for (let i = 0; i < pos.count; i++) if (region[i] !== 0) { const puff = region[i] === 2 ? 0.008 : 0.014; pos.setXYZ(i, pos.getX(i) + nor.getX(i) * puff, pos.getY(i) + nor.getY(i) * puff, pos.getZ(i) + nor.getZ(i) * puff); }
       pos.needsUpdate = true;
@@ -314,6 +318,6 @@ export const LOOKS: Record<string, PersonSpec> = {
   painter: { hair: 'long', hairColor: '#0a0608', coat: '#2a1420', coatTrim: '#e86aa0', boots: '#120c10', skirt: { length: 0.98, flare: 0.3, color: '#241018' }, wideHat: '#141016', brush: true, smudge: '#e86aa0', scale: 1.08 },
   brine: { hair: 'buns', hairColor: '#cfc8bc', coat: '#3a4a3a', coatTrim: '#8a6a3a', boots: '#241a16', skirt: { length: 0.92, flare: 0.26, color: '#2e3a34' }, shawls: ['#6a5a3a', '#4a5a6a', '#6a3a4a', '#3f5a44'], crab: true, scale: 0.93, girth: 1.14 },
   mara: { hair: 'long', hairColor: '#4a6a68', coat: '#27484a', coatTrim: '#8ad0d8', boots: '#1a2224', skirt: { length: 0.98, flare: 0.24, color: '#1e3a3e' }, shawls: ['#3a6a6a', '#2c5254'], scale: 1.0 },
-  clerk: { hair: 'simpleparted', hairColor: '#1c1a20', coat: '#c8c8d0', coatTrim: '#3a3840', boots: '#14121a', skirt: { length: 0.3, flare: 0.05, open: 0.5 }, trousers: '#24222c', buttons: true, bowler: '#17151c' },
+  clerk: { hair: 'simpleparted', hairColor: '#1c1a20', coat: '#c8c8d0', coatTrim: '#3a3840', boots: '#14121a', skirt: { length: 0.56, flare: 0.075, open: 0.3 }, trousers: '#24222c', buttons: true, box: true, bowler: '#17151c' },
   wren: { hair: 'buns', hairColor: '#1c1418', coat: '#2a2234', coatTrim: '#ffb35a', boots: '#241a16', skirt: { length: 0.78, flare: 0.2, color: '#221c2a' }, cape: '#1a1624', lantern: true, scale: 0.96 },
 };

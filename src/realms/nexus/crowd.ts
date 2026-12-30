@@ -8,25 +8,29 @@ export const IDLE_F = 16, WALK_F = 20, WALK_CYCLE = 1.45; // metres walked in on
 export interface Soul {
   x: number; y: number; z: number; h: number; tint: number; size: number;
   /** a round to walk, corner to corner; none: they stand (and wait) */
-  path?: [number, number][]; at: number; speed: number; pause: number; phase: number; walk: number;
+  path?: [number, number][]; hx: number; hz: number; hold?: boolean; at: number; speed: number; pause: number; phase: number; walk: number;
 }
 export const soul = (x: number, y: number, z: number, h: number, seed: number, path?: [number, number][]): Soul => {
   const r = (k: number) => { const v = Math.sin(seed * 127.1 + k * 311.7) * 43758.5453; return v - Math.floor(v); };
-  return { x, y, z, h, tint: [0x4a4854, 0x54505a, 0x3e424e, 0x5a5250, 0x46404c][Math.floor(r(1) * 5)], size: 0.95 + r(2) * 0.1, path, at: 0, speed: 1.0 + r(3) * 0.35, pause: 0, phase: r(4), walk: 0 };
+  return { x, y, z, h, hx: x, hz: z, tint: [0x4a4854, 0x54505a, 0x3e424e, 0x5a5250, 0x46404c][Math.floor(r(1) * 5)], size: 0.95 + r(2) * 0.1, path, at: 0, speed: 1.0 + r(3) * 0.35, pause: 0, phase: r(4), walk: 0 };
 };
+const ELBOW = 0.85; // how near a body lets the Diver come
 const wrap = (a: number) => ((a + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
 
 /** one step of someone's round: they turn like people, stop for the Diver, and step aside if walked into (pure: tested) */
-export function stepSoul(s: Soul, dt: number, px: number, pz: number) {
+export function stepSoul(s: Soul, dt: number, px: number, pz: number, free: (x: number, z: number) => boolean = () => true) {
   s.phase = (s.phase + dt / 3.2) % 1;
   const dx = px - s.x, dz = pz - s.z, d = Math.hypot(dx, dz);
-  if (!s.path) { s.walk = 0; return; }
+  if (d < ELBOW) { // walked into: they step aside (never into a wall)
+    const a = d > 1e-3 ? Math.atan2(-dx, -dz) : s.h + 1.57; for (const t of [0, 0.8, -0.8, 1.5, -1.5]) { const nx = px + Math.sin(a + t) * ELBOW, nz = pz + Math.cos(a + t) * ELBOW; if (!free(nx, nz)) continue; const k = Math.min(1, dt * 10); s.x += (nx - s.x) * k; s.z += (nz - s.z) * k; break; }
+  }
+  if (!s.path) { s.walk = 0; if (d > ELBOW + 0.6) { const k = Math.min(1, dt * 1.5); s.x += (s.hx - s.x) * k; s.z += (s.hz - s.z) * k; } return; }
   if (s.pause > 0) { s.pause -= dt; s.walk += (0 - s.walk) * Math.min(1, dt * 6); return; }
   const [tx, tz] = s.path[s.at], gx = tx - s.x, gz = tz - s.z, g = Math.hypot(gx, gz);
   if (g < 0.25) { s.at = (s.at + 1) % s.path.length; if ((s.at * 7 + Math.floor(s.tint)) % 5 === 0) s.pause = 2.5; return; }
   const want = Math.atan2(gx, gz); s.h += wrap(want - s.h) * Math.min(1, dt * 5);
   const ahead = d < 1.5 && Math.abs(wrap(Math.atan2(dx, dz) - s.h)) < 1; // the Diver is in the way: after you
-  s.walk += ((ahead ? 0 : 1) - s.walk) * Math.min(1, dt * 6);
+  s.walk += ((ahead || s.hold ? 0 : 1) - s.walk) * Math.min(1, dt * 6);
   const v = s.speed * s.walk * Math.max(0.15, Math.cos(wrap(want - s.h))); s.x += Math.sin(want) * v * dt; s.z += Math.cos(want) * v * dt;
   s.phase = (s.phase + (v * dt) / WALK_CYCLE) % 1;
 }
@@ -77,8 +81,9 @@ export class Crowd {
     const bg = new THREE.PlaneGeometry(1, 1); bg.rotateX(-Math.PI / 2);
     this.blobs = new THREE.InstancedMesh(bg, new THREE.MeshBasicMaterial({ map: K.softTex('glow'), color: 0x000000, transparent: true, opacity: 0.6, depthWrite: false }), this.max); this.blobs.frustumCulled = false; this.blobs.name = 'crowdShade'; this.blobs.count = 0; scene.add(this.blobs);
   }
-  update(dt: number, px: number, pz: number, cam: THREE.Camera) {
-    for (const s of this.souls) stepSoul(s, dt, px, pz);
+  update(dt: number, px: number, pz: number, cam: THREE.Camera, free?: (x: number, z: number) => boolean) {
+    for (const s of this.souls) if (s.path) s.hold = this.souls.some((o) => { if (o === s || o.path !== s.path) return false; const dx = o.x - s.x, dz = o.z - s.z, d = Math.hypot(dx, dz); return d < 1.3 && Math.abs(wrap(Math.atan2(dx, dz) - s.h)) < 0.9 && Math.abs(wrap(o.h - s.h)) < 1.2; }); // nobody walks up the back of the one in front
+    for (const s of this.souls) stepSoul(s, dt, px, pz, free);
     if (!this.mesh) return;
     const f = new THREE.Vector3(); cam.getWorldDirection(f); const c = new THREE.Color(), m = new THREE.Matrix4(); let n = 0;
     for (const s of this.souls) { // only the people in front of the camera and near enough to be people
