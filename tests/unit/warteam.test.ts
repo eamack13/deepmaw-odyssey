@@ -6,7 +6,7 @@ import { Nav } from '../../src/realms/irontide/war/ai/nav';
 import { N, HALF, type Terrain } from '../../src/realms/irontide/war/terrain';
 
 /** flat ground with one ridge 2.2 m high running along x at z = 0 */
-const land = (ridge: number) => { const h = new Float32Array(N * N); for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const z = -HALF + (j / (N - 1)) * HALF * 2; h[j * N + i] = 10 + ridge * Math.max(0, 1 - Math.abs(z) / 22); } return { h, waterY: 0, forest: new Float32Array(0), splat: new Uint8Array(N * N * 4), road: [[900, 900], [901, 901]], river: [], bridges: [], villages: [] } as unknown as Terrain; };
+const land = (ridge: number) => { const h = new Float32Array(N * N); for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const z = -HALF + (j / (N - 1)) * HALF * 2; h[j * N + i] = 10 + ridge * Math.max(0, 1 - Math.abs(z) / 22); } return { h, waterY: 0, forest: new Float32Array(0), splat: new Uint8Array(N * N * 4), road: [[900, 900], [901, 901]], river: [], bridges: [], villages: [], beyond: () => 10 } as unknown as Terrain; };
 const ask = (T: Terrain, o: Partial<Query> = {}): Query => { let k = 0; return { T, nav: new Nav(T), walls: [], me: new THREE.Vector3(0, 10, 40), hgt: 2.6, team: 1, foe: { pos: new THREE.Vector3(0, 10, -150), fx: 0, fz: 1 }, more: [], mates: [], range: 190, side: 0, anchor: null, leash: 0, sore: [], gun: null, now: null, rnd: () => ((k += 0.618) % 1), ...o }; };
 const hand = (id: number, kind: string, d: number, o: Partial<Hand> = {}): Hand => ({ id, kind, d, holds: false, ready: false, hurt: false, job: 'reserve', onPlayer: false, ...o });
 

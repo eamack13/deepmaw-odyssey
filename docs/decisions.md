@@ -416,3 +416,6 @@ for 3 s and measures kit triangles (20,604 today, 15,000 required), and prints w
     the circle is not drawn, since it would hide the mark. At the sight the gun's own cloud is left out and drawn thin on the glass.
 154. **A supply carrier never dies to one shell** (2026-12-30): two of four were lost in a blink to shells from over 300 m, which the player could do nothing
     about. A hit takes at most 35%, its cargo burns instead of blowing up, and a carrier shot at while it waits pulls back for nine seconds.
+155. **No shader reads more than sixteen textures** (2026-12-30). On the owner's machine the ground of Iron Tide was missing on Medium and High: its shader read
+    seventeen, and most graphics cards refuse that. The test machine allows thirty-two and the tests ran on Low, so nothing noticed. The six bump maps are now
+    layers of one texture (twelve in all), every browser test reports a shader over sixteen, and test 28 plays Medium and High.

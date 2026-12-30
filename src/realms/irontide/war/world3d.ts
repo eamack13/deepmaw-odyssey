@@ -30,6 +30,12 @@ import { Wilds } from './wilds';
 
 const L = new THREE.TextureLoader();
 function tex(url: string, srgb: boolean) { const t = L.load(url); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; }
+/** several tiling pictures of one size in one texture: a graphics card may refuse a shader that reads more than sixteen */
+function stack(urls: string[], n = 512) {
+  const data = new Uint8Array(n * n * 4 * urls.length); for (let i = 0; i < data.length; i += 4) { data[i] = data[i + 1] = 128; data[i + 2] = data[i + 3] = 255; }
+  const t = new THREE.DataArrayTexture(data, n, n, urls.length); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true;
+  void Promise.all(urls.map((u, k) => new Promise<void>((done) => { const im = new Image(); im.onerror = () => done(); im.onload = () => { const c = document.createElement('canvas'); c.width = c.height = n; const x = c.getContext('2d', { willReadFrequently: true })!; x.translate(0, n); x.scale(1, -1); x.drawImage(im, 0, 0, n, n); data.set(x.getImageData(0, 0, n, n).data, k * n * n * 4); done(); }; im.src = u; }))).then(() => { t.needsUpdate = true; }); return t;
+}
 
 export type { Tree } from './trees';
 export interface House { x: number; z: number; w: number; d: number; h: number; rot: number; obj: Building; body: import('cannon-es').Body; hp: number; ruined: boolean; kind: number }
@@ -121,17 +127,16 @@ export class BattleWorld {
     geo.computeVertexNormals();
     const low = this.quality === 'low', mat = new THREE.MeshStandardMaterial({ map: tex(grassC, true), roughness: 1, metalness: 0 });
     const u: Record<string, THREE.IUniform> = { tDirt: { value: tex(dirtC, true) }, tMud: { value: tex(mudC, true) }, tRock: { value: tex(rockC, true) }, tGravel: { value: tex(gravelC, true) }, tMoss: { value: tex(mossC, true) }, tRoad: { value: this.road }, uWet: { value: this.mood.wet } };
-    if (!low) Object.assign(u, { nGrass: { value: tex(grassN, false) }, nDirt: { value: tex(dirtN, false) }, nMud: { value: tex(mudN, false) }, nRock: { value: tex(rockN, false) }, nGravel: { value: tex(gravelN, false) }, nMoss: { value: tex(mossN, false) } });
+    if (!low) u.nAll = { value: stack([grassN, dirtN, mudN, rockN, gravelN, mossN]) }; // (one texture, not six: seventeen in this shader was one more than a Mac allows, and the ground was not drawn at all)
     mat.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, u);
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 splat; varying vec4 vSplat; varying vec3 vWP; varying vec3 vWN;')
         .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvSplat = splat; vWP = (modelMatrix * vec4(transformed, 1.0)).xyz; vWN = normalize(mat3(modelMatrix) * objectNormal);');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
 uniform sampler2D tDirt; uniform sampler2D tMud; uniform sampler2D tRock; uniform sampler2D tGravel; uniform sampler2D tMoss; uniform sampler2D tRoad; uniform float uWet;
-${low ? '' : 'uniform sampler2D nGrass; uniform sampler2D nDirt; uniform sampler2D nMud; uniform sampler2D nRock; uniform sampler2D nGravel; uniform sampler2D nMoss;'}
+${low ? '' : 'uniform highp sampler2DArray nAll;\nvec2 tn(float k, vec2 uv){ return texture(nAll, vec3(uv, k)).xy * 2.0 - 1.0; }'}
 varying vec4 vSplat; varying vec3 vWP; varying vec3 vWN; float kMoss, kDirt, kMud, kRoad, kRock, gRough; vec3 rw; ${FIELD}
 float lum(vec3 c){ return dot(c, vec3(0.3, 0.6, 0.1)); }
-vec2 tn(sampler2D t, vec2 uv){ return texture2D(t, uv).xy * 2.0 - 1.0; }
 // one ground meets another where its stones stand up through the other's soil, not in a smooth fade
 float meet(float k, float top, float under){ return smoothstep(0.32, 0.68, k + (top - under) * 0.9 * (1.0 - abs(k * 2.0 - 1.0))); }`)
         .replace('#include <map_fragment>', `
@@ -162,8 +167,8 @@ col *= mix(vec3(1.0), vec3(0.36, 0.40, 0.44), plot.w); // under trees, along wal
 diffuseColor.rgb *= col;`)
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gRough;')
         .replace('#include <normal_fragment_maps>', low ? '' : `
-vec2 bn = mix(tn(nGrass, wp / 5.0), tn(nMoss, wp / 4.6), kMoss * 0.85); bn = mix(bn, tn(nDirt, wp / 5.0) * 1.2, kDirt); bn = mix(bn, tn(nMud, wp / 4.5) * (1.3 - wet), kMud); bn = mix(bn, tn(nGravel, wp / 3.0) * 1.3, kRoad);
-vec2 ra = tn(nRock, vWP.zy / 14.0), rb = tn(nRock, wp / 14.0), rc = tn(nRock, vWP.xy / 14.0);
+vec2 bn = mix(tn(0.0, wp / 5.0), tn(5.0, wp / 4.6), kMoss * 0.85); bn = mix(bn, tn(1.0, wp / 5.0) * 1.2, kDirt); bn = mix(bn, tn(2.0, wp / 4.5) * (1.3 - wet), kMud); bn = mix(bn, tn(4.0, wp / 3.0) * 1.3, kRoad);
+vec2 ra = tn(3.0, vWP.zy / 14.0), rb = tn(3.0, wp / 14.0), rc = tn(3.0, vWP.xy / 14.0);
 vec3 dn = mix(vec3(bn.x, 0.0, bn.y), vec3(rb.x * rw.y + rc.x * rw.z, ra.y * rw.x + rc.y * rw.z, ra.x * rw.x + rb.y * rw.y) * 1.5, kRock) * mix(1.0, 0.45, smoothstep(30.0, 300.0, away));
 normal = normalize((viewMatrix * vec4(normalize(vWN + dn), 0.0)).xyz);`);
     };
