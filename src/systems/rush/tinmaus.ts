@@ -2,7 +2,7 @@
 import { type MiniGame, type PadInput, type Round, SKILLS, clamp, edges, headingOf, nameOf, places, round, think, turn } from './game';
 
 export const TM = { hw: 12, hd: 8, flap: 3.4, speed: 7, turn: 2.443, dash: 14, dashT: 0.35, dashCd: 1.6, r: 1.25, secs: 75, foldAt: 55, warn: 3, back: 1.5, prot: 1, hole: 2.3, credit: 2.6 };
-export interface Tank { x: number; z: number; yaw: number; sp: number; kx: number; kz: number; dashT: number; cd: number; out: number; prot: number; off: number; falls: number; hits: number; by: number; byT: number; behind: boolean; edge: boolean; stun: number }
+export interface Tank { x: number; z: number; yaw: number; sp: number; kx: number; kz: number; dashT: number; cd: number; out: number; prot: number; off: number; /** what those were worth: double once the flaps are down */ pts: number; falls: number; hits: number; by: number; byT: number; behind: boolean; edge: boolean; stun: number }
 export interface MausState extends Round { tanks: Tank[]; /** how far the flaps have folded, 0..1 */ fold: number; rooks: { x: number; z: number; vx: number }[]; creaked: boolean; touch: number[] }
 
 const SPAWN: [number, number][] = [[-7, -4.4], [7, 4.4], [7, -4.4], [-7, 4.4]];
@@ -20,7 +20,7 @@ export const tinmaus: MiniGame<MausState> = {
   id: 'tinmaus', name: 'Tin Maus', verb: 'SHOVE', secs: TM.secs, layouts: ['kitchen', 'chess', 'pie'], keys: [['W A S D', 'drive'], ['Space', 'dash']],
   trick: 'Send two off without falling once.',
   create(seed, layout, players) {
-    const s = { ...round(seed, layout, players), fold: 0, rooks: [], creaked: false, touch: [], tanks: players.map(() => ({ off: 0, falls: 0, hits: 0, behind: false, edge: false }) as unknown as Tank) } as MausState;
+    const s = { ...round(seed, layout, players), fold: 0, rooks: [], creaked: false, touch: [], tanks: players.map(() => ({ off: 0, pts: 0, falls: 0, hits: 0, behind: false, edge: false }) as unknown as Tank) } as MausState;
     if (layout === 'chess') { const d = s.R() < 0.5 ? 1 : -1; s.rooks = [{ x: -3 * d, z: -3.4, vx: 2.4 * d }, { x: 3 * d, z: 3.4, vx: -2.4 * d }]; }
     s.tanks.forEach((_, i) => put(s, i, true)); return s;
   },
@@ -63,7 +63,7 @@ export const tinmaus: MiniGame<MausState> = {
       if (!live) { const c = TM.r * 0.6; t.x = clamp(t.x, -TM.hw + c, TM.hw - c); t.z = clamp(t.z, -TM.hd + c, TM.hd - c); const d = Math.hypot(t.x, t.z); if (inHole(s, t.x, t.z, c) && d > 0.01) { t.x *= (TM.hole + c) / d; t.z *= (TM.hole + c) / d; } return; }
       if (onTable(s, t.x, t.z)) return;
       t.out = TM.back; t.falls++; t.edge = t.byT > 1.2 && (t.dashT > 0 || t.cd > TM.dashCd - 0.8);
-      const by = t.byT < TM.credit ? t.by : -1; if (by >= 0) s.tanks[by].off++; else t.by = -1;
+      const by = t.byT < TM.credit ? t.by : -1; if (by >= 0) { s.tanks[by].off++; s.tanks[by].pts += s.fold > 0 ? 2 : 1; } else t.by = -1;
       s.ev.push({ k: 'fall', i, j: by, x: t.x, y: t.z });
     });
     if (s.t >= TM.secs) s.over = true;
@@ -98,8 +98,8 @@ export const tinmaus: MiniGame<MausState> = {
       return q;
     });
   },
-  lead: (s) => s.tanks.map((t) => t.off - t.falls),
-  done(s) { return s.over ? places(s.tanks.map((t) => (t.off - t.falls) * 100 + t.off * 10 + t.hits * 0.1), s.seed) : null; },
+  lead: (s) => s.tanks.map((t) => t.pts - t.falls),
+  done(s) { return s.over ? places(s.tanks.map((t) => (t.pts - t.falls) * 100 + t.off * 10 + t.hits * 0.1), s.seed) : null; },
   cause(s, i) {
     const t = s.tanks[i]; if (!t.falls) return 'You never sent anyone off.';
     if (t.edge) return 'Dashed at the edge.'; if (t.by < 0) return 'Drove off. Nobody helped.';

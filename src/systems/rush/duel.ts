@@ -1,4 +1,4 @@
-// Bridge Duel: WAIT. Umbrellas on a plank over the canal. Everybody meets everybody once, best of five strikes.
+// Bridge Duel: WAIT. Umbrellas on a plank over the canal. Everybody meets everybody once, best of five strikes; the last duel counts double.
 import { type MiniGame, type Round, SKILLS, clamp, edges, nameOf, places, round, think } from './game';
 
 export const BD = { gap: 1.6, step: 0.55, stepT: 0.16, stepCd: 0.24, reach: 1.95, near: 1.05, knock: 1.2, half: 3.6, windup: 0.12, open: 0.5, guardMax: 1.2, wait: [1.4, 4.0] as const, late: 2.6, rest: 1.0, turnover: 2.6, need: 3, creak: 24 };
@@ -25,7 +25,7 @@ function bout(s: DuelState, p: [number, number], first: boolean): Bout {
 function point(s: DuelState, bi: number, k: number, how: string) { // fencer k wins the exchange
   const b = s.bouts[bi], w = b.f[k], l = b.f[1 - k]; b.hits[k]++; s.hits[w.seat]++; s.taken[l.seat]++;
   if (how !== 'early') { w.pose = 'won'; w.poseT = 0; } b.lastPose = how;
-  if (b.hits[k] >= BD.need) { b.over = 0.001; b.winner = w.seat; s.wins[w.seat]++; s.lost[l.seat] = how; s.beat[l.seat] = w.seat; if (how === 'early') s.gift[w.seat]++; l.pose = 'fall'; l.poseT = 0; s.ev.push({ k: 'fall', i: l.seat, j: w.seat, x: l.x, y: bi }); }
+  if (b.hits[k] >= BD.need) { b.over = 0.001; b.winner = w.seat; s.wins[w.seat] += s.stage >= 2 ? 2 : 1; s.lost[l.seat] = how; s.beat[l.seat] = w.seat; if (how === 'early') s.gift[w.seat]++; l.pose = 'fall'; l.poseT = 0; s.ev.push({ k: 'fall', i: l.seat, j: w.seat, x: l.x, y: bi }); }
   else { l.pose = how === 'early' ? 'stumble' : 'hurt'; l.poseT = 0; s.ev.push({ k: how === 'early' ? 'early' : 'hit', i: w.seat, j: l.seat, x: l.x, y: bi }); }
 }
 
@@ -85,7 +85,7 @@ export const duel: MiniGame<DuelState> = {
       const jump = { gentle: 0.17, even: 0.11, sharp: 0.06 }[skill] + (id === 'cassius' ? 0.05 : 0) + (M.taunt ? 0.6 : 0); M.taunt = 0;
       M.plan = u < jump ? 1 : u < jump + 0.1 + K.nerve * 0.16 ? 2 : 0; // 1: too soon · 2: guard first, strike the opening · 0: wait and strike
       if (id === 'bramble' && r() < 0.08) M.plan = 1; if (id === 'harrow') M.plan = r() < 0.6 ? 2 : 0;
-      M.when = b.green * (0.45 + r() * 0.5); M.gAt = BD.wait[0] + r() * 1.7; M.delay = K.react * (0.78 + r() * 0.5) + (id === 'pip' && b.lastPose === 'early' ? 0.12 : 0); M.pre = r();
+      M.when = b.green * (0.45 + r() * 0.5); M.gAt = BD.wait[0] + r() * 1.7; M.delay = (r() < 0.24 ? 0.12 + r() * 0.12 : K.react * (0.78 + r() * 0.5)) + (r() < 0.2 ? 0.28 : 0) + (id === 'pip' && b.lastPose === 'early' ? 0.12 : 0); M.pre = r();
     }
     if (b.t < 0) return none;
     const gap = Math.abs(foe.x - me.x), p = { ...none };
