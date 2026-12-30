@@ -164,7 +164,7 @@ void blade(){
   vec3 base = fieldTint(tuft); float dry = smoothstep(0.62, 0.9, rnd * 0.5 + vn(tuft / 5.0) * 0.5);
   vCol = mix(vec3(0.17, 0.19, 0.045), vec3(0.40, 0.32, 0.13), dry * 0.7) * base * 1.35 * mix(0.5, 1.3, t) * (0.85 + 0.3 * rnd) * (1.0 + sway * 0.35 * t);
   vCol = mix(vCol, vec3(0.52, 0.36, 0.11) * mix(0.35, 1.25, t) * (0.85 + 0.3 * rnd), plot.y); vCol = mix(vCol, vec3(0.16, 0.12, 0.06), mk.x * 0.55);
-  vCol *= mix(vec3(1.0), vec3(0.42, 0.46, 0.48), plot.w);
+  vCol *= mix(vec3(1.0), vec3(0.62, 0.65, 0.66), plot.w);
   float fl = hsh(tuft * 3.7 + 5.0); if (plot.y < 0.2 && fl > 0.985 && t > 0.9 && mk.x < 0.3 && dist < 40.0) vCol = fl > 0.995 ? vec3(0.75, 0.10, 0.05) : fl > 0.99 ? vec3(0.85, 0.80, 0.68) : vec3(0.80, 0.55, 0.08); // wildflowers
 }`).replace('#include <beginnormal_vertex>', 'blade(); vec3 objectNormal = gNor;').replace('#include <begin_vertex>', 'vec3 transformed = gPos;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vCol;').replace('#include <color_fragment>', 'diffuseColor.rgb = vCol;')
