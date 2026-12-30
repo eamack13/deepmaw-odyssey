@@ -107,6 +107,7 @@ export interface DeepAPI {
     pearlCount(x: number, y: number, n: number, size?: number, align?: string): void;
     showToast(s: string, col?: string): void;
     /** low: one at a time along the bottom edge, so a toast never covers an open panel */
+    toastBox(): { w: number; bottom: number };
     drawToasts(dt: number, low?: boolean): void;
     drawUIParts(dt: number): void;
     menuBackdrop(t: number, depth?: number): void;

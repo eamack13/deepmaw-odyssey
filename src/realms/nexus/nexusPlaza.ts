@@ -29,6 +29,7 @@ import { DialogueRunner, applyEffects, questName } from '../../story/dialogue';
 import { portraitOf } from './personPortrait';
 import { drawDialogue } from '../../story/dialogueView';
 import { MARKET, JAR_LINES } from '../../story/market';
+import { placeSign } from './signs';
 import { CHARS, relName } from '../../story/characters';
 import { levelOf } from '../../systems/account';
 import { Aims } from './aims';
@@ -121,9 +122,9 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
     const sp = P3().spots.find((x) => x.id === bark!.id); if (!sp) return;
     const p = P3().project(new THREE.Vector3(sp.pos.x, GROUND_Y + 2.85, sp.pos.z)); if (!p.vis) return;
     const ctx = D.ctx, a = Math.min(1, bark.t * 4, (4.2 - bark.t) * 2), full = bark.text, shown = full.slice(0, Math.ceil(bark.t * 60));
-    ctx.font = `italic 500 17px ${FONT_G}`; const w = ctx.measureText(full).width + 28;
+    ctx.font = `italic 500 17px ${FONT_G}`; const w = ctx.measureText(full).width + 28, tip = p.x, q = placeSign(p.x, p.y, w, 16, 22, D.V, D.ui.toastBox()); p.x = q.x; p.y = q.y;
     ctx.globalAlpha = a * 0.78; D.ui.rr(p.x - w / 2, p.y - 16, w, 30, 10); ctx.fillStyle = 'rgba(10,6,18,0.85)'; ctx.fill();
-    ctx.beginPath(); ctx.moveTo(p.x - 7, p.y + 14); ctx.lineTo(p.x, p.y + 22); ctx.lineTo(p.x + 7, p.y + 14); ctx.fill();
+    { const k = Math.max(p.x - w / 2 + 18, Math.min(p.x + w / 2 - 18, tip)); ctx.beginPath(); ctx.moveTo(k - 7, p.y + 14); ctx.lineTo(k, p.y + 22); ctx.lineTo(k + 7, p.y + 14); ctx.fill(); }
     ctx.globalAlpha = a; ctx.font = `italic 500 17px ${FONT_G}`; ctx.fillStyle = CHARS[bark.id as CharId]?.color ?? PARCH; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
     ctx.fillText(shown, p.x - w / 2 + 14, p.y); ctx.globalAlpha = 1;
   }
@@ -492,7 +493,7 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
 
   // ---------------- 2D overlay: labels, HUD, panels (the gothic UI kit) ----------------
   function plaque(x: number, y: number, text: string, sub?: string) {
-    const ctx = D.ctx; ctx.font = `600 16px ${FONT_G}`; const w = Math.max(ctx.measureText(text).width + 56, 120);
+    const ctx = D.ctx; ctx.font = `600 16px ${FONT_G}`; const w = Math.max(ctx.measureText(text).width + 56, 120); ({ x, y } = placeSign(x, y, w, 18, sub ? 32 : 18, D.V, D.ui.toastBox()));
     gothicPanel(D, x - w / 2, y - 18, w, sub ? 50 : 36, 0.88);
     D.ui.txt(text, x - 8, y, 16, PARCH, 'center', FONT_G, 700);
     D.ui.txt('E', x + w / 2 - 16, y, 12, BRASS, 'center', FONT_M, 600);
