@@ -24,9 +24,9 @@ Reference while working on any area: [polish-notes.md](polish-notes.md) (the own
 - [x] Iron Tide finished and merged (ten missions, crew, garage, Mercy; its combat rebuild is the next list below)
 - [x] Hub: nobody can fall through or sink into the floor (find the cause; test every walkable spot)
 - [x] Hub: nothing overlaps or z-fights; every prop sits properly
-- [ ] Hub: characters never T-pose, during or after a conversation
+- [x] Hub: characters never T-pose, during or after a conversation (e2e 46)
 - [ ] Hub: the player character works (movement, animation, collar, camera)
-- [ ] Hub: natural proportions for the women NPCs
+- [x] Hub: natural proportions for the women NPCs (waist, folded skirts; seen front and side)
 - [x] Hub: layout redone from a whole-city plan
 - [x] Hub: a Kafkaesque city (offices, doors, forms, waiting, scale), in its look, its people and its writing
 - [ ] Hub: water, light, materials, atmosphere and camera from the polish notes

@@ -115,7 +115,7 @@ function snag(seed: number) {
 /** a leafy bush, one unit tall, wider than it is high */
 function bushy(seed: number, long = 1.1, deep = 1.1, n = 26, size = 0.62) {
   const R = mulberry(seed), T = new Tree3(); for (let i = 0; i < 5; i++) { const x = (R() - 0.5) * long * 0.7; T.limb([V(x, -0.05, 0), V(x + (R() - 0.5) * 0.3, 0.55, (R() - 0.5) * deep * 0.4)], 0.022, 0.008, Cell.Bark, 3); }
-  for (let i = 0; i < n; i++) { const p = V((R() - 0.5) * long * 0.82, 0.02 + R() * 0.5, (R() - 0.5) * deep * 0.62), out = V(p.x / long * (long > 2 ? 0.4 : 2), 0.25 + p.y, p.z / deep * 2).normalize(), s = size * (0.8 + R() * 0.4); T.spray(p, V((R() - 0.5) * 1.1, 0.9, (R() - 0.5) * 0.9).addScaledVector(out, 0.4), V(R() - 0.5, 0.1, R() - 0.5).add(V(0, 0, p.z > 0 ? 0.5 : -0.5)).normalize(), s * 1.15, s, 0.14, i % 2 ? Cell.Spray : Cell.Spray2, out, 0.5 + 0.55 * Math.min(1, p.y + 0.35), i + 1); }
+  for (let i = 0; i < n; i++) { const p = V((R() - 0.5) * long * 0.82, 0.02 + R() * 0.5, (R() - 0.5) * deep * 0.62), dome = long > 2 ? 1 : 1 - 0.75 * Math.min(1, (p.x / (long * 0.42)) ** 2 + (p.z / (deep * 0.36)) ** 2); if (long < 2) p.y = 0.02 + (p.y - 0.02) * dome * 1.15; /* round, not a box: low at the edges, one shoulder higher than the other */ if (long < 2) p.y *= 1 + 0.25 * p.x; const out = V(p.x / long * (long > 2 ? 0.4 : 2), 0.25 + p.y, p.z / deep * 2).normalize(), s = size * (0.8 + R() * 0.4) * (long < 2 ? 0.62 + 0.42 * dome : 1); T.spray(p, V((R() - 0.5) * 1.1, 0.9, (R() - 0.5) * 0.9).addScaledVector(out, 0.4), V(R() - 0.5, 0.1, R() - 0.5).add(V(0, 0, p.z > 0 ? 0.5 : -0.5)).normalize(), s * 1.15, s, 0.14, i % 2 ? Cell.Spray : Cell.Spray2, out, 0.5 + 0.55 * Math.min(1, p.y + 0.35), i + 1); }
   return T.done();
 }
 
