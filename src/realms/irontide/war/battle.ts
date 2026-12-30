@@ -190,7 +190,7 @@ export class Battle3D {
   muzzlePos(u: Unit) { u.model.group.updateMatrixWorld(true); return u.model.muzzle.getWorldPosition(new THREE.Vector3()); }
   /** how far a wall stands inside the gun's own length (0: the barrel is clear) */
   gunIn(u: Unit) {
-    u.model.group.updateMatrixWorld(true); const a = u.model.gun.getWorldPosition(new THREE.Vector3()), b = u.model.muzzle.getWorldPosition(new THREE.Vector3()), d = b.clone().sub(a), L = d.length() - u.model.barrel.position.z; b.copy(a).addScaledVector(d.normalize(), L);
+    u.model.group.updateMatrixWorld(true); const a = u.model.gun.getWorldPosition(new THREE.Vector3()), b = u.model.muzzle.getWorldPosition(new THREE.Vector3()), d = b.clone().sub(a), L = d.length(); d.normalize();
     const r = this.P.solid(a, b); return r.hasHit ? { push: Math.min(L - r.distance + 0.1, L * 0.55), at: a.addScaledVector(d, Math.max(0, r.distance - 0.06)) } : null;
   }
   gunDir(u: Unit) { const q = new THREE.Quaternion(); u.model.muzzle.getWorldQuaternion(q); return new THREE.Vector3(0, 0, 1).applyQuaternion(q); }
