@@ -5,7 +5,10 @@ import { registerQuests } from './dialogue';
 registerQuests({ q_stair: 'Climb the Lantern Stair', q_beam: 'See what the beam falls on', q_eras: 'Stand in two days that are over', q_turn: 'Decide about the crystal' });
 const wren: Speaker = 'wren', keeper: Speaker = 'keeper';
 
+import { CHAPTER13B } from './chapter13b';
+
 export const CHAPTER13: Record<string, Scene> = {
+  ...CHAPTER13B,
   // ---------------------------------------------------------------- the stair and the room at the top
   stair_wren: { id: 'stair_wren', who: 'wren', lines: [
     { s: 'narr', t: 'Wren’s at the foot of the stair. She has two mugs. She’s giving a lot of attention to the steam.' },

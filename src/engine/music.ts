@@ -61,6 +61,8 @@ export const ODYSSEY_MOODS: Record<string, MusicCfg> = {
   iron: { id: 'iron', root: 41, scale: 'minor', bpm: 80, prog: [0, 5, 3, 4], arp: [0, null, null, 0, null, 3, null, null], pad: 'sawtooth', lead: 'triangle', vol: 0.6 },
   ironBattle: { id: 'ironBattle', root: 43, scale: 'phryg', bpm: 112, prog: [0, 1, 0, 5], arp: [0, 0, 3, 0, 5, 0, 3, 1], pad: 'sawtooth', lead: 'square', bassBusy: true, boss: true, vol: 0.55 },
   // the Eras: the city's own theme, in major, a bell and a small organ; and the Coral Kingdom, breathing
+  fair: { id: 'fair', root: 60, scale: 'major', bpm: 104, prog: [0, 4, 3, 0], arp: [0, 2, 4, null, 2, 4, 5, null, 4, 2, 1, null], pad: 'triangle', lead: 'triangle', vol: 0.7 },
+  launch: { id: 'launch', root: 65, scale: 'major', bpm: 76, prog: [0, 3, 0, 4], arp: [0, null, 4, null, 2, null, 5, null, 4, null, null, null], pad: 'sine', lead: 'triangle', vol: 0.7 },
   festival: { id: 'festival', root: 62, scale: 'major', bpm: 92, prog: [0, 3, 4, 0], arp: [0, null, 2, 4, null, 3, 2, null, 5, null, 4, 1], pad: 'triangle', lead: 'triangle', vol: 0.75 },
   coral: { id: 'coral', root: 57, scale: 'lydian', bpm: 60, prog: [0, 4, 3, 0], arp: [0, null, 2, null, 4, null, 3, 2, null, 5, null, 4], pad: 'sine', lead: 'sine', vol: 0.85 },
   login: { id: 'login', root: 33, scale: 'phryg', bpm: 40, prog: [0, 1], arp: [null, null, null, null, null, null, null, null], pad: 'sine', vol: 0.6 },
