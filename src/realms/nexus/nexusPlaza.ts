@@ -218,6 +218,9 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
       case 'rush':
         if (s.odyssey.lampsLit < 5) return closed('The Rush', 'An arch, a stair, and a big wheel that isn’t turning. The sign says CLOSED FOR FUN.', 5);
         toRush(); return;
+      case 'pier':
+        if (s.odyssey.lampsLit < 8) return closed('The Armada Pier', 'Two iron posts, a chain, and a signal lamp with nothing to say. The sign says AWAITING ORDERS.', 8);
+        toArmada(); return;
     }
   }
   /** First release (docs/core-canon.md §5): Iron Tide and the Grotto are visible, locked doors, not destinations yet. */
@@ -225,6 +228,7 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
   function locked(name: string, sub: string) { s.odyssey.flags.__closedText = `${name}. ${sub} It is locked from the other side. Not yet.`; startScene('closed'); }
   function closed(name: string, sub: string, lamp: number) { s.odyssey.flags.__closedText = `${name} \u2014 dark. ${sub} It wakes when Lamp ${ROMAN[lamp]} is lit.`; startScene('closed'); }
   function toIron() { toll(); game.travel('irontide', undefined, { kind: 'rivet', fromCol: '#3a2a4a', toCol: '#5a4a36', world: 'irontide', label: 'Iron Tide', dur: 3.2, forms: ['diver', 'tank'], rim: '#ff8a4a' }); }
+  function toArmada() { toll(); game.travel('armada', undefined, { kind: 'rivet', fromCol: '#2a1a3a', toCol: '#3a444c', world: 'armada', label: 'The Grey Armada', dur: 3, forms: ['diver', 'diver'], rim: '#dfe8ee' }); }
   function toRush() { toll(); game.travel('rush', undefined, { kind: 'fold', fromCol: '#2a1a3a', toCol: '#5a2a3a', world: 'nexus', label: 'The Rush', dur: 2.6, forms: ['diver', 'diver'], rim: '#ffd27a' }); }
   function descend() { toll(); game.travel('grotto', undefined, { kind: 'melt', fromCol: '#3a2a4a', toCol: '#0a3a3a', world: 'grotto', label: 'The Still Grotto', dur: 3.2, forms: ['diver', 'shell'], rim: '#7fffe0' }); }
   function faceTo(id: string) { const sp = P3().spots.find((x) => x.id === id); if (sp) P.heading = Math.atan2(sp.pos.x - P.x, sp.pos.z - P.z); }
@@ -261,6 +265,7 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
       else if (from === 'skyward') { B().place(9.2, -7); P.heading = -2.4; cam.yaw = 2.4 - Math.PI; }
       else if (from === 'grotto') { B().place(-29.4, 2.6); P.heading = Math.PI / 2; cam.yaw = -Math.PI / 2; }
       else if (from === 'irontide') { B().place(11.4, 3.6); P.heading = -2.5; cam.yaw = 0.6; }
+      else if (from === 'armada') { B().place(-19.6, 14.9); P.heading = Math.PI / 2; cam.yaw = -Math.PI / 2; }
       else if (from === 'rush') { B().place(51.2, 13.5); P.heading = -Math.PI / 2; cam.yaw = Math.PI / 2; }
       else { B().place(0, 6); P.heading = Math.PI; cam.yaw = 0; }
       cam.pitch = 0.42;
@@ -559,6 +564,7 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
     row('Dive into the Deep', () => { panel = null; dive(); });
     const iron = () => { panel = null; s.iron.arrived = true; toll(); game.travel('irontide', undefined, { kind: 'rivet', fromCol: '#3a2a4a', toCol: '#5a4a36', world: 'irontide', label: 'Iron Tide', dur: 3.2, forms: ['diver', 'tank'], rim: '#ff8a4a' }); };
     if (s.odyssey.lampsLit >= 5) pair('Iron Tide', iron, 'The Rush', () => { panel = null; toRush(); }); else row('Iron Tide', iron);
+    if (s.odyssey.lampsLit >= 8) row('The Grey Armada', () => { panel = null; toArmada(); });
     pair(`Account: ${levelOf(s.account.xp).shown}`, () => { panel = 'account'; }, 'Collections', () => { panel = 'collections'; });
     if (s.odyssey.lampsLit >= 7) row('The Post Office', () => openPostOffice(game));
     pair('Settings', () => game.openSettings(), 'Save codes', () => game.openSaveCodes());
