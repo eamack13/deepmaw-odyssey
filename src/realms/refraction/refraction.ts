@@ -69,6 +69,7 @@ export function refractionRealm(game: Game): Realm {
   function stairStep(dt: number) {
     const S = stair!, I = D.Input, K = I.keys, P = I.pressed, free = !dlg && !paused && !onWipe; chime -= dt; let f = 0; if (free) { f = (K['KeyW'] || K['ArrowUp'] ? 1 : 0) - (K['KeyS'] || K['ArrowDown'] ? 1 : 0); S.look += ((K['ArrowRight'] || K['KeyD'] ? 1 : 0) - (K['ArrowLeft'] || K['KeyA'] ? 1 : 0)) * dt * 1.4; if (f) S.look *= 1 - Math.min(1, dt * 1.5); S.look = Math.max(-1.3, Math.min(1.3, S.look)); }
     const n = S.step(dt, f, !!K['ShiftLeft']); if (n && chime <= 0) { chime = 0.09; const i = (((Math.round((S.m / SPAN) * 100) / 100) * 9) | 0) % LEITMOTIF.length, sc = [0, 2, 3, 5, 7, 9, 10], d = LEITMOTIF[i].d, up = Math.floor(S.landing.i / 5) * 12; tone(D.audio.midi(62 + sc[d % 7] + 12 * Math.floor(d / 7) + up), 1.5, 'sine', 0.055, 1); tone(D.audio.midi(74 + sc[d % 7] + up), 0.7, 'triangle', 0.012, 1); }
+    const an = s.refraction.plan?.anomaly ?? ''; if ((an === 'second' || an === 'extralamp') && !s.refraction.anomalies.includes(an) && s.loops > 0) { S.oddly(an, s); if (S.oddStep(dt)) { s.refraction.anomalies.push(an); game.markDirty(); } }
     if (!free) return; if (queue.length) { talk(queue.shift()!); return; }
     if (S.landing.i === 12 && S.helmet && mayEnd(s) && (P['KeyE'] || P['Enter'])) { clean(); S.look = 0; talk('helmet'); return; }
     if (S.m >= TOP + 1.05 * RAD - 0.02) { cut(() => toLens()); return; }
@@ -138,10 +139,12 @@ export function refractionRealm(game: Game): Realm {
   }
   function login() {
     const p = plan!, word = pen, was = s, next = newFacet(s, p, Date.now(), { note: word, hang: hung }); void was; game.replaceState(next); s = game.state; drop(); showGL(false); mode = 'login'; loginT = 0; typed = 0; clean();
-    lines = s.refraction.ending ? ['DIVER.'] : ['> CONNECTION LOST', '> . . .', '> CONNECTION RESTORED', '', '> WELCOME BACK, DIVER.', `> SESSION ${String(s.odyssey.session).padStart(4, '0')} RESTORED.`, '> LAST WORDS ON RECORD:', word ? `  “${word}”` : '  [NONE LEFT]', '', '> WAKE UP.']; D.audio.SFX.crack();
+    lines = s.refraction.ending ? ['DIVER.'] : ['> CONNECTION LOST', '> . . .', '> CONNECTION RESTORED', '', '> WELCOME BACK, DIVER.', `> SESSION ${String(s.odyssey.session).padStart(4, '0')} RESTORED.`, '> LAST WORDS ON RECORD:', word ? `  “${word}”` : '  [NONE LEFT]', '', '> WAKE UP.']; slip = 0; if (p.anomaly === 'typo' && lines.length > 4 && !s.refraction.anomalies.includes('typo')) { s.refraction.anomalies.push('typo'); lines[4] = '> WLECOME BACK, DIVER.'; slip = 1; } D.audio.SFX.crack();
   }
+  /** the login makes a typing mistake, and corrects it (once in a save) */
+  let slip = 0;
   function loginStep(dt: number) {
-    loginT += dt; if (loginT < 1.4) return; const total = lines.join('\n').length, was = typed; typed = Math.min(total, typed + dt * 34); if (Math.floor(typed) !== Math.floor(was) && (chime -= dt) <= 0) { chime = 0.045; tone(1400 + Math.random() * 300, 0.03, 'square', 0.02, 0.8); } if (was === 0) mood('login');
+    loginT += dt; if (loginT < 1.4) return; if (slip) { const at = lines.slice(0, 4).join('\n').length + 1, end = at + lines[4].length; if (slip === 1 && typed >= end) { slip = 2; } if (slip >= 2) { slip += dt; if (slip > 2.7) { typed -= dt * 22; if (typed <= at + 3) { typed = at + 3; lines[4] = '> WELCOME BACK, DIVER.'; slip = 0; } } return; } } const total = lines.join('\n').length, was = typed; typed = Math.min(total, typed + dt * 34); if (Math.floor(typed) !== Math.floor(was) && (chime -= dt) <= 0) { chime = 0.045; tone(1400 + Math.random() * 300, 0.03, 'square', 0.02, 0.8); } if (was === 0) mood('login');
     const go = D.Input.pressed['Enter'] || D.Input.pressed['Space'] || D.Input.pressed['KeyE'] || D.Input.clicks.length; if (go && typed < total) { typed = total; clean(); } else if (typed >= total && (go || loginT > 16)) { clean(); game.travel('nexus3d', { facet: true }, { kind: 'fold', fromCol: '#0a3a4a', toCol: '#2a1a3a', world: 'nexus', dur: 3.2, page: 'ocean', forms: ['fish', 'diver'], rim: '#fff1c8' }); }
   }
 

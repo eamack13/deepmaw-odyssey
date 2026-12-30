@@ -4,6 +4,7 @@
 import type { DeepAPI } from '../deep/types';
 import type { GameState } from '../../state/gamestate';
 import { VERBS } from '../../refraction/frames';
+import { HZ, LONG, UNIT, echoAt, echoFor, keepEcho, type Pt } from '../../refraction/echo';
 import { ZONES, FAR_MULT, planeStats, launchPlane, stepPlane, boostPlane, waterContact, craftTier, morphStage, autopilotPitch, angleOfAttack, type Plane, type PlaneStats, type FlightEnv, type RunStats } from '../../systems/skyward';
 import { mulberry32, hashString } from '../../engine/rng';
 import { totalRelics } from '../../systems/light';
@@ -43,6 +44,7 @@ export class FlightRun {
   readonly pops: Pop[] = []; banner: Pop | null = null;
   private maxH = 0; private top = 0; private style = 0; private pickups = 0; private pearls = 0;
   private chain = 0; private chainT = 0; private spin = 0; private skimT = 0; private ride = 0; private grab = 0; private burning = false; private stalled = false;
+  /** the first minute of this flight, and of your longest one in a Facet that's over: it flies beside you */ private mine: Pt[] = []; private past: Pt[] | null = null;
   private rivalP: { x: number; y: number } | null = null; private rivalDone = -1; private youDone = -1;
   private goalShown = false; private farShown = false;
   private lastMouse = { x: 0, y: 0 }; private mouseSteer = false;
@@ -64,6 +66,7 @@ export class FlightRun {
     this.tier = craftTier(s.sky);
     this.morph = morphStage(s.sky);
     this.generate();
+    this.past = this.s.loops > 0 ? echoFor(this.s, 'skyward', UNIT.skyward!)?.pts ?? null : null;
     if (ZONES[zone].idea === 'rival') this.rivalP = { x: 0, y: this.st.rampH + 4 };
     this.lastMouse = { x: D.Input.mx, y: D.Input.my };
     this.frame(0);
@@ -202,6 +205,7 @@ export class FlightRun {
     const Z = ZONES[this.zone];
     if (!this.goalShown && p.x >= Z.goal) { this.goalShown = true; this.pop(this.s.sky.goal[this.zone] ? 'THE BUOY!' : 'THE BUOY! A new launch site opens', '#ffa890', true); this.fx('goal'); D.audio.SFX.relic(); if (this.youDone < 0) this.youDone = p.t; }
     if (!this.farShown && p.x >= Z.goal * FAR_MULT) { this.farShown = true; this.pop('THE FAR MARK!', '#ffd86a', true); this.fx('goal'); D.audio.SFX.relic(); }
+    if (this.mine.length < LONG && p.t * HZ >= this.mine.length) this.mine.push([p.x, p.y]);
     // --- the rival
     if (this.rivalP) {
       const rt = p.t, sp = 19.5;
@@ -283,7 +287,7 @@ export class FlightRun {
   }
   finish(quit: boolean) {
     if (this.phase === 'done') return;
-    this.phase = 'done';
+    this.phase = 'done'; keepEcho(this.s, 'skyward', this.mine, UNIT.skyward!);
     const Z = ZONES[this.zone];
     const beat = !!this.rivalP && this.youDone >= 0 && (this.rivalDone < 0 || this.youDone < this.rivalDone);
     this.outcome = {
@@ -304,6 +308,7 @@ export class FlightRun {
     s3.reach(this.reaches, this.reaches.map((r) => (r.kind === 'kelp' ? r.h * (0.55 + 0.45 * Math.sin(p.t * 0.9 + r.ph)) : r.h * r.rise)));
     s3.pickups(this.rings, this.scraps, t, cx, V.h / ppm / 2 / Math.tan((FOV * Math.PI) / 360), next); // half the 38° view
     s3.birds(this.flocks.map((f) => ({ x: f.x + f.vx * p.t + f.ox, y: f.y + Math.sin(p.t * 0.8 + f.ph) * 6 + f.oy, ph: f.ph, k: f.k })), t, cx, V.w / ppm);
+    if (this.past) { const e = this.phase === 'ready' ? null : echoAt(this.past, this.p.t); s3.echo(e, this.craftPx() / ppm, e ? Math.min(1, this.p.t / 2, (this.past.length / HZ - this.p.t) / 3) : 0); }
     if (this.rivalP) s3.rival(this.rivalP.x, this.rivalP.y, this.craftPx() / ppm, t, dt);
     s3.render({ camX: this.camX, ppm, Vw: V.w, Vh: V.h, wy, horizon: Math.min(V.h * 1.15, wy - V.h * 0.05 - this.camY * ppm * 0.5), x: p.x, y: p.y, vx: p.vx, vy: p.vy, pitch: p.pitch, stick: this.stick, t, dt, tier: this.tier, morph: this.morph, up: this.s.sky.up, boosts: p.boosts, burning: this.burning, warn: this.warn, flying: this.phase === 'ready' || this.phase === 'fly', phase: this.phase, ride: this.flockRide, quality: set.quality, reduced: set.reducedMotion, craftPx: this.craftPx() });
     clear2D(ctx);
