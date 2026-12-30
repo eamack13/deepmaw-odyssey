@@ -30,12 +30,14 @@ export function drive(D: Drive, me: Me, goal: { x: number; z: number } | null, n
   while (D.path.length > 1) { const [a, b] = D.path, d = Math.hypot(a[0] - me.x, a[1] - me.z), past = (b[0] - a[0]) * (me.x - a[0]) + (b[1] - a[1]) * (me.z - a[1]) > 0; if (d < 8 || (past && d < 24)) D.path.shift(); else break; }
   for (let i = 0; i < D.path.length && left > 0; i++) { const [qx, qz] = D.path[i], d = Math.hypot(qx - px, qz - pz) || 0.01, k = Math.min(1, left / d); if (i && nav.shut(px + (qx - px) * k, pz + (qz - pz) * k)) break; px += (qx - px) * k; pz += (qz - pz) * k; left -= d; }
   if (D.path.length > 1) { const [a, b] = D.path, d = Math.hypot(a[0] - me.x, a[1] - me.z); if (d < 22) bend = Math.abs(turnTo(a[0] - me.x, a[1] - me.z, b[0] - a[0], b[1] - a[1])) * (1 - d / 30); }
+  // in the open every crew keeps its own line, a few lengths to one side of the way, so a group comes on abreast and not in a queue
+  if (far > 60 && !nav.onBridge(me.x, me.z) && !nav.onBridge(px, pz)) { const o = ((me.id % 5) - 2) * 9, l = Math.hypot(px - me.x, pz - me.z) || 1, ox = px + ((pz - me.z) / l) * o * 0.45, oz = pz - ((px - me.x) / l) * o * 0.45; if (nav.straight(me.x, me.z, ox, oz, 5)) { px = ox; pz = oz; } }
   // room for the others: slide past what is ahead, keep a little off a friend alongside, give way to the heavier
   let dx = px - me.x, dz = pz - me.z; const L = Math.hypot(dx, dz) || 1, ux = dx / L, uz = dz / L; let side = 0, cap = 1, block = false;
   for (const o of others) {
     const rx = o.x - me.x, rz = o.z - me.z, d = Math.hypot(rx, rz); if (d > 26 || d < 0.1) continue; const on = rx * ux + rz * uz, off = rx * uz - rz * ux; // off > 0: it is on the side +heading turns to
-    if (on > 1 && on < 24 && Math.abs(off) < 6.5) { side -= (off === 0 || Math.abs(off) < 0.6 ? (me.id > o.id ? 1 : -1) : Math.sign(off)) * (6.5 - Math.abs(off)) * (1 - on / 32); if (!o.dead && o.mate && on < 15 && Math.abs(off) < 4.2) { const slow = o.vx * ux + o.vz * uz; if (o.mass > me.mass || (o.mass === me.mass && o.id < me.id) || slow > 1) { cap = Math.min(cap, on < 10 ? 0 : 0.4); block = true; } } }
-    else if (o.mate && !o.dead && d < 18) side -= Math.sign(off || 1) * (18 - d) * 0.35;
+    if (on > 1 && on < 24 && Math.abs(off) < 6.5) { side -= (off === 0 || Math.abs(off) < 0.6 ? (me.id > o.id ? 1 : -1) : Math.sign(off)) * (6.5 - Math.abs(off)) * (1 - on / 32); if (!o.dead && o.mate && on < 19 && Math.abs(off) < 4.6) { const slow = o.vx * ux + o.vz * uz; if (o.mass > me.mass || (o.mass === me.mass && o.id < me.id) || slow > 1) { cap = Math.min(cap, on < 11 ? 0 : 0.45); block = true; } } }
+    else if (o.mate && !o.dead && d < 20) side -= Math.sign(off || 1) * (20 - d) * 0.6;
   }
   if (block && cap === 0) { D.wait += dt; if (D.wait > 2.2) { cap = 0.6; if (D.wait > 4.5) D.wait = 0; } } else if (!block) D.wait = Math.max(0, D.wait - dt);
   side = nav.onBridge(me.x, me.z) ? 0 : clamp(side, -9, 9); // (no room to swing out on a bridge)
