@@ -9,6 +9,7 @@ import { Hints } from '../../engine/hints';
 import type { CharId, GameState } from '../../state/gamestate';
 import { TRAIT_KEYS } from '../../state/gamestate';
 import { Plaza, GROUND_Y, NOTES, KEYS, type Spot } from './plaza';
+import { auditFloors, walkable } from './floorAudit';
 import { Body, OrbitCam } from '../../engine/thirdPerson';
 import type { Scene } from '../../story/dialogue';
 import { CLUES, MYSTERY_QUESTION, THEORY_AT, cluesFound, canAskWren } from '../../systems/mystery';
@@ -32,7 +33,7 @@ import { ROMAN } from './draw';
 /** the first release keeps future worlds behind locked doors (docs/core-canon.md §5) */
 export const FIRST_RELEASE = true;
 type Panel = null | 'lamp' | 'studio' | 'archive' | 'menu' | 'mystery' | 'account' | 'wardrobe' | 'collections' | 'market';
-const QUEST_SPOT: Record<string, string> = { q_wren: 'wren', q_painter: 'studio', q_lamp: 'wren', q_sky: 'skystair', q_fly: 'skystair', q_defend: 'skystair', q_race: 'skystair', q_lamp2: 'wren', q_lamp3: 'wren', q_well: 'well', q_lamp4: 'wren', q_iron: 'irongate', q_lamp5: 'wren' };
+const QUEST_SPOT: Record<string, string> = { q_wren: 'wren', q_painter: 'studio', q_lamp: 'wren', q_sky: 'skystair', q_fly: 'skystair', q_defend: 'skystair', q_race: 'skystair', q_lamp2: 'wren', q_lamp3: 'wren', q_well: 'well', q_lamp4: 'wren', q_mercy: 'irongate', q_lamp7: 'wren', q_iron: 'irongate', q_lamp5: 'wren' };
 const AFTER_LAMP = ['', 'wren_after_lamp', 'wren_after_lamp2', 'wren_after_lamp3', 'wren_after_lamp4', 'wren_after_lamp5'];
 const BRASS = '#c9a24a', PARCH = '#f1e6d0', CANDLE = '#ffb35a';
 
@@ -172,7 +173,7 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
     if (id === 'brine') return f.metBrine ? 'brine_idle' : 'brine_meet';
     if (!f.metWren) return 'wren_meet';
     if (q.q_lamp === 'active') return canKindle(s) ? 'wren_lamp' : 'wren_lamp_short';
-    for (const n of [1, 2, 3, 4]) if (L === n && canKindle(s) && SCENES['wren_lamp' + (n + 1)]) return 'wren_lamp' + (n + 1);
+    for (let n = 1; n < 13; n++) if (L === n && canKindle(s) && SCENES['wren_lamp' + (n + 1)]) return 'wren_lamp' + (n + 1);
     if (q.q_painter === 'active') return 'wren_remind';
     if (canAskWren(s)) return 'wren_late';
     return 'wren_idle';
@@ -278,7 +279,7 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
           if (k > 1.4) litShown = kindled - 1 + Math.min(1, (k - 1.4) / 2.6);
           if (k > 1.4 && k - dt <= 1.4) D.audio.SFX.rumble();
           if (k > 4 && k - dt <= 4) { D.audio.SFX.victory(); [0, 0.6, 1.2].forEach((d) => D.audio.tone(D.audio.midi(62), 2.2, 'sine', 0.12, 1, d)); card = { title: `LAMP ${ROMAN[kindled]} — RELIT`, sub: LAMPS[kindled - 1]?.opens ? `${LAMPS[kindled - 1].opens} stirs` : '', t: 0, dur: 3.6 }; }
-          if (k > 7.8) { cine = null; litShown = kindled; D.audio.musicSet(ODYSSEY_MOODS.nexusLit); startScene(AFTER_LAMP[kindled] || 'wren_idle'); }
+          if (k > 7.8) { cine = null; litShown = kindled; D.audio.musicSet(ODYSSEY_MOODS.nexusLit); startScene(SCENES['wren_after_lamp' + kindled] ? 'wren_after_lamp' + kindled : AFTER_LAMP[kindled] || 'wren_idle'); }
         }
         return;
       }
@@ -559,6 +560,8 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
   }
 
   realm.debug = {
+    /** is the floor you see the floor you stand on, everywhere? (floorAudit.ts) */
+    audit() { const z = P3(), o = z.diver?.group ? [z.diver.group] : [], d = (z.diverModel as { group?: THREE.Object3D } | undefined)?.group; return auditFloors(z.renderer, z.scene, z.world, walkable(z.world, 0, 6), [...o, ...(d ? [d] : []), ...z.people.map((q) => q.model.group), ...z.people.map((q) => q.fig().group)]); },
     get P() { return P; }, get dlg() { return dlg; }, get panel() { return panel; }, set panel(p: Panel) { panel = p; }, get cine() { return cine; },
     get plaza() { return plaza; }, get body() { return B(); }, get cam() { return cam; }, startScene, interact, sceneForNpc, startKindle, collectKey, keyCount, get recoveries() { return recoveries; },
     walkTo(x: number, z: number) { P.target = new THREE.Vector3(x, 0, z); },

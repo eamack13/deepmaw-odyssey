@@ -232,5 +232,6 @@ export const LOOKS: Record<string, PersonSpec> = {
   cass: { hair: 'simpleparted', hairColor: '#2a2630', coat: '#2a2e3a', coatTrim: '#9fb4ff', boots: '#18161c', skirt: { length: 0.44, flare: 0.07, open: 0.9 }, trousers: '#3a3c4c', belt: '#5a3a26', buttons: true, scarf: '#6a1f2e', helmetUnderArm: true, scale: 1.03 },
   painter: { hair: 'long', hairColor: '#0a0608', coat: '#2a1420', coatTrim: '#e86aa0', boots: '#120c10', skirt: { length: 0.98, flare: 0.3, color: '#241018' }, wideHat: '#141016', brush: true, smudge: '#e86aa0', scale: 1.08 },
   brine: { hair: 'buns', hairColor: '#cfc8bc', coat: '#3a4a3a', coatTrim: '#8a6a3a', boots: '#241a16', skirt: { length: 0.92, flare: 0.26, color: '#2e3a34' }, shawls: ['#6a5a3a', '#4a5a6a', '#6a3a4a', '#3f5a44'], crab: true, scale: 0.93, girth: 1.14 },
+  mara: { hair: 'long', hairColor: '#4a6a68', coat: '#27484a', coatTrim: '#8ad0d8', boots: '#1a2224', skirt: { length: 0.98, flare: 0.24, color: '#1e3a3e' }, shawls: ['#3a6a6a', '#2c5254'], scale: 1.0 },
   wren: { hair: 'buns', hairColor: '#1c1418', coat: '#2a2234', coatTrim: '#ffb35a', boots: '#241a16', skirt: { length: 0.78, flare: 0.2, color: '#221c2a' }, cape: '#1a1624', lantern: true, scale: 0.96 },
 };

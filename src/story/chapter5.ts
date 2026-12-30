@@ -20,7 +20,7 @@ export const CHAPTER5: Record<string, Scene> = {
       { s: 'narr', t: 'Someone has painted out every mark it ever had. Good.' },
       { s: 'gallow', t: '(over the radio, very loud) ATTENTION, UNIDENTIFIED BUCKET. This is Sergeant Gallow of the Kelpford Crab Column. You are in my mud.' },
       { s: 'gallow', t: 'Withdraw, or be pinched. Pinched SEVERELY.' },
-      { s: 'sys', t: 'Iron Tide: W / S drive, A / D turn. Point to aim the turret; click to fire a water blast. 1: pearl shell (lands where you point). 2: bilge pump (repair). 3: steam burst. Q: your paper plane (point to steer, click to drop bombs). Angle your hull 50–70° to an enemy and their shells bounce off. Take the capture points to drain their tickets.' },
+      { s: 'sys', t: 'W and S drive, A and D turn. Point to aim, click or press Space to fire. The rest is on the buttons.' },
     ],
     choices: [
       { t: '“We’ll see who pinches whom.”', fx: { aff: { gallow: 3 }, traits: { courage: 2 } } },

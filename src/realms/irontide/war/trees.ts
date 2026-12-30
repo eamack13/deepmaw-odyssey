@@ -43,11 +43,18 @@ function cylinder(r0: number, r1: number, h: number, from: THREE.Vector3, dir: T
 }
 const clean = (g: THREE.BufferGeometry) => { const n = g.index ? g.toNonIndexed() : g; for (const k of Object.keys(n.attributes)) if (!['position', 'normal', 'uv'].includes(k)) n.deleteAttribute(k); return n; };
 
+/** how far in front of the camera leaves dissolve, so nothing hides your tank (metres; set by the view every frame) */
+export const leafClear = { value: 0 };
 /** a card's two faces share one bent normal: without this the side turned from you is lit from behind and goes black */
 function leafMaterial(map: THREE.Texture, alphaTest: number, roughness: number) {
   const m = new THREE.MeshStandardMaterial({ map, alphaTest, side: THREE.DoubleSide, roughness });
-  m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', 'float faceDirection = 1.0; vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;'); };
-  m.customProgramCacheKey = () => 'iron-leaf'; return m;
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uClear = leafClear;
+    sh.fragmentShader = 'uniform float uClear;\n' + sh.fragmentShader.replace('#include <alphatest_fragment>', `#include <alphatest_fragment>
+      { float d = length(vViewPosition), off = length(vViewPosition.xy) / max(0.001, vViewPosition.z); // a round window over the middle of the view
+        float keep = max(smoothstep(uClear * 0.82, uClear, d), smoothstep(0.5, 0.95, off) * smoothstep(1.5, 5.0, d));
+        float dith = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); if (keep < dith * 0.98 + 0.01) discard; }`).replace('#include <normal_fragment_begin>', 'float faceDirection = 1.0; vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;'); };
+  m.customProgramCacheKey = () => 'iron-leaf2'; return m;
 }
 
 export interface TreeType { bark: THREE.BufferGeometry; leaves: THREE.BufferGeometry; barkMat: THREE.Material; leafMat: THREE.Material; height: number }
@@ -90,6 +97,17 @@ export function pine(seed: number): TreeType {
   }
   const leafMat = leafMaterial(foliageTexture('needle', seed), 0.4, 0.9);
   return { bark: mergeGeometries(bark.map(clean))!, leaves: mergeGeometries(leaves.map(clean))!, barkMat, leafMat, height: 1 };
+}
+
+/** three metres of hedge: a thick, uneven bank of leaves with a few bare stems at its foot */
+export function hedge(seed: number): TreeType {
+  const R = mulberry(seed), t = broadleaf(seed), leaves: THREE.BufferGeometry[] = [], bark: THREE.BufferGeometry[] = [];
+  for (let i = 0; i < 30; i++) {
+    const p = new THREE.Vector3((R() - 0.5) * 3, 0.35 + R() * 0.85, (R() - 0.5) * 0.7), out = new THREE.Vector3((R() - 0.5) * 0.5, p.y - 0.4, p.z * 2.2).normalize(), s = 0.8 + R() * 0.45;
+    leaves.push(card(p, new THREE.Vector3(R() * 1.2 - 0.6, R() - 0.5, R() * 2 - 1).normalize(), new THREE.Vector3(0, 1, 0), s, s * 0.85, out));
+  }
+  for (let i = 0; i < 7; i++) bark.push(cylinder(0.035, 0.015, 0.8, new THREE.Vector3((R() - 0.5) * 2.8, 0, (R() - 0.5) * 0.4), new THREE.Vector3(R() - 0.5, 1.4, R() - 0.5)));
+  return { ...t, bark: mergeGeometries(bark.map(clean))!, leaves: mergeGeometries(leaves.map(clean))! };
 }
 
 /** instance a tree type: two InstancedMeshes (bark, foliage) with per-instance tint */
