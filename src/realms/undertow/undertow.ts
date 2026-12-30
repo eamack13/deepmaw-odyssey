@@ -6,6 +6,7 @@ import { applyEffects } from '../../story/dialogue';
 import { ARRIVE, BOSSLINE, COAT, FIXED, HOLD, RUNG, STATUE, TOOL, WEIGHT, talk, type Say } from '../../story/chapter8';
 import { AREAS, type Dir, type Tool } from '../../systems/undertow/maps';
 import { everything } from '../../systems/undertow/bot';
+import { on } from '../../refraction/mutators';
 import { Under, still, type Ev, type Pad } from '../../systems/undertow/sim';
 import { underLight } from '../../systems/undertow/state';
 import { Chip } from './chip';
@@ -46,7 +47,7 @@ export function undertowRealm(game: Game): Realm {
   return {
     id: 'undertow', dim: '2d', world: 'deep',
     enter(state, _from, data) {
-      s = state; left = false; acc = 0; queue = []; box = null; after = null; later = []; map = false; menu = null; fade = 1; fadeTo = 0; then = null; bot = null; document.title = 'Deepmaw: Odyssey — The Undertow'; s.odyssey.chapter = Math.max(s.odyssey.chapter, 8); scr = new Screen(D, s.settings.reducedMotion); chip = new Chip(D); if (data?.fromTop !== false && s.under.at.a === 'cistern') s.under.at = { a: 'cistern', r: 'drain' }; sim = new Under(s.under, s.settings.reducedMotion); sim.ev.length = 0; D.audio.musicSet(null); tune(); scr.title = { t: 0, a: AREAS[sim.a].name, b: AREAS[sim.a].sub }; if (!s.under.met) { s.under.met = true; sim.held = true; later.push({ t: 2.4, f: () => say(ARRIVE, () => { sim.held = false; }) }); }
+      s = state; left = false; acc = 0; queue = []; box = null; after = null; later = []; map = false; menu = null; fade = 1; fadeTo = 0; then = null; bot = null; document.title = 'Deepmaw: Odyssey — The Undertow'; s.odyssey.chapter = Math.max(s.odyssey.chapter, 8); scr = new Screen(D, s.settings.reducedMotion); chip = new Chip(D); if (data?.fromTop !== false && s.under.at.a === 'cistern') s.under.at = { a: 'cistern', r: 'drain' }; sim = new Under(s.under, s.settings.reducedMotion); sim.gentle = on(s, 'z-gentle'); sim.grey = on(s, 'z-onecolour'); sim.ev.length = 0; D.audio.musicSet(null); tune(); scr.title = { t: 0, a: AREAS[sim.a].name, b: AREAS[sim.a].sub }; if (!s.under.met) { s.under.met = true; sim.held = true; later.push({ t: 2.4, f: () => say(ARRIVE, () => { sim.held = false; }) }); }
     },
     update(dt) {
       const I = D.Input, P = I.pressed; if (!left) { const ok = P.Space || P.Enter || P.KeyE; if (menu) { if (P.ArrowDown || P.KeyS) { menu.sel = (menu.sel + 1) % menu.rows.length; chip.fx('blip'); } if (P.ArrowUp || P.KeyW) { menu.sel = (menu.sel + menu.rows.length - 1) % menu.rows.length; chip.fx('blip'); } const over = scr.menuRow(menu, scr.at(I.mx, I.my)[1]); if (I.mouseMode && over >= 0) menu.sel = over; const c = I.clicks.shift(); if (P.Escape) menu = null; else if (ok || (c && scr.menuRow(menu, scr.at(c.x, c.y)[1]) >= 0)) { chip.fx('ok'); menu.act[menu.sel](); } }

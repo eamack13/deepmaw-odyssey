@@ -2,6 +2,8 @@
 import { LORE_BY_ID } from '../lore/entries';
 import { perk } from '../systems/account';
 import type { CharId, GameState, Traits } from '../state/gamestate';
+import { on } from '../refraction/mutators';
+import { rhyme } from '../refraction/rules';
 import { clampTrait } from '../state/gamestate';
 import { relLevel, REL_LEVELS, CHARS } from './characters';
 import { portraitSpec, describePortrait } from '../portrait/spec';
@@ -92,9 +94,10 @@ export class DialogueRunner {
   choosing = false;
   readonly report: EffectReport = { messages: [], events: [] };
   constructor(public s: GameState, public scenes: Record<string, Scene>, start: string) {
-    this.scene = this.load(start);
+    this.seed = Math.floor(s.time.total); this.scene = this.load(start);
     this.lines = this.filtered();
   }
+  private seed = 0;
   private load(id: string): Scene {
     const sc = this.scenes[id];
     if (!sc) throw new Error('Missing scene ' + id);
@@ -104,7 +107,12 @@ export class DialogueRunner {
   private filtered() { const c = makeCtx(this.s); return this.scene.lines.filter((l) => !l.cond || l.cond(c)); }
   get ctx() { return makeCtx(this.s); }
   get line(): Line | null { return this.lines[this.i] ?? null; }
-  text(): string { const l = this.line; return l ? resolve(l.t, this.ctx) : ''; }
+  text(): string {
+    const l = this.line; if (!l) return ''; const t = resolve(l.t, this.ctx);
+    // x-rhyme: whoever speaks last has to add something, and would rather not
+    if (on(this.s, 'x-rhyme') && this.i === this.lines.length - 1) { const r = rhyme(l.s, this.scene.id.length + this.seed); if (r) return `${t} … ${r}`; }
+    return t;
+  }
   choices(): Choice[] { const c = this.ctx; return (this.scene.choices || []).filter((ch) => !ch.cond || ch.cond(c)); }
   /** advance: finishes the typewriter first, then moves to the next line */
   advance(): void {

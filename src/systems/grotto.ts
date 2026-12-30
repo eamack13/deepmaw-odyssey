@@ -2,6 +2,7 @@
 // prestige and a Mope.io-style evolution. Pure functions on a small state block, so the economy is unit-tested.
 // Glow is the Grotto's own big-number currency; it reaches the shared pearl wallet only through the Basin,
 // with soft diminishing returns, so the idle numbers can never break the other worlds (spec 2.16).
+import { glowTide, guestMood, snowRate } from '../refraction/rules';
 import { perk } from './account';
 import type { GameState } from '../state/gamestate';
 
@@ -68,14 +69,22 @@ export const FORMS = [
 export function formOf(g: GrottoState): number { let k = 0; for (let i = 0; i < FORMS.length; i++) if (g.ever >= FORMS[i].at) k = i; return k; }
 
 // ---------------------------------------------------------------- rates
+/** What the Refraction changes in the cave (docs/worlds/refraction.md §11). Not saved: main.ts keeps it up to date.
+ *  `here`: you are in the cave; `open`: the Basin is open in front of you */
+export const weather = { muts: [] as string[], t: 0, here: false, open: false };
+/** how well one kind works today: its neighbours, and the snow */
+export function moodOf(g: GrottoState, id: string): number { return (weather.muts.includes('g-guests') ? guestMood(g.helpers, id) : 1) * (weather.muts.includes('g-snow') ? snowRate(id) : 1); }
+/** the tide of glow: what comes at the flood runs away again unless the Basin is open to catch it. Nobody has to sit and wait for
+ *  it: while you're out it averages itself */
+export function tideOf(): number { if (!weather.muts.includes('g-tidal') || !weather.here) return 1; const k = glowTide(weather.t); return weather.open ? k : Math.min(1, k); }
 export function mult(g: GrottoState): number {
   return (1 + g.moss * 0.06) * (1 + formOf(g) * 0.1) * (g.frenzy > 0 ? 7 : 1);
 }
 export function perSecond(g: GrottoState): number {
   let r = 0;
-  for (const h of HELPERS) r += (g.helpers[h.id] || 0) * h.rate;
+  for (const h of HELPERS) r += (g.helpers[h.id] || 0) * h.rate * moodOf(g, h.id);
   if (g.ups.includes('patience')) r *= 1.5;
-  return r * mult(g);
+  return r * mult(g) * tideOf();
 }
 export function perClick(g: GrottoState): number {
   let c = 1;

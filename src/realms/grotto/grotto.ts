@@ -14,8 +14,10 @@ import { LAMPS } from '../../systems/light';
 import { ODYSSEY_MOODS } from '../../engine/music';
 import {
   HELPERS, CLICK_UPS, FORMS, ACHIEVEMENTS, helperCost, perSecond, perClick, click, buyHelper, buyUp, upAvailable, formOf, catchGolden, goldenInterval,
-  sellQuote, sell, mossFor, longSleep, grottoLight, fmtBig, totalHelpers, OFFLINE_CAP_H,
+  sellQuote, sell, mossFor, longSleep, grottoLight, fmtBig, totalHelpers, OFFLINE_CAP_H, weather, moodOf,
 } from '../../systems/grotto';
+import { glowTide, guestMood, LIKES } from '../../refraction/rules';
+import { on } from '../../refraction/mutators';
 import { drawTurtle, drawPearlBed } from './art';
 import { LORE_BY_ID } from '../../lore/entries';
 
@@ -75,6 +77,26 @@ export function grottoRealm(game: Game): Realm {
     active.slice(0, 2).forEach((q, i) => D.ui.txt(questName(q), l.px - 16, 30 + i * 20, 13, '#fff1c8', 'right', D.util.FONT_U, 600, 0.85));
   }
 
+  const helperName = (id: string) => 'the ' + HELPERS.find((h) => h.id === id)!.name.replace(/^The /, '');
+  /** g-guests: how somebody feels about where they've been put */
+  function face(x: number, y: number, m: number) {
+    const ctx = D.ctx; ctx.fillStyle = m > 0 ? '#ffe28a' : m < 0 ? '#ff9a8a' : '#a8c8c4'; ctx.beginPath(); ctx.arc(x, y, 9, 0, 7); ctx.fill(); ctx.fillStyle = '#0a2224';
+    for (const d of [-3, 3]) { ctx.beginPath(); ctx.arc(x + d, y - 2, 1.3, 0, 7); ctx.fill(); }
+    ctx.strokeStyle = '#0a2224'; ctx.lineWidth = 1.5; ctx.beginPath(); if (m > 0) ctx.arc(x, y + 0.5, 4, 0.3, Math.PI - 0.3); else if (m < 0) ctx.arc(x, y + 7, 4, Math.PI + 0.5, -0.5); else { ctx.moveTo(x - 3.5, y + 4); ctx.lineTo(x + 3.5, y + 4); } ctx.stroke();
+  }
+  /** g-tidal: where the tide is, and whether anything is there to catch it */
+  function tideGauge() {
+    const l = L(), ctx = D.ctx, k = glowTide(weather.t) / 3, x = l.bedX - 110, y = 108, high = k > 0.34; D.ui.rr(x, y, 220, 10, 5); ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fill(); D.ui.rr(x, y, Math.max(10, 220 * k), 10, 5); ctx.fillStyle = high ? '#ffe27a' : '#6fc8d8'; ctx.fill();
+    ctx.fillStyle = '#fff1c8'; ctx.fillRect(x + 220 * 0.333, y - 3, 1.5, 16);
+    D.ui.txt(!high ? 'The tide of glow is out' : weather.open ? 'High tide, and the Basin is open' : 'High tide. Open the Basin to catch it', l.bedX, y + 28, 13, high ? '#ffe27a' : 'rgba(232,255,248,0.6)', 'center', D.util.FONT_U, 600);
+  }
+  /** g-snow, falling past everything */
+  function snow(sw: number) {
+    const ctx = D.ctx, V = D.V, still = s.settings.reducedMotion; ctx.fillStyle = 'rgba(240,250,255,0.8)';
+    for (let i = 0; i < 90; i++) { const sp = 18 + (i * 13) % 26, x = ((i * 137.5 + (still ? 0 : Math.sin(t * 0.5 + i) * 18)) % sw + sw) % sw, y = 70 + ((i * 71 + (still ? 0 : t * sp)) % (V.h * 0.78 - 70)); ctx.globalAlpha = 0.3 + (i % 5) * 0.12; ctx.beginPath(); ctx.arc(x, y, 1 + (i % 3) * 0.8, 0, 7); ctx.fill(); }
+    ctx.globalAlpha = 0.85; ctx.fillStyle = '#dcecf4'; ctx.beginPath(); ctx.moveTo(0, V.h); for (let x = 0; x <= sw; x += 24) ctx.lineTo(x, V.h - 11 + Math.sin(x * 0.021) * 5 + Math.sin(x * 0.053) * 3); ctx.lineTo(sw, V.h - 8); ctx.lineTo(sw, V.h); ctx.fill(); ctx.globalAlpha = 1;
+  }
+
   function shop() {
     const V = D.V, ctx = D.ctx, G = g(), l = L();
     D.ui.rr(l.px, 16, l.pw, V.h - 32, 20); ctx.fillStyle = 'rgba(8,30,32,0.72)'; ctx.fill(); ctx.strokeStyle = 'rgba(159,248,232,0.35)'; ctx.lineWidth = 1.5; ctx.stroke();
@@ -97,12 +119,13 @@ export function grottoRealm(game: Game): Realm {
         D.ui.rr(l.px + 12, y, l.pw - 24, rowH - 6, 12); ctx.fillStyle = !seen ? 'rgba(255,255,255,0.03)' : can ? (hov ? 'rgba(159,248,232,0.22)' : 'rgba(159,248,232,0.12)') : 'rgba(255,255,255,0.05)'; ctx.fill();
         if (!seen) { D.ui.txt('???', l.px + 28, y + rowH / 2 - 3, 15, 'rgba(232,255,248,0.3)', 'left', D.util.FONT_U, 700); y += rowH; continue; }
         D.ui.txt(h.name, l.px + 28, y + 20, 15, can ? '#e8fff8' : 'rgba(232,255,248,0.55)', 'left', D.util.FONT_U, 700);
-        D.ui.txt(`${fmtBig(cost)} glow  ·  +${fmtBig(h.rate * (G.ups.includes('patience') ? 1.5 : 1))}/s each`, l.px + 28, y + 40, 11.5, can ? '#9ff8e8' : 'rgba(159,248,232,0.45)', 'left', D.util.FONT_U, 600);
+        D.ui.txt(`${fmtBig(cost)} glow  ·  +${fmtBig(h.rate * moodOf(G, h.id) * (G.ups.includes('patience') ? 1.5 : 1))}/s each${on(s, 'g-snow') && h.id === 'moss' ? ', asleep' : on(s, 'g-snow') && h.id === 'shrimp' ? ', skating' : ''}`, l.px + 28, y + 40, 11.5, can ? '#9ff8e8' : 'rgba(159,248,232,0.45)', 'left', D.util.FONT_U, 600);
         D.ui.txt(`${owned}`, l.px + l.pw - 34, y + rowH / 2 - 3, 24, 'rgba(232,255,248,0.7)', 'right', D.util.FONT_T, 700);
         if (D.clickIn(l.px + 12, y, l.pw - 24, rowH - 6)) {
           if (buyHelper(G, h.id)) { D.audio.SFX.buy(); game.markDirty(); } else D.audio.SFX.nope?.();
         }
-        if (hov) D.ui.wrap(h.desc, l.bedX, l.bedY + l.bedR + 40, (V.w - l.pw) * 0.8, 13, 'rgba(232,255,248,0.75)', 1.3, 'center');
+        if (on(s, 'g-guests') && owned) { const m = guestMood(G.helpers, h.id); face(l.px + l.pw - 34 - 14 - String(owned).length * 15, y + rowH / 2 - 3, m > 1.05 ? 1 : m < 0.95 ? -1 : 0); }
+        if (hov) D.ui.wrap(on(s, 'g-guests') ? `${h.desc} Works better beside ${helperName(LIKES[h.id][0])}. Can’t stand ${helperName(LIKES[h.id][1])}.` : h.desc, l.bedX, l.bedY + l.bedR + 40, (V.w - l.pw) * 0.8, 13, 'rgba(232,255,248,0.75)', 1.3, 'center');
         y += rowH;
       }
     } else if (tab === 'ups') {
@@ -213,7 +236,7 @@ export function grottoRealm(game: Game): Realm {
       s.odyssey.chapter = Math.max(s.odyssey.chapter, 4);
     },
     update(dt) {
-      t += dt; squash = Math.max(0, squash - dt * 5);
+      weather.here = true; weather.open = tab === 'basin'; t += dt; squash = Math.max(0, squash - dt * 5);
       if (comboT > 0) { comboT -= dt; if (comboT <= 0) combo = 0; }
       for (const p of pops) { p.t += dt; p.y -= 50 * dt; }
       while (pops.length && pops[0].t > 1) pops.shift();
@@ -253,6 +276,8 @@ export function grottoRealm(game: Game): Realm {
       if (G.helpers.breath) for (let i = 0; i < 8; i++) { const y = V.h - ((t * 40 + i * 70) % V.h); ctx.strokeStyle = 'rgba(200,255,250,0.25)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(sw * 0.1 + i * 9, y, 4 + i % 3, 0, Math.PI * 2); ctx.stroke(); }
       // lantern shrimp swimming loops
       for (let i = 0; i < Math.min(24, G.helpers.shrimp || 0); i++) { const a = t * (0.4 + (i % 5) * 0.07) + i; const x = l.bedX + Math.cos(a) * (120 + (i % 4) * 30), y = l.bedY - 120 + Math.sin(a * 1.3) * 50; D.ui.glow(x, y, 10, '#ffe0a0', 0.6); ctx.fillStyle = '#ffb08a'; ctx.beginPath(); ctx.ellipse(x, y, 6, 3, 0, 0, Math.PI * 2); ctx.fill(); }
+      if (on(s, 'z-onecolour')) { ctx.globalCompositeOperation = 'saturation'; ctx.fillStyle = '#808080'; ctx.fillRect(0, 0, sw, V.h); ctx.globalCompositeOperation = 'source-over'; }
+      if (on(s, 'g-snow')) snow(sw);
       // the pearl bed, the Gardener, and you
       drawPearlBed(D, l.bedX, l.bedY, l.bedR, t, squash, G.frenzy > 0);
       const gx = Math.max(90, l.bedX - l.bedR * 2.6), gy = l.bedY + l.bedR * 0.55;
@@ -265,7 +290,7 @@ export function grottoRealm(game: Game): Realm {
       for (const m of motes) { ctx.globalAlpha = Math.max(0, 1 - m.t / 1.4); ctx.fillStyle = m.c; ctx.beginPath(); ctx.arc(m.x, m.y, 2.5, 0, Math.PI * 2); ctx.fill(); }
       ctx.globalAlpha = 1;
       for (const p of pops) D.ui.txt(p.text, p.x, p.y, 18, p.col, 'center', D.util.FONT_U, 800, 1 - p.t);
-      hud();
+      hud(); if (on(s, 'g-tidal')) tideGauge();
       shop();
       // bottom-left buttons
       if (D.ui.button(16, V.h - 60, 150, 44, 'Up the Well', { size: 14 })) { goUp(); return; }

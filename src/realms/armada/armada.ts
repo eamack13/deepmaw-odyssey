@@ -1,5 +1,6 @@
 // World 5: the Grey Armada (docs/worlds/armada.md). A small tired warship, a captain who counts the drowned, guns whose shells
 // land seconds later, a paper plane, and a line of ships that sails the same hour every night until somebody lets it stop.
+import { on } from '../../refraction/mutators';
 import type { Game } from '../../engine/game';
 import type { Realm, RealmResult } from '../../engine/realm';
 import type { GameState } from '../../state/gamestate';
@@ -56,7 +57,7 @@ export function armadaRealm(game: Game): Realm {
   function build() {
     const def = load.def, red = s.settings.reducedMotion, go = () => { load.ready = true; };
     if (!def) { deck = new OnDeck(D, s, { reduced: red, onStep: () => D.audio.noise(0.05, 0.02, 240, 1, 'lowpass') }); if (f().armadaArrived) { deck.body.place(0.6, -13.5, deck.body.y); deck.body.heading = 0; deck.cam.yaw = Math.PI; } sizeGL(s.settings.quality); Promise.all([deck.ready(), deck.v.warm()]).then(go, go); return; }
-    battle = new Battle(def, s.armada.level, s.armada.up, navigator.webdriver ? 1 : 1 + Math.floor(Math.random() * 9999), lent(s)); view = new SeaView(battle, s.settings.quality, { reduced: red }); view.shot = 'orbit'; view.parked = !!def.plane || !!f().armadaPaper; helm = new Helm(D, battle, view); helm.calm = red; helm.flyMouse = s.iron.opts.mouse; hud = new Hud(D, battle, view, helm); view.onSound = (w, x, z, k) => { const e = battle?.deck.plane?.pos ?? battle!.me; ear.play(w, Math.hypot(x - e.x, z - e.z), k); }; bot = null; acc = 0; overT = 0; paused = false; quit = false; haul = null; bye = null; sizeGL(s.settings.quality); view.warm().then(go, go);
+    battle = new Battle(def, s.armada.level, s.armada.up, navigator.webdriver ? 1 : 1 + Math.floor(Math.random() * 9999), lent(s)); if (on(s, 'z-gentle')) battle.floor = Math.max(battle.floor, 0.05); view = new SeaView(battle, s.settings.quality, { reduced: red }); view.shot = 'orbit'; view.parked = !!def.plane || !!f().armadaPaper; helm = new Helm(D, battle, view); helm.calm = red; helm.flyMouse = s.iron.opts.mouse; hud = new Hud(D, battle, view, helm); view.onSound = (w, x, z, k) => { const e = battle?.deck.plane?.pos ?? battle!.me; ear.play(w, Math.hypot(x - e.x, z - e.z), k); }; bot = null; acc = 0; overT = 0; paused = false; quit = false; haul = null; bye = null; sizeGL(s.settings.quality); view.warm().then(go, go);
   }
   function loading(dt: number) {
     load.t += dt; if (load.frames >= 2 && !load.built) { load.built = true; build(); return; } if (!load.built || !(load.ready || load.t > 9) || load.t < 0.7) return; D.Input.pressed = {}; D.Input.clicks.length = 0; card = 1; showGL(true);

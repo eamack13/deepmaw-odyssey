@@ -14,7 +14,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import type { DeepAPI } from '../deep/types';
 import type { GameState } from '../../state/gamestate';
-import { getGL, showGL, sizeGL } from '../../engine/gl';
+import { getGL, greyPass, showGL, sizeGL } from '../../engine/gl';
 import { mulberry32 } from '../../engine/rng';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { World, type Block } from '../../engine/thirdPerson';
@@ -575,7 +575,7 @@ export class Plaza {
   ringBell() { this.bellSwing = 1; }
   hidePickup(id: string) { const p = this.pickups.find((q) => q.id === id); if (p) p.obj.visible = false; }
 
-  render(o: { doors?: number; camMode?: 'talk' | 'kindle' | 'lamp' | 'wardrobe' | 'supper'; talkWho?: string; t: number; dt: number; lit: number; px: number; py: number; pz: number; heading: number; walk: number; moving: boolean; air: boolean; look: THREE.Vector3 | null; camHigh: number; cam: [number, number, number]; camLook?: [number, number, number]; flash: number; noteRead: boolean; readNotes: Set<string>; npcs: { wren: boolean; painter: boolean; cassius: boolean } }) {
+  render(o: { doors?: number; grey?: boolean; camMode?: 'talk' | 'kindle' | 'lamp' | 'wardrobe' | 'supper'; talkWho?: string; t: number; dt: number; lit: number; px: number; py: number; pz: number; heading: number; walk: number; moving: boolean; air: boolean; look: THREE.Vector3 | null; camHigh: number; cam: [number, number, number]; camLook?: [number, number, number]; flash: number; noteRead: boolean; readNotes: Set<string>; npcs: { wren: boolean; painter: boolean; cassius: boolean } }) {
     const aspect = sizeGL(this.quality);
     if (this.camera.aspect !== aspect) { this.camera.aspect = aspect; this.camera.updateProjectionMatrix(); }
     const t = o.t, dt = o.dt;
@@ -661,7 +661,7 @@ export class Plaza {
     this.crowd.update(dt, o.px, o.pz, this.camera, (x, z) => !this.world.blocked(x, z, GROUND_Y) && this.world.groundAt(x, z, GROUND_Y + 0.3) !== null, this.footShade(o.px, o.py, o.pz));
     this.rainMat.uniforms.uT.value = t; this.rainMat.uniforms.uC.value.copy(this.camPos);
     const sm = this.renderer.shadowMap; sm.autoUpdate = false; if (this.shadeDue > 0) { this.shadeDue--; sm.needsUpdate = true; }
-    this.renderer.render(this.scene, this.camera); sm.autoUpdate = true; // (the renderer is shared: the other worlds redraw theirs)
+    this.renderer.render(this.scene, this.camera); if (o.grey) greyPass(this.scene, this.camera, [...this.people.map((p) => p.model.group), this.diverModel?.group, this.lh.beam]); sm.autoUpdate = true; // (the renderer is shared: the other worlds redraw theirs)
   }
   /** the city's shadows are drawn once and kept (nothing in it moves); whoever walks has a soft shade underfoot instead */
   private shadeDue = 0;
