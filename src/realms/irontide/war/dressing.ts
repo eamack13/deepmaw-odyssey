@@ -5,7 +5,8 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { HALF, distToPolyline, mulberry, type Terrain } from './terrain';
 import { groundAt } from './ground';
-import { hedge, stateOf } from './trees';
+import { hedge, hedgeFar, stateOf } from './trees';
+import { Eye, Herd } from './herd';
 import { stone } from './models';
 import { makeTank, tankSize, type TankKind, type TankModel } from './tankModel';
 import type { Physics } from './physics';
@@ -33,7 +34,7 @@ function cartPiece() { const wheel = (x: number) => [strip(new THREE.TorusGeomet
 function trapPiece() { const b = (rx: number, ry: number, rz: number) => [box(0.16, 1.9, 0.05, 0, 0, 0.07, 0, 0, 0), box(0.16, 1.9, 0.05, 0, 0, -0.07), box(0.05, 1.9, 0.14)].map((g) => g.applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rx, ry, rz)))); return mergeGeometries([...b(0.95, 0, 0), ...b(-0.5, 0.4, 0.95), ...b(-0.5, -0.4, -0.95)])!.translate(0, 0.62, 0); }
 
 export class Dressing {
-  readonly group = new THREE.Group(); readonly pieces: Piece[] = []; private grid = new Map<number, Piece[]>(); private sets: THREE.InstancedMesh[][] = []; private falling = new Set<Piece>();
+  readonly group = new THREE.Group(); readonly pieces: Piece[] = []; private grid = new Map<number, Piece[]>(); private sets: Herd[] = []; private falling = new Set<Piece>();
   readonly wrecks: { m: TankModel; pos: THREE.Vector3; smokes: boolean }[] = []; private wires: THREE.LineSegments | null = null; private wireOf = new Map<Piece, [number, number][]>(); private birds = { value: 0 };
   constructor(private T: Terrain, P: Physics, private quality: 'low' | 'medium' | 'high') {
     this.group.name = 'dressing'; const R = mulberry(T.seed * 211 + 3), L = new THREE.TextureLoader(), wood = L.load(woodC); wood.colorSpace = THREE.SRGBColorSpace; wood.wrapS = wood.wrapT = THREE.RepeatWrapping;
@@ -57,7 +58,9 @@ export class Dressing {
       const n = Math.floor((W * 2) / 3); for (let i = 0; i < n; i++) if (i !== gate && Y2() > (h.ruined ? 0.4 : 0.06)) add(turnE, (i - (n - 1) / 2) * 3, z0 + D, 0); for (const q of [-1, 1]) for (let i = 0; i < D / 3; i++) if (Y2() > (h.ruined ? 0.4 : 0.06)) add(turnE, q * (n * 1.5), z0 + 1.5 + i * 3, Math.PI / 2);
       if (Y2() < 0.55) add(5, (Y2() - 0.5) * W, z0 + D * 0.6, Y2() * 6, 0.8 + Y2() * 0.4); if (Y2() < 0.6) add(6, (Y2() < 0.5 ? -1 : 1) * (h.w / 2 - 1.4), z0 + 0.75, 0); if (Y2() < 0.4) add(7, -(W + 2.2), Y2() * 3, Y2() * 0.6 - 0.3);
     }
-    kinds.forEach((parts, k) => this.sets.push(parts.map(([g, m]) => { const im = new THREE.InstancedMesh(g, m, Math.max(1, lists[k].length)); im.count = lists[k].length; if (k === 0) g.setAttribute('state', stateOf(Math.max(1, lists[k].length))); lists[k].forEach((p) => { im.setMatrixAt(p.i, this.place(p)); const q = 0.78 + R() * 0.3; im.setColorAt(p.i, new THREE.Color(q, q * (0.97 + R() * 0.05), q * 0.95)); }); im.castShadow = quality !== 'low'; im.receiveShadow = true; im.frustumCulled = false; this.group.add(im); return im; })));
+    // from a hundred metres a wall is one long stone and a hay stack is a cone; a cart or a cord of logs is not seen past three hundred
+    const slab = box(3.02, 1.16, 0.44, 0, 0.56, 0), stand: (THREE.BufferGeometry | null)[] = [hedgeFar(9), slab, null, null, null, strip(new THREE.ConeGeometry(1.45, 2.8, 7).translate(0, 1.4, 0)), box(2.7, 1.0, 0.85, 0, 0.5, 0), box(1.5, 0.5, 2.4, 0, 0.85, 0)], split = [70, 80, 1, 1, 1, 90, 45, 60], reach = [1300, 1300, 420, 900, 420, 700, 260, 300];
+    kinds.forEach((parts, k) => { const full = (parts.map(([g, m]) => { const im = new THREE.InstancedMesh(g, m, Math.max(1, lists[k].length)); im.count = lists[k].length; if (k === 0) g.setAttribute('state', stateOf(Math.max(1, lists[k].length))); lists[k].forEach((p) => { im.setMatrixAt(p.i, this.place(p)); const q = 0.78 + R() * 0.3; im.setColorAt(p.i, new THREE.Color(q, q * (0.97 + R() * 0.05), q * 0.95)); }); im.castShadow = quality !== 'low'; im.receiveShadow = true; im.frustumCulled = false; this.group.add(im); return im; })); let far: THREE.InstancedMesh | null = null; const g = stand[k]; if (g) { const n = Math.max(1, lists[k].length); if (k === 0) g.setAttribute('state', stateOf(n)); far = new THREE.InstancedMesh(g, parts[0][1], n); far.receiveShadow = true; this.group.add(far); } this.sets.push(new Herd(full, far, split[k] * (quality === 'high' ? 1.6 : quality === 'low' ? 0.6 : 1), reach[k])); });
     // the last battle's dead, by the road and out in the fields
     const kindsW: TankKind[] = ['crab', 'minnow', 'squid', 'crab', 'eel'];
     for (let i = 0, tries = 0; i < (quality === 'low' ? 3 : 5) && tries < 80; tries++) {
@@ -112,10 +115,12 @@ void main(){ gl_FragColor = vec4(0.018, 0.018, 0.022, 1.0);
 }` });
     m.uniforms.uT = this.birds; const q = new THREE.Mesh(g, m); q.frustumCulled = false; this.group.add(q);
   }
-  update(dt: number, eye: THREE.Vector3) {
-    this.birds.value += dt;
+  private eye = new Eye();
+  update(dt: number, cam: THREE.Camera, ease = 1) {
+    const eye = cam.position; this.birds.value += dt;
     for (const w of this.wrecks) w.m.far(w.pos.distanceTo(eye));
-    if (this.falling.size) { const sets = new Set<number>(); for (const p of this.falling) { p.down = Math.min(1, p.down + dt * (1 + p.down * 4)); for (const im of this.sets[p.set]) im.setMatrixAt(p.i, this.place(p)); sets.add(p.set); if (p.down >= 1) this.falling.delete(p); } for (const k of sets) for (const im of this.sets[k]) im.instanceMatrix.needsUpdate = true; }
+    if (this.falling.size) { for (const p of this.falling) { p.down = Math.min(1, p.down + dt * (1 + p.down * 4)); this.sets[p.set].set(p.i, this.place(p)); if (p.down >= 1) this.falling.delete(p); } }
+    const moved = this.eye.look(cam, ease); for (const h of this.sets) h.update(this.eye, moved);
   }
   dispose() { for (const w of this.wrecks) w.m.dispose(); }
 }

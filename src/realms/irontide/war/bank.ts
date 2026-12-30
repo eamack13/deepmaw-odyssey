@@ -38,7 +38,7 @@ export function bankPlan(T: Terrain): [number, number, number, number][] {
   return out;
 }
 export class Bank {
-  readonly group = new THREE.Group(); private T0 = { value: 0 }; private parts: { m: THREE.InstancedMesh; c: THREE.Vector3; far: number }[] = [];
+  readonly group = new THREE.Group(); private T0 = { value: 0 }; private parts: { m: THREE.InstancedMesh; c: THREE.Vector3; far: number; n: number }[] = [];
   constructor(T: Terrain, rock: THREE.BufferGeometry, rockMat: THREE.Material, quality: 'low' | 'medium' | 'high', calm: boolean) {
     this.group.name = 'bank'; const mat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), wind = this.T0;
     mat.onBeforeCompile = (sh) => { sh.uniforms.uT = wind; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uT;').replace('#include <begin_vertex>', `#include <begin_vertex>\nfloat w = instanceMatrix[3].x * 0.09 - uT * 0.9, k = position.y * position.y * 0.05 * ${calm ? '0.25' : '1.0'}; transformed.x += (sin(w) * 0.5 + 0.5 + 0.25 * sin(uT * 2.7 + instanceMatrix[3].z * 3.0)) * k; transformed.z += sin(w * 1.7) * 0.4 * k;`);
@@ -51,7 +51,7 @@ export class Bank {
       cells.get(key)!.push(new THREE.Matrix4().compose(new THREE.Vector3(x, heightAt(T, x, z) - (kind ? 0.05 : s * 0.12), z), q, kind ? new THREE.Vector3(s, s * (0.8 + R() * 0.35), s) : new THREE.Vector3(s, s * (0.45 + R() * 0.35), s * (0.7 + R() * 0.5))));
     });
     const reeds = clump(3);
-    for (const [key, L] of cells) { const kind = key[0] === '1', m = new THREE.InstancedMesh(kind ? reeds : rock, kind ? mat : rockMat, L.length); L.forEach((o, i) => m.setMatrixAt(i, o)); m.receiveShadow = true; m.castShadow = false; m.name = kind ? 'reeds' : 'river stones'; m.computeBoundingSphere(); this.group.add(m); this.parts.push({ m, c: m.boundingSphere!.center, far: kind ? 420 : 300 }); }
+    for (const [key, L] of cells) { for (let i = L.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [L[i], L[j]] = [L[j], L[i]]; } /* in no order, so that drawing fewer thins them out evenly */ const kind = key[0] === '1', m = new THREE.InstancedMesh(kind ? reeds : rock, kind ? mat : rockMat, L.length); L.forEach((o, i) => m.setMatrixAt(i, o)); m.receiveShadow = true; m.castShadow = false; m.name = kind ? 'reeds' : 'river stones'; m.computeBoundingSphere(); this.group.add(m); this.parts.push({ m, c: m.boundingSphere!.center, far: (kind ? 420 : 260) * (quality === 'high' ? 1.2 : 1), n: L.length }); }
   }
-  update(dt: number, eye: THREE.Vector3) { this.T0.value += dt; for (const p of this.parts) p.m.visible = p.c.distanceTo(eye) < p.far; }
+  update(dt: number, eye: THREE.Vector3, ease = 1) { this.T0.value += dt; for (const p of this.parts) { const d = p.c.distanceTo(eye) / (p.far * ease); p.m.visible = d < 1; p.m.count = Math.ceil(p.n * Math.max(0.16, Math.min(1, 1.35 - d * 1.35))); } }
 }

@@ -158,6 +158,8 @@ export interface TreeType { geo: THREE.BufferGeometry; mat: THREE.MeshStandardMa
 /** a broadleaf one unit tall, for planting on its own (the Nexus's square) */
 export function broadleaf(seed: number): TreeType { void leavesReady(); return { geo: round(seed, OAK), mat: treeMaterial(false) }; }
 /** three metres of hedge */
+/** the same hedge from a hundred metres: a few broad sprays */
+export function hedgeFar(seed: number) { return mergeGeometries([bushy(seed, 3.3, 0.95, 9, 1.15)])!.scale(1, 1.25, 1); }
 export function hedge(seed: number): TreeType { void leavesReady(); return { geo: mergeGeometries([bushy(seed, 3.3, 0.95, 40, 0.72)])!.scale(1, 1.25, 1), mat: treeMaterial(false) }; }
 const tint = (k: number, h: number) => new THREE.Color(k * (0.9 + h * 0.2), k, k * (0.86 + h * 0.12));
 export const stateOf = (n: number) => new THREE.InstancedBufferAttribute(new Float32Array(n * 2), 2);
@@ -181,8 +183,9 @@ export interface Tree { x: number; z: number; y: number; s: number; rot: number;
 export class Forest {
   readonly group = new THREE.Group(); private ims: THREE.InstancedMesh[] = []; private far: THREE.Mesh; private farP: THREE.InstancedBufferAttribute; private grid = new Map<number, number[]>(); private painted = false; private rt: THREE.WebGLRenderTarget | null = null; private last = new THREE.Vector4(1e9); private lastDir = new THREE.Vector3(); private dirty = true; private lost = new Set<number>();
   readonly count = { near: 0, far: 0 }; private base: number; private cap: number;
+  /** less than 1 on a machine that cannot keep up: painted trees begin nearer */ ease = 1;
   constructor(readonly trees: Tree[], private quality: 'low' | 'medium' | 'high') {
-    this.group.name = 'forest'; this.group.visible = false; this.base = { low: 90, medium: 150, high: 185 }[quality]; this.cap = quality === 'low' ? 260 : 900; const mat = treeMaterial(true);
+    this.group.name = 'forest'; this.group.visible = false; this.base = { low: 60, medium: 100, high: 170 }[quality]; this.cap = quality === 'low' ? 260 : 900; const mat = treeMaterial(true);
     KINDS.forEach((k) => { const g = k.make(); g.setAttribute('state', stateOf(this.cap)); const im = new THREE.InstancedMesh(g, mat, this.cap); im.name = 'trees:' + k.name; im.setColorAt(0, new THREE.Color(1, 1, 1)); im.count = 0; im.castShadow = im.receiveShadow = true; im.frustumCulled = false; this.ims.push(im); this.group.add(im); });
     trees.forEach((t, i) => { const c = this.cell(t.x, t.z); if (!this.grid.has(c)) this.grid.set(c, []); this.grid.get(c)!.push(i); });
     // the painted ones: an upright card and a level one per tree
@@ -223,7 +226,7 @@ vec4 pc = texture2D(uPic, vPic); float lod = max(0.0, 0.5 * log2(max(dot(dFdx(vP
   touch(t: Tree) { this.dirty = true; if (t.down > 0) { const i = this.trees.indexOf(t); if (!this.lost.has(i)) { this.lost.add(i); this.farP.setW(i, 0); this.farP.needsUpdate = true; } } }
   update(renderer: THREE.WebGLRenderer, cam: THREE.Camera) {
     if (!this.painted) { if (!ready) return; this.paint(renderer); }
-    const zoom = 1 / Math.max(0.05, Math.tan(((cam as THREE.PerspectiveCamera).fov ?? 60) * Math.PI / 360)) * 0.6, R = near.value = this.base * Math.min(3, Math.max(1, zoom)), p = cam.position, d = cam.getWorldDirection(new THREE.Vector3());
+    const zoom = 1 / Math.max(0.05, Math.tan(((cam as THREE.PerspectiveCamera).fov ?? 60) * Math.PI / 360)) * 0.6, R = near.value = this.base * this.ease * Math.min(3, Math.max(1, zoom)), p = cam.position, d = cam.getWorldDirection(new THREE.Vector3());
     if (!this.dirty && Math.hypot(p.x - this.last.x, p.y - this.last.y, p.z - this.last.z) < 5 && R === this.last.w && d.dot(this.lastDir) > 0.997) return;
     this.dirty = false; this.last.set(p.x, p.y, p.z, R); this.lastDir.copy(d); const n = this.ims.map(() => 0), asp = (cam as THREE.PerspectiveCamera).aspect ?? 1.8, half = Math.atan(Math.hypot(1, asp) * 0.6 / zoom) + 0.14, cos = Math.cos(half), all = Math.min(R, this.quality === 'low' ? 45 : 85), col = new THREE.Color(); let total = 0;
     const put = (i: number) => { const t = this.trees[i], dx = t.x - p.x, dy = t.y + t.s * 0.5 - p.y, dz = t.z - p.z, r = Math.hypot(dx, dy, dz), out = t.down > 0; if (r > (out ? 900 : R + 8)) return; if (r > all + t.s && (dx * d.x + dy * d.y + dz * d.z) / r < cos) return; // behind you and too far to throw a shadow into view

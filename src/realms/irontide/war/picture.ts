@@ -80,17 +80,18 @@ export class Picture {
   aoK = 0.8;
   /** High only: the sun (a direction), its colour, and how strongly its light stands in the air */
   shafts: { dir: THREE.Vector3; k: number } | null = null; private sp = new THREE.Vector3(); private high: boolean;
+  /** 0, 1 or 2 steps down on a machine that cannot keep up: no edge smoothing, then no closed-in shading */ ease = 0; private drawn = 0; private samples: number;
   /** what the last frame's scene cost */
   readonly cost = { calls: 0, triangles: 0 };
-  constructor(quality: 'low' | 'medium' | 'high', curve: Curve = 'agx') { this.high = quality === 'high'; this.mF = final(curve); this.mF.uniforms.gain.value = 1.32; if (quality === 'low') this.mF.uniforms.sharp.value = 0.3; else this.mA = crease(); }
+  constructor(quality: 'low' | 'medium' | 'high', curve: Curve = 'agx') { this.high = quality === 'high'; this.samples = quality === 'low' ? 2 : 4; this.mF = final(curve); this.mF.uniforms.gain.value = 1.32; if (quality === 'low') this.mF.uniforms.sharp.value = 0.3; else this.mA = crease(); }
   setCurve(c: Curve) { this.mF.dispose(); const u = this.mF.uniforms; this.mF = final(c); for (const k in u) this.mF.uniforms[k].value = u[k].value; }
   get look() { return this.mF.uniforms; }
   /** a big blast: the view dips by about a seventh for a fifth of a second */
   blast(k = 1) { this.hurt = Math.max(this.hurt, Math.min(1, k)); }
   private fit(R: THREE.WebGLRenderer) {
-    R.getDrawingBufferSize(this.size); const { x: w, y: h } = this.size; if (this.main && this.main.width === w && this.main.height === h) return;
+    R.getDrawingBufferSize(this.size); const { x: w, y: h } = this.size; if (this.main && this.main.width === w && this.main.height === h && this.drawn === this.ease) return; this.drawn = this.ease;
     this.main?.dispose(); this.q?.dispose(); const half = { type: THREE.HalfFloatType, colorSpace: THREE.LinearSRGBColorSpace } as const;
-    this.main = new THREE.WebGLRenderTarget(w, h, { ...half, samples: 4, generateMipmaps: false, minFilter: THREE.LinearFilter });
+    this.main = new THREE.WebGLRenderTarget(w, h, { ...half, samples: this.ease ? 0 : this.samples, generateMipmaps: false, minFilter: THREE.LinearFilter });
     if (this.mA) { this.main.depthTexture = new THREE.DepthTexture(w, h, THREE.UnsignedIntType); this.ao?.dispose(); this.ao = new THREE.WebGLRenderTarget(Math.max(1, w >> 1), Math.max(1, h >> 1), { ...half, depthBuffer: false }); }
     this.q = new THREE.WebGLRenderTarget(Math.max(1, w >> 2), Math.max(1, h >> 2), { ...half, depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
     if (!this.ex.length) this.ex = [0, 1].map(() => new THREE.WebGLRenderTarget(1, 1, { ...half, depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }));
@@ -101,7 +102,7 @@ export class Picture {
     this.fit(R); const M = this.main!, Q = this.q!, [a, b] = this.ex, i = R.info.render;
     const I = R.info; I.autoReset = false; I.reset(); R.setRenderTarget(M); R.render(scene, cam); this.cost.calls = i.calls; this.cost.triangles = i.triangles; I.autoReset = true; // (three.js leaves the shadow maps out unless told)
     this.mQ.uniforms.t.value = M.texture; this.mQ.uniforms.px.value.set(1 / M.width, 1 / M.height); this.pass(R, this.mQ, Q);
-    if (this.mA && this.ao) { const U = this.mA.uniforms, p = cam as THREE.PerspectiveCamera, ty = Math.tan((p.fov * Math.PI) / 360); U.z.value = M.depthTexture; U.px.value.set(1 / this.ao.width, 1 / this.ao.height); U.inv.value.set(ty * p.aspect, ty, p.near, p.far); this.pass(R, this.mA, this.ao); const G = this.mF.uniforms; G.ao.value = this.ao.texture; G.apx.value.copy(U.px.value); G.aoK.value = this.aoK;
+    if (this.ease > 1) { this.mF.uniforms.aoK.value = 0; this.mF.uniforms.sun.value.z = 0; } else if (this.mA && this.ao) { const U = this.mA.uniforms, p = cam as THREE.PerspectiveCamera, ty = Math.tan((p.fov * Math.PI) / 360); U.z.value = M.depthTexture; U.px.value.set(1 / this.ao.width, 1 / this.ao.height); U.inv.value.set(ty * p.aspect, ty, p.near, p.far); this.pass(R, this.mA, this.ao); const G = this.mF.uniforms; G.ao.value = this.ao.texture; G.apx.value.copy(U.px.value); G.aoK.value = this.aoK;
       const s = this.shafts; let k = 0; if (s && this.high) { const v = this.sp.copy(s.dir).multiplyScalar(1000).add(p.position); const f = this.sp.clone().sub(p.position).normalize().dot(p.getWorldDirection(new THREE.Vector3())); v.project(p); if (f > 0.15) { const out = Math.max(Math.abs(v.x), Math.abs(v.y)); k = s.k * Math.max(0, Math.min(1, (1.9 - out) / 0.7)); G.sun.value.set(v.x * 0.5 + 0.5, v.y * 0.5 + 0.5, k, p.aspect); } } if (!k) G.sun.value.z = 0; }
     const E = this.mE.uniforms; E.t.value = Q.texture; E.was.value = a.texture; E.dt.value = Math.min(dt, 0.1); E.first.value = this.first; this.pass(R, this.mE, b); this.first = 0; this.ex = [b, a];
     this.hurt = Math.max(0, this.hurt - dt / 0.2); const F = this.mF.uniforms; F.t.value = M.texture; F.q.value = Q.texture; F.ex.value = b.texture; F.px.value.set(1 / M.width, 1 / M.height); F.qpx.value.set(1 / Q.width, 1 / Q.height); F.dip.value = 1 - 0.15 * Math.sin(Math.min(1, this.hurt * 1.4) * Math.PI / 2); F.seed.value = (F.seed.value + 7.13) % 61;

@@ -147,22 +147,24 @@ export class Grass {
   constructor(private T: Terrain, private marks: Marks, quality: 'low' | 'medium' | 'high', calm: boolean, road: THREE.Texture, sun = new THREE.Vector3(0, 1, 0)) {
     const d = new Float32Array(N * N * 4); for (let k = 0; k < N * N; k++) { const i = k % N, j = Math.floor(k / N), H = T.h; d[k * 4] = H[k]; d[k * 4 + 1] = (H[k - (i ? 1 : 0)] - H[k + (i < N - 1 ? 1 : 0)]) / (2 * CELL); d[k * 4 + 2] = (H[k - (j ? N : 0)] - H[k + (j < N - 1 ? N : 0)]) / (2 * CELL); d[k * 4 + 3] = grassAt(T, k); }
     const land = new THREE.DataTexture(d, N, N, THREE.RGBAFormat, THREE.FloatType); land.needsUpdate = true; this.land = land;
-    const far = quality === 'low' ? 36 : quality === 'high' ? 88 : 62, near = quality === 'low' ? 0 : quality === 'high' ? 26 : 17;
-    this.u = { tRoad: { value: road }, tLand: { value: land }, tMark: { value: marks.map }, uC: { value: marks.centre }, uT: { value: 0 }, uEye: { value: new THREE.Vector3() }, uSun: { value: sun }, uFar: { value: far }, uWave: { value: Array.from({ length: 4 }, () => new THREE.Vector4(0, 0, -99, 0)) }, uWind: { value: calm ? 0.25 : 1 } };
-    const mat = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
+    const far = quality === 'low' ? 36 : quality === 'high' ? 88 : 62, near = quality === 'low' ? 13 : quality === 'high' ? 26 : 19, out = far * (quality === 'low' ? 1.9 : 2.1); this.reach = out;
+    this.u = { tRoad: { value: road }, tLand: { value: land }, tMark: { value: marks.map }, uC: { value: marks.centre }, uT: { value: 0 }, uEye: { value: new THREE.Vector3() }, uSun: { value: sun }, uFar: { value: out }, uMid: { value: far }, uWave: { value: Array.from({ length: 4 }, () => new THREE.Vector4(0, 0, -99, 0)) }, uWind: { value: calm ? 0.25 : 1 } };
+    const make = (r0: number, r1: number) => { const mat = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
     mat.onBeforeCompile = (sh) => {
-      Object.assign(sh.uniforms, this.u);
+      Object.assign(sh.uniforms, this.u, { uBand: { value: new THREE.Vector2(r0, r1) } });
       sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
-attribute vec4 aA; attribute vec4 aB; attribute vec2 iTile; uniform highp sampler2D tLand; uniform sampler2D tMark; uniform sampler2D tRoad; uniform vec2 uC; uniform float uT; uniform vec3 uEye; uniform vec3 uSun; uniform vec4 uWave[4]; uniform float uFar; uniform float uWind; varying vec3 vCol; ${FIELD}
+attribute vec4 aA; attribute vec4 aB; attribute vec2 iTile; uniform highp sampler2D tLand; uniform sampler2D tMark; uniform sampler2D tRoad; uniform vec2 uC; uniform float uT; uniform vec3 uEye; uniform vec3 uSun; uniform vec4 uWave[4]; uniform float uFar; uniform float uMid; uniform vec2 uBand; uniform float uWind; varying vec3 vCol; ${FIELD}
 vec4 gLand; vec3 gPos; vec3 gNor;
 void blade(){
   vec2 tuft = iTile + aA.xy, g = (tuft + ${HALF.toFixed(1)}) / ${CELL.toFixed(5)}, f = fract(g); ivec2 c = ivec2(clamp(floor(g), 0.0, ${(N - 2).toFixed(1)}));
   vec4 a = texelFetch(tLand, c, 0), b = texelFetch(tLand, c + ivec2(1, 0), 0), d = texelFetch(tLand, c + ivec2(0, 1), 0), e = texelFetch(tLand, c + ivec2(1, 1), 0);
   float y = f.x + f.y < 1.0 ? a.x + f.x * (b.x - a.x) + f.y * (d.x - a.x) : e.x + (1.0 - f.x) * (d.x - e.x) + (1.0 - f.y) * (b.x - e.x);
   gLand = mix(mix(a, b, f.x), mix(d, e, f.x), f.y); float rnd = hsh(tuft * 7.31), t = aA.z;
-  float dist = distance(tuft, uEye.xz), lush = 0.55 + 0.75 * vn(tuft / 9.0);
+  float dist = distance(vec3(tuft.x, y, tuft.y), uEye), lush = 0.55 + 0.75 * vn(tuft / 9.0);
   vec4 plot = texture2D(tRoad, tuft / ${SIZE.toFixed(1)} + 0.5); float verge = smoothstep(0.30, 0.72, plot.x + (vn(tuft / 2.6) - 0.5) * 0.5); gLand.w *= 1.0 - verge; gLand.w *= 1.0 - plot.z * 0.93; gLand.w = max(gLand.w, plot.y);
   float grow = smoothstep(rnd * 0.8, rnd * 0.8 + 0.2, gLand.w) * (1.0 - smoothstep(uFar * 0.6, uFar, dist + rnd * uFar * 0.18));
+  // from fine blades to broad ones to clumps: one tuft at a time over the last stretch, so nothing changes in a square or all at once
+  float turn = 0.1 + 0.8 * hsh(tuft * 9.7 + 1.0), b0 = uBand.x > 0.0 ? smoothstep(uBand.x * 0.6, uBand.x, dist) : 1.0, b1 = uBand.y < uFar ? smoothstep(uBand.y * 0.6, uBand.y, dist) : 0.0; grow *= smoothstep(turn - 0.1, turn + 0.1, b0 + (uBand.x > 0.0 ? 0.0 : 0.2)) * (1.0 - smoothstep(turn - 0.1, turn + 0.1, b1));
   vec2 muv = (tuft - uC) / ${SPAN.toFixed(1)} + 0.5; vec4 mk = texture2D(tMark, muv); if (muv.x < 0.0 || muv.y < 0.0 || muv.x > 1.0 || muv.y > 1.0) mk.x = 0.0;
   // three heights in one field: short turf, the blades, and here and there a tall seed head or a broad weed
   float kind = hsh(tuft * 5.13 + 2.0), stand = smoothstep(0.45, 0.75, vn(tuft / 17.0 + 3.0)), seed = step(0.93, kind) * stand * (1.0 - plot.y), weed = step(kind, 0.05) * (1.0 - plot.y);
@@ -173,7 +175,7 @@ void blade(){
   for (int i = 0; i < 4; i++) { float age = uT - uWave[i].z; if (age > 1.6) continue; vec2 o = tuft - uWave[i].xy; float d = length(o), front = age * 34.0, R = 15.0 * uWave[i].w; if (d > R * 1.4 || d > front) continue; float hit = exp(-(front - d) / 9.0 * 1.1) * (1.0 - smoothstep(R * 0.4, R * 1.4, d)); lean += o / max(d, 0.5) * hit * 1.5; }
   lean *= min(1.0, 1.25 / max(length(lean), 0.01)); lean = mix(lean, push, mk.x); h *= mix(1.0, 0.5, mk.x); if (mk.x > 0.95 || max(abs(tuft.x), abs(tuft.y)) > ${(HALF - 2).toFixed(1)}) h = 0.0; // a floor or a crater: nothing grows
   float up = mix(sqrt(max(0.1, 1.0 - dot(lean, lean) * 0.5)), 0.12, mk.x);
-  vec2 side = vec2(dir.y, -dir.x); float wide = aA.w * (1.0 + 1.9 * weed - 0.45 * seed * step(t, 0.9)) * (0.6 + 0.4 * grow) * step(0.02, grow) * (1.0 + dist * 0.028);
+  vec2 side = vec2(dir.y, -dir.x); float wide = aA.w * (1.0 + 1.9 * weed - 0.45 * seed * step(t, 0.9)) * (0.6 + 0.4 * grow) * step(0.02, grow) * (1.0 + min(dist, uMid) * 0.028);
   gPos = vec3(root.x + side.x * wide + lean.x * h * t * t, y - 0.03 + h * t * up, root.y + side.y * wide + lean.y * h * t * t);
   gNor = normalize(vec3(gLand.y + lean.x * 0.25 * t, 1.0, gLand.z + lean.y * 0.25 * t));
   vec3 base = fieldTint(tuft); float dry = smoothstep(0.62, 0.9, rnd * 0.5 + vn(tuft / 5.0) * 0.5);
@@ -182,7 +184,7 @@ void blade(){
   vec3 field = vec3(0.122, 0.150, 0.045) * base * 1.9;
   vCol = mix(field, vec3(0.30, 0.25, 0.12), dry * 0.55) * mix(0.62, 1.22, t) * (0.9 + 0.2 * rnd) * (1.0 + sway * 0.3 * t);
   vCol = mix(vCol, vec3(0.34, 0.27, 0.15) * (0.7 + 0.5 * t), seed * (0.35 + 0.6 * step(0.5, t))); vCol = mix(vCol, vec3(0.085, 0.135, 0.040) * (0.7 + 0.6 * t), weed);
-  vCol = mix(vCol, field * 1.3, smoothstep(uFar * 0.12, uFar * 0.7, dist) * 0.8);
+  vCol = mix(vCol, field * 1.3, smoothstep(uMid * 0.12, uMid * 0.7, dist) * 0.86);
   vCol = mix(vCol, vec3(0.52, 0.36, 0.11) * mix(0.35, 1.25, t) * (0.85 + 0.3 * rnd), plot.y); vCol = mix(vCol, vec3(0.16, 0.12, 0.06), mk.x * 0.55);
   vCol *= mix(vec3(1.0), vec3(0.62, 0.65, 0.66), plot.w);
   // the sun behind it shines through the blade
@@ -192,25 +194,25 @@ void blade(){
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vCol;').replace('#include <color_fragment>', 'diffuseColor.rgb = vCol;')
         .replace('#include <normal_fragment_begin>', 'float faceDirection = 1.0; vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;'); // both sides of a blade are lit like the field
     };
-    mat.customProgramCacheKey = () => 'iron-grass';
-    const k = quality === 'high' ? 1.35 : quality === 'low' ? 0.6 : 1;
-    const add = (g: THREE.InstancedBufferGeometry, r0: number, r1: number) => { const n = Math.ceil(((r1 * 2) / TILE + 3) ** 2), at = new THREE.InstancedBufferAttribute(new Float32Array(n * 2), 2); at.setUsage(THREE.DynamicDrawUsage); g.setAttribute('iTile', at); g.instanceCount = 0; const m = new THREE.Mesh(g, mat); m.frustumCulled = false; m.receiveShadow = quality !== 'low'; this.group.add(m); this.layers.push({ mesh: m, at, r0, r1 }); };
-    if (near) add(patch(Math.round(900 * k), 4, 0.02, true, 3), 0, near);
-    add(patch(Math.round(560 * k), 3, 0.044, false, 4), near, far);
+    mat.customProgramCacheKey = () => 'iron-grass'; return mat; };
+    const k = quality === 'high' ? 1.35 : quality === 'low' ? 0.6 : 0.85;
+    const add = (g: THREE.InstancedBufferGeometry, r0: number, r1: number) => { const n = Math.ceil(((r1 * 2) / TILE + 3) ** 2), at = new THREE.InstancedBufferAttribute(new Float32Array(n * 2), 2); at.setUsage(THREE.DynamicDrawUsage); g.setAttribute('iTile', at); g.instanceCount = 0; const m = new THREE.Mesh(g, make(r0, r1)); m.frustumCulled = false; m.receiveShadow = quality !== 'low'; this.group.add(m); this.layers.push({ mesh: m, at, r0, r1 }); };
+    add(patch(Math.round(900 * k), 4, 0.02, true, 3), 0, near);
+    add(patch(Math.round(560 * k), 3, 0.044, false, 4), near, far); add(patch(Math.round(130 * k), 3, 0.075, false, 6), far, out);
     this.group.name = 'grass';
   }
-  private nextWave = 0;
+  /** less than 1 on a machine that cannot keep up */ ease = 1; private reach = 60; private nextWave = 0;
   /** a gun goes off, or a shell: the grass lies down in a ring that runs outward */
   wave(x: number, z: number, power: number) { const w = this.u.uWave.value as THREE.Vector4[]; w[this.nextWave++ % w.length].set(x, z, this.u.uT.value, power); }
   /** pick the tiles in view; the taller the camera flies, the less there is to see */
   update(dt: number, cam: THREE.Camera) {
-    const c = cam.position, T = this.T; this.u.uT.value += dt; (this.u.uEye.value as THREE.Vector3).copy(c); this.group.visible = c.y - groundAt(T, c.x, c.z) < 45; if (!this.group.visible) return;
+    const c = cam.position, T = this.T; this.u.uT.value += dt; (this.u.uEye.value as THREE.Vector3).copy(c); const up = c.y - groundAt(T, c.x, c.z); this.group.visible = up < this.reach; if (!this.group.visible) return;
     this.marks.follow(c.x, c.z); this.fr.setFromProjectionMatrix(this.pv.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
-    for (const L of this.layers) {
+    const E = this.ease; this.u.uFar.value = this.reach * E; for (const L of this.layers) { if (L.r0 >= this.reach * E) { L.mesh.visible = false; continue; }
       let n = 0; const A = L.at.array as Float32Array, r = L.r1 + TILE, x0 = Math.floor((c.x - r) / TILE), x1 = Math.floor((c.x + r) / TILE), z0 = Math.floor((c.z - r) / TILE), z1 = Math.floor((c.z + r) / TILE);
       for (let i = x0; i <= x1; i++) for (let j = z0; j <= z1; j++) {
-        const x = i * TILE, z = j * TILE, mx = x + TILE / 2, mz = z + TILE / 2, d = Math.max(Math.abs(mx - c.x), Math.abs(mz - c.z)); if (d < L.r0 || d >= L.r1 || Math.max(Math.abs(mx), Math.abs(mz)) > SIZE / 2 - TILE) continue;
-        const y = groundAt(T, mx, mz); this.box.min.set(x, y - 5, z); this.box.max.set(x + TILE, y + 5, z + TILE); if (!this.fr.intersectsBox(this.box)) continue;
+        const x = i * TILE, z = j * TILE, mx = x + TILE / 2, mz = z + TILE / 2, y = groundAt(T, mx, mz), ax = Math.abs(mx - c.x), az = Math.abs(mz - c.z), dy = Math.abs(y - c.y), H = TILE / 2; if (Math.hypot(ax + H, az + H, dy + 4) < L.r0 * 0.6 || Math.hypot(Math.max(0, ax - H), Math.max(0, az - H), Math.max(0, dy - 4)) > Math.min(L.r1, this.reach * E) || Math.max(Math.abs(mx), Math.abs(mz)) > SIZE / 2 - TILE) continue;
+        this.box.min.set(x, y - 5, z); this.box.max.set(x + TILE, y + 5, z + TILE); if (!this.fr.intersectsBox(this.box)) continue;
         if (n * 2 + 1 < A.length) { A[n * 2] = x; A[n * 2 + 1] = z; n++; }
       }
       (L.mesh.geometry as THREE.InstancedBufferGeometry).instanceCount = n; L.mesh.visible = n > 0; L.at.needsUpdate = true;

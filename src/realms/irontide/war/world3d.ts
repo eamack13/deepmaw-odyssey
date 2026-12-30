@@ -16,6 +16,7 @@ import { Clouds } from './clouds';
 import { layHaze } from './haze';
 import { RIM } from './tankModel';
 import { Marks, Grass, FIELD, ROAD, landMap, sideMap, groundAt } from './ground';
+import { Eye, Herd } from './herd';
 import { Forest, KINDS, BUSH, SNAG, blow, whip, type Tree } from './trees';
 import grassC from '../../../assets/textures/iron/grass_color.jpg?url';
 import grassN from '../../../assets/textures/iron/grass_normal.jpg?url';
@@ -389,19 +390,20 @@ vec3 rw = pow(abs(normalize(vRN)), vec3(4.0)); rw /= rw.x + rw.y + rw.z; vec3 rk
 vec3 ms = texture2D(tMoss, vRP.xz / 3.0).rgb; diffuseColor.rgb = mix(rk * 1.25, ms * vec3(0.6, 0.58, 0.42), smoothstep(0.55, 0.95, vRN.y + (dot(rk, vec3(0.33)) - 0.3) * 1.2) * 0.8);`);
     };
     m.customProgramCacheKey = () => 'iron-boulder';
-    shapes.forEach((g, k) => { const im = new THREE.InstancedMesh(g, m, per[k].length); per[k].forEach((q, n) => im.setMatrixAt(n, q)); im.castShadow = this.quality !== 'low'; im.receiveShadow = true; im.name = 'boulders'; this.scene.add(im); });
+    shapes.forEach((g, k) => { const im = new THREE.InstancedMesh(g, m, per[k].length); per[k].forEach((q, n) => im.setMatrixAt(n, q)); im.castShadow = this.quality !== 'low'; im.receiveShadow = true; im.name = 'boulders'; const fg = new THREE.IcosahedronGeometry(1, 1), from = new THREE.Box3().setFromBufferAttribute(g.getAttribute('position') as THREE.BufferAttribute), mid = from.getCenter(new THREE.Vector3()), half = from.getSize(new THREE.Vector3()).multiplyScalar(0.5); fg.scale(half.x, half.y, half.z).translate(mid.x, mid.y, mid.z); const far = new THREE.InstancedMesh(fg, m, per[k].length); far.receiveShadow = true; far.name = 'boulders'; this.scene.add(im, far); this.stones.push(new Herd([im], far, this.quality === 'high' ? 130 : this.quality === 'low' ? 45 : 75, 520)); });
     this.bank = new Bank(T, shapes[1], m, this.quality, this.calm); this.scene.add(this.bank.group);
   }
 
+  /** 1, or less on a machine that cannot keep up: how far off things are drawn in full */ ease = 1; private eye = new Eye(); private stones: Herd[] = [];
   /** per frame: falling trees, the sun's shadow box follows the camera's target, distant chunks are culled */
   update(dt: number, cam: THREE.Camera, focus: THREE.Vector3) {
-    this.sun.update(dt, cam, focus, groundAt(this.T, focus.x, focus.z)); this.rainT.value += dt; this.dressing.update(dt, cam.position);
+    this.sun.update(dt, cam, focus, groundAt(this.T, focus.x, focus.z)); this.rainT.value += dt; this.dressing.update(dt, cam, this.ease); { const moved = this.eye.look(cam, this.ease); for (const h of this.stones) h.update(this.eye, moved); } this.forest.ease = this.grass.ease = this.ease;
     this.waterT.value += dt; this.sky.position.copy(cam.position); this.wilds.update(cam.position);
     blow(dt); for (const t of this.falling) { t.down = Math.min(1, t.down + dt * (0.6 + t.down * 2.5)); this.treeMatrix(t); this.forest.touch(t); if (t.down >= 1) this.falling.delete(t); }
     this.forest.update(getGL().renderer, cam);
     for (const m of this.mills) m.rotation.z += dt * 0.32;
     // a windmill's shadow is not worth a second drawing from the far side of the valley
     if (this.quality !== 'low') for (const m of this.mills) { const G = m.parent!, on = Math.hypot(G.position.x - focus.x, G.position.z - focus.z) < 320; if (G.userData.casts !== on) { G.userData.casts = on; G.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = on; }); } } for (const h of this.houses) h.obj.step(dt);
-    this.bank?.update(dt, cam.position); this.clouds.update(dt, cam.position); this.grass.update(dt, cam); if (!this.grass.group.visible) this.marks.follow(cam.position.x, cam.position.z);
+    this.bank?.update(dt, cam.position, this.ease); this.clouds.update(dt, cam.position); this.grass.update(dt, cam); if (!this.grass.group.visible) this.marks.follow(cam.position.x, cam.position.z);
   }
 }

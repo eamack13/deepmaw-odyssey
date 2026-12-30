@@ -1,5 +1,6 @@
 // One WebGL canvas and renderer for every 3D view (the Nexus in 3D, Iron Tide…), under the 2D canvas.
 // The 2D canvas stays on top as a transparent layer for the HUD, dialogue and panels.
+import { common } from './pace';
 import * as THREE from 'three';
 
 let shared: { canvas: HTMLCanvasElement; renderer: THREE.WebGLRenderer } | null = null;
@@ -35,7 +36,7 @@ export function greyPass(scene: THREE.Scene, cam: THREE.Camera, keep: (THREE.Obj
 }
 export function showGL(on: boolean) { getGL().canvas.style.display = on ? 'block' : 'none'; }
 /** Size the renderer to the window at the quality's pixel ratio; returns the aspect ratio. */
-export function sizeGL(quality: 'low' | 'medium' | 'high', scale = 1): number {
+export function sizeGL(quality: 'low' | 'medium' | 'high', scale = common.scale): number {
   const { renderer } = getGL();
   const pr = scale * (quality === 'low' ? Math.max(0.6, 0.5 / scale) : quality === 'high' ? Math.min(2, devicePixelRatio || 1) : Math.min(1.25, devicePixelRatio || 1));
   if (Math.abs(renderer.getPixelRatio() - pr) > 1e-4) renderer.setPixelRatio(pr);

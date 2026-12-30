@@ -185,7 +185,7 @@ export class BattleView3D {
   /** for photographs: put the camera here instead (tests and docs/shots only) */
   free: { at: [number, number, number]; to: [number, number, number]; fov?: number } | null = null;
   render(dt: number) {
-    const now = performance.now(); this.pace.tick(this.lastAt ? now - this.lastAt : 0); this.lastAt = now; const b = this.b, aspect = sizeGL(this.quality, this.pace.scale), R = getGL().renderer;
+    const now = performance.now(); this.pace.tick(this.lastAt ? now - this.lastAt : 0); this.lastAt = now; const b = this.b, aspect = sizeGL(this.quality, this.pace.scale), R = getGL().renderer; { const e = this.pace.ease; b.W.ease = [1, 0.72, 0.5][e]; this.picture.ease = e; b.W.sun.ease = e; }
     if (this.camera.aspect !== aspect) { this.camera.aspect = aspect; this.camera.updateProjectionMatrix(); }
     const cam = this.camera;
     this.hear();

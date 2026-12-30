@@ -58,14 +58,15 @@ export class Sun {
     const a = Math.round(c.dot(this.x) / px) * px, b = Math.round(c.dot(this.y) / px) * px, d = c.dot(this.dir); c.copy(this.x).multiplyScalar(a).addScaledVector(this.y, b).addScaledVector(this.dir, d);
     l.target.position.copy(c); l.position.copy(c).addScaledVector(this.dir, DEEP); l.updateMatrixWorld(); l.target.updateMatrixWorld(); return [a - half, b - half];
   }
+  /** 0, 1 or 2 steps down on a machine that cannot keep up: the middle and far maps are drawn less often */ ease = 0;
   /** what the eye looks at decides where the maps go: near on the tank, middle ahead of it, far over the valley */
   update(dt: number, cam: THREE.Camera, focus: THREE.Vector3, floor: number) {
     cam.getWorldDirection(f); f.y = 0; f.normalize(); const up = Math.max(0, cam.position.y - floor), step = (h: number) => Math.ceil(h / 40) * 40, L = this.lights;
     if (this.bands === 1) { c.copy(focus).addScaledVector(f, 24); this.place(0, 62); return; }
     const by = cam.position.distanceTo(focus) < 60; c.copy(by ? focus : cam.position).addScaledVector(f, by ? 12 : 26); this.place(0, 36);
-    c.copy(cam.position).addScaledVector(f, 90 + up * 0.8); c.y = floor; this.place(1, up > 60 ? step(130 + up * 0.7) : 130);
+    c.copy(cam.position).addScaledVector(f, 90 + up * 0.8); c.y = floor; const mid = L[1].shadow; mid.autoUpdate = !this.ease; if (!this.ease || this.n % (this.ease * 2) === 0) { this.place(1, up > 60 ? step(130 + up * 0.7) : 130); mid.needsUpdate = true; }
     // the far map every fourth frame
-    this.drift += dt * 9; const far = L[2].shadow; far.autoUpdate = false; if (this.n++ % 4 === 0) { c.copy(cam.position).addScaledVector(f, 420); c.y = floor; const [a, b] = this.place(2, 780); this.at2.set(a, b); far.needsUpdate = true; }
+    this.drift += dt * 9; const far = L[2].shadow; far.autoUpdate = false; if (this.n++ % (this.ease ? 8 : 4) === 0) { c.copy(cam.position).addScaledVector(f, 420); c.y = floor; const [a, b] = this.place(2, 780); this.at2.set(a, b); far.needsUpdate = true; }
     // the spare numbers the shader reads (see patch)
     L[0].shadow.intensity = this.clouds; L[1].shadow.intensity = 72; far.intensity = 1560; L[0].shadow.radius = this.at2.x + this.drift; L[1].shadow.radius = this.at2.y + this.drift * 0.35;
   }

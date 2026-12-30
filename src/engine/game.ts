@@ -1,4 +1,5 @@
 // The shell: owns the loop, the GameState, the realms, saving and the Seams between realms.
+import { common } from './pace';
 import { loosePage } from '../systems/pages';
 import { perk } from '../systems/account';
 import { createDeepLegacy } from '../realms/deep/legacy';
@@ -173,7 +174,7 @@ export class Game {
     this.last = performance.now();
     const loop = (now: number) => {
       requestAnimationFrame(loop);
-      const dt = Math.min(0.1, Math.max(0, (now - this.last) / 1000));
+      const dt = Math.min(0.1, Math.max(0, (now - this.last) / 1000)); if (this.autoLoop && !document.hidden) common.tick(now - this.last);
       this.last = now;
       if (!this.autoLoop) return;
       try { this.frame(dt); } catch (e) { this.errors.push(String((e as Error).stack || e)); console.error(e); }
