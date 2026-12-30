@@ -9,7 +9,7 @@ import path from 'node:path';
 // build time into a single factory function: createDeepLegacy(env). Everything inside keeps
 // its original names and behaviour; the shell talks to it through the returned API.
 const LEGACY_DIR = path.resolve(__dirname, 'src/realms/deep/legacy');
-const LEGACY_FILES = ['core', 'art', 'world', 'entities', 'bosses', 'ui', 'main'];
+const LEGACY_FILES = ['core', 'art', 'world', 'entities', 'bosses', 'night', 'ui', 'main'];
 
 function deepLegacy(): Plugin {
   const VID = '\0virtual:deep-legacy';

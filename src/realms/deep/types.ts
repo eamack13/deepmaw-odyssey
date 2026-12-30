@@ -40,6 +40,8 @@ export interface DeepEnv {
     feel(): { shake: number; flash: number };
     /** extra pearls for a finished dive, from the Swimming skill (none before the Reveal) */
     swimPerk(pearls: number): number;
+    /** dark dives (night.js): whether they are open, what day it is, and one more done */
+    nightOpen(): boolean; today(): number; onNight(stage: string, clean: boolean): void;
   };
 }
 

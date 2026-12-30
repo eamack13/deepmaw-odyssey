@@ -9,6 +9,7 @@ const TIPS = ['Small fish heal half a heart — eat them when you are hurt.', 'P
 function startStage(si, o = {}) {
   audioInit();
   LV = buildLevel(si);
+  G.night = o.night || (o.bossOnly ? G.night : null) || null; if (G.night) nightLevel(); // night.js
   const found = SAVE.relics[LV.st.id] || [];
   for (const r of LV.relics) r.found = !!found[r.i];
   Object.assign(G, { enemies: LV.enemies, pearls: LV.pearls, projs: [], parts: [], texts: [], rings: [], boss: null, bossIntro: null, revealT: 0, ink: 0, slow: 1, hitstop: 0, shake: 0, flash: 0, acc: 0, clearPending: 0, deathPending: 0, hint: null, gateT: 0, paused: false });
@@ -16,7 +17,7 @@ function startStage(si, o = {}) {
   G.banner = null; G.fade = 1;
   if (o.bossOnly) { for (const A of LV.ambushes) A.state = 'done'; for (const C of LV.chases) C.state = 'done'; }
   const sx = o.bossOnly ? LV.arena.x0 + 170 : 140;
-  PL = makePlayer(sx, LV.midAt(sx));
+  PL = makePlayer(sx, LV.midAt(sx)); if (G.night) { G.nightTried = LV.st.id; nightSwimmer(); }
   G.cam.x = G.cam.px = clamp(PL.x - V.w / 2, 0, LV.len - V.w); G.cam.y = G.cam.py = LV.H > V.h ? clamp(PL.y - V.h / 2, 0, LV.H - V.h) : (LV.H - V.h) / 2;
   G.state = 'play'; G.introT = o.bossOnly ? 0 : 3.6;
   for (const h of LV.hints) h.shown = SAVE.cleared > si || !!o.bossOnly;
@@ -35,6 +36,7 @@ function startBossIntro() {
 }
 function bossDefeated(b) { G.clearPending = 2.4; SAVE.stats.bosses++; if (!PL.hitThisBoss) SAVE.feats._flawless = true; for (let i = 0; i < 4; i++) G.rings.push({ x: b.x, y: b.y, r: 10, max: 300 + i * 120, t: 0.9 + i * 0.15, col: '#ffe8a8', w: 4 }); musicSet(null); }
 function finishStage() {
+  if (G.night) return finishNight();
   const si = G.run.si, st = LV.st, id = st.id, first = si >= SAVE.cleared;
   const prevRel = SAVE.relics[id] || [], newRel = G.run.relics.filter(i => !prevRel[i]);
   const rows = [{ k: 'Pearls collected', v: G.run.pearls }];
@@ -98,8 +100,9 @@ function stepPlay(dt) {
   for (const h of LV.hints) if (!h.shown && PL.x > h.x) { h.shown = true; G.hint = { s: h.text, t: 4.5 }; }
   if (G.bossIntro) { G.bossIntro.t += dt; PL.stun = 0.05; PL.inv = Math.max(PL.inv, 0.5); G.gateT = Math.min(1, G.gateT + dt * 1.5); if (G.bossIntro.t >= G.bossIntro.dur) { G.bossIntro = null; musicSet(BOSS_MUSIC(R.si)); SFX.roar(); } }
   updatePlayer(dt);
-  updateEnemies(dt);
+  updateEnemies(dt * nightPace());
   if (G.boss && !G.bossIntro && !G.boss.dead) G.boss.update(dt * 1.12);
+  if (G.night) nightTick(dt);
   updateAmbushes(dt); updateChases(dt);
   if (G.banner) { G.banner.t -= dt; if (G.banner.t <= 0) G.banner = null; }
   updateProjs(dt);
@@ -240,6 +243,7 @@ function renderPlay(a) {
     for (const C of LV.chases) if (C.state === 'on') L.push({ x: C.cx, y: PL.y, r: 260, a: 0.6 });
     for (const h of LV.hearts) if (!h.taken) L.push({ x: h.x, y: h.y, r: 70, a: 0.7 });
     for (const r of G.rings) if (r.sonar) L.push({ x: r.x, y: r.y, r: r.r, a: 0.25 * r.t });
+    if (G.night) nightLights(L);
     drawDarkness(LV, L, camX, camY, dark);
   }
   ctx.save(); ctx.translate(-camX, -camY); ctx.globalCompositeOperation = 'lighter';
@@ -309,6 +313,7 @@ const __api = {
   V, ctx, cv, Input, ACT, hit, held, clickIn, hover, endInputFrame,
   audio: { audioInit, duck, tone, noise, musicSet, musicTick, setMuted, SFX, MOODS, midi, SCALES, get AC() { return AC; }, get musBus() { return musBus; }, get sfxBus() { return sfxBus; } },
   ui: { txt, wrap, panel, button, rr, pearlCount, showToast, drawToasts, drawUIParts, menuBackdrop, heroPreview, drawIcon, drawPearl, drawRelic, drawHeart, glow, grad, radial, eyeAt, drawHero, drawFish, ART, fmt, fmtTime },
+  night: { NIGHTS, TWISTS, dailyDive, startNight, nightOpen },
   data: { STAGES, UPGRADES, ABILITIES, FEATS, HERO_FORMS, FORMS, EDEF, BOSS_MAKERS, totalRelics, starsFor },
   util: { clamp, lerp, damp, mulberry, easeOut, easeInOut, easeBack, mix, rgba, hex2rgb, TAU, FONT_T, FONT_U, RM },
   setSave(s) { Object.assign(SAVE, s); persist(); },

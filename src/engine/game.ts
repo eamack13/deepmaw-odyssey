@@ -53,6 +53,9 @@ export class Game {
         openSaveCodes: () => game.openSaveCodes(),
         sessionNumber: () => game.state.odyssey.session,
         feel: () => game.feel(),
+        nightOpen: () => game.state.odyssey.revealed && game.state.odyssey.lampsLit >= 7,
+        today: () => { const d = new Date(); return Math.floor((d.getTime() - d.getTimezoneOffset() * 60000) / 86400000); },
+        onNight: (id, clean) => { const n = game.state.under.night; for (const k of clean ? [id, id + ':clean'] : [id]) if (!n.includes(k)) n.push(k); game.save(); },
         swimPerk: (n: number) => (game.state.odyssey.revealed ? Math.round(perk(game.state, 'swimming', n)) - n : 0),
       },
     });
