@@ -65,7 +65,7 @@ export class Water {
           float foam = 0.0, hush = 0.0;
           for (int i = 0; i < ${HULLS}; i++) { vec4 q = hP[i], s = hS[i]; if (s.x < 1.0) continue; vec2 o = p - q.xy; vec2 f = vec2(sin(q.z), cos(q.z)); vec2 l = vec2(o.x * f.y - o.y * f.x, dot(o, f)); if (dot(l, l) > s.x * s.x * 12.0) continue;
             float u = l.y / s.x, taper = u > 0.1 ? 1.0 - pow(clamp((u - 0.1) / 0.92, 0.0, 1.0), 1.9) : 1.0 - 0.3 * pow(clamp((-u - 0.4) / 0.6, 0.0, 1.0), 2.0), side = abs(l.x) - s.y * taper, end = max(0.0, abs(u) - 1.0) * s.x, d = length(vec2(max(side, 0.0), end)), sp = clamp(q.w / 14.0, 0.0, 1.2);
-            float skirt = exp(-d * mix(1.5, 0.42, sp * smoothstep(-0.6, 0.8, u))) * (0.35 + 0.95 * sp); foam = max(foam, skirt * s.w); hush = max(hush, exp(-d * 0.16) * s.w);
+            float skirt = exp(-d * mix(1.5, 0.42, sp * smoothstep(-0.6, 0.8, u))) * (0.18 + (0.34 + 0.5 * smoothstep(-0.2, 0.9, u)) * sp); foam = max(foam, skirt * s.w); hush = max(hush, exp(-d * 0.16) * s.w);
             #ifdef HIGH
             vec3 r = normalize(vec3(R.x * f.y - R.z * f.x, R.y, R.x * f.x + R.z * f.y)), o3 = vec3(l.x, 0.0, l.y), bx = vec3(s.y * 0.9, s.z, s.x * 0.86), inv = 1.0 / (r + 0.0001), t0 = (-bx - o3) * inv, t1 = (bx - o3) * inv, mn = min(t0, t1), mx = max(t0, t1); float tn = max(max(mn.x, mn.z), 0.0), tf = min(mx.x, mx.z), yy = o3.y + r.y * tn; float hit = step(tn, tf) * step(0.001, tf) * smoothstep(s.z * 1.3, s.z * 0.55, yy) * s.w; ref = mix(ref, uDeep * 1.5 + uHaze * 0.10, hit * 0.82);
             #endif
@@ -75,7 +75,7 @@ export class Water {
           vec3 H = normalize(V + uSunD); float gl = pow(max(dot(N, H), 0.0), mix(420.0, 90.0, smoothstep(0.0, 500.0, D))) * uGlint; col += uSunC * gl * 0.9 * (0.3 + a.a);
           // foam: where the long waves stand up, in torn lace; left behind in streaks
           float crest = smoothstep(0.62, 1.25, (vW.y / max(uK, 0.3)) * 0.55 + (a.a - 0.5) * 1.7 + (b.a - 0.5) * 0.7) * smoothstep(0.35, 0.9, uK) * mid * mid, lace = smoothstep(0.30, 0.95, fo.b * 0.40 + c.b * 0.30 * near + fo.a * 0.62 + b.a * 0.25 - 0.10), old = smoothstep(0.60, 0.8, texture2D(tN, p * vec2(0.006, 0.021) + uT * 0.002).a) * smoothstep(0.55, 0.95, fo.b) * 0.22 * uK * mid;
-          float f = max(max(crest * lace, old), clamp(foam * (0.45 + 0.85 * lace), 0.0, 1.0) * smoothstep(0.06, 0.35, foam)); vec3 white = uHaze * 0.72 + uSunC * 0.13 * max(dot(N, uSunD), 0.0) + 0.05 * (1.0 - uNight); col = mix(col, white, clamp(f, 0.0, 0.94));
+          float f = max(max(crest * lace, old), clamp(foam * (0.08 + 1.3 * lace), 0.0, 1.0) * smoothstep(0.06, 0.35, foam)); vec3 white = uHaze * 0.72 + uSunC * 0.13 * max(dot(N, uSunD), 0.0) + 0.05 * (1.0 - uNight); col = mix(col, white, clamp(f, 0.0, 0.94));
           // the marks the captain sees on the water
           for (int i = 0; i < ${MARKS}; i++) { vec4 m = mA[i], k = mB[i]; if (m.w < 0.5) continue; vec2 o = p - m.xy; float d = length(o), pw = max(0.35, D * 0.0022), an = atan(o.y, o.x);
             if (m.w > 2.5 && m.w < 3.5) { col += col * k.x * 5.0 * smoothstep(m.z, m.z * 0.7, d) + vec3(0.95, 0.94, 0.86) * k.x * 0.10 * smoothstep(m.z, m.z * 0.6, d); continue; }
