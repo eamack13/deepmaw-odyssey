@@ -45,6 +45,10 @@ export interface Terrain {
   plots: Plot[];
   /** a railway along the river's east bank, on the maps that have one */
   rail: [number, number][];
+  /** the land past the edge of the map, as far as anyone flies: the same hills and the same river, carried on */
+  beyond(x: number, z: number): number;
+  /** the river's centre line, 20 km each way */
+  riverOn: [number, number][];
 }
 /** a field: its centre, half-sizes, which way it lies, what grows there and what stands round it */
 export interface Plot { x: number; z: number; w: number; d: number; rot: number; crop: 'wheat' | 'plough' | 'pasture'; edge: 'hedge' | 'wall' | 'fence' }
@@ -67,7 +71,10 @@ export function generate(seed: number, rails = false): Terrain {
   // the river: a sine-ish meander across the map from north to south
   const river: [number, number][] = [];
   const rx0 = (R() - 0.5) * 500, amp = 220 + R() * 160, ph = R() * 6.28;
-  for (let i = 0; i <= 48; i++) { const z = -HALF - 100 + (i / 48) * (SIZE + 200); river.push([rx0 + Math.sin(z / 420 + ph) * amp + Math.sin(z / 170 + ph * 2) * 40, z]); }
+  const reach = (i: number): [number, number] => { const z = -HALF - 100 + (i / 48) * (SIZE + 200); return [rx0 + Math.sin(z / 420 + ph) * amp + Math.sin(z / 170 + ph * 2) * 40, z]; };
+  for (let i = 0; i <= 48; i++) river.push(reach(i));
+  const near = Array.from({ length: 25 }, () => [0, 0] as [number, number]), toRiver = (x: number, z: number) => { // past the map, only the stretch beside you counts
+    if (Math.max(Math.abs(x), Math.abs(z)) <= HALF) return distToPolyline(x, z, river).d; const i0 = Math.round(((z + HALF + 100) / (SIZE + 200)) * 48) - 12; for (let k = 0; k < 25; k++) near[k] = reach(i0 + k); return distToPolyline(x, z, near).d; };
   // villages: two on each bank, inside the valley
   const villages: Village[] = [];
   const spots: [number, number][] = [[-1, -0.55], [1, -0.15], [-1, 0.2], [1, 0.55]];
@@ -99,7 +106,7 @@ export function generate(seed: number, rails = false): Terrain {
     const edge = Math.pow(Math.pow(Math.abs(x) / HALF, 4) + Math.pow(Math.abs(z) / HALF, 4), 0.25) + (noise.fbm(u * 2 + 40, w * 2) - 0.5) * 0.22;
     y += smooth(0.6, 1.02, edge) * (170 + noise.ridged(u * 1.3, w * 1.3) * 270);
     // the river valley: a broad, smooth V carved all the way through (no vertical cuts where it leaves the mountains)
-    const rv = distToPolyline(x, z, river).d, valley = smooth(520, 50, rv);
+    const rv = toRiver(x, z), valley = smooth(520, 50, rv);
     y = y * (1 - valley) + (waterY + 2 + rv * 0.06) * valley;
     if (rv < 40) y = Math.min(y, waterY - 3 + (rv / 40) ** 2 * 7);
     return { y, edge, rv };
@@ -140,6 +147,8 @@ export function generate(seed: number, rails = false): Terrain {
     splat[(iz * N + ix) * 4 + 1] = Math.max(smooth(0.42, 0.75, sl), smooth(230, 330, h[iz * N + ix]));
     forest[iz * N + ix] *= smooth(0.7, 0.35, sl);
   }
+  // the outermost samples take their neighbour's ground, or the map's edge shows as a thin green line from the air
+  for (let k = 0; k < N; k++) for (const [a, b] of [[k, N + k], [(N - 1) * N + k, (N - 2) * N + k], [k * N, k * N + 1], [k * N + N - 1, k * N + N - 2]]) splat[a * 4 + 1] = splat[b * 4 + 1];
   // houses in each village, along the road and around a square
   for (const v of villages) {
     const RV = mulberry(seed * 31 + Math.round(v.x));
@@ -154,7 +163,7 @@ export function generate(seed: number, rails = false): Terrain {
   // the railway: 82 m from the river's middle, where the valley floor is level; trees are cleared off the line
   const rail: [number, number][] = [];
   if (rails) for (let i = 2; i <= 46; i++) { const [ax, az] = river[i - 1], [bx, bz] = river[i + 1], L = Math.hypot(bx - ax, bz - az); rail.push([river[i][0] + ((bz - az) / L) * 82, river[i][1] - ((bx - ax) / L) * 82]); }
-  const T: Terrain = { seed, h, river, waterY, road: rd, villages, bridges, forest, splat, plots: [], rail };
+  const T: Terrain = { seed, h, river, waterY, road: rd, villages, bridges, forest, splat, plots: [], rail, beyond: (x, z) => base(x, z).y, riverOn: Array.from({ length: 789 }, (_, i) => reach(i - 370)) };
   // fields: round each village and along the road, wherever a rectangle of ground is dry, open and nearly level
   const RP = mulberry(seed * 57 + 9), crops: Plot['crop'][] = ['wheat', 'plough', 'pasture'], edges: Plot['edge'][] = ['hedge', 'wall', 'fence'];
   const corners = (p: Plot, m = 0): [number, number][] => [-1, 0, 1].flatMap((a) => [-1, 0, 1].map((b) => { const u = a * (p.w + m), v = b * (p.d + m); return [p.x + u * Math.cos(p.rot) + v * Math.sin(p.rot), p.z - u * Math.sin(p.rot) + v * Math.cos(p.rot)] as [number, number]; }));
@@ -177,6 +186,7 @@ export function inPlot(p: Plot, x: number, z: number): [number, number] { const 
 
 /** terrain height at any x,z (bilinear) */
 export function heightAt(T: Terrain, x: number, z: number) {
+  if (Math.abs(x) > HALF || Math.abs(z) > HALF) return T.beyond(x, z);
   const fx = Math.max(0, Math.min(N - 1.001, (x + HALF) / CELL)), fz = Math.max(0, Math.min(N - 1.001, (z + HALF) / CELL));
   const ix = Math.floor(fx), iz = Math.floor(fz), u = fx - ix, w = fz - iz, H = T.h;
   return (H[iz * N + ix] * (1 - u) + H[iz * N + ix + 1] * u) * (1 - w) + (H[(iz + 1) * N + ix] * (1 - u) + H[(iz + 1) * N + ix + 1] * u) * w;

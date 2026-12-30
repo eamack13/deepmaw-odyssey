@@ -322,9 +322,9 @@ const eye = b.sightEye(u); this.mag += (ZOOMS[this.zoom] - this.mag) * (1 - Math
     for (const c of b.clouds) { const q = toM(c.pos); ctx.fillStyle = 'rgba(20,18,30,0.6)'; ctx.beginPath(); ctx.arc(q.x, q.y, Math.max(2, c.r / SIZE * ms), 0, 6.3); ctx.fill(); }
     for (const o of b.objectives) { if (o.kind === 'ace' && o.owner && !o.cap) continue; const q = toM(o.pos); if (o.kind === 'search') { ctx.fillStyle = 'rgba(255,150,90,0.25)'; ctx.beginPath(); ctx.arc(q.x, q.y, o.r / SIZE * ms, 0, 6.3); ctx.fill(); } ctx.strokeStyle = o.owner === 0 ? '#7fd8ff' : o.owner === 1 ? '#ff6a4a' : '#e8e0d0'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(q.x, q.y, 5, 0, Math.PI * 2); ctx.stroke(); }
     for (const e of b.units) { if (!e.alive || (e.team === 1 && !e.spotted)) continue; const q = toM(e.body.chassis.position); ctx.fillStyle = e.player ? '#ffffff' : e.truck ? '#ffe08a' : e.team === 0 ? '#7fd8ff' : '#ff6a4a'; const s = e.player ? 5 : 3; ctx.fillRect(q.x - s / 2, q.y - s / 2, s, s); }
-    for (const p of b.planes) if (p.a.alive) { const q = toM(p.a.pos); ctx.fillStyle = '#ff9a7a'; ctx.beginPath(); ctx.arc(q.x, q.y, 2.5, 0, Math.PI * 2); ctx.fill(); }
-    if (b.plane) { const q = toM(b.plane.a.pos); ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(q.x, q.y, 3.5, 0, Math.PI * 2); ctx.fill(); }
-    const cp = toM(this.camera.position), fw = new THREE.Vector3(0, 0, -1).applyQuaternion(this.camera.quaternion);
+    for (const p of b.planes) if (p.a.alive && Math.max(Math.abs(p.a.pos.x), Math.abs(p.a.pos.z)) < HALF) { const q = toM(p.a.pos); ctx.fillStyle = '#ff9a7a'; ctx.beginPath(); ctx.arc(q.x, q.y, 2.5, 0, Math.PI * 2); ctx.fill(); }
+    if (b.plane) { const e = (v: number) => Math.max(-HALF, Math.min(HALF, v)), q = toM({ x: e(b.plane.a.pos.x), z: e(b.plane.a.pos.z) }); ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(q.x, q.y, 3.5, 0, Math.PI * 2); ctx.fill(); }
+    const cq = this.camera.position, cp = toM({ x: Math.max(-HALF, Math.min(HALF, cq.x)), z: Math.max(-HALF, Math.min(HALF, cq.z)) }), fw = new THREE.Vector3(0, 0, -1).applyQuaternion(this.camera.quaternion);
     ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.beginPath(); ctx.moveTo(cp.x, cp.y); ctx.lineTo(cp.x + fw.x * 16, cp.y + fw.z * 16); ctx.stroke();
   }
   /** being hit: a red arc on the side the blow came from; it turns with the view, so turning toward it brings it to the top */

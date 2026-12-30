@@ -9,6 +9,7 @@ import { SIZE, N, CELL, HALF, mulberry, inPlot, type Terrain } from './terrain';
 
 /** the ground's height on the triangles that are actually drawn (heightAt is bilinear, which can float or sink by decimetres) */
 export function groundAt(T: Terrain, x: number, z: number) {
+  if (Math.abs(x) > HALF || Math.abs(z) > HALF) return T.beyond(x, z);
   const fx = Math.max(0, Math.min(N - 1.001, (x + HALF) / CELL)), fz = Math.max(0, Math.min(N - 1.001, (z + HALF) / CELL)), i = Math.floor(fx), j = Math.floor(fz), u = fx - i, w = fz - j, H = T.h, o = j * N + i;
   return u + w < 1 ? H[o] + u * (H[o + 1] - H[o]) + w * (H[o + N] - H[o]) : H[o + N + 1] + (1 - u) * (H[o + N] - H[o + N + 1]) + (1 - w) * (H[o + 1] - H[o + N + 1]);
 }
@@ -156,7 +157,7 @@ void blade(){
   // the wind: slow gusts crossing the field, and a quick flutter in each blade
   float gust = vn(tuft / 13.0 - vec2(uT * 0.9, uT * 0.35)), sway = (gust * gust * 0.9 + 0.12 * sin(uT * 3.1 + rnd * 40.0 + tuft.x)) * uWind;
   vec2 lean = dir * aB.z * 0.55 + vec2(0.92, 0.38) * sway * 0.75; vec2 push = (mk.yz * 2.0 - 1.0) * 1.1 + dir * 0.5;
-  lean = mix(lean, push, mk.x); h *= mix(1.0, 0.5, mk.x); if (mk.x > 0.95) h = 0.0; // a floor or a crater: nothing grows
+  lean = mix(lean, push, mk.x); h *= mix(1.0, 0.5, mk.x); if (mk.x > 0.95 || max(abs(tuft.x), abs(tuft.y)) > ${(HALF - 2).toFixed(1)}) h = 0.0; // a floor or a crater: nothing grows
   float up = mix(sqrt(max(0.1, 1.0 - dot(lean, lean) * 0.5)), 0.12, mk.x);
   vec2 side = vec2(dir.y, -dir.x); float wide = aA.w * (0.6 + 0.4 * grow) * step(0.02, grow) * (1.0 + dist * 0.028);
   gPos = vec3(root.x + side.x * wide + lean.x * h * t * t, y - 0.03 + h * t * up, root.y + side.y * wide + lean.y * h * t * t);

@@ -293,7 +293,7 @@ export class Battle3D {
     const p = this.unitPos(this.player), h = this.player.body.heading;
     const a = new Aircraft(p.clone().add(new THREE.Vector3(0, 220, 0)), h, 95, 0, { hp: 100, missiles: 4 + (this.up.racks ?? 0), bombs: 4 + (this.up.racks ?? 0), flares: 8 }); this.bark('fly');
     const model = makePlane(false); this.scene.add(model.group);
-    this.plane = { a, model }; this.flyT = this.straightT = 0; this.turningBack = false; this.threatCd = Math.max(this.threatCd, 6);
+    this.plane = { a, model }; this.flyT = this.straightT = 0; this.threatCd = Math.max(this.threatCd, 6);
     // the rule, stated plainly: while you fly, the Maus is dug in behind a revetment. It cannot be hurt.
     this.player.parked = true;
     this.event('info', p, 'The crew digs the tank in. It is safe while you fly.', true);
@@ -478,21 +478,7 @@ export class Battle3D {
     }
     return best;
   }
-  private flyT = 0; private straightT = 0; turningBack = false;
-  /** the mountains round the valley are the edge of the battle: near it the pilot banks round for home and climbs clear,
-   *  instead of letting you fly off the map or into the rim */
-  private edgeTurn(a: Aircraft, c: Ctrl, dt: number): Ctrl {
-    const f = a.forward(), out = Math.max(Math.abs(a.pos.x), Math.abs(a.pos.z)), home = Math.atan2(-a.pos.x, -a.pos.z), h = Math.atan2(f.x, f.z);
-    let d = home - h; d -= Math.round(d / (Math.PI * 2)) * Math.PI * 2;
-    if (this.turningBack ? Math.abs(d) < 0.7 && out < HALF - 200 : !(Math.abs(d) > 1.2 && (out > HALF - 240 || (out > HALF - 620 && this.rimAhead(a))))) { this.turningBack = false; return c; }
-    if (!this.turningBack) { this.turningBack = true; this.event('info', a.pos, 'Edge of the battle: turning back', true); }
-    // turning left (d > 0) is a left bank; the extra turn about the vertical keeps the circle inside the map
-    const side = d > 0 ? -1 : 1, bank = Math.atan2(-a.right().y, a.up().y), clear = a.pos.y - Math.max(heightAt(this.T, a.pos.x, a.pos.z), heightAt(this.T, a.pos.x + f.x * 160, a.pos.z + f.z * 160));
-    const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -side * 0.75 * dt); a.q.premultiply(q); a.vel.applyQuaternion(q);
-    return { ...c, roll: Math.max(-0.7, Math.min(0.7, (side * 0.9 - bank) * 1.3)), pitch: Math.max(-0.4, Math.min(0.8, (clear < 120 ? 0.45 : 0.05) * 2 - f.y * 1.5)), yaw: 0 };
-  }
-  /** is there a mountainside higher than the plane within the next few seconds of flight? */
-  private rimAhead(a: Aircraft) { for (let t = 1; t <= 4; t += 0.5) if (heightAt(this.T, a.pos.x + a.vel.x * t, a.pos.z + a.vel.z * t) > a.pos.y + a.vel.y * t - 25) return true; return false; }
+  private flyT = 0; private straightT = 0;
   /** seconds until the plane meets the ground on its present course, if that is soon */
   groundWarning() { const a = this.plane?.a; if (!a || a.landed) return null; for (let t = 0.3; t <= 2.6; t += 0.3) if (a.pos.y + a.vel.y * t < heightAt(this.T, a.pos.x + a.vel.x * t, a.pos.z + a.vel.z * t) + 6) return t; return null; }
   /** damage to an aircraft; yours never loses more than PLANE_MAX_HIT of its strength to one hit */
@@ -517,7 +503,7 @@ export class Battle3D {
     // the plane
     if (this.plane && input.flight) {
       const a = this.plane.a, was = a.forward(); this.flyT += dt;
-      const r = a.step(dt, this.edgeTurn(a, input.flight, dt), heightAt(this.T, a.pos.x, a.pos.z));
+      const r = a.step(dt, input.flight, heightAt(this.T, a.pos.x, a.pos.z));
       this.straightT = was.angleTo(a.forward()) / dt < 0.12 ? this.straightT + dt : Math.max(0, this.straightT - dt * 5);
       if (input.guns) this.planeGuns(a);
       if (input.bomb) this.planeBomb(a);
@@ -574,7 +560,7 @@ export class Battle3D {
       const s = this.shells[i]; s.life -= h;
       const prev = s.pos.clone();
       stepBallistic(s.pos, s.vel, PROJ[s.kind].drag, h);
-      let done = s.life <= 0 || Math.abs(s.pos.x) > HALF || Math.abs(s.pos.z) > HALF;
+      let done = s.life <= 0;
       // planes are spheres
       if (!done && (s.kind === 'bullet' || s.kind === 'flak')) {
         for (const pa of [...this.planes.map((p) => p.a), ...(this.plane ? [this.plane.a] : [])]) if (pa.alive && pa.team !== s.team && segDist(prev, s.pos, pa.pos) < (s.kind === 'flak' ? 9 : 4)) {

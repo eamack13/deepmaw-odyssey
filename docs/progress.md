@@ -49,7 +49,7 @@ Reference while working on any area: [polish-notes.md](polish-notes.md) (the own
 - [ ] Section 11.5: AI teamwork (commander, base of fire, flankers, reserve, attack limits, radio lines)
 - [ ] Section 11.6: a personality for each enemy, allies on the same brain, fighters that use height
 - [ ] Sections 11.7 and 11.8: fair difficulty, F4 view of their minds, 20-seed battle test of every target
-- [ ] Owner: planes must not be turned round at the edge of the map; the land has to carry on past it
+- [x] Owner: planes must not be turned round at the edge of the map; the land has to carry on past it
 - [ ] Section 12.4: ground, road, grass, mud, rock, river bank, fields
 - [ ] Section 12.5: the Maus and the other tanks (separate materials, detail, wear, loose parts, tracks)
 - [ ] Section 12.6: effects (muzzle blast, pressure wave, lit smoke, explosions in four beats, impacts)

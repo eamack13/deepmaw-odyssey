@@ -390,3 +390,5 @@ for 3 s and measures kit triangles (20,604 today, 15,000 required), and prints w
     lookup per pixel on most of the screen, one final pass, nothing extra to download. The far map is redrawn every fourth frame.
 141. **A tree is one draw, and all far trees together are one more** (2026-12-30): real branches near you (185 m on High, 150 on
     Medium, 90 on Low; up to three times that through the sight), painted cards beyond, from eight sides and from above.
+142. **Planes are never turned round at the edge of the map** (2026-12-30, the owner's request; replaces the pilot who banked for
+    home). The same hills and river are carried on past the edge in every direction, laid in squares as you fly.

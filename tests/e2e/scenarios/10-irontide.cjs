@@ -133,9 +133,10 @@ module.exports.run = async (g) => {
   await g.advance(0.1); assert(await B('const m = b.incoming(); return !!m && m.eta > 0 && m.eta < 4;'), 'an incoming missile is announced'); await g.shot('m6-07b-missile-warning');
   await g.advance(2.5); const hpHit = await B('return b.plane ? b.plane.a.hp : 0;');
   assert(hpHit > 0 && hpHit < 100, 'one missile hurts but never downs a healthy plane: ' + hpHit);
-  // the edge of the map: the pilot turns back instead of flying into the mountains
-  await B('const a = b.plane.a; a.hp = 1e6; a.maxHp = 1e6; a.pos.set(1000, 420, 0); a.q.setFromAxisAngle({ x: 0, y: 1, z: 0 }, Math.PI / 2); a.vel.set(95, 0, 0); return 1;');
-  await g.advance(9); assert(await B('return !!b.plane && Math.abs(b.plane.a.pos.x) < 1200 && b.plane.a.vel.x < 0;'), 'at the edge the plane turns for home');
+  // the edge of the map: nobody turns you round, and there is land under you as far as you go
+  await B('const a = b.plane.a; a.hp = 1e6; a.maxHp = 1e6; a.pos.set(1000, 900, 0); a.q.setFromAxisAngle({ x: 0, y: 1, z: 0 }, Math.PI / 2); a.vel.set(95, 0, 0); return 1;');
+  await g.advance(9); const out = await B('const p = b.plane.a.pos; b.W.update(0.01, r.debug.view.camera, b.unitPos(b.player)); return { x: p.x, vx: b.plane.a.vel.x, land: b.groundY(p.x, p.z), next: b.groundY(p.x + 5, p.z), tiles: b.W.wilds.group.children.length };');
+  assert(out.x > 1500 && out.vx > 50 && out.land > 0 && Math.abs(out.land - out.next) < 12 && out.tiles > 40, 'past the edge the plane flies on over real land: ' + JSON.stringify(out));
   // a crash brings you back to the Maus: no reset, no lost life
   const lives = await B('return b.lives;');
   await B('b.plane.a.pos.y = b.plane.a.pos.y - 9999;'); await g.advance(0.3);
