@@ -22,7 +22,7 @@ export const SPOTS: Spot[] = [
 const BOOTH: Record<string, [string, string]> = { tinmaus: ['#b8483c', '#e0a040'], duel: ['#3f6a9a', '#c86a5a'], puffer: ['#3f8a7c', '#e8b04a'], sitting: ['#8a4a78', '#5a7ab8'] };
 /** who's hanging about, and where */
 export const FOLK: { id: string; x: number; z: number; face: number }[] = [
-  { id: 'mortimer', x: -12.2, z: -3.7, face: 0.1 }, { id: 'gallow', x: -6.05, z: -1.5, face: 0.5 }, { id: 'cassius', x: -1.75, z: -1.7, face: -0.15 }, { id: 'pip', x: 2.75, z: -2.3, face: 0.35 }, { id: 'bramble', x: 3.45, z: -1.75, face: -0.55 }, { id: 'painter', x: 11.4, z: -2.0, face: -0.4 },
+  { id: 'mortimer', x: -12.2, z: -3.7, face: 0.1 }, { id: 'brine', x: -13.35, z: -2.75, face: 0.35 }, { id: 'gallow', x: -6.05, z: -1.5, face: 0.5 }, { id: 'cassius', x: -1.75, z: -1.7, face: -0.15 }, { id: 'pip', x: 2.75, z: -2.3, face: 0.35 }, { id: 'bramble', x: 3.45, z: -1.75, face: -0.55 }, { id: 'painter', x: 11.4, z: -2.0, face: -0.4 },
 ];
 
 export class Street {

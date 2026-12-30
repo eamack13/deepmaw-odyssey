@@ -33,7 +33,7 @@ exports.run = async (g) => {
   await g.page.keyboard.press('Escape'); await g.advance(0.2); const t1 = await R('d.sim.t'); await g.advance(1); assert(await R('d.sim.t') === t1, 'Esc pauses'); await g.shot('rush-5-pause');
   await R('d.toStreet(); S.rush.tickets = 60; d.use("hats"); return 1'); await g.advance(0.4); await g.shot('rush-6-hats'); await R('d.toStreet(); d.street.x = -8; return 1'); await g.advance(0.3);
   // walk with the keyboard: right along the street, and the booths come up one after another
-  const near = []; await g.page.keyboard.down('KeyD'); for (let i = 0; i < 40; i++) { await g.advance(0.15); const n = await R('d.near'); if (n && near[near.length - 1] !== n) near.push(n); } await g.page.keyboard.up('KeyD');
+  const near = []; await g.eval(() => { window.__odyssey.renderEvery = 30; }); await g.page.keyboard.down('KeyD'); for (let i = 0; i < 40; i++) { await g.advance(0.15); const n = await R('d.near'); if (n && near[near.length - 1] !== n) near.push(n); } await g.page.keyboard.up('KeyD'); await g.eval(() => { window.__odyssey.renderEvery = 1; });
   assert(['tinmaus', 'duel', 'mix', 'puffer', 'sitting', 'hats'].every((q) => near.includes(q)), 'you can walk to every booth ' + near.join(','));
   await R('S.rush.rounds.tinmaus = 3; S.odyssey.flags.rushGallow = false; d.use("f_gallow"); return 1'); await g.advance(1.2); assert(await R('d.dlg && d.dlg.scene.id') === 'rush_gallow', 'Gallow has something to say'); await g.shot('rush-7-gallow');
   return { places: seen, near };

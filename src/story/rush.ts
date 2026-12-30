@@ -10,7 +10,7 @@ export const RUSH: Record<string, Scene> = {
     lines: [
       { s: 'narr', t: 'Somebody has put a fair on the roof. There’s a crab on a barrel, and he has a megaphone, and he clicks into it.' },
       { s: 'brine', t: 'He says welcome. He says vote. He says the fish is not to be fed, duckling.' },
-      { s: 'narr', t: 'Mother Brine has a stool here, and a flask. She appears to be the translator.' },
+      { s: 'narr', t: 'Mother Brine is standing next to him with a flask. She appears to be the translator.' },
       { s: 'sys', t: 'Walk with A and D, or the arrows. E at a booth to play. The wheel in the middle chooses for you.' },
     ],
     choices: [{ t: '“Is it safe?”', to: 'rush_open_safe' }, { t: '“Who’s he running against?”', to: 'rush_open_vote' }],
@@ -79,6 +79,7 @@ export function rushScene(s: GameState, who: string): string {
   if (who === 'gallow' && !f.rushGallow && n >= 3) return 'rush_gallow';
   if ((who === 'pip' || who === 'bramble') && !f.rushIsland && n >= 5) return 'rush_pip_bramble';
   if (who === 'cassius' && !f.cassTrophiesKnown && (n >= 12 || (s.odyssey.lampsLit >= 7 && n >= 4))) return 'cass_trophies';
+  if (who === 'brine') who = 'mortimer';
   if (who === 'mortimer' && !f.mortimerLost && n >= 20) return 'mortimer_votes';
   return 'talk_' + who;
 }

@@ -90,7 +90,7 @@ export const CHAPTER2: Record<string, Scene> = {
       { s: 'bramble', t: 'The eggs. Someone has to mind the— the round ones. I used to. I liked it.' },
       { s: 'pip', t: 'You did, love. Best egg-minder on the cliff.' },
       { s: 'pip', t: 'The colony will fight, {name}. They need someone small and stubborn at the front. Build on the stones.' },
-      { s: 'sys', t: 'Defend the Nests: click a stone to build a tower. Click a tower to upgrade or sell it. Click the sand to move your hero. Belly Flop and the Paper Plane strike are on the buttons (or keys 1 and 2).' },
+      { s: 'sys', t: 'Defend the Nests: click a stone to build a tower. Click a tower to upgrade or sell it. Click the sand to move your hero. Belly Flop, the Paper Plane strike and Call the Colony are on the buttons, or keys 1, 2 and 3. Bramble has a practice beach, if you’d like to try it first.' },
     ],
     fx: { quests: { q_defend: 'active' }, flags: { pipNests: true } },
   },

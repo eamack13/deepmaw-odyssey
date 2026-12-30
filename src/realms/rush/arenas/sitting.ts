@@ -33,6 +33,6 @@ export function sittingArena(F: Fair, s: SittingState): Arena<SittingState> {
       const ph = phaseOf(q); seats.forEach((k, i) => { if (!k) return; const e = q.easels[i]; if (e.dirty !== k.seen) { k.seen = e.dirty; drawArt(k.c.getContext('2d')!, e.cv, q.sub.pal, 0, 0, 240); k.t.needsUpdate = true; } k.f.pose = ph === 'paint' ? (e.down ? 'paint' : 'stand') : ph === 'judge' ? (q.marks.length && q.marks[i].total === Math.max(...q.marks.map((m) => m.total)) ? 'cheer' : 'stand') : 'stand'; k.f.look = ph === 'paint' ? -0.35 + Math.sin(t * 0.7 + i) * 0.3 : 0.4; k.f.update(dt); k.flag.position.copy(k.f.group.position).setY(k.f.top + 0.28); });
       if (painter) { painter.pose = ph === 'judge' ? 'point' : 'stand'; painter.look = Math.sin(t * 0.4) * 0.5; painter.update(dt); } bulbs.update(t, F.h);
     },
-    shot: () => shot(-0.7, 2.5, 7.9, 0.75, 1.3, -2.4, 44), cheer() {}, head: (i) => (seats[i] ? seats[i]!.f.group.position.clone().setY(seats[i]!.f.top + 0.6) : new THREE.Vector3(0, -50, 0)),
+    shot: () => shot(-1.5, 2.6, 8.4, -0.15, 1.3, -2.4, 45), cheer() {}, head: (i) => (seats[i] ? seats[i]!.f.group.position.clone().setY(seats[i]!.f.top + 0.6) : new THREE.Vector3(0, -50, 0)),
   };
 }

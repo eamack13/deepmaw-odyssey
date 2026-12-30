@@ -99,7 +99,7 @@ Reference while working on any area: [polish-notes.md](polish-notes.md) (the own
 - [x] Smoothed controls with ramp-up and assist; forgiving, readable physics (stall warning, self-recovering stall, wind streaks show speed); every upgrade level ≥ +6% (unit-tested balance simulator)
 - [x] Camera always frames the craft (projected focus, zoom-to-fit, hard limit); no stuck state (e2e 14-flight: 8 random-input runs, 0 bad frames)
 - [x] First-flight tutorial (one ≤ 6-word prompt beside the craft, world slowed until you do it); run summary recommends the next upgrade with its effect
-- [~] Pip and Bramble's dialogue rewritten to the voice sheets (Pip in numbers and parts; Bramble losing nouns, keeping feelings): the arrival, hangar, defense and morph lines done; still: the remaining Chapter II scenes
+- [~] (more to come with later chapters) Pip and Bramble's dialogue rewritten to the voice sheets (Pip in numbers and parts; Bramble losing nouns, keeping feelings): the arrival, hangar, defense and morph lines done; still: the remaining Chapter II scenes
 
 **Skyward: Tower Defense (overhaul §5)**
 - [x] The Nest Defense beach in 3D with CC0 models: sand, sea, palms, animated crabs, fish and penguins, built towers (`defense3d.ts`, shots/nest-defense-3d-*.png, e2e 15)

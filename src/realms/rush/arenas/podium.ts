@@ -6,7 +6,7 @@ import { A } from '../../nexus/assets3d';
 import { light, shot } from './arena';
 
 export class Podium {
-  readonly group = new THREE.Group(); private men: { f: Figure; flag: THREE.Sprite; base: THREE.Object3D | null; y: number; place: number }[] = []; private crowd: Crowd; private bulbs: Bulbs; private t = 0; private fire = 0; readonly shot = shot(1.35, 2.9, 9.8, 1.2, 1.75, -1.2, 42);
+  readonly group = new THREE.Group(); private men: { f: Figure; flag: THREE.Sprite; base: THREE.Object3D | null; y: number; place: number }[] = []; private crowd: Crowd; private bulbs: Bulbs; private t = 0; private fire = 0; readonly shot = shot(1.5, 2.9, 9.8, 1.6, 1.75, -1.2, 42);
   constructor(private F: Fair, ids: string[], places: number[], private winner: string) {
     const G = this.group, B: BulbAt[] = []; light(F, 3, 11, 8, 0, 1, -1, 620, 0.6); F.warm.position.set(0, 3.4, 2.4); F.warm.intensity = 18; F.warm.distance = 16; const g = new THREE.PlaneGeometry(50, 24).rotateX(-Math.PI / 2), uv = g.getAttribute('uv') as THREE.BufferAttribute; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 14, uv.getY(i) * 6.7); const m = A.plazaCobble(); m.color.set('#b8a8a8'); const o = mesh(g, m); o.castShadow = false; G.add(o);
     const spec: [number, number, string][] = [[0, 1.5, '#c89a3a'], [-1.95, 1.0, '#8a93a8'], [1.95, 0.65, '#a8643c']];
