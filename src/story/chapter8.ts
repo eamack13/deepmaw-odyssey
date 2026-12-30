@@ -47,7 +47,8 @@ export const CHAPTER8: Record<string, Scene> = {
   wren_after_lamp8: { id: 'wren_after_lamp8', who: 'wren', lines: [
     { s: 'narr', t: 'Eight. The light goes down the outside of the tower and into the water and keeps going. A long way below, something very old turns over, comfortable.' },
     { s: 'wren', t: 'There. If he’s down there, he can see to read.' },
-    { s: 'wren', t: 'And the grey ship’s got its lamp out. It’s signalling the pier. I know some of the code. It says “awaiting orders”. It’s been saying it all night.' },
+    { s: 'wren', t: 'And the grey ship’s got its lamp out. It’s signalling the pier. I know some of the code.' },
+    { s: 'wren', t: 'It says “awaiting orders”. It’s been saying it all night.' },
     { s: 'wren', t: 'I think it means from anyone.' },
   ], fx: { quests: { q_lamp8: 'done' }, flags: { chapter8Done: true }, lore: ['HYMN-8:1'], history: ['#5b8fb0'] } },
 };

@@ -116,7 +116,7 @@ function drawTitle(t) {
 // ---------------- MAP ----------------
 const NODE = i => { const w = Math.min(V.w * 0.52, 640), x0 = 40; return [x0 + w * (i % 2 ? 0.66 : 0.3), 130 + i * (V.h - 230) / (STAGES.length - 1)]; };
 function drawMap(t) {
-  menuBackdrop(t, 0.2);
+  menuBackdrop(t, 0.2); nightMapUnder();
   // the descent: a winding route
   const g = ctx.createLinearGradient(0, 0, 0, V.h); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,10,0.55)'); ctx.fillStyle = g; ctx.fillRect(0, 0, V.w, V.h);
   ctx.strokeStyle = 'rgba(200,240,255,0.25)'; ctx.lineWidth = 4; ctx.setLineDash([2, 12]); ctx.lineCap = 'round'; ctx.beginPath();
@@ -134,7 +134,8 @@ function drawMap(t) {
     ctx.fillStyle = unlocked ? grad(x, y - 40, x, y + 40, [[0, s.pal.top], [1, s.pal.bot]]) : '#16202c'; ctx.fill(); ctx.restore();
     ctx.lineWidth = sel ? 4 : 2.5; ctx.strokeStyle = cleared ? '#ffd06a' : unlocked ? 'rgba(220,245,255,0.8)' : 'rgba(120,140,160,0.4)'; ctx.beginPath(); ctx.arc(x, y, sel ? 40 : 34, 0, TAU); ctx.stroke();
     if (unlocked) txt(String(i + 1), x, y + 1, 26, '#ffffff', 'center', FONT_T, 800); else drawIcon('lock', x, y, 28, 'rgba(160,180,200,0.6)');
-    if (cleared || unlocked) for (let k = 0; k < 3; k++) { const on = k < starsFor(i); txt('★', x - 18 + k * 18, y + 52, 16, on ? '#ffd06a' : 'rgba(255,255,255,0.2)', 'center'); }
+    if (G.dark && nightOpen()) txt(nightRec(s.id).clean ? '☾☾' : nightRec(s.id).clear ? '☾' : '·', x, y + 52, 16, '#dfe4ff', 'center');
+    else if (cleared || unlocked) for (let k = 0; k < 3; k++) { const on = k < starsFor(i); txt('★', x - 18 + k * 18, y + 52, 16, on ? '#ffd06a' : 'rgba(255,255,255,0.2)', 'center'); }
     txt(unlocked ? s.name : '???', x + (i % 2 ? -56 : 56), y, 16, unlocked ? '#eaf7ff' : 'rgba(160,180,200,0.5)', i % 2 ? 'right' : 'left', FONT_U, 600);
     if (i === SAVE.cleared && unlocked && i < STAGES.length) txt('NEW', x, y - 52, 12, '#ffd06a', 'center', FONT_U, 800, 0.6 + 0.4 * Math.sin(t * 4));
     if (hov && unlocked) cv.style.cursor = 'pointer';
@@ -143,6 +144,7 @@ function drawMap(t) {
   { const [x, y] = NODE(G.mapSel); heroPreview(x + (G.mapSel % 2 ? -110 : 110) + Math.sin(t) * 10, y - 46, 14, t, { flip: G.mapSel % 2 === 1 }); }
   // detail panel
   const px = Math.min(V.w * 0.56, 700) + 20, pw = V.w - px - 30, py = 120, ph = V.h - 150;
+  if (G.dark && nightOpen()) nightMapPanel(px, py, pw, ph); else {
   panel(px, py, pw, ph);
   const s = STAGES[G.mapSel], i = G.mapSel, sid = s.id;
   txt(`STAGE ${i + 1}`, px + 26, py + 32, 13, rgba(s.pal.top, 1), 'left', FONT_U, 800);
@@ -169,6 +171,9 @@ function drawMap(t) {
   if (button(px + 26, by, Math.min(220, pw * 0.48), 54, i < SAVE.cleared ? 'Dive again' : 'Dive', { primary: true, disabled: req, key: 'confirm', size: 20 })) { startStage(i); }
   const sx = px + 26 + Math.min(220, pw * 0.48) + 14;
   if (button(sx, by, Math.min(170, pw - (sx - px) - 26), 54, 'Shop', { icon: 'jaws', size: 18 })) { G.state = 'shop'; musicSet(MOODS.shop); SAVE.seenShop = true; }
+  if (!SAVE.seenShop && SAVE.pearls >= 20) txt('You have pearls to spend — visit the shop!', sx + 10, by - 18, 13, '#ffd06a', 'left', FONT_U, 700, 0.6 + 0.4 * Math.sin(t * 4));
+  }
+  nightMapSwitch();
   // logbook / settings
   if (button(40, V.h - 60, 140, 38, 'Logbook', { size: 15 })) G.logbook = !G.logbook;
   // ODYSSEY: after the Reveal the Deep is one world among many; surface back to the Nexus from here.
@@ -176,7 +181,6 @@ function drawMap(t) {
   if (button(V.w - 290, 74, 120, 32, 'Save codes', { size: 13 })) env.hooks.openSaveCodes();
   if (SAVE.cleared >= 6) { if (button(190, V.h - 60, 230, 38, SAVE.hard ? 'Abyssal Tides: ON' : 'Abyssal Tides: off', { size: 14 })) { SAVE.hard = !SAVE.hard; persist(); showToast(SAVE.hard ? 'Abyssal Tides: tougher creatures, 1.5× pearls' : 'Abyssal Tides off'); } }
   if (button(V.w - 160, 74, 120, 32, SAVE.muted ? 'Sound: off' : 'Sound: on', { size: 13 })) setMuted(!SAVE.muted);
-  if (!SAVE.seenShop && SAVE.pearls >= 20) txt('You have pearls to spend — visit the shop!', sx + 10, by - 18, 13, '#ffd06a', 'left', FONT_U, 700, 0.6 + 0.4 * Math.sin(t * 4));
   if (G.logbook) drawLogbook(t);
   // keyboard selection
   if (hit('up') || hit('left')) G.mapSel = Math.max(0, G.mapSel - 1);
@@ -336,7 +340,7 @@ function drawResults(t, dt) {
   const w = Math.min(560, V.w - 60), h = 470, x = V.w / 2 - w / 2, y = V.h / 2 - h / 2;
   const k = easeBack(clamp(R.t * 2.5, 0, 1)); ctx.save(); ctx.translate(V.w / 2, V.h / 2); ctx.scale(k, k); ctx.translate(-V.w / 2, -V.h / 2);
   panel(x, y, w, h, 'rgba(8,30,50,0.97)', 'rgba(255,220,140,0.45)', 20);
-  txt('STAGE CLEAR', V.w / 2, y + 50, 40, '#ffe8a8', 'center', FONT_T, 800);
+  txt(R.night ? 'STILL HERE' : 'STAGE CLEAR', V.w / 2, y + 50, 40, '#ffe8a8', 'center', FONT_T, 800);
   txt(`${LV.st.bossName} defeated  ·  ${fmtTime(R.time)}`, V.w / 2, y + 88, 15, 'rgba(230,245,255,0.8)', 'center');
   const rows = R.rows; let yy = y + 130;
   rows.forEach((row, i) => { const show = R.t > 0.6 + i * 0.35; if (!show) return; if (!row.sfx) { row.sfx = true; SFX.pearl(i * 2); } txt(row.k, x + 40, yy, 16, '#eaf7ff'); txt('+' + fmt(row.v), x + w - 40, yy, 18, '#fff4d6', 'right', FONT_U, 700); yy += 34; });
@@ -345,7 +349,7 @@ function drawResults(t, dt) {
     ctx.strokeStyle = 'rgba(255,255,255,0.2)'; ctx.beginPath(); ctx.moveTo(x + 40, yy - 12); ctx.lineTo(x + w - 40, yy - 12); ctx.stroke();
     txt('Banked', x + 40, yy + 12, 18, '#ffe8a8', 'left', FONT_U, 800); pearlCount(x + w - 40, yy + 12, tot, 24, 'right');
     for (let s = 0; s < 3; s++) { const on = s < R.stars; txt('★', V.w / 2 - 50 + s * 50, yy + 62, 38, on ? '#ffd06a' : 'rgba(255,255,255,0.15)', 'center'); }
-    txt(['', 'cleared', 'cleared + all relics', 'perfect'][R.stars] || '', V.w / 2, yy + 92, 13, 'rgba(255,220,150,0.7)', 'center');
+    txt((R.night ? ['', 'out again', 'steady hands', 'did not need the light'] : ['', 'cleared', 'cleared + all relics', 'perfect'])[R.stars] || '', V.w / 2, yy + 92, 13, 'rgba(255,220,150,0.7)', 'center');
   }
   ctx.restore();
   if (allShown && R.t > 1.2 + rows.length * 0.35 && button(V.w / 2 - 110, y + h + 20, 220, 50, 'Continue', { primary: true, key: 'confirm', size: 18 })) afterResults();
