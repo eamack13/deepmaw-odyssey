@@ -47,7 +47,7 @@ export async function bureau(c: DistrictCtx, crowd: Crowd) {
   c.world.box(cx, cz, x1 - x0, z1 - z0, Y + h, 80, 'barrier');
   // the hall's own walls: thick stone, a tall door in the south one
   const DW = 3.2, DH = 5.2;
-  block(cx, -1.4, z0 + T / 2, x1 - x0, Y + h + 2, T, brick); for (const x of [x0 + T / 2, x1 - T / 2]) block(x, -1.4, cz, T, Y + h + 2, z1 - z0, brick);
+  block(cx, -1.4, z0 + T / 2, x1 - x0, Y + h + 2, T, brick); for (const x of [x0 + T / 2, x1 - T / 2]) block(x, -1.4, cz, T, Y + h + 2, z1 - z0 - 2 * T, brick);
   for (const [a, b] of [[x0, door - DW / 2], [door + DW / 2, x1]]) block((a + b) / 2, -1.4, z1 - T / 2, b - a, Y + h + 2, T, brick);
   block(door, Y + DH, z1 - T / 2, DW, h - DH + 0.6, T, brick);
   // the portal: pilasters, a heavy lintel, and the name over it

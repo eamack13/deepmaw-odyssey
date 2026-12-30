@@ -374,3 +374,8 @@ for 3 s and measures kit triangles (20,604 today, 15,000 required), and prints w
     officials who are kind and cannot help. Original places and words; no names or scenes from Kafka's books.
 133. **Iron Tide combat rebuild comes straight after the hub** (2026-12-30), in the order of section 14 of
     `docs/iron-tide-combat.md`. Each measured bug gets a failing test before its fix. It comes before Learn to Fly and the rest.
+134. **The Bureau of Arrivals** (2026-12-30) is the hub's Kafkaesque centre: a new district rather than changes to old ones. It
+    adds a clue to "Why does everyone act as if you are late?" and answers nothing (canon keeps the question open).
+135. **The hub's cost** (2026-12-30): the city's shadows are drawn once and kept, since nothing in it moves; whoever walks has a soft
+    shade underfoot. Feathers, seaweed, fountain drops and crowds are each drawn together. High quality went from 542 draw calls
+    a frame to about 300, with some 60 more people in the streets.

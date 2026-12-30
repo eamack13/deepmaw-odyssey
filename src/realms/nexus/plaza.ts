@@ -214,7 +214,7 @@ export class Plaza {
     // the hidden niche: a lean-to room off the alley's south side, dark but for its candles
     this.solid(-20.75, -1.4, 3.1, 2.4, -1.2, GROUND_Y, this.cobbleMat);
     const nicheMat = stoneMat('Brick', 0xc0b8cc);
-    for (const [cx, cz, w, d] of [[-22.15, -1.4, 0.3, 2.4], [-19.35, -1.4, 0.3, 2.4], [-20.75, -0.35, 3.1, 0.3], [-21.85, -2.55, 0.9, 0.3], [-19.65, -2.55, 0.9, 0.3]] as [number, number, number, number][]) this.solid(cx, cz, w, d, GROUND_Y, GROUND_Y + 2.5, nicheMat);
+    for (const [cx, cz, w, d] of [[-22.15, -1.45, 0.3, 1.9], [-19.35, -1.45, 0.3, 1.9], [-20.75, -0.35, 3.1, 0.3], [-21.85, -2.55, 0.9, 0.3], [-19.65, -2.55, 0.9, 0.3]] as [number, number, number, number][]) this.solid(cx, cz, w, d, GROUND_Y, GROUND_Y + 2.5, nicheMat);
     this.solid(-20.75, -1.45, 3.4, 2.7, GROUND_Y + 2.5, GROUND_Y + 2.8, K.M.slate());
     const c3 = K.candles(4, 11); c3.position.set(-21.6, GROUND_Y, -0.8); S.add(c3); this.flames.push(...c3.userData.flames);
     // Lantern Court: a hidden square with a lantern shrine "for someone missing"
@@ -244,7 +244,7 @@ export class Plaza {
     const wood = A.planks();
     this.solid(-27, -20.6, 2, 15.2, -0.2, 0.5, wood);
     this.solid(-8.5, -29.1, 39, 1.8, -0.2, 0.5, wood);
-    this.solid(9.6, -21.3, 1.8, 17.4, -0.2, 0.5, wood);
+    this.solid(9.6, -20.4, 1.8, 15.6, -0.2, 0.5, wood);
     for (let i = 0; i < 24; i++) { const [px, pz] = i < 8 ? [-27.9, -14 - i * 2] : i < 20 ? [-26 + (i - 8) * 3, -30.1] : [10.5, -28 + (i - 20) * 4]; const p = K.box(0.22, 1.8, 0.22, wood); p.position.set(px, -0.6, pz); S.add(p); }
     for (const [x, z, w, d] of [[-8.5, -30.05, 39, 0.06], [10.55, -21.3, 0.06, 17.4]] as [number, number, number, number][]) { const rope = K.box(w, 0.05, d, K.M.flat(0x7a6a4a)); rope.position.set(x, 1.3, z); S.add(rope); this.world.box(x, z, w, d, 0, 1.4); }
 
