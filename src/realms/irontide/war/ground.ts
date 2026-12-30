@@ -132,16 +132,32 @@ vec3 fieldTint(vec2 wp){ vec2 q = bent(wp); return mix(vec3(0.62, 0.72, 0.50), v
 vec3 crop(vec3 c, float k){ return mix(c, vec3(dot(c, vec3(0.5, 0.5, 0.1))) * vec3(1.75, 1.32, 0.52), k); }`;
 
 const TILE = 8;
-function patch(tufts: number, blades: number, w: number, bend: boolean, seed: number) {
+/** the same field from pictures: each upright card carries a whole clump, two crossed cards to a tuft, for a sixth of the corners */
+function cards(tufts: number, planes: number, w: number, seed: number) {
   const R = mulberry(seed), a: number[] = [], b: number[] = [], idx: number[] = []; let v = 0;
-  for (let i = 0; i < tufts; i++) { const x = R() * TILE, z = R() * TILE; for (let k = 0; k < blades; k++) {
-    const q = R() * 6.283, h = 0.55 + R() * 0.6, lean = 0.15 + R() * 0.5, off = R() * R() * 0.42, rows = bend ? [0, 0.55, 1] : [0, 1];
-    for (const t of rows) for (const s of t === 1 ? [0] : [-1, 1]) { a.push(x, z, t, s * w * (1 - t * 0.45)); b.push(q, h, lean, off); }
-    if (bend) idx.push(v, v + 1, v + 2, v + 1, v + 3, v + 2, v + 2, v + 3, v + 4); else idx.push(v, v + 1, v + 2); v += bend ? 5 : 3;
+  for (let i = 0; i < tufts; i++) { const x = R() * TILE, z = R() * TILE, q0 = R() * 6.283, h = 0.9 + R() * 0.5; for (let k = 0; k < planes; k++) {
+    const q = q0 + (k * Math.PI) / planes + (R() - 0.5) * 0.4, wide = w * (0.8 + R() * 0.4); for (const t of [0, 1]) for (const s of [-1, 1]) { a.push(x, z, t, s * wide); b.push(q, h, (R() - 0.5) * 0.02 + 0.12, 0); }
+    idx.push(v, v + 1, v + 2, v + 1, v + 3, v + 2); v += 4;
   } }
   const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(v * 3), 3)); g.setAttribute('aA', new THREE.Float32BufferAttribute(a, 4)); g.setAttribute('aB', new THREE.Float32BufferAttribute(b, 4)); g.setIndex(idx); return g;
 }
+/** four clumps side by side, painted blade by blade: the darker ones behind, the light down the middle of each, and thinning out to the sides */
+const SHEET = 1024;
+function clumps(): THREE.Texture | null {
+  if (typeof document === 'undefined') return null; const c = document.createElement('canvas'); c.width = SHEET; c.height = SHEET / 4; const x = c.getContext('2d'); if (!x) return null; const R = mulberry(91), H = c.height, W = SHEET / 4;
+  for (let n = 0; n < 4; n++) { x.save(); x.beginPath(); x.rect(n * W + 2, 0, W - 4, H); x.clip(); const many = 58; for (let i = 0; i < many; i++) {
+    const deep = i / many, u = (R() + R()) / 2, tall = H * (0.96 - Math.abs(u - 0.5) * 0.9) * (0.45 + R() * 0.55), bx = n * W + W * (0.14 + u * 0.72), tip = bx + (u - 0.5) * W * 0.32 + (R() - 0.5) * W * 0.3, w = 3.2 + R() * 3.4, k = Math.round(120 + deep * 80 + R() * 50), mid = bx + (tip - bx) * 0.25;
+    const g = x.createLinearGradient(0, H, 0, H - tall); g.addColorStop(0, `rgb(${k * 0.72 | 0},${k * 0.72 | 0},${k * 0.72 | 0})`); g.addColorStop(1, `rgb(${k},${k},${k})`); x.fillStyle = g;
+    x.beginPath(); x.moveTo(bx - w, H); x.quadraticCurveTo(mid - w, H - tall * 0.55, tip, H - tall); x.quadraticCurveTo(mid + w, H - tall * 0.55, bx + w, H); x.fill();
+  }
+    // flower heads: red without green marks them, and only a clump that is in flower shows them as anything but grass
+    x.fillStyle = 'rgb(255,0,0)'; for (let i = 0; i < 9; i++) { const u = 0.2 + R() * 0.6; x.beginPath(); x.ellipse(n * W + W * u, H * (0.12 + Math.abs(u - 0.5) * 0.7 + R() * 0.3), 5.5, 4.5, 0, 0, 7); x.fill(); } x.restore(); }
+  // the empty parts take the grey of the blades, so that no dark rim shows round them from afar
+  const d = x.getImageData(0, 0, c.width, H); for (let i = 0; i < d.data.length; i += 4) if (d.data[i + 3] < 8) { d.data[i] = d.data[i + 1] = d.data[i + 2] = 165; } const t = new THREE.DataTexture(new Uint8Array(d.data.buffer), c.width, H); // (a canvas would drop the grey under clear pixels)
+  t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = 4; t.needsUpdate = true; return t;
+}
 export class Grass {
+  /** the painted clumps */ sheet: THREE.Texture | null = null;
   readonly land: THREE.DataTexture; readonly group = new THREE.Group(); private layers: { mesh: THREE.Mesh; at: THREE.InstancedBufferAttribute; r0: number; r1: number }[] = [];
   private u: Record<string, THREE.IUniform>; private fr = new THREE.Frustum(); private pv = new THREE.Matrix4(); private box = new THREE.Box3();
   constructor(private T: Terrain, private marks: Marks, quality: 'low' | 'medium' | 'high', calm: boolean, road: THREE.Texture, sun = new THREE.Vector3(0, 1, 0)) {
@@ -149,11 +165,11 @@ export class Grass {
     const land = new THREE.DataTexture(d, N, N, THREE.RGBAFormat, THREE.FloatType); land.needsUpdate = true; this.land = land;
     const far = quality === 'low' ? 40 : quality === 'high' ? 88 : 62, near = quality === 'low' ? 24 : quality === 'high' ? 40 : 34 /* the change to broader blades begins at six tenths of this: beyond your own tank, which rides ten to eighteen metres ahead of the eye */, out = far * (quality === 'low' ? 1.9 : 2.1); this.reach = out;
     this.u = { tRoad: { value: road }, tLand: { value: land }, tMark: { value: marks.map }, uC: { value: marks.centre }, uT: { value: 0 }, uEye: { value: new THREE.Vector3() }, uSun: { value: sun }, uFar: { value: out }, uMid: { value: far }, uWave: { value: Array.from({ length: 4 }, () => new THREE.Vector4(0, 0, -99, 0)) }, uHull: { value: this.hull }, uHalf: { value: this.half }, uWind: { value: calm ? 0.25 : 1 } };
-    const make = (r0: number, r1: number) => { const mat = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
+    const sheet = this.sheet = clumps(); const make = (r0: number, r1: number) => { const mat = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, alphaTest: 0.38, alphaToCoverage: true });
     mat.onBeforeCompile = (sh) => {
-      Object.assign(sh.uniforms, this.u, { uBand: { value: new THREE.Vector2(r0, r1) } });
+      Object.assign(sh.uniforms, this.u, { tClump: { value: sheet }, uBand: { value: new THREE.Vector2(r0, r1) } });
       sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
-attribute vec4 aA; attribute vec4 aB; attribute vec2 iTile; uniform highp sampler2D tLand; uniform sampler2D tMark; uniform sampler2D tRoad; uniform vec2 uC; uniform float uT; uniform vec3 uEye; uniform vec3 uSun; uniform vec4 uWave[4]; uniform vec4 uHull[6]; uniform vec2 uHalf[6]; uniform float uFar; uniform float uMid; uniform vec2 uBand; uniform float uWind; varying vec3 vCol; ${FIELD}
+attribute vec4 aA; attribute vec4 aB; attribute vec2 iTile; uniform highp sampler2D tLand; uniform sampler2D tMark; uniform sampler2D tRoad; uniform vec2 uC; uniform float uT; uniform vec3 uEye; uniform vec3 uSun; uniform vec4 uWave[4]; uniform vec4 uHull[6]; uniform vec2 uHalf[6]; uniform float uFar; uniform float uMid; uniform vec2 uBand; uniform float uWind; varying vec3 vCol; varying vec3 vBloom; varying vec2 vClump; ${FIELD}
 vec4 gLand; vec3 gPos; vec3 gNor;
 void blade(){
   vec2 tuft = iTile + aA.xy, g = (tuft + ${HALF.toFixed(1)}) / ${CELL.toFixed(5)}, f = fract(g); ivec2 c = ivec2(clamp(floor(g), 0.0, ${(N - 2).toFixed(1)}));
@@ -168,7 +184,7 @@ void blade(){
   vec2 muv = (tuft - uC) / ${SPAN.toFixed(1)} + 0.5; vec4 mk = texture2D(tMark, muv); if (muv.x < 0.0 || muv.y < 0.0 || muv.x > 1.0 || muv.y > 1.0) mk.x = 0.0;
   // three heights in one field: short turf, the blades, and here and there a tall seed head or a broad weed
   float kind = hsh(tuft * 5.13 + 2.0), stand = smoothstep(0.45, 0.75, vn(tuft / 17.0 + 3.0)), seed = step(0.93, kind) * stand * (1.0 - plot.y), weed = step(kind, 0.05) * (1.0 - plot.y);
-  float h = 0.42 * aB.y * mix(lush * mix(0.62, 1.15, stand), 1.75, plot.y) * mix(1.0, 0.45, smoothstep(0.02, 0.3, plot.x)) * (1.0 + 0.75 * seed - 0.35 * weed) * grow; vec2 dir = vec2(sin(aB.x), cos(aB.x)), root = tuft + dir * aB.w * (1.0 + t);
+  float h = 0.62 * aB.y * mix(lush * mix(0.62, 1.15, stand), 1.75, plot.y) * mix(1.0, 0.45, smoothstep(0.02, 0.3, plot.x)) * (1.0 + 0.45 * seed - 0.25 * weed) * grow; vec2 dir = vec2(sin(aB.x), cos(aB.x)), root = tuft + dir * aB.w * (1.0 + t);
   // the wind: slow gusts crossing the field, and a quick flutter in each blade
   float gust = vn(tuft / 13.0 - vec2(uT * 0.9, uT * 0.35)), sway = (gust * gust * 0.9 + 0.12 * sin(uT * 3.1 + rnd * 40.0 + tuft.x)) * uWind;
   vec2 lean = dir * aB.z * 0.55 + vec2(0.92, 0.38) * sway * 0.75; vec2 push = (mk.yz * 2.0 - 1.0) * 1.1 + dir * 0.5;
@@ -177,8 +193,9 @@ void blade(){
   // under a tank it lies flat, and along its sides it is pressed outward: nothing comes up through the hull
   for (int i = 0; i < 6; i++) { if (uHalf[i].x <= 0.0) continue; vec2 o = tuft - uHull[i].xy; if (dot(o, o) > 49.0) continue; vec2 ax = uHull[i].zw, l = vec2(o.x * ax.y - o.y * ax.x, dot(o, ax)), q = abs(l) - uHalf[i]; float d = length(max(q, 0.0)); if (d > 0.7) continue;
     float k = 1.0 - smoothstep(0.1, 0.7, d); vec2 e = q.x > q.y ? vec2(ax.y, -ax.x) * sign(l.x) : ax * sign(l.y); lean = mix(lean, e * 1.15, k); h *= mix(1.0, d > 0.0 ? 0.5 : 0.22, k); }
+  vClump = vec2((floor(hsh(tuft * 11.3 + aB.x) * 4.0) + (hsh(tuft * 2.9) > 0.5 ? step(0.0, aA.w) : 1.0 - step(0.0, aA.w)) * 0.98 + 0.01) / 4.0, 1.0 - t);
   float up = mix(sqrt(max(0.1, 1.0 - dot(lean, lean) * 0.5)), 0.12, mk.x);
-  vec2 side = vec2(dir.y, -dir.x); float wide = aA.w * (1.0 + 1.9 * weed - 0.45 * seed * step(t, 0.9)) * (0.6 + 0.4 * grow) * step(0.02, grow) * (1.0 + min(dist, uMid) * 0.028);
+  vec2 side = vec2(dir.y, -dir.x); float wide = aA.w * (1.0 + 0.3 * weed - 0.35 * seed) * (0.6 + 0.4 * grow) * step(0.02, grow) * (1.0 + min(dist, uMid) * 0.006);
   gPos = vec3(root.x + side.x * wide + lean.x * h * t * t, y - 0.03 + h * t * up, root.y + side.y * wide + lean.y * h * t * t);
   gNor = normalize(vec3(gLand.y + lean.x * 0.25 * t, 1.0, gLand.z + lean.y * 0.25 * t));
   vec3 base = fieldTint(tuft); float dry = smoothstep(0.62, 0.9, rnd * 0.5 + vn(tuft / 5.0) * 0.5);
@@ -192,16 +209,15 @@ void blade(){
   vCol *= mix(vec3(1.0), vec3(0.62, 0.65, 0.66), plot.w);
   // the sun behind it shines through the blade
   vec3 look = normalize(vec3(tuft.x, y, tuft.y) - uEye); vCol *= 1.0 + 0.75 * pow(max(dot(look, uSun), 0.0), 2.0) * (0.45 + 0.55 * t);
-  float fl = hsh(tuft * 3.7 + 5.0); if (plot.y < 0.2 && fl > 0.985 && t > 0.9 && mk.x < 0.3 && dist < 40.0) vCol = fl > 0.995 ? vec3(0.75, 0.10, 0.05) : fl > 0.99 ? vec3(0.85, 0.80, 0.68) : vec3(0.80, 0.55, 0.08); // wildflowers
+  float fl = hsh(tuft * 3.7 + 5.0); vBloom = plot.y > 0.2 || fl < 0.94 || mk.x > 0.3 ? vec3(0.0) : fl > 0.985 ? vec3(0.75, 0.10, 0.05) : fl > 0.965 ? vec3(0.85, 0.80, 0.68) : vec3(0.80, 0.55, 0.08); // wildflowers
 }`).replace('#include <beginnormal_vertex>', 'blade(); vec3 objectNormal = gNor;').replace('#include <begin_vertex>', 'vec3 transformed = gPos;');
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vCol;').replace('#include <color_fragment>', 'diffuseColor.rgb = vCol;')
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vCol; varying vec3 vBloom; varying vec2 vClump; uniform sampler2D tClump;').replace('#include <color_fragment>', `vec4 cl = texture2D(tClump, vClump); vec2 dx = dFdx(vClump) * vec2(${SHEET}.0, ${SHEET / 4}.0), dy = dFdy(vClump) * vec2(${SHEET}.0, ${SHEET / 4}.0); float lod = max(0.0, 0.5 * log2(max(dot(dx, dx), dot(dy, dy)))); float head = smoothstep(0.25, 0.6, cl.r - cl.g); vec3 leaf = vCol * (0.25 + mix(cl.g, 0.65, head) * 1.12); diffuseColor = vec4(mix(leaf, vBloom, head * step(0.01, vBloom.r)), min(1.0, cl.a * (1.0 + lod * 0.3)));`)
         .replace('#include <normal_fragment_begin>', 'float faceDirection = 1.0; vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;'); // both sides of a blade are lit like the field
     };
     mat.customProgramCacheKey = () => 'iron-grass'; return mat; };
     const k = quality === 'high' ? 1.35 : quality === 'low' ? 0.6 : 0.85;
     const add = (g: THREE.InstancedBufferGeometry, r0: number, r1: number) => { const n = Math.ceil(((r1 * 2) / TILE + 3) ** 2), at = new THREE.InstancedBufferAttribute(new Float32Array(n * 2), 2); at.setUsage(THREE.DynamicDrawUsage); g.setAttribute('iTile', at); g.instanceCount = 0; const m = new THREE.Mesh(g, make(r0, r1)); m.frustumCulled = false; m.receiveShadow = quality !== 'low'; this.group.add(m); this.layers.push({ mesh: m, at, r0, r1 }); };
-    add(patch(Math.round(900 * k), 4, 0.02, true, 3), 0, near);
-    add(patch(Math.round(560 * k), 3, 0.044, false, 4), near, far); add(patch(Math.round(130 * k), 3, 0.075, false, 6), far, out);
+    add(cards(Math.round(330 * k), 2, 0.52, 3), 0, near); add(cards(Math.round(170 * k), 2, 0.7, 4), near, far); add(cards(Math.round(75 * k), 1, 1.0, 6), far, out);
     this.group.name = 'grass';
   }
   private hull = Array.from({ length: 6 }, () => new THREE.Vector4()); private half = Array.from({ length: 6 }, () => new THREE.Vector2());
