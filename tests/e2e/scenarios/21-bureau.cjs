@@ -19,7 +19,11 @@ module.exports.run = async (g) => {
   await g.shot('bureau-window');
   r = await use('b_appeals'); assert(r.at[0] < 32, 'Appeals comes out at No Entry: ' + r.at);
   // nobody in the city stands in the Diver, in each other, or in a wall
-  await g.advance(12);
-  const crowd = await g.eval(() => { const p = window.__odyssey.current.debug.plaza, S = p.crowd.souls, bad = []; S.forEach((a, i) => { if (a.path && p.world.blocked(a.x, a.z, 0.6)) bad.push(['wall', i, +a.x.toFixed(1), +a.z.toFixed(1)]); S.forEach((b, k) => { if (k > i && Math.hypot(a.x - b.x, a.z - b.z) < 0.45) bad.push(['pair', i, k, +a.x.toFixed(1), +a.z.toFixed(1)]); }); }); return { n: S.length, bad, drawn: !!p.crowd.mesh }; });
+  // (a minute and a half of their rounds, stepped without drawing)
+  const crowd = await g.eval(() => { const p = window.__odyssey.current.debug.plaza, c = p.crowd, S = c.souls, m = c.mesh, bad = [], pairs = {}, last = S.map((s) => [s.x, s.z, 0]); c.mesh = null;
+    for (let i = 0; i < 60 * 90; i++) { c.update(1 / 60, 99, 99, p.camera, (x, z) => !p.world.blocked(x, z, 0.6));
+      S.forEach((a, k) => { if (!a.path) return; const L = last[k]; if (Math.hypot(a.x - L[0], a.z - L[1]) > 0.4) last[k] = [a.x, a.z, i]; else if (i - L[2] === 900) bad.push(['stuck', k, +a.x.toFixed(1), +a.z.toFixed(1)]); });
+      if (i % 30) continue; S.forEach((a, k) => { if (a.path && p.world.blocked(a.x, a.z, 0.6)) bad.push(['wall', k, +a.x.toFixed(1), +a.z.toFixed(1)]); S.forEach((b, j) => { if (j > k && Math.hypot(a.x - b.x, a.z - b.z) < 0.4) { const q = k + '/' + j; pairs[q] = (pairs[q] || 0) + 1; if (pairs[q] === 5) bad.push(['walks inside', q]); } }); }); }
+    c.mesh = m; return { n: S.length, bad: bad.slice(0, 12), drawn: !!m }; });
   assert(crowd.n > 30 && crowd.drawn, 'people are out'); assert(crowd.bad.length === 0, 'the crowd overlaps: ' + JSON.stringify(crowd.bad));
 };

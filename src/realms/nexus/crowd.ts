@@ -80,9 +80,9 @@ export class Crowd {
     const lg = new THREE.InstancedBufferGeometry(); for (const n of ['position', 'uv', 'aCol', 'aK', 'normal', 'aId']) lg.setAttribute(n, g.getAttribute(n)); lg.setIndex(coarse(b.pos, b.kind, b.uv, b.col, b.index)); own(lg);
     this.far = new THREE.Mesh(lg, mat); this.far.frustumCulled = false; this.far.name = 'crowdFar'; this.far.receiveShadow = true; scene.add(this.far);
     const bg = new THREE.PlaneGeometry(1, 1); bg.rotateX(-Math.PI / 2);
-    this.blobs = new THREE.InstancedMesh(bg, new THREE.MeshBasicMaterial({ map: K.softTex('glow'), color: 0x000000, transparent: true, opacity: 0.6, depthWrite: false }), this.max); this.blobs.frustumCulled = false; this.blobs.name = 'crowdShade'; this.blobs.count = 0; scene.add(this.blobs);
+    this.blobs = new THREE.InstancedMesh(bg, new THREE.MeshBasicMaterial({ map: K.softTex('glow'), color: 0x000000, transparent: true, opacity: 0.6, depthWrite: false }), this.max + 12); this.blobs.frustumCulled = false; this.blobs.name = 'crowdShade'; this.blobs.count = 0; scene.add(this.blobs);
   }
-  update(dt: number, px: number, pz: number, cam: THREE.Camera, free?: (x: number, z: number) => boolean) {
+  update(dt: number, px: number, pz: number, cam: THREE.Camera, free?: (x: number, z: number) => boolean, others: { x: number; y: number; z: number; r: number }[] = []) {
     for (const s of this.souls) if (s.path) s.hold = this.souls.some((o) => { if (o === s || o.path !== s.path) return false; const dx = o.x - s.x, dz = o.z - s.z, d = Math.hypot(dx, dz); return d < 1.3 && Math.abs(wrap(Math.atan2(dx, dz) - s.h)) < 0.9 && Math.abs(wrap(o.h - s.h)) < 1.2; }); // nobody walks up the back of the one in front
     for (const s of this.souls) { s.held = s.hold ? (s.held ?? 0) + dt : 0; if ((s.held ?? 0) > 2.5) s.hold = false; /* two who each wait for the other: one goes */ stepSoul(s, dt, px, pz, free); }
     if (!this.mesh) return;
@@ -92,6 +92,7 @@ export class Crowd {
       const L = d < 8 ? 0 : 1, g = G[L], i = n[L]++; (g.getAttribute('iA') as THREE.BufferAttribute).setXYZW(i, s.x, s.y, s.z, s.h); (g.getAttribute('iB') as THREE.BufferAttribute).setXYZ(i, s.phase, s.walk < 0.02 ? 0 : s.walk, s.size); c.setHex(s.tint); (g.getAttribute('iT') as THREE.BufferAttribute).setXYZ(i, c.r, c.g, c.b);
       this.blobs.setMatrixAt(all++, m.makeScale(1.15, 1, 1.15).setPosition(s.x, s.y + 0.03, s.z));
     }
+    for (const o of others.slice(0, 12)) this.blobs.setMatrixAt(all++, m.makeScale(o.r, 1, o.r).setPosition(o.x, o.y + 0.035, o.z));
     G.forEach((g, L) => { g.instanceCount = n[L]; for (const a of ['iA', 'iB', 'iT']) g.getAttribute(a).needsUpdate = true; }); this.mesh.visible = n[0] > 0; this.far.visible = n[1] > 0;
     this.blobs.count = all; this.blobs.instanceMatrix.needsUpdate = true;
   }
