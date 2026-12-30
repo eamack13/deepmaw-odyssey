@@ -46,7 +46,7 @@ Reference while working on any area: [polish-notes.md](polish-notes.md) (the own
 - [x] The Dark Hour: the light goes out for a minute, the sea goes home, and there's a street under it (e2e 43)
 - [x] The kettle: Gallow and Harrow, nine years late (unit test; its scenes on deck not yet looked at)
 - [x] Lore: 198 pages, an Archive with shelves and links, loose pages, a puzzle chain, the waiting room (`docs/lore/README.md`; e2e 44)
-- [ ] Last polish: 200 assets, accessibility, jank hunt
+- [~] Last polish: 200 assets, accessibility, jank hunt (accessibility done: print size, colours, movable keys, e2e 45; Iron Tide fields, orchards, yards, fireball and water columns done, `docs/shots/tide-*.jpg`)
 
 **Iron Tide combat (the owner’s instructions: [iron-tide-combat.md](iron-tide-combat.md)). Next after the hub; built in the order of its section 14**
 - [x] Section 2 + bugs 1, 2, 6, 7, 12: one `war/ballistics.ts` that every shell, bullet, bomb, mark and enemy calls; gun right on slopes; gun mark in the scope; honest bomb marker and lead circle; scope ×3/×5/×7/×10
