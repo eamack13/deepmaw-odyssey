@@ -144,6 +144,8 @@ export class BattleView3D {
   repair() { const u = this.b.player; if (u.repairCd > 0 || !u.alive) return; u.repairCd = 30; u.tracks = u.jam = u.engine = u.breech = 0; u.hp = Math.min(u.maxHp, u.hp + 300); this.b.event('info', this.b.unitPos(u), 'Bilge pump: repaired', true); }
 
   // ---------------------------------------------------------------- camera and render
+  /** for photographs: put the camera here instead (tests and docs/shots only) */
+  free: { at: [number, number, number]; to: [number, number, number]; fov?: number } | null = null;
   render(dt: number) {
     const b = this.b, aspect = sizeGL(this.quality), R = getGL().renderer;
     if (this.camera.aspect !== aspect) { this.camera.aspect = aspect; this.camera.updateProjectionMatrix(); }
@@ -198,6 +200,7 @@ const eye = b.sightEye(u); this.mag += (ZOOMS[this.zoom] - this.mag) * (1 - Math
       this.read = null; const on = hit.hasHit && !soil && hit.body ? b.unitOf(hit.body) : undefined;
       if (on && on.alive && on.team === 1 && !on.quarter && u.alive) { const d = this.aim!.clone().sub(b.muzzlePos(u)).normalize(), he = b.ammo === 'he', J = b.judge(on, d, new THREE.Vector3(hit.hitNormalWorld.x, hit.hitNormalWorld.y, hit.hitNormalWorld.z), b.now.charge ? 999 : (he ? u.st.pen * 0.3 : u.st.pen) * (b.now.steady > 0 ? 1.33 : 1), he); this.read = { u: on, plate: J.plate, eff: J.eff, ang: J.ang, what: b.now.charge ? 'pierce' : J.what }; }
     }
+    if (this.free) { b.player.model.group.visible = true; cam.up.set(0, 1, 0); cam.position.set(...this.free.at); cam.fov = this.free.fov ?? 58; cam.updateProjectionMatrix(); cam.lookAt(...this.free.to); }
     this.missileBeep(dt); b.eye.copy(cam.position); b.fx.draw(cam.position);
     leafClear.value = b.plane ? 6 : b.scope ? 16 : cam.position.distanceTo(b.unitPos(b.player)) + 3;
     b.W.update(dt, cam, b.plane ? b.plane.a.pos : b.unitPos(b.player));
