@@ -205,7 +205,7 @@ void blade(){
   vCol = mix(field, vec3(0.30, 0.25, 0.12), dry * 0.55) * mix(0.62, 1.22, t) * (0.9 + 0.2 * rnd) * (1.0 + sway * 0.3 * t);
   vCol = mix(vCol, vec3(0.34, 0.27, 0.15) * (0.7 + 0.5 * t), seed * (0.35 + 0.6 * step(0.5, t))); vCol = mix(vCol, vec3(0.085, 0.135, 0.040) * (0.7 + 0.6 * t), weed);
   vCol = mix(vCol, field * 1.3, smoothstep(uMid * 0.12, uMid * 0.7, dist) * 0.86);
-  { float thin = 1.0 - smoothstep(0.45, 1.0, gLand.w); vCol = mix(vCol, vec3(0.37, 0.355, 0.165) * mix(0.8, 1.2, t) * (0.9 + 0.2 * rnd), thin * 0.85 * (1.0 - plot.y)); } // thin grass on stony ground is dry, and pale as the ground is
+  { float thin = 1.0 - smoothstep(0.35, 0.8, gLand.w); vCol = mix(vCol, vec3(0.37, 0.355, 0.165) * mix(0.8, 1.2, t) * (0.9 + 0.2 * rnd), thin * 0.85 * (1.0 - plot.y)); } // thin grass on stony ground is dry, and pale as the ground is
   vCol = mix(vCol, vec3(0.52, 0.36, 0.11) * mix(0.35, 1.25, t) * (0.85 + 0.3 * rnd), plot.y); vCol = mix(vCol, vec3(0.16, 0.12, 0.06), mk.x * 0.55);
   vCol *= mix(vec3(1.0), vec3(0.62, 0.65, 0.66), plot.w);
   // the sun behind it shines through the blade

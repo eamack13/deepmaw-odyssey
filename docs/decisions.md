@@ -511,3 +511,9 @@ The owner found the game slow, in the tank battles and elsewhere. What was done,
 - Lamps out of range cost one comparison per pixel in every world.
 - A browser drawing without the graphics card says so once, in plain words.
 Measured by counting, and by software drawing here; not on the owner's computer.
+
+## 223. Four buttons that never hide (2026-12-30)
+The owner: too many buttons, and they should stay up without hovering. This replaces "no button row by default" in iron-tide-combat.md.
+- Tank: Scope, shell, the tank's trick, Plane. Repair joins on the left only while something is broken, so nothing else moves. In the sight, the trick's place holds Range.
+- Plane: Bomb, Missile, Flares, Back. The rest have keys, named in one quiet line above; with a finger on the screen they become buttons.
+- Health, shell and mission no longer fade. A click on a button never reaches the gun (it used to fire it).

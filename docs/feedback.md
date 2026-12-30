@@ -281,3 +281,8 @@ The owner sent the polish list again, for the hub and every 3D world. It is `doc
 ## Feedback #7 (2026-12-30): Iron Tide combat
 The owner sent full instructions for the tanks, guns, scope, planes, deaths, enemy AI and graphics, saved word for word in
 [iron-tide-combat.md](iron-tide-combat.md). The two biggest complaints are the graphics and the enemy AI.
+
+## Feedback #8 (2026-12-30): speed and buttons
+- The tank game is extremely laggy, and the whole game is slow in a lot of spots: use tricks that look good and cost little.
+- The grass glitches near the tank.
+- There are too many buttons. They should stay up; no hovering over them to see them.

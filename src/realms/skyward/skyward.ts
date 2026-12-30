@@ -261,7 +261,7 @@ export function skywardRealm(game: Game): Realm {
       else if (sp.id === 'grey') { ctx.globalAlpha = 0.55 + 0.2 * Math.sin(t); drawPenguin(D, 'grey', sp.x, sp.y, { t, scale: 0.75, face: 1, flap: -1.1 + Math.sin(t * 5) * 0.5 }); ctx.globalAlpha = 1; }
       else drawPenguin(D, sp.id as PenguinKind, sp.x, sp.y, { t, scale: 0.95, face: sp.id === 'bramble' ? -1 : 1, talk: dlg?.line?.s === sp.id ? 1 : 0 });
       if (!dlg && sp.id !== 'grey' && !s.rel[sp.id as CharId]?.met) D.ui.glow(sp.x, sp.y - 90, 14, '#ffcf4a', 0.5 + 0.4 * Math.sin(t * 4));
-      if (hot === sp && !dlg && !panel) { const w = 130; D.ui.rr(sp.x - w / 2, sp.y - sp.h - 46, w, 28, 14); ctx.fillStyle = 'rgba(255,250,240,0.95)'; ctx.fill(); D.ui.txt(sp.label, sp.x, sp.y - sp.h - 32, 14, '#3a2a4a', 'center', D.util.FONT_U, 800); }
+      if (!dlg && !panel) { ctx.font = `800 13px ${D.util.FONT_U}`; const w = ctx.measureText(sp.label).width + 18; D.ui.rr(sp.x - w / 2, sp.y - sp.h - 44, w, 24, 12); ctx.fillStyle = hot === sp ? '#ffffff' : 'rgba(255,250,240,0.82)'; ctx.fill(); D.ui.txt(sp.label, sp.x, sp.y - sp.h - 32, 13, '#3a2a4a', 'center', D.util.FONT_U, 800); }
     }
     // you
     if (!three) {

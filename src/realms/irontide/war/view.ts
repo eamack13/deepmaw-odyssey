@@ -37,7 +37,7 @@ export class BattleView3D {
   finder = { t: 0, held: 0 }; private recoil = 0; private wasReload = 0;
   look = { yaw: 0, pitch: 0 }; // free look while flying
   aim: THREE.Vector3 | null = null; range = 0;
-  throttle = 0.85; private keyT = 0; private watching = false; private watch = 0; private motor: Motor; /** the map can be put away (N) */ private map = true; /** how much each corner is drawn: it fades while nothing in it changes */ private seen = { top: 9, tank: 9, was: ['', ''] }; private btnT = 6; private fingers = false; private bombT = 0; private land: Approach | null = null; private flying: object | null = null; private buffeting = 0; private assist = new PilotAssist(); private beepT = 0;
+  throttle = 0.85; private keyT = 0; private watching = false; private watch = 0; private motor: Motor; /** the map can be put away (N) */ private map = true; private fingers = false; private bombT = 0; private land: Approach | null = null; private flying: object | null = null; private buffeting = 0; private assist = new PilotAssist(); private beepT = 0;
   private drag: { x: number; y: number; moved: boolean } | null = null; private lastDrag = false; private pending: { x: number; y: number }[] = [];
   private mm: HTMLCanvasElement;
   private camPos = new THREE.Vector3(); private shake = 0; private shakeT = 0; calm = false; /** the shake slider, 0..1 */ shakeAmt = 1;
@@ -113,8 +113,11 @@ export class BattleView3D {
     // one-shot keys are consumed when handled, so a press acts exactly once however the frames fall
     const P = new Proxy(Pk, { get: (o, k: string) => { const v = !!o[k]; if (v) o[k] = false; return v; } });
     const out: BattleInput = { throttle: 0, steer: 0, aim: null, fire: false, flight: null, guns: false, bomb: false, missile: false };
-    if (b.lastFlight) { out.skip = !!(P['Space'] || P['KeyQ'] || P['Enter'] || I.clicks.splice(0).length); return out; }
+    const was = !!b.plane; if (b.lastFlight) { out.skip = !!(P['Space'] || P['KeyQ'] || P['Enter'] || I.clicks.splice(0).length); return out; }
     if (P['KeyN']) this.map = !this.map;
+    // a click on a button belongs to the button: it never reaches the gun
+    const under = (p: { x: number; y: number }) => this.pads.find((q) => p.x >= q.x && p.x <= q.x + q.w && p.y >= q.y && p.y <= q.y + q.h), hand = I.mdown && !under({ x: I.mx, y: I.my });
+    if (I.clicks.length && this.pads.length) { const c = I.clicks.splice(0); for (const p of c) { const q = under(p); if (q) q.fn?.(); else I.clicks.push(p); } if (!!b.plane !== was) return out; }
     if (b.plane) {
       if (K['KeyW']) this.throttle = Math.min(1, this.throttle + dt * 0.6); if (K['KeyS']) this.throttle = Math.max(0, this.throttle - dt * 0.6);
       const on = (a: string, z: string) => (K[a] ? 1 : 0) - (K[z] ? 1 : 0);
@@ -127,7 +130,7 @@ export class BattleView3D {
       if (this.land && (stick.pitch || stick.roll || K['KeyW'] || K['KeyS'])) { this.land = null; b.event('info', b.plane.a.pos, 'You have the plane', true); }
       if (!this.land) b.plane.a.flaps = 0; else { out.flight = this.land.step(b.plane.a, dt); if (b.plane.a.landed && !b.plane.a.brake && b.plane.a.speed < 1) { this.land = null; this.throttle = 0; } else this.throttle = out.flight.throttle; }
       if (b.plane.a.landed && this.throttle > 0.7 && b.plane.a.speed > 46 && out.flight.g < 1.3) out.flight.g = 1.6; // fast enough: it lifts off without being asked
-      if (this.opts.mouse && I.mdown && I.my < this.D.V.h - 140) out.guns = true; if (this.opts.mouse) I.clicks.length = Math.min(I.clicks.length, 1);
+      if (this.opts.mouse && hand) out.guns = true; if (this.opts.mouse) I.clicks.length = Math.min(I.clicks.length, 1);
       out.guns ||= !!K['Space']; { const hit = !!P['KeyB']; this.bombT = K['KeyB'] ? this.bombT + dt : 0; out.bomb = hit || (this.bombT > 0.4 && b.plane.a.bombCd <= 0); } // a tap drops one; held, the rest follow a quarter of a second apart
       out.missile = !!P['KeyR'];
       if (P['KeyF']) b.planeFlares(b.plane.a);
@@ -148,7 +151,7 @@ export class BattleView3D {
     if (P['KeyE']) { if (b.scope) this.measure(); else this.trick('special'); } CREW.forEach((c) => { if (P['Digit' + c.key]) this.trick(c.id); });
     if (P['KeyR']) this.repair();
     if (P['KeyQ'] && b.takeOff()) { this.look = { yaw: 0, pitch: 0 }; this.land = null; this.throttle = 0.85; this.assist = new PilotAssist(); }
-    out.aim = this.laid(); out.fire = !!P['Space'] || (b.play.reload < 0.5 && (!!K['Space'] || (I.mdown && I.my < this.D.V.h - 140 && !this.drag?.moved)));
+    out.aim = this.laid(); out.fire = !!P['Space'] || (b.play.reload < 0.5 && (!!K['Space'] || (hand && !this.drag?.moved)));
     // a click that isn't a drag (and wasn't used by a HUD button) fires
     this.pending.push(...I.clicks.splice(0));
     this.tools?.input(P as Record<string, boolean>);
@@ -277,7 +280,6 @@ const eye = b.sightEye(u); this.mag += (ZOOMS[this.zoom] - this.mag) * (1 - Math
     this.beepT -= dt; if (this.beepT > 0) return; this.beepT = Math.max(0.09, Math.min(0.7, m.eta * 0.14));
     this.D.audio.tone(m.eta < 2 ? 1500 : 1150, 0.06, 'square', 0.05, 1);
   }
-  private hudAt = 0;
   private trod = 0; private trodAt = new THREE.Vector2();
   private missileHud() {
     const m = this.b.incoming(); if (!m) return;
@@ -310,10 +312,8 @@ const eye = b.sightEye(u); this.mag += (ZOOMS[this.zoom] - this.mag) * (1 - Math
     ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, D.cv.width, D.cv.height); ctx.restore(); D.setView();
     const txt = (s: string, x: number, y: number, size: number, col: string, align: CanvasTextAlign = 'left', w = 700) => D.ui.txt(s, x, y, size, col, align, FONT, w);
     const panel = (x: number, y: number, w: number, h: number) => { ctx.fillStyle = 'rgba(14,12,9,0.62)'; D.ui.rr(x, y, w, h, 8); ctx.fill(); ctx.strokeStyle = 'rgba(216,208,192,0.18)'; ctx.lineWidth = 1; ctx.stroke(); };
-    // what is not changing fades; the buttons come out for a finger, for Tab, or when the pointer goes to their corner
-    const dt = Math.min(0.1, Math.max(0, performance.now() - this.hudAt) / 1000), I = D.Input; this.hudAt = performance.now(); const near = I.my > V.h - 150 && I.mx > V.w - 620; this.btnT = this.fingers || near || (I.keys as Record<string, boolean>)['Tab'] ? 2 : this.btnT - dt; const showB = !u.alive ? 0 : Math.max(0, Math.min(1, this.btnT * 2));
-    const stTop = cast(b.script.status(b)).replace(/\d+ : \d+|\d+:\d+/g, ''), stTank = `${Math.round(u.hp / 40)} ${b.ammo} ${u.reload > 0} ${b.lives} ${u.tracks > 0} ${u.fire > 0} ${u.jam > 0}`; if (this.seen.was[0] !== stTop) { this.seen.was[0] = stTop; this.seen.top = 7; } if (this.seen.was[1] !== stTank) { this.seen.was[1] = stTank; this.seen.tank = 5; } this.seen.top -= dt; this.seen.tank -= dt;
-    const fade = (t: number, low: number) => low + (1 - low) * Math.max(0, Math.min(1, t)), edge = (on: boolean) => { ctx.shadowColor = on ? 'rgba(0,0,0,0.9)' : 'transparent'; ctx.shadowBlur = on ? 4 : 0; };
+    this.pads = []; const showB = u.alive; // the buttons are always there: nothing to hold, nowhere to point
+    const edge = (on: boolean) => { ctx.shadowColor = on ? 'rgba(0,0,0,0.9)' : 'transparent'; ctx.shadowBlur = on ? 4 : 0; };
     // everything drawn straight onto the world gets a dark edge, so it reads against bright cloud as well as dark hills
     this.cloudHud(); const sighting = b.scope && !b.plane && u.alive; // in the sight only the glass, the range, the shell and her health are drawn
     if (!b.scope || b.plane) { ctx.shadowColor = 'rgba(0,0,0,0.9)'; ctx.shadowBlur = 5; }
@@ -350,15 +350,15 @@ const eye = b.sightEye(u); this.mag += (ZOOMS[this.zoom] - this.mag) * (1 - Math
     if (b.lastFlight) { txt(b.lastFlight.why, V.w / 2, V.h * 0.3, 24, '#ffd8a0', 'center', 800); txt('The Maus is safe. Press Space to go back to it.', V.w / 2, V.h * 0.3 + 28, 14, '#e8dcc0', 'center', 600); } else if (b.plane) this.planeHud(); else if (b.scope && u.alive) this.scopeHud(); else if (u.alive) this.tankCrosshair();
     this.hurtHud(); this.missileHud(); ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0;
     // top: the mission and what it asks
-    if (!sighting) { const st = cast(b.script.status(b)), rings = b.objectives.filter((o) => o.kind === 'point'); ctx.font = `600 12.5px ${FONT}`; const pw = ctx.measureText(st).width + rings.length * 30 + 20; ctx.globalAlpha = fade(this.seen.top, 0.55); edge(true);
+    if (!sighting) { const st = cast(b.script.status(b)), rings = b.objectives.filter((o) => o.kind === 'point'); ctx.font = `600 12.5px ${FONT}`; const pw = ctx.measureText(st).width + rings.length * 30 + 20; edge(true);
     txt(b.def.name.toUpperCase() + (b.heroic ? '  ·  HEROIC' : ''), V.w / 2, 24, 13, b.heroic ? '#ffc070' : '#efe4c8', 'center', 700); ctx.strokeStyle = 'rgba(239,228,200,0.45)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(V.w / 2 - 70, 34.5); ctx.lineTo(V.w / 2 + 70, 34.5); ctx.stroke();
     txt(st, V.w / 2 - rings.length * 14, 48, 12.5, '#e8dcc0', 'center', 600);
     rings.forEach((o, i) => { const x = V.w / 2 + pw / 2 - rings.length * 28 + 12 + i * 28, col = o.owner === 0 ? '#7fd8ff' : o.owner === 1 ? '#ff6a4a' : '#d8d0c0'; ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, 48, 9, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = '#f4ecd8'; ctx.lineWidth = 2.5; if (Math.abs(o.cap) < 1) { ctx.beginPath(); ctx.arc(x, 48, 10.5, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.abs(o.cap)); ctx.stroke(); } edge(false); txt(o.name, x, 49, 10.5, '#141210', 'center', 800); edge(true); }); ctx.globalAlpha = 1; edge(false);
     }
     // the radio
-    const say = b.radio[0]; if (say && u.alive && !(b.scope && !b.plane)) { const C = CHARS[say.who as keyof typeof CHARS], n = cast(C ? C.name : say.who), col = C ? C.color : ({ Squint: '#bfe08a', Pocket: '#ff9ac0', Dab: '#e0c080', Morse: '#8ad0e0' } as Record<string, string>)[say.who] ?? '#c8c8d8'; ctx.font = `600 15px ${FONT}`; const long = ctx.measureText(say.text).width, w = Math.min(640, V.w - 40, long + 44), lines = Math.ceil(long / (w - 40)), h = 30 + lines * 21, x = V.w / 2 - w / 2, y = V.h - (showB > 0 ? 130 : 26) - h, a = Math.min(1, say.t * 5); ctx.globalAlpha = a; ctx.fillStyle = 'rgba(14,12,9,0.5)'; D.ui.rr(x, y, w, h, 8); ctx.fill(); ctx.fillStyle = col; ctx.fillRect(x, y + 6, 3, h - 12); txt(n, x + 18, y + 16, 12, col, 'left', 800); D.ui.wrap(say.text, x + 18, y + 38, w - 34, 15, '#f0e8d4', 1.4, 'left', 600); ctx.globalAlpha = 1; }
+    const say = b.radio[0]; if (say && u.alive && !(b.scope && !b.plane)) { const C = CHARS[say.who as keyof typeof CHARS], n = cast(C ? C.name : say.who), col = C ? C.color : ({ Squint: '#bfe08a', Pocket: '#ff9ac0', Dab: '#e0c080', Morse: '#8ad0e0' } as Record<string, string>)[say.who] ?? '#c8c8d8'; ctx.font = `600 15px ${FONT}`; const long = ctx.measureText(say.text).width, w = Math.min(640, V.w - 40, long + 44), lines = Math.ceil(long / (w - 40)), h = 30 + lines * 21, x = V.w / 2 - w / 2, y = V.h - 112 - h, a = Math.min(1, say.t * 5); ctx.globalAlpha = a; ctx.fillStyle = 'rgba(14,12,9,0.5)'; D.ui.rr(x, y, w, h, 8); ctx.fill(); ctx.fillStyle = col; ctx.fillRect(x, y + 6, 3, h - 12); txt(n, x + 18, y + 16, 12, col, 'left', 800); D.ui.wrap(say.text, x + 18, y + 38, w - 34, 15, '#f0e8d4', 1.4, 'left', 600); ctx.globalAlpha = 1; }
     // bottom left: the tank, drawn from above, broken parts in red
-    { const x0 = 86, w = 176, y0 = V.h - 62; ctx.globalAlpha = Math.max(fade(this.seen.tank, 0.5), u.hp < u.maxHp * 0.35 ? 1 : 0); edge(true); this.silhouette(46, V.h - 52);
+    { const x0 = 86, w = 176, y0 = V.h - 62; edge(true); this.silhouette(46, V.h - 52);
     const k = Math.max(0, u.hp / u.maxHp), col = k > 0.35 ? '#dfe8c8' : '#ff7a5a'; txt(String(Math.max(0, Math.round(u.hp))), x0, y0 - 4, 19, col, 'left', 700); txt(b.heroic ? 'one life' : b.plane ? 'safe' : `${Math.max(0, b.lives)} ${b.lives === 1 ? 'life' : 'lives'}`, x0 + w, y0 - 3, 11, '#d8ccb0', 'right', 600);
     edge(false); ctx.fillStyle = 'rgba(10,9,7,0.5)'; ctx.fillRect(x0, y0 + 9, w, 4); ctx.fillStyle = col; ctx.fillRect(x0, y0 + 9, w * k, 4); // health: a thin line
     const rl = u.reload / u.st.reload; ctx.fillStyle = 'rgba(10,9,7,0.5)'; ctx.fillRect(x0, y0 + 16, w, 3); ctx.fillStyle = rl > 0 ? '#ffb070' : '#dfe8c8'; ctx.fillRect(x0, y0 + 16, w * Math.max(0, Math.min(1, 1 - rl)), 3); edge(true); // the gun: another
@@ -366,26 +366,7 @@ const eye = b.sightEye(u); this.mag += (ZOOMS[this.zoom] - this.mag) * (1 - Math
     txt(b.ammo === 'ap' ? 'armour piercing' : 'high explosive', x0, y0 + 31, 11.5, '#d8ccb0', 'left', 600); txt(rl > 0 ? `${u.reload.toFixed(1)} s` : 'loaded', x0 + w, y0 + 31, 11.5, rl > 0 ? '#ffb070' : '#dfe8c8', 'right', 600); if (bad.length) { ctx.globalAlpha = 1; txt(bad.join('  ·  '), x0, y0 - 24, 13, '#ff8a6a', 'left', 700); }
     const N = b.now, on = [N.brace > 0 ? `braced ${Math.ceil(N.brace)}` : '', N.puff > 0 ? `inflated ${Math.ceil(N.puff)}` : '', N.boost > 0 ? `steam ${Math.ceil(N.boost)}` : '', N.steady > 0 ? `steady ${Math.ceil(N.steady)}` : '', N.rack > 0 ? `rack ${N.rack}` : '', N.charge ? 'charged shell' : ''].filter(Boolean).join('  ·  '); if (on) txt(on, x0, y0 - (bad.length ? 42 : 24), 12.5, '#9ff8e8', 'left', 700); ctx.globalAlpha = 1; edge(false); }
     this.deathCard();
-    this.measureFrame(); if (this.hitcam.open) { const c = this.camBox(); ctx.clearRect(c.x, c.y, c.w, c.h); ctx.shadowColor = 'transparent'; ctx.strokeStyle = 'rgba(216,208,192,0.45)'; ctx.lineWidth = 1; ctx.strokeRect(c.x, c.y, c.w, c.h); txt(this.hitcam.words, c.x + 10, c.y + c.h - 13, 12, '#ffd8a0', 'left', 800); } if (this.minds) drawMinds(this.D, this.b, (p) => this.project(p)); if (this.meter.on) this.meterHud(); this.tools?.draw(); if (sighting) return;
-    // bottom right: buttons for everything (trackpad-friendly)
-    const btns: [string, string, boolean, () => void][] = b.plane ? [
-      ['Guns', 'Space', true, () => b.planeGuns(b.plane!.a)], ['Bomb', `B · ${b.plane.a.bombs}`, b.plane.a.bombs > 0, () => b.planeBomb(b.plane!.a)], ['Missile', `R · ${b.plane.a.missiles}`, b.plane.a.missiles > 0, () => b.planeMissile(b.plane!.a, b.lockTarget())],
-      ['Flares', `F · ${b.plane.a.flares}`, b.plane.a.flares > 0, () => b.planeFlares(b.plane!.a)], ...(b.strip ? [['Land', this.land ? 'coming in' : 'L', true, () => this.comeIn()] as [string, string, boolean, () => void]] : []), ['Back', 'Q', true, () => b.land('back')],
-    ] : [
-      ['Scope', 'Shift', true, () => this.peep()], ['Ammo', b.ammo === 'ap' ? '1 AP' : '2 HE', true, () => { b.ammo = b.ammo === 'ap' ? 'he' : 'ap'; }], ['Mine', `M · ${u.mines}`, u.mines > 0, () => b.layMine(u)],
-      [b.def.kind === 'night' ? 'Starshell' : 'Flares', `F · ${u.flares}`, u.flares > 0 && u.flareCd <= 0, () => { b.popFlare(this.aim); }], ['Repair', u.repairCd > 0 ? `${Math.ceil(u.repairCd)} s` : 'R', u.repairCd <= 0, () => this.repair()],
-      ['Plane', b.planeCd > 0 ? `${Math.ceil(b.planeCd)} s` : 'Q', b.planeCd <= 0 && u.alive, () => { if (b.takeOff()) { this.look = { yaw: 0, pitch: 0 }; this.throttle = 0.85; this.assist = new PilotAssist(); } }],
-    ];
-    if (showB <= 0) { if (b.t < 25) { edge(true); txt('Tab, or the pointer down here: buttons   ·   Esc: all the keys', V.w - 18, V.h - 20, 12, 'rgba(239,228,200,0.8)', 'right', 600); edge(false); } }
-    else btns.forEach(([name, key, on, fn], i) => { const w = 86, x = V.w - btns.length * (w + 6) - 10 + i * (w + 6), y = V.h - 70; if (D.ui.button(x, y, w, 56, name, { size: 13, disabled: !on })) fn(); txt(key, x + w / 2, y + 46, 10, 'rgba(232,220,192,0.75)', 'center', 600); });
-    // the crew's tricks, above: they fill up again as they come back
-    if (!b.plane && showB <= 0) { // the tricks, only as words while they are worth knowing about: what is coming back, and when
-      const L = [[b.play.key, 'E', b.cds.special ?? 0], ...CREW.filter((c) => b.crew[c.id]).map((c) => [c.ability, c.key, b.cds[c.id] ?? 0])] as [string, string, number][]; edge(true); L.forEach(([n, k, left], i) => { if (left > 0) txt(`${n}  ${Math.ceil(left)} s`, V.w - 18, V.h - 44 - i * 18, 12, 'rgba(239,228,200,0.6)', 'right', 600); else void k; }); edge(false); }
-    if (!b.plane && showB > 0) {
-      const T: { id: Skill | 'special'; name: string; key: string; cd: number; does: string }[] = [{ id: 'special', name: b.play.key, key: 'E', cd: b.play.cd, does: b.play.does }, ...CREW.filter((c) => b.crew[c.id]).map((c) => ({ id: c.id, name: c.ability, key: c.key, cd: c.cd, does: c.does }))];
-      T.forEach((q, i) => { const w = 118, h = 40, x = V.w - (T.length - i) * (w + 6) - 10, y = V.h - 118, left = b.cds[q.id] ?? 0, hov = D.hover(x, y, w, h); ctx.fillStyle = 'rgba(14,12,9,0.66)'; D.ui.rr(x, y, w, h, 7); ctx.fill(); if (left > 0) { ctx.save(); D.ui.rr(x, y, w, h, 7); ctx.clip(); ctx.fillStyle = 'rgba(159,248,232,0.14)'; ctx.fillRect(x, y, w * (1 - left / q.cd), h); ctx.restore(); } D.ui.rr(x, y, w, h, 7); ctx.strokeStyle = left > 0 ? 'rgba(216,208,192,0.2)' : hov ? '#dffcf4' : '#9ff8e8'; ctx.lineWidth = 1.5; ctx.stroke();
-        txt(q.name, x + w / 2, y + 15, 11.5, left > 0 ? 'rgba(232,220,192,0.5)' : '#eafcf4', 'center', 800); txt(left > 0 ? `${Math.ceil(left)} s` : q.key, x + w / 2, y + 30, 10, left > 0 ? '#ffb070' : 'rgba(159,248,232,0.85)', 'center', 700); if (hov) txt(q.does, V.w - 16, y - 14, 12.5, '#eafcf4', 'right', 700); if (D.clickIn(x, y, w, h)) this.trick(q.id); });
-    }
+    this.measureFrame(); if (this.hitcam.open) { const c = this.camBox(); ctx.clearRect(c.x, c.y, c.w, c.h); ctx.shadowColor = 'transparent'; ctx.strokeStyle = 'rgba(216,208,192,0.45)'; ctx.lineWidth = 1; ctx.strokeRect(c.x, c.y, c.w, c.h); txt(this.hitcam.words, c.x + 10, c.y + c.h - 13, 12, '#ffd8a0', 'left', 800); } if (this.minds) drawMinds(this.D, this.b, (p) => this.project(p)); if (this.meter.on) this.meterHud(); this.tools?.draw(); if (showB) this.buttons(); if (sighting) return;
     // the minimap
     if (!this.map) return; const ms = 150, mx = V.w - ms - 14, my = 14; ctx.globalAlpha = 0.86; ctx.drawImage(this.mm, mx, my, ms, ms); ctx.globalAlpha = 1; ctx.strokeStyle = 'rgba(216,208,192,0.4)'; ctx.strokeRect(mx, my, ms, ms);
     const toM = (p: { x: number; z: number }) => ({ x: mx + ((p.x + HALF) / SIZE) * ms, y: my + ((p.z + HALF) / SIZE) * ms });
@@ -397,6 +378,30 @@ const eye = b.sightEye(u); this.mag += (ZOOMS[this.zoom] - this.mag) * (1 - Math
     if (b.plane) { const e = (v: number) => Math.max(-HALF, Math.min(HALF, v)), q = toM({ x: e(b.plane.a.pos.x), z: e(b.plane.a.pos.z) }); ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(q.x, q.y, 3.5, 0, Math.PI * 2); ctx.fill(); }
     const cq = this.camera.position, cp = toM({ x: Math.max(-HALF, Math.min(HALF, cq.x)), z: Math.max(-HALF, Math.min(HALF, cq.z)) }), fw = new THREE.Vector3(0, 0, -1).applyQuaternion(this.camera.quaternion);
     ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.beginPath(); ctx.moveTo(cp.x, cp.y); ctx.lineTo(cp.x + fw.x * 16, cp.y + fw.z * 16); ctx.stroke();
+  }
+  /**
+   * Bottom right, always there and always in the same place: the four things a tank (or the plane) needs most, and Repair while something is broken.
+   * What is left has a key, and one quiet line above says which. Fingers have no keys, so for them the rest become buttons too.
+   */
+  private pads: { x: number; y: number; w: number; h: number; fn: (() => void) | null }[] = [];
+  private buttons() {
+    const { D, b } = this, { ctx, V } = D, u = b.player, a = b.plane?.a, txt = D.ui.txt, F = FONT; type B = [string, string, boolean, () => void, number?];
+    const N = b.cds.special ?? 0, broken = u.tracks > 0 || u.jam > 0 || u.engine > 0 || u.breech > 0 || u.fire > 0, land: B[] = b.strip ? [['Land', 'L', true, () => this.comeIn()]] : [];
+    const flares: B = a ? ['Flares', `F · ${a.flares}`, a.flares > 0, () => b.planeFlares(a)] : [b.def.kind === 'night' ? 'Starshell' : 'Flares', `F · ${u.flares}`, u.flares > 0 && u.flareCd <= 0, () => { b.popFlare(this.aim); }];
+    const main: B[] = a ? [['Bomb', `B · ${a.bombs}`, a.bombs > 0, () => b.planeBomb(a)], ['Missile', `R · ${a.missiles}`, a.missiles > 0, () => b.planeMissile(a, b.lockTarget())], flares, ['Back', 'Q', true, () => b.land('back')]] : [
+      ...(broken ? [['Repair', u.repairCd > 0 ? `${Math.ceil(u.repairCd)} s` : 'R', u.repairCd <= 0, () => this.repair()] as B] : []),
+      [b.scope ? 'Look up' : 'Scope', 'Shift', true, () => this.peep()], [b.ammo === 'ap' ? 'Piercing' : 'Explosive', b.ammo === 'ap' ? '2 to change' : '1 to change', true, () => { b.ammo = b.ammo === 'ap' ? 'he' : 'ap'; }],
+      b.scope ? ['Range', 'E', true, () => this.measure()] : [b.play.key, N > 0 ? `${Math.ceil(N)} s` : 'E', N <= 0, () => this.trick('special'), N / b.play.cd],
+      ['Plane', b.planeCd > 0 ? `${Math.ceil(b.planeCd)} s` : 'Q', b.planeCd <= 0, () => { if (b.takeOff()) { this.look = { yaw: 0, pitch: 0 }; this.throttle = 0.85; this.assist = new PilotAssist(); } }]];
+    const more: B[] = a ? [['Guns', 'Space', true, () => b.planeGuns(a)], ...land] : [['Mine', `M · ${u.mines}`, u.mines > 0, () => b.layMine(u)], flares, ...CREW.filter((c) => b.crew[c.id]).map((c) => { const t = b.cds[c.id] ?? 0; return [c.ability, t > 0 ? `${Math.ceil(t)} s` : c.key, t <= 0, () => this.trick(c.id), t / c.cd] as B; })];
+    const row = (L: B[], y: number, w: number, h: number) => L.forEach(([name, key, on, fn, wait], i) => {
+      const x = V.w - 14 - (L.length - i) * (w + 8) + 8, hot = D.hover(x, y, w, h); ctx.fillStyle = hot && on ? 'rgba(46,40,28,0.82)' : 'rgba(14,12,9,0.66)'; D.ui.rr(x, y, w, h, 9); ctx.fill();
+      if (wait) { ctx.save(); D.ui.rr(x, y, w, h, 9); ctx.clip(); ctx.fillStyle = 'rgba(159,248,232,0.16)'; ctx.fillRect(x, y, w * (1 - Math.min(1, wait)), h); ctx.restore(); }
+      D.ui.rr(x, y, w, h, 9); ctx.strokeStyle = name === 'Repair' ? '#ff9a6a' : on ? 'rgba(232,220,192,0.55)' : 'rgba(232,220,192,0.18)'; ctx.lineWidth = 1.5; ctx.stroke();
+      txt(name, x + w / 2, y + h * 0.37, 14, on ? '#f4ecd8' : 'rgba(232,220,192,0.5)', 'center', F, 800); txt(key, x + w / 2, y + h * 0.73, 11.5, on ? 'rgba(232,220,192,0.8)' : '#ffb070', 'center', F, 600); this.pads.push({ x, y, w, h, fn: on ? fn : null }); });
+    row(main, V.h - 64, 92, 50); if (b.scope && !a) return;
+    if (this.fingers) row(more, V.h - 120, 92, 48);
+    else { ctx.shadowColor = 'rgba(0,0,0,0.9)'; ctx.shadowBlur = 4; txt(more.map(([n, k]) => `${k.replace(' · ', ' ')} ${n.toLowerCase()}`).join('   ·   ').replace(/([MF]) (\d+) (\w+)/g, '$1 $3 $2'), V.w - 16, V.h - 80, 12, 'rgba(239,228,200,0.85)', 'right', F, 600); ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0; }
   }
   /** being hit: a red arc on the side the blow came from; it turns with the view, so turning toward it brings it to the top */
   /** inside a cloud everything goes white, and rags of it stream past */
@@ -528,7 +533,7 @@ const eye = b.sightEye(u); this.mag += (ZOOMS[this.zoom] - this.mag) * (1 - Math
     D.ui.txt(`${a.g.toFixed(1)} g`, cx - 210, cy + 37, 11, Math.abs(a.g) > 4 ? '#ffd08a' : green, 'right', FONT, 700); if (a.buffet > 0.12) D.ui.txt(a.stall ? 'STALL · let go of the keys' : 'STALL', cx, cy + 104, 18, '#ff6a5a', 'center', FONT, 800);
     if (!this.calm && a.g > 4) { const e = Math.min(1, (a.g - 4) / 1.2) * 0.55, r = ctx.createRadialGradient(cx, cy, V.h * 0.38, cx, cy, V.w * 0.62); r.addColorStop(0, 'rgba(0,0,0,0)'); r.addColorStop(1, `rgba(0,0,0,${e})`); ctx.fillStyle = r; ctx.fillRect(0, 0, V.w, V.h); }
     if (this.opts.mouse) { const I = D.Input; ctx.strokeStyle = green; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(I.mx, I.my, 6, 0, 6.3); ctx.stroke(); if (nose.vis) { ctx.globalAlpha = 0.35; ctx.beginPath(); ctx.moveTo(nose.x, nose.y); ctx.lineTo(I.mx, I.my); ctx.stroke(); ctx.globalAlpha = 1; } }
-    D.ui.txt(`plane ${Math.max(0, Math.round(a.hp))}%   ·   bombs ${a.bombs}   ·   missiles ${a.missiles}   ·   flares ${a.flares}   ·   V: ${this.opts.mouse ? 'fly by keys' : 'fly by pointer'}`, cx, V.h - 96, 12, green, 'center', FONT, 700);
+    D.ui.txt(`plane ${Math.max(0, Math.round(a.hp))}%   ·   V: ${this.opts.mouse ? 'fly by keys' : 'fly by pointer'}`, cx, V.h - 96, 12, green, 'center', FONT, 700);
     if (b.groundWarning() !== null && Math.sin(b.t * 16) > -0.4) D.ui.txt('PULL UP', cx, cy + 74, 22, '#ff6a4a', 'center', FONT, 800);
     // a bar level with the real horizon, whatever the camera does
     const Q = this.camera.quaternion, roll = Math.atan2(-new THREE.Vector3(1, 0, 0).applyQuaternion(Q).y, new THREE.Vector3(0, 1, 0).applyQuaternion(Q).y); ctx.save(); ctx.translate(cx, cy); ctx.rotate(-roll); ctx.strokeStyle = 'rgba(150,255,180,0.65)'; ctx.beginPath(); ctx.moveTo(-160, 0); ctx.lineTo(-60, 0); ctx.moveTo(60, 0); ctx.lineTo(160, 0); ctx.stroke(); ctx.restore();
