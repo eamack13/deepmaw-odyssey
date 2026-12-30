@@ -357,6 +357,14 @@ export function candles(n = 4, seed = 1) {
   g.userData.flames = flames; return g;
 }
 /** Seaweed hanging at the waterline: strips that sway (animated by the scene). */
+/** all the weed along the island's rim, in one mesh; it sways in the shader */
+export function seaweedRim(at: [number, number, number][], uT: { value: number }) {
+  const geos: THREE.BufferGeometry[] = []; const mat = new THREE.MeshStandardMaterial({ color: 0x2f5a3a, roughness: 0.6, side: THREE.DoubleSide });
+  at.forEach((o, i) => { const w = seaweed(6, i); w.position.set(...o); w.updateMatrixWorld(true); w.children.forEach((c, k) => { const m = c as THREE.Mesh, g = m.geometry.clone().applyMatrix4(m.matrixWorld), n = g.getAttribute('position').count, s = new Float32Array(n * 2); for (let v = 0; v < n; v++) { s[v * 2] = o[1]; s[v * 2 + 1] = i + k; } g.setAttribute('aSway', new THREE.BufferAttribute(s, 2)); geos.push(g); }); });
+  mat.customProgramCacheKey = () => 'seaweed';
+  mat.onBeforeCompile = (sh) => { sh.uniforms.uSway = uT; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aSway; uniform float uSway;').replace('#include <begin_vertex>', '#include <begin_vertex>\n transformed.z += (aSway.x - position.y) * sin(uSway * 1.1 + aSway.y) * 0.25;'); };
+  const m = new THREE.Mesh(mergeGeometries(geos)!, mat); m.name = 'seaweed'; return m;
+}
 export function seaweed(n: number, seed: number) {
   const g = new THREE.Group(), R = mulberry32(seed);
   const mat = new THREE.MeshStandardMaterial({ color: 0x2f5a3a, roughness: 0.6, side: THREE.DoubleSide, flatShading: true });

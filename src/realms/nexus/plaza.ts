@@ -16,6 +16,9 @@ import * as K from './kit3d';
 import { A, placeCastle, castleLoads } from './assets3d';
 import { goldenDinoFountain, animateFountain, type Fountain } from './landmarks';
 import { DiverModel, diverLook } from './diverModel';
+import { HORIZON, Sea, Sky, type SeaLight } from './sky';
+import { bureau } from './bureau';
+import { Crowd, soul } from './crowd';
 import { PersonModel, LOOKS } from './personModel';
 import { portraitCanvas } from '../../portrait/portrait';
 import { studioRow, market, harbour, archiveSteps, plazaCore, skyline, studioInterior, lanternCourt, saltSteps, archway, PUDDLE, type DistrictCtx } from './districts';
@@ -90,10 +93,11 @@ export class Plaza {
   private pickables: THREE.Object3D[] = [];
   private signs: THREE.Object3D[] = [];
   private flames: THREE.Sprite[] = [];
-  private seaweeds: THREE.Object3D[] = [];
   private mist: THREE.Mesh[] = [];
   private ripples!: THREE.InstancedMesh;
   private rippleState: { x: number; z: number; t: number }[] = [];
+  private swayT = { value: 0 };
+  private sky!: Sky; private sea!: Sea;
   private rainMat!: THREE.ShaderMaterial;
   private hemi!: THREE.HemisphereLight; private moon!: THREE.DirectionalLight;
   private puddles: THREE.Mesh[] = [];
@@ -139,7 +143,6 @@ export class Plaza {
     this.built = true;
     const S = this.scene, R = mulberry32(1414);
     // ---------- sky and fog: a dark night sky that the distance fog fades into (no flat walls, no noise)
-    const HORIZON = 0x1a1326;
     S.background = new THREE.Color(HORIZON);
     S.fog = new THREE.FogExp2(HORIZON, 0.017);
     const pm = new THREE.PMREMGenerator(this.renderer);
@@ -151,23 +154,7 @@ export class Plaza {
       // soft, never black (Owner Playtest Feedback #4): filtered edges, and moonlight shadows only dim what they fall on
       this.renderer.shadowMap.type = THREE.PCFShadowMap; this.moon.shadow.radius = 3.5; this.moon.shadow.intensity = 0.55; this.moon.shadow.bias = -0.0004; this.moon.shadow.normalBias = 0.03; }
     S.add(this.moon);
-    const skyC = document.createElement('canvas'); skyC.width = 4; skyC.height = 256; const sg = skyC.getContext('2d')!, gr = sg.createLinearGradient(0, 0, 0, 256);
-    gr.addColorStop(0, '#040309'); gr.addColorStop(0.3, '#0c0818'); gr.addColorStop(0.47, '#1a1326'); gr.addColorStop(1, '#1a1326');
-    sg.fillStyle = gr; sg.fillRect(0, 0, 4, 256); const skyT = new THREE.CanvasTexture(skyC); skyT.colorSpace = THREE.SRGBColorSpace;
-    S.add(new THREE.Mesh(new THREE.SphereGeometry(500, 24, 16), new THREE.MeshBasicMaterial({ map: skyT, side: THREE.BackSide, fog: false })));
-    const moonDisc = new THREE.Mesh(new THREE.CircleGeometry(9, 24), new THREE.MeshBasicMaterial({ color: 0xc8c0e8, fog: false, transparent: true, opacity: 0.55 })); moonDisc.position.set(-160, 150, -330); moonDisc.lookAt(0, 0, 0); S.add(moonDisc);
-    const moonGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: K.softTex('glow'), color: 0x8a80c0, fog: false, transparent: true, opacity: 0.5, depthWrite: false })); moonGlow.scale.set(90, 90, 1); moonGlow.position.copy(moonDisc.position); S.add(moonGlow);
-    const cloudMat = new THREE.SpriteMaterial({ map: K.softTex('mist'), color: 0x3a2e50, fog: false, transparent: true, opacity: 0.55, depthWrite: false });
-    for (let i = 0; i < 14; i++) { const a = R() * Math.PI * 2, c = new THREE.Sprite(cloudMat); c.scale.set(220 + R() * 160, 70 + R() * 40, 1); c.position.set(Math.cos(a) * 380, 120 + R() * 130, Math.sin(a) * 380); S.add(c); }
-    // looking up is rewarded: faint stars between the clouds, and low clouds drifting overhead in the beam's light
-    { const n = 700, pos = new Float32Array(n * 3), col = new Float32Array(n * 3);
-      for (let i = 0; i < n; i++) { const u = R(), v = 0.15 + R() * 0.85, th = u * Math.PI * 2, ph = Math.acos(v), r = 460; pos.set([Math.sin(ph) * Math.cos(th) * r, Math.cos(ph) * r, Math.sin(ph) * Math.sin(th) * r], i * 3); const w = 0.5 + R() * 0.5; col.set([w * 0.85, w * 0.85, w], i * 3); }
-      const sg2 = new THREE.BufferGeometry(); sg2.setAttribute('position', new THREE.BufferAttribute(pos, 3)); sg2.setAttribute('color', new THREE.BufferAttribute(col, 3));
-      S.add(new THREE.Points(sg2, new THREE.PointsMaterial({ size: 1.6, sizeAttenuation: false, vertexColors: true, transparent: true, opacity: 0.75, fog: false, depthWrite: false }))); }
-    const overMat = new THREE.SpriteMaterial({ map: K.softTex('mist'), color: 0x4a3c66, fog: false, transparent: true, opacity: 0.5, depthWrite: false });
-    for (let i = 0; i < 9; i++) { const c = new THREE.Sprite(overMat); c.scale.set(70 + R() * 60, 40 + R() * 20, 1); c.position.set((R() - 0.5) * 160, 70 + R() * 50, -20 + (R() - 0.5) * 160); c.userData.drift = 0.6 + R() * 0.8; c.name = 'overcloud'; S.add(c); }
-    const water = new THREE.Mesh(new THREE.PlaneGeometry(900, 900), new THREE.MeshStandardMaterial({ color: 0x15111f, roughness: 0.2, metalness: 0.6 }));
-    water.rotation.x = -Math.PI / 2; water.position.y = -0.2; water.receiveShadow = true; water.name = 'water'; S.add(water);
+    this.sky = new Sky(); S.add(this.sky.group); this.sea = new Sea(this.quality === 'low' ? 10 : 28); S.add(this.sea.mesh);
     // ---------- the plaza island, the Salt Steps, puddles, seaweed
     this.cobbleMat = A.alleyCobble();
     const shape = new THREE.Shape(); ISLAND.filter(([, z]) => z < 17).forEach(/* the ground ends at the top of the Salt Steps: it used to run on over them, and you waded down through it */ ([x, z], i) => (i ? shape.lineTo(x, -z) : shape.moveTo(x, -z)));
@@ -188,7 +175,7 @@ export class Plaza {
     for (const [x, z, sx, sz] of [[-4, 5.2, 3.2, 2], [-8.5, -4, 2, 1.4], [2, 7.9, 1.8, 1.2], [9, 4.4, 2.6, 1.5], [-1.5, -10.6, 2, 1.1], [-24, -3.7, 1.6, 0.8], [-32, 1, 2.2, 1.4]] as [number, number, number, number][]) {
       const p = new THREE.Mesh(new THREE.CircleGeometry(1, 10), pudMat); p.scale.set(sx, sz, 1); p.rotation.x = -Math.PI / 2; p.position.set(x, GROUND_Y + 0.02, z); S.add(p); this.puddles.push(p);
     }
-    for (let i = 0; i < 18; i++) { const [x, z] = ISLAND[i % ISLAND.length]; const w = K.seaweed(6, i); w.position.set(x * 0.98, GROUND_Y - 0.2, z * 0.98); S.add(w); this.seaweeds.push(w); }
+    S.add(K.seaweedRim(Array.from({ length: 18 }, (_, i) => { const [x, z] = ISLAND[i % ISLAND.length]; return [x * 0.98, GROUND_Y - 0.2, z * 0.98] as [number, number, number]; }), this.swayT));
 
     // ---------- the Golden Fountain: the plaza's signature landmark (docs/design.md, Landmarks)
     this.fountain = goldenDinoFountain(); this.fountain.group.position.set(0, GROUND_Y + DAIS, -2.8); S.add(this.fountain.group); // on the plaza's axis, raised on its dais (districts.ts plazaCore)
@@ -343,13 +330,13 @@ export class Plaza {
     const keep = new Set<THREE.Object3D>();
     const keepTree = (o: THREE.Object3D | null | undefined) => o?.traverse((c) => keep.add(c));
     // only what moves or is clicked stays separate; material *property* changes (lamps kindling) survive merging
-    [...this.people.map((p) => p.model.group), this.lh.beam, this.lh.group.getObjectByName('vane'), ...this.fountain.jets.flatMap((j) => j.drops), ...this.fountain.splashes, this.gate, this.skyStair, this.wren.group, this.painter.group, this.cassius.group, this.brine.group, this.diver.group, this.diverModel?.group, this.beamPool, this.ripples, ...this.signs, ...this.seaweeds, ...this.mist, ...this.pickups.map((p) => p.obj)].forEach(keepTree);
-    this.pickables.forEach((o) => keep.add(o));
+    [...this.people.map((p) => p.model.group), this.lh.beam, this.lh.group.getObjectByName('vane'), ...this.fountain.splashes, this.gate, this.skyStair, this.wren.group, this.painter.group, this.cassius.group, this.brine.group, this.diver.group, this.diverModel?.group, this.beamPool, this.ripples, ...this.signs, ...this.mist, ...this.pickups.map((p) => p.obj)].forEach(keepTree);
+    const click = new Set(this.pickables); this.pickables.forEach((o) => { if (o.userData.kind !== 'ground') keep.add(o); }); // floors merge like anything else: the click still finds the original, which is no longer drawn
     // meshes whose own material changes individually (lamp glass, the Lighthouse's lamp row and lantern)
     for (const p of this.lampPosts) keepTree(p.userData.glass as THREE.Object3D);
     this.lh.lamps.forEach(keepTree); keepTree(this.lh.lantern);
     for (const d of this.dimPanes) keep.add(d.pane);
-    ['water', 'bell', 'note'].forEach((n) => keepTree(this.scene.getObjectByName(n)));
+    ['water', 'sky', 'bell', 'note'].forEach((n) => keepTree(this.scene.getObjectByName(n)));
     this.scene.traverse((o) => { if (o.name.startsWith('note:')) keepTree(o); });
     this.scene.updateMatrixWorld(true);
     const buckets = new Map<string, { mat: THREE.Material; cast: boolean; geos: THREE.BufferGeometry[]; meshes: THREE.Mesh[] }>();
@@ -368,10 +355,13 @@ export class Plaza {
     let before = 0, after = 0;
     for (const b of buckets.values()) {
       if (b.meshes.length < 2) continue;
-      const geo = mergeGeometries(b.geos, false); if (!geo) continue;
-      before += b.meshes.length; after++;
-      for (const m of b.meshes) m.parent?.remove(m);
-      const merged = new THREE.Mesh(geo, b.mat); merged.castShadow = b.cast; merged.receiveShadow = true; merged.name = 'merged'; this.scene.add(merged);
+      before += b.meshes.length;
+      for (const m of b.meshes) if (click.has(m)) m.visible = false; else m.parent?.remove(m);
+      // the heavy ones in three pieces, west, middle and east: what is behind you is not drawn
+      const tris = b.geos.reduce((a, g) => a + g.getAttribute('position').count / 3, 0), side = (g: THREE.BufferGeometry) => { g.computeBoundingBox(); const x = (g.boundingBox!.min.x + g.boundingBox!.max.x) / 2; return x < -17 ? 0 : x < 19 ? 1 : 2; };
+      const sets = tris > 40000 ? [0, 1, 2].map((k) => b.geos.filter((g) => side(g) === k)) : [b.geos];
+      for (const set of sets) { if (!set.length) continue; const geo = mergeGeometries(set, false); if (!geo) continue; after++;
+        const merged = new THREE.Mesh(geo, b.mat); merged.castShadow = b.cast; merged.receiveShadow = true; merged.name = 'merged'; this.scene.add(merged); }
     }
     this.mergedStats = { before, after };
   }
@@ -379,11 +369,38 @@ export class Plaza {
 
   /** the districts around the plaza (docs/nexus-layout.md); the kit pieces stream in, the collision is there at once */
   ready: Promise<unknown> = Promise.resolve();
+  /** everyone else in Vey (crowd.ts) */
+  readonly crowd = new Crowd(64);
+  /** the rounds they walk: petitioners to and from the Bureau, people along the quay, round the plaza and through the Market */
+  static readonly ROUNDS: [number, number][][] = [
+    [[24.5, -8.6], [40.5, -8.6], [40.8, -16], [40.6, -21], [38, -25], [38, -35.5], [41.5, -35.5], [42.4, -21], [43, -16], [43, -8], [55, -8], [55, -6.4], [24.5, -6.4]],
+    [[54, -9.2], [26, -9.2], [26, -7.4], [54, -7.4]],
+    [[-8.6, 5.4], [-9.6, -3.6], [-8.6, -10.6], [-9.8, -3.4], [-9.4, 4.6], [0.6, 6.6], [6.6, 5.2], [0.4, 5.6]],
+    [[31, 10.6], [44, 10.6], [44, 11.8], [31, 11.8]],
+  ];
+  /** every lamp that stands by the water lays its light across it */
+  private lightSea() {
+    const wet = (x: number, z: number) => { for (let i = 0; i < 16; i++) for (const r of [4, 7.5]) { const a = (i / 16) * Math.PI * 2; if (this.world.groundAt(x + Math.cos(a) * r, z + Math.sin(a) * r, 40) === null) return true; } return false; };
+    const l: SeaLight[] = [{ p: new THREE.Vector3(0, 31, -19.5), c: new THREE.Color(3.4, 2.7, 1.7), on: () => Math.min(1, this.lh.light.intensity / 200) }];
+    for (const x of [39.95, 44.05]) l.push({ p: new THREE.Vector3(x, GROUND_Y + 3.7, -16.2), c: new THREE.Color(1.5, 0.9, 0.42), on: () => 1 });
+    for (const p of this.lampPosts) { const v = (p.userData.head as THREE.Object3D).getWorldPosition(new THREE.Vector3()); if (wet(v.x, v.z)) l.push({ p: v, c: new THREE.Color(1.5, 0.86, 0.4), on: () => (((p.userData.glass as THREE.Mesh).material as THREE.MeshStandardMaterial).emissiveIntensity > 0 ? 1 : 0) }); }
+    this.sea.setLights(l);
+  }
+  /** the rain stops at every roof (the 'barrier' columns mark them) */
+  private keepDry() {
+    const roofs = this.world.blocks.filter((b) => b.tag === 'barrier'); if (roofs.length > 40) console.warn(`rain: ${roofs.length} roofs, 40 kept dry`);
+    roofs.sort((a, b) => (b.x1 - b.x0) * (b.z1 - b.z0) - (a.x1 - a.x0) * (a.z1 - a.z0)).slice(0, 40).forEach((b, i) => (this.rainMat.uniforms.uRoof.value as THREE.Vector4[])[i].set(b.x0, b.x1, b.z0, b.z1));
+  }
+  private peopleOut() {
+    Plaza.ROUNDS.forEach((path, r) => { const n = [7, 4, 5, 6][r]; for (let i = 0; i < n; i++) { const at = Math.floor((i / n) * path.length), a = path[(at + path.length - 1) % path.length], b = path[at], k = (i * 0.37) % 1; this.crowd.add({ ...soul(a[0] + (b[0] - a[0]) * k, GROUND_Y, a[1] + (b[1] - a[1]) * k, 0, 100 + r * 20 + i, path), at }); } });
+    this.crowd.add(soul(31.7, GROUND_Y, -25.2, 1.2, 77), soul(52.6, GROUND_Y, -29.6, -1.2, 78), soul(39.6, GROUND_Y, -36.8, 3.0, 79), soul(-9.2, GROUND_Y, 1.4, 1.9, 80), soul(37, GROUND_Y, 9.4, 2.6, 81), soul(38, GROUND_Y, 9.0, -1.2, 82));
+  }
   private buildDistricts() {
     const c: DistrictCtx = { scene: this.scene, world: this.world, Y: GROUND_Y, quality: this.quality, spots: this.spots, flames: this.flames, lampPosts: this.lampPosts,
       solid: (cx, cz, w, d, y0, y1, mat, tag) => this.solid(cx, cz, w, d, y0, y1, mat, tag) };
-    this.ready = Promise.all([...this.people.map((p) => p.model.loaded), plazaCore(c, DAIS), skyline(c), studioInterior(c, this.portrait).then((d) => { this.studioDoor = d; }), studioRow(c), market(c), harbour(c), archiveSteps(c), lanternCourt(c), saltSteps(c), Promise.resolve(archway(c, -12.4, -3.7, 3.2, 0.75, 1.21, 3.2)), this.diverModel?.loaded]).catch((e) => console.warn(String(e)))
-      .then(() => Promise.all(castleLoads)).then(() => this.mergeStatics());
+    this.ready = Promise.all([...this.people.map((p) => p.model.loaded), plazaCore(c, DAIS), skyline(c), studioInterior(c, this.portrait).then((d) => { this.studioDoor = d; }), studioRow(c), bureau(c, this.crowd), market(c), harbour(c), archiveSteps(c), lanternCourt(c), saltSteps(c), Promise.resolve(archway(c, -12.4, -3.7, 3.2, 0.75, 1.21, 3.2)), this.diverModel?.loaded]).catch((e) => console.warn(String(e)))
+      .then(() => Promise.all(castleLoads)).then(() => { this.mergeStatics(); this.keepDry(); this.lightSea(); return this.crowd.load(this.scene); });
+    this.peopleOut();
   }
 
   /** Kenney Castle Kit geometry (recoloured), kit-bashed into the district: arches, a harbour parapet, rocks, banners. */
@@ -484,10 +501,12 @@ export class Plaza {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     this.rainMat = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false,
-      uniforms: { uT: { value: 0 }, uC: { value: new THREE.Vector3() } },
-      vertexShader: `uniform float uT; uniform vec3 uC; varying float vA;
+      uniforms: { uT: { value: 0 }, uC: { value: new THREE.Vector3() }, uRoof: { value: Array.from({ length: 40 }, () => new THREE.Vector4(0, 0, 0, 0)) } },
+      vertexShader: `uniform float uT; uniform vec3 uC; uniform vec4 uRoof[40]; varying float vA;
         void main(){ vec3 p = position; p.y = mod(p.y - uT * 24.0, 30.0) - 4.0; p.x = mod(p.x - uC.x + 25.0, 50.0) - 25.0 + uC.x; p.z = mod(p.z - uC.z + 25.0, 50.0) - 25.0 + uC.z;
-        float d = length(p.xz - uC.xz); vA = clamp(1.0 - d / 22.0, 0.0, 1.0) * clamp(d / 1.5, 0.0, 1.0); gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0); }`,
+        float d = length(p.xz - uC.xz); vA = clamp(1.0 - d / 22.0, 0.0, 1.0) * clamp(d / 1.5, 0.0, 1.0);
+        for (int i = 0; i < 40; i++) { vec4 r = uRoof[i]; if (p.x > r.x && p.x < r.y && p.z > r.z && p.z < r.w) vA = 0.0; } // no rain under a roof
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0); }`,
       fragmentShader: `varying float vA; void main(){ gl_FragColor = vec4(0.7, 0.7, 0.88, 0.24 * vA); }`,
     });
     const rain = new THREE.LineSegments(g, this.rainMat); rain.frustumCulled = false; this.scene.add(rain);
@@ -553,14 +572,13 @@ export class Plaza {
     this.hemi.intensity = 0.95 + o.flash * 2.5; this.moon.intensity = 0.6 + o.flash * 1.6;
     this.signs.forEach((sg, i) => { const sw = sg.userData.swing as THREE.Object3D; sw.rotation.x = Math.sin(t * 1.3 + i) * 0.12 + Math.sin(t * 3.1 + i) * 0.03; });
     this.flames.forEach((f, i) => { const k = 0.75 + 0.25 * Math.sin(t * 11 + i * 2.3) * Math.sin(t * 7.3 + i); f.scale.set(0.22 * k, 0.36 * k, 1); (f.material as THREE.SpriteMaterial).opacity = 0.7 + 0.3 * k; });
-    this.seaweeds.forEach((w, i) => w.children.forEach((c, k) => { c.rotation.x = Math.sin(t * 1.1 + i + k) * 0.25; }));
+    this.swayT.value = t;
     this.mist.forEach((m) => { const mp = (m.material as THREE.MeshBasicMaterial).map!; mp.offset.x += (m.userData.speed as number) * dt; });
     const portal = this.gate.userData.portal as THREE.Mesh, ptex = (portal.material as THREE.MeshBasicMaterial).map!; ptex.center.set(0.5, 0.5); ptex.rotation = t * 0.2;
-    (this.scene.getObjectByName('water') as THREE.Mesh).position.y = -0.2 + Math.sin(t * 0.6) * 0.05;
+    this.sea.mesh.position.y = -0.2 + Math.sin(t * 0.6) * 0.05; this.sea.update(t, o.flash); this.sky.update(t, o.flash, this.camPos);
     const ng = this.scene.getObjectByName('note')!.getObjectByName('glow') as THREE.Sprite; ng.visible = !o.noteRead; (ng.material as THREE.SpriteMaterial).opacity = 0.35 + 0.25 * Math.sin(t * 3);
     for (const n of NOTES) { const g = this.scene.getObjectByName(n.id)?.getObjectByName('glow'); if (g) g.visible = !o.readNotes.has(n.id); }
     animateFountain(this.fountain, t);
-    this.scene.children.forEach((c) => { if (c.name === 'overcloud') { c.position.x += (c.userData.drift as number) * dt; if (c.position.x > 90) c.position.x = -90; } });
     const bell = this.scene.getObjectByName('bell'); if (bell) { this.bellSwing = Math.max(0, this.bellSwing - dt * 0.25); bell.rotation.z = Math.sin(t * 5.5) * 0.5 * this.bellSwing + Math.sin(t * 0.7) * 0.02; }
     for (const p of this.pickups) if (p.obj.visible) { p.obj.rotation.y = t * 1.6; p.obj.position.y = p.pos.y + 0.9 + Math.sin(t * 2 + p.pos.x) * 0.08; }
     const m4 = new THREE.Matrix4();
@@ -576,7 +594,7 @@ export class Plaza {
     const lookAt = (f: K.Figure, base: number) => { const p = f.group.position; const d = Math.hypot(me.x - p.x, me.z - p.z); const want = d < 7 ? Math.atan2(me.x - p.x, me.z - p.z) : base; f.group.rotation.y += (((want - f.group.rotation.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI) * Math.min(1, dt * 3); };
     for (const [f, base, i] of [[this.wren, 0.5, 0], [this.painter, -1.2, 1], [this.cassius, 0.4, 2], [this.brine, Math.PI, 3]] as [K.Figure, number, number][]) { f.parts.coat.scale.y = 1 + Math.sin(t * 1.4 + i) * 0.012; f.parts.head.rotation.z = Math.sin(t * 0.7 + i) * 0.05; f.parts.armL.rotation.x = Math.sin(t * 1.1 + i) * 0.05; lookAt(f, base); }
     this.wren.group.visible = o.npcs.wren; this.painter.group.visible = o.npcs.painter; this.cassius.group.visible = o.npcs.cassius;
-    for (const p of this.people) { const f = p.fig().group, g = p.model.group; if (!p.model.ready) continue; g.visible = f.visible; g.position.set(f.position.x, GROUND_Y, f.position.z); g.rotation.y = f.rotation.y; p.model.update(dt, o.camMode === 'talk' && o.talkWho === p.id); }
+    for (const p of this.people) { const f = p.fig().group, g = p.model.group; if (!p.model.ready) continue; g.visible = f.visible && (o.camMode === 'talk' || this.inView(f.position, 1.6)); g.position.set(f.position.x, GROUND_Y, f.position.z); g.rotation.y = f.rotation.y; if (g.visible) p.model.update(dt, o.camMode === 'talk' && o.talkWho === p.id); }
     if (this.wren.parts.lantern) { this.wren.parts.lantern.rotation.z = Math.sin(t * 1.6) * 0.12; const k = 0.8 + 0.2 * Math.sin(t * 13) * Math.sin(t * 7); this.wren.parts.flame!.scale.set(0.9 * k, 0.9 * k, 1); }
     const dv = this.diver;
     dv.group.position.set(o.px, o.py + this.feetOf(dv.group), o.pz); dv.group.rotation.y = o.heading;
@@ -615,9 +633,13 @@ export class Plaza {
     this.camera.position.copy(this.camPos); this.camera.lookAt(this.camLook);
     // never look out from inside the Diver: when walls pull the camera right in, the Diver steps out of the shot
     if (this.diverModel?.ready) this.diverModel.group.visible = this.camPos.distanceTo(new THREE.Vector3(o.px, o.py + 1.5, o.pz)) > 0.85;
+    this.crowd.update(dt, o.px, o.pz, this.camera, (x, z) => !this.world.blocked(x, z, GROUND_Y) && this.world.groundAt(x, z, GROUND_Y + 0.3) !== null);
     this.rainMat.uniforms.uT.value = t; this.rainMat.uniforms.uC.value.copy(this.camPos);
     this.renderer.render(this.scene, this.camera);
   }
+  /** near enough and in front of the camera (last frame's): people outside it are neither posed nor drawn */
+  private inView(p: THREE.Vector3, r: number) { const c = this.camera, d = p.clone().sub(c.position), k = d.length(); if (k < 5) return true; if (k > 70) return false; c.getWorldDirection(this.fwd); return d.dot(this.fwd) > k * 0.45 - r; }
+  private fwd = new THREE.Vector3();
   private talkFor = ''; private talkAt = new THREE.Vector3();
   /** where a conversation is filmed from: the first of these angles with nothing between the camera and the two of you (chosen once per talk) */
   private talkSpot(look: THREE.Vector3, who: string, px: number, pz: number): THREE.Vector3 {

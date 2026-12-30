@@ -128,7 +128,7 @@ export async function studioRow(c: DistrictCtx) {
   c.world.box(61.5, -8.35, 1.1, 5.3, -1, Y + 1.3); // the strip between the tower and the railing: sealed, no pocket
   c.spots.push({ id: 'tidewatch', kind: 'lm', pos: new THREE.Vector3(56.2, Y, -8), r: 1.6, label: 'The Tidewatch' });
   // quay railings: north edge, east end, the west edge either side of the bridge, behind the end house
-  railing(c, parts, 22, -11, 62, -11);
+  railing(c, parts, 22, -11, 39.6, -11); railing(c, parts, 44.4, -11, 62, -11); // open at the Bureau's causeway (bureau.ts)
   railing(c, parts, 62, -11, 62, 2);
   railing(c, parts, 22, -11, 22, -8.5);
   railing(c, parts, 22, -5.3, 22, -4);
