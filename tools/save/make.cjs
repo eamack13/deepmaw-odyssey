@@ -1,0 +1,6 @@
+// Writes the finished save as a code to paste into Save codes → Import: node tools/save/make.cjs
+const path = require('path'), fs = require('fs'), os = require('os'), root = path.join(__dirname, '..', '..');
+const out = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'dmo-save-')), 'm.cjs');
+require('esbuild').buildSync({ stdin: { contents: "export { fullSave, unfinished } from './full'; export { exportCode, importCode } from '../../src/state/save';", resolveDir: __dirname, loader: 'ts' }, bundle: true, platform: 'node', format: 'cjs', outfile: out, logLevel: 'error', define: { 'import.meta.glob': '__glob' }, banner: { js: 'const __glob = () => ({});' }, loader: { '.glb': 'empty', '.jpg': 'empty', '.png': 'empty', '.webp': 'empty', '.ogg': 'empty' } });
+const m = require(out), s = m.fullSave(Date.now()), left = m.unfinished(s); if (left.length) { console.error('not finished:\n' + left.join('\n')); process.exitCode = 1; }
+const code = m.exportCode(s), dir = path.join(root, 'play', 'saves'); m.importCode(code); fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(path.join(dir, '100-percent.txt'), code + '\n'); console.log('play/saves/100-percent.txt', code.length, 'characters');

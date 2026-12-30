@@ -365,17 +365,27 @@ export function candles(n = 4, seed = 1) {
 /** Seaweed hanging at the waterline: strips that sway (animated by the scene). */
 /** all the weed along the island's rim, in one mesh; it sways in the shader */
 export function seaweedRim(at: [number, number, number][], uT: { value: number }) {
-  const geos: THREE.BufferGeometry[] = []; const mat = new THREE.MeshStandardMaterial({ color: 0x2f5a3a, roughness: 0.6, side: THREE.DoubleSide });
-  at.forEach((o, i) => { const w = seaweed(6, i); w.position.set(...o); w.updateMatrixWorld(true); w.children.forEach((c, k) => { const m = c as THREE.Mesh, g = m.geometry.clone().applyMatrix4(m.matrixWorld), n = g.getAttribute('position').count, s = new Float32Array(n * 2); for (let v = 0; v < n; v++) { s[v * 2] = o[1]; s[v * 2 + 1] = i + k; } g.setAttribute('aSway', new THREE.BufferAttribute(s, 2)); geos.push(g); }); });
+  const geos: THREE.BufferGeometry[] = []; const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, side: THREE.DoubleSide });
+  at.forEach((o, i) => { const w = seaweed(11, i); w.position.set(...o); w.updateMatrixWorld(true); w.children.forEach((c, k) => { const m = c as THREE.Mesh, g = m.geometry.clone().applyMatrix4(m.matrixWorld), n = g.getAttribute('position').count, s = new Float32Array(n * 2); for (let v = 0; v < n; v++) { s[v * 2] = o[1]; s[v * 2 + 1] = i + k; } g.setAttribute('aSway', new THREE.BufferAttribute(s, 2)); geos.push(g); }); });
   mat.customProgramCacheKey = () => 'seaweed';
   mat.onBeforeCompile = (sh) => { sh.uniforms.uSway = uT; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aSway; uniform float uSway;').replace('#include <begin_vertex>', '#include <begin_vertex>\n transformed.z += (aSway.x - position.y) * sin(uSway * 1.1 + aSway.y) * 0.25;'); };
   const m = new THREE.Mesh(mergeGeometries(geos)!, mat); m.name = 'seaweed'; return m;
 }
+/** a tuft of wrack hanging from a wall: forked, frilled fronds that curl as they fall, olive at the root and amber at the wet tips, with little air bladders */
 export function seaweed(n: number, seed: number) {
-  const g = new THREE.Group(), R = mulberry32(seed);
-  const mat = new THREE.MeshStandardMaterial({ color: 0x2f5a3a, roughness: 0.6, side: THREE.DoubleSide, flatShading: true });
-  for (let i = 0; i < n; i++) { const L = 0.6 + R() * 1.0; const geo = new THREE.PlaneGeometry(0.16, L, 1, 3); geo.translate(0, -L / 2, 0); const m = new THREE.Mesh(geo, mat); m.position.set((R() - 0.5) * 2, 0, (R() - 0.5) * 0.3); m.rotation.y = R() * Math.PI; g.add(m); }
-  return g;
+  const g = new THREE.Group(), R = mulberry32(seed * 7 + 3), pos: number[] = [], col: number[] = [], idx: number[] = [], root = new THREE.Color(0x26301a), tip = new THREE.Color(0x6e5c26), c = new THREE.Color();
+  const frond = (x: number, y: number, z: number, L: number, w0: number, a: number, lean: number, shade: number, forks: number) => {
+    const K = 8, b = pos.length / 3; let px = x, py = y, pz = z; const ph = R() * 6, sx = Math.cos(a), sz = Math.sin(a);
+    for (let k = 0; k <= K; k++) {
+      const u = k / K, w = w0 * (0.55 + 0.75 * Math.sin(Math.min(1, u * 1.15) * Math.PI * 0.9)) * (k % 2 ? 1.18 : 0.84), bend = lean * (0.4 + u) + Math.sin(u * 5 + ph) * 0.35, tw = a + Math.sin(u * 3 + ph) * 0.7; if (k) { px += -sz * Math.sin(bend) * (L / K); pz += sx * Math.sin(bend) * (L / K); py -= Math.cos(bend) * (L / K); }
+      c.copy(root).lerp(tip, u * u * 0.9).multiplyScalar(shade); for (const s of [-1, 1]) { pos.push(px + Math.cos(tw) * w * s, py, pz + Math.sin(tw) * w * s); col.push(c.r, c.g, c.b); } if (k) { const q = b + k * 2; idx.push(q - 2, q - 1, q, q - 1, q + 1, q); }
+      if (forks && (k === 3 || k === 5)) frond(px, py, pz, L * (0.55 - u * 0.2), w0 * 0.72, a + (k === 3 ? 0.7 : -0.8), lean + (k === 3 ? 0.55 : -0.55), shade * 1.08, forks - 1);
+      if (k === 4 && w0 > 0.03) { const o = pos.length / 3, r = 0.022; for (const [ax, ay, az] of [[0, 1, 0], [1, 0, 0], [0, 0, 1], [-1, 0, 0], [0, 0, -1], [0, -1, 0]]) { pos.push(px + Math.cos(tw) * w + ax * r, py + ay * r * 1.5, pz + Math.sin(tw) * w + az * r); col.push(0.3 * shade, 0.24 * shade, 0.08 * shade); } for (const [p, q, s] of [[0, 2, 1], [0, 3, 2], [0, 4, 3], [0, 1, 4], [5, 1, 2], [5, 2, 3], [5, 3, 4], [5, 4, 1]]) idx.push(o + p, o + q, o + s); }
+    }
+  };
+  for (let i = 0; i < n; i++) frond((R() - 0.5) * 1.5, R() * 0.12, (R() - 0.5) * 0.3, 0.55 + R() * 0.85, 0.034 + R() * 0.016, R() * Math.PI, (R() - 0.5) * 0.5, 0.75 + R() * 0.5, 1);
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.setIndex(idx); geo.computeVertexNormals();
+  g.add(new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, side: THREE.DoubleSide }))); return g;
 }
 /** The Tide Gate: a carved stone arch standing in the water, the Deep turning inside it (Owner Playtest Feedback #4:
  *  "a dramatic frame"): stepped plinths, banded pillars with capitals, an arch of voussoirs with a brass keystone,

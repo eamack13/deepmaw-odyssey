@@ -33,7 +33,7 @@ function pearlCount(x, y, n, size = 22, align = 'left') {
 }
 // ---------------- toasts & hints ----------------
 const TOASTS = [];
-function showToast(s, col = '#fff4d6') { TOASTS.push({ s, col, t: 3.2 }); if (TOASTS.length > 3) TOASTS.shift(); }
+function showToast(s, col = '#fff4d6') { const same = TOASTS.find((q) => q.s === s); if (same) { same.t = Math.max(same.t, 2.9); return; } TOASTS.push({ s, col, t: 3.2 }); if (TOASTS.length > 3) TOASTS.shift(); }
 const toastOnce = {}; function showToastOnce(k, s) { if (toastOnce[k]) return; toastOnce[k] = true; showToast(s); }
 function drawToasts(dt, low = false) {
   let y = low ? V.h - 26 : 118;

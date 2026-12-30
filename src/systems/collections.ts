@@ -33,7 +33,7 @@ export const LADDERS: Ladder[] = [
   { id: 'dreams', name: 'Light Sleeper', group: 'The Grotto', what: 'dreams dreamt', rungs: [1, 3, 5], get: (s) => s.grotto.dreams.length },
   { id: 'sleeps', name: 'The Long Sleep', group: 'The Grotto', what: 'ages slept through', rungs: [1, 3, 7, 14], get: M('sleeps') },
   { id: 'lore', name: 'Marginalia', group: 'The Nexus', what: 'lore fragments', rungs: [3, 10, 20, 35, 50], get: M('lore') },
-  { id: 'lamps', name: 'Lamplighter', group: 'The Nexus', what: 'lamps lit', rungs: [1, 3, 5, 7, 10, 13], get: M('lamps') },
+  { id: 'lamps', name: 'Lamplighter', group: 'The Nexus', what: 'lamps lit', rungs: [1, 3, 5, 7, 10, 13], get: (s) => s.odyssey.lampsLit + (s.refraction.turned > 0 ? 1 : 0) },
   { id: 'clues', name: 'A Question, Forming', group: 'The Nexus', what: 'clues', rungs: [1, 4, 7, CLUES.length], get: (s) => cluesFound(s).length },
   { id: 'scenes', name: 'Good Company', group: 'The Nexus', what: 'conversations', rungs: [3, 10, 25, 50, 100], get: M('scenes') },
   { id: 'quests', name: 'Errands', group: 'The Nexus', what: 'promises kept', rungs: [1, 4, 8, 15], get: M('quests') },
