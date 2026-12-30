@@ -30,8 +30,8 @@ import { collectionsPanel, openPostOffice, wardrobePanel } from './wardrobePanel
 import { gothicPanel, titleCard, typeText, FONT_G, FONT_M } from './ui';
 import { ROMAN } from './draw';
 
-/** the first release keeps future worlds behind locked doors (docs/core-canon.md §5) */
-export const FIRST_RELEASE = true;
+/** true: worlds after Skyward are locked doors, whatever the lamps say. Off since the worlds behind them were finished (decision 184) */
+export const FIRST_RELEASE = false;
 type Panel = null | 'lamp' | 'studio' | 'archive' | 'menu' | 'mystery' | 'account' | 'wardrobe' | 'collections' | 'market';
 const QUEST_SPOT: Record<string, string> = { q_wren: 'wren', q_painter: 'studio', q_lamp: 'wren', q_sky: 'skystair', q_fly: 'skystair', q_defend: 'skystair', q_race: 'skystair', q_lamp2: 'wren', q_lamp3: 'wren', q_well: 'well', q_lamp4: 'wren', q_mercy: 'irongate', q_lamp7: 'wren', q_iron: 'irongate', q_lamp5: 'wren' };
 const AFTER_LAMP = ['', 'wren_after_lamp', 'wren_after_lamp2', 'wren_after_lamp3', 'wren_after_lamp4', 'wren_after_lamp5'];
@@ -214,6 +214,9 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
         if (s.odyssey.lampsLit < 3) return closed('The Iron Gate', 'Through the bars: smoke, mud, and something enormous made of rust.', 3);
         if (f.ironArrived) { toIron(); return; }
         startScene('irongate_open'); afterDlg.push('__iron'); return;
+      case 'rush':
+        if (s.odyssey.lampsLit < 5) return closed('The Rush', 'An arch, a stair, and a big wheel that isn’t turning. The sign says CLOSED FOR FUN.', 5);
+        toRush(); return;
     }
   }
   /** First release (docs/core-canon.md §5): Iron Tide and the Grotto are visible, locked doors, not destinations yet. */
@@ -221,6 +224,7 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
   function locked(name: string, sub: string) { s.odyssey.flags.__closedText = `${name}. ${sub} It is locked from the other side. Not yet.`; startScene('closed'); }
   function closed(name: string, sub: string, lamp: number) { s.odyssey.flags.__closedText = `${name} \u2014 dark. ${sub} It wakes when Lamp ${ROMAN[lamp]} is lit.`; startScene('closed'); }
   function toIron() { toll(); game.travel('irontide', undefined, { kind: 'rivet', fromCol: '#3a2a4a', toCol: '#5a4a36', world: 'irontide', label: 'Iron Tide', dur: 3.2, forms: ['diver', 'tank'], rim: '#ff8a4a' }); }
+  function toRush() { toll(); game.travel('rush', undefined, { kind: 'fold', fromCol: '#2a1a3a', toCol: '#5a2a3a', world: 'nexus', label: 'The Rush', dur: 2.6, forms: ['diver', 'diver'], rim: '#ffd27a' }); }
   function descend() { toll(); game.travel('grotto', undefined, { kind: 'melt', fromCol: '#3a2a4a', toCol: '#0a3a3a', world: 'grotto', label: 'The Still Grotto', dur: 3.2, forms: ['diver', 'shell'], rim: '#7fffe0' }); }
   function faceTo(id: string) { const sp = P3().spots.find((x) => x.id === id); if (sp) P.heading = Math.atan2(sp.pos.x - P.x, sp.pos.z - P.z); }
   /** the Bell Without a Rope tolls before every Seam crossing */
@@ -247,7 +251,7 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
       s = state; t = 0; dlg = null; panel = null; card = null; showPortrait = 0; afterDlg = [];
       const pz = P3(); pz.quality = s.settings.quality; pz.build(s); pz.refreshDiver(s); pz.show(true); pz.snapCamera();
       for (const k of KEYS) if (s.odyssey.flags['key_' + k.id]) pz.hidePickup(k.id);
-      pz.futureOpen = !futureLocked();
+      pz.futureOpen = !futureLocked(); pz.calm = !!s.settings.reducedMotion;
       D.cv.addEventListener('pointerdown', onDown); addEventListener('pointermove', onMove); addEventListener('pointerup', onUp); D.cv.addEventListener('wheel', onWheel, { passive: false });
       pendingClicks = []; lastDrag = false;
       litShown = s.odyssey.lampsLit; document.title = 'Deepmaw: Odyssey';
@@ -256,6 +260,7 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
       else if (from === 'skyward') { B().place(9.2, -7); P.heading = -2.4; cam.yaw = 2.4 - Math.PI; }
       else if (from === 'grotto') { B().place(-29.4, 2.6); P.heading = Math.PI / 2; cam.yaw = -Math.PI / 2; }
       else if (from === 'irontide') { B().place(11.4, 3.6); P.heading = -2.5; cam.yaw = 0.6; }
+      else if (from === 'rush') { B().place(51.2, 13.5); P.heading = -Math.PI / 2; cam.yaw = Math.PI / 2; }
       else { B().place(0, 6); P.heading = Math.PI; cam.yaw = 0; }
       cam.pitch = 0.42;
       P.target = null; P.pending = null;
@@ -551,7 +556,8 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
     row(`The Mystery (${cluesFound(s).length}/${CLUES.length})`, () => { panel = 'mystery'; }, { disabled: !s.odyssey.flags.arrived });
     row('The Lamp Room', () => { panel = 'lamp'; }, { disabled: !s.odyssey.flags.metWren });
     row('Dive into the Deep', () => { panel = null; dive(); });
-    row('Iron Tide (preview)', () => { panel = null; s.iron.arrived = true; toll(); game.travel('irontide', undefined, { kind: 'rivet', fromCol: '#3a2a4a', toCol: '#5a4a36', world: 'irontide', label: 'Iron Tide (preview)', dur: 3.2, forms: ['diver', 'tank'], rim: '#ff8a4a' }); });
+    const iron = () => { panel = null; s.iron.arrived = true; toll(); game.travel('irontide', undefined, { kind: 'rivet', fromCol: '#3a2a4a', toCol: '#5a4a36', world: 'irontide', label: 'Iron Tide', dur: 3.2, forms: ['diver', 'tank'], rim: '#ff8a4a' }); };
+    if (s.odyssey.lampsLit >= 5) pair('Iron Tide', iron, 'The Rush', () => { panel = null; toRush(); }); else row('Iron Tide', iron);
     pair(`Account: ${levelOf(s.account.xp).shown}`, () => { panel = 'account'; }, 'Collections', () => { panel = 'collections'; });
     if (s.odyssey.lampsLit >= 7) row('The Post Office', () => openPostOffice(game));
     pair('Settings', () => game.openSettings(), 'Save codes', () => game.openSaveCodes());

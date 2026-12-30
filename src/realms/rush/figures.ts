@@ -99,7 +99,7 @@ export function youRing(r: number) { const m = new THREE.Mesh(new THREE.RingGeom
 export class TinTank {
   readonly group = new THREE.Group(); private parts: Record<string, THREE.Object3D>; private t = 0; private wob = 0; private wv = 0;
   constructor(id: string) { const { obj, parts } = buildNest(nestModel('r_tank_' + id)); obj.scale.setScalar(0.0565); this.parts = parts; this.group.add(obj); }
-  kick(v: number) { this.wv += v; }
-  update(dt: number, sp: number, turn: number) { this.t += dt; const P = this.parts; if (P.key) P.key.rotation.z += dt * (1 + Math.abs(sp) * 1.6); this.wv += (-this.wob * 160 - this.wv * 9) * dt; this.wob += this.wv * dt; const j = Math.min(1, Math.abs(sp) / 7); this.group.children[0].position.y = Math.abs(Math.sin(this.t * 23)) * 0.035 * j; this.group.children[0].rotation.set(-sp * 0.006 + this.wob * 0.3, 0, this.wob); if (P.turret) P.turret.rotation.y += (THREE.MathUtils.clamp(turn, -1, 1) * 0.35 - P.turret.rotation.y) * Math.min(1, dt * 6); }
+  kick(v: number) { this.wv = THREE.MathUtils.clamp(this.wv + v, -5, 5); }
+  update(dt: number, sp: number, turn: number) { this.t += dt; const P = this.parts; if (P.key) P.key.rotation.z += dt * (1 + Math.abs(sp) * 1.6); for (let n = Math.max(1, Math.ceil(dt / 0.02)), h = dt / n, i = 0; i < n; i++) { this.wv += (-this.wob * 160 - this.wv * 9) * h; this.wob = THREE.MathUtils.clamp(this.wob + this.wv * h, -0.3, 0.3); } const j = Math.min(1, Math.abs(sp) / 7); this.group.children[0].position.y = Math.abs(Math.sin(this.t * 23)) * 0.035 * j; this.group.children[0].rotation.set(-sp * 0.006 + this.wob * 0.3, 0, this.wob); if (P.turret) P.turret.rotation.y += (THREE.MathUtils.clamp(turn, -1, 1) * 0.35 - P.turret.rotation.y) * Math.min(1, dt * 6); }
 }
 export { NEST_MATS };
