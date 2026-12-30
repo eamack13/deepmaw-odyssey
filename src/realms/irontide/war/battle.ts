@@ -443,6 +443,17 @@ export class Battle3D {
     this.damage(u, dmg, s.owner, from, u.blow); if (u.alive) for (const m of broke) this.wreckPart(u, m, S, s.owner, last, tell);
   }
   /** a tank on fire: slow harm until it burns out or the pump puts it out */
+  private ailT = 0; private alarmT = 0;
+  /** hurt shows: under half, smoke from the engine deck and things working loose; under a quarter, small fires and (yours) the alarm */
+  private ail(u: Unit, dt: number) {
+    const bad = u.hp < u.maxHp * 0.25, f = u.body.forward(), deck = () => this.unitPos(u).add(new THREE.Vector3(-f.x * u.st.spec.len * 0.44 + (Math.random() - 0.5), u.st.spec.hgt * 0.1, -f.z * u.st.spec.len * 0.44 + (Math.random() - 0.5)));
+    if (Math.random() < dt * (bad ? 5 : 2.2)) this.fx.smoke(deck(), bad, bad ? 0.6 : 0.4); if (bad && Math.random() < dt * 5) this.fx.fire(deck(), 0.5);
+    if (u.player && !this.plane) this.warn(bad, Math.abs(u.body.speed) > 1, dt);
+  }
+  private warn(bad: boolean, moving: boolean, dt: number) {
+    if (moving && (this.ailT -= dt) <= 0) { this.ailT = (bad ? 0.8 : 1.6) + Math.random() * 2; this.sound?.('rattle', this.eye, 1); }
+    if (bad && (this.alarmT -= dt) <= 0) { this.alarmT = 2.4; this.sound?.('alarm', this.eye, 1); }
+  }
   private burn(u: Unit, dt: number) { u.fire = Math.max(0, u.fire - dt); if (Math.random() < dt * 14) this.fx.fire(this.unitPos(u).add(new THREE.Vector3(-u.body.forward().x * u.st.spec.len * 0.3, 1.2, -u.body.forward().z * u.st.spec.len * 0.3))); if (Math.random() < dt * 8) this.fx.smoke(this.unitPos(u).add(new THREE.Vector3(0, 2, 0)), true, 1); this.damage(u, u.maxHp * (u.player ? 0.012 : 0.03) * dt, u.fireBy, undefined, { plate: '', inside: [], through: false, kind: 'fire', from: null, far: 0 }); }
   /** one thing inside is broken: it slows or stops something for a few seconds, burns, or (an enemy's ammunition) ends it */
   private wreckPart(u: Unit, m: ModuleId, S: Shot, by: Shell['owner'], last: number, tell: (t: string, k: keyof typeof BARKS) => void) {
@@ -645,6 +656,7 @@ export class Battle3D {
       if (!u.alive) { u.wreckT += dt; if (u.end) linger(this, u, u.end, dt); u.body.drive(0, 0, dt); continue; }
       this.settle(u, dt); u.reload = Math.max(0, u.reload - dt * (u.loader > 0 ? 0.6 : 1)); for (const k of ['loader', 'gunner', 'driver'] as const) u[k] = Math.max(0, u[k] - dt); if (u.fire > 0) this.burn(u, dt); u.tracks = Math.max(0, u.tracks - dt); u.jam = Math.max(0, u.jam - dt); u.flareCd = Math.max(0, u.flareCd - dt); u.repairCd = Math.max(0, u.repairCd - dt); u.engine = Math.max(0, u.engine - dt); u.breech = Math.max(0, u.breech - dt); u.shown = Math.max(0, u.shown - dt); u.inkCd = Math.max(0, u.inkCd - dt);
       if (u.engine > 0 && Math.random() < dt * 5) this.fx.smoke(this.unitPos(u).add(new THREE.Vector3(-u.body.forward().x * 2, 1.6, -u.body.forward().z * 2)), true, 0.6);
+      if (u.hp < u.maxHp * 0.5) this.ail(u, dt);
       if (!u.player) this.ai(u, dt);
       // tracks knock trees down; dust behind moving tanks
       const p = u.body.chassis.position, sp = Math.abs(u.body.speed);
@@ -762,7 +774,7 @@ export class Battle3D {
   }
   private threatCd = 6; // the fighters take turns: at least 10 s between missiles at your plane
   private stepAir(dt: number) {
-    this.threatCd = Math.max(0, this.threatCd - dt); this.stepFalls(dt); { const a = this.plane?.a; if (a && a.hp < a.maxHp * 0.5) { if (Math.random() < dt * 20) this.fx.smoke(a.pos.clone().addScaledVector(a.forward(), 1), true, 0.45); if (a.hp < a.maxHp * 0.25 && Math.random() < dt * 14) this.fx.fire(a.pos.clone().addScaledVector(a.forward(), 1.6)); } }
+    this.threatCd = Math.max(0, this.threatCd - dt); this.stepFalls(dt); { const a = this.plane?.a; if (a && a.hp < a.maxHp * 0.5) { this.warn(a.hp < a.maxHp * 0.25, true, dt); if (Math.random() < dt * 20) this.fx.smoke(a.pos.clone().addScaledVector(a.forward(), 1), true, 0.45); if (a.hp < a.maxHp * 0.25 && Math.random() < dt * 14) this.fx.fire(a.pos.clone().addScaledVector(a.forward(), 1.6)); } }
     // flares
     for (const f of this.flares) { f.life -= dt; f.vel.y -= 6 * dt; f.pos.addScaledVector(f.vel, dt); if (Math.random() < 0.6) this.fx.flare(f.pos.clone(), new THREE.Vector3(0, -1, 0)); }
     this.flares = this.flares.filter((f) => f.life > 0);
