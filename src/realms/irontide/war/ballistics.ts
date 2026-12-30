@@ -1,16 +1,74 @@
-// Where shells go and what armour does to them: the sums shared by the guns, the crosshair and the tests.
-import { GRAVITY } from './physics';
+// Everything that flies, and what armour does to it. This is the only file that moves a projectile or knows gravity and
+// drag: shells, bullets, flak, bombs, the sight's marks, the gun mark, the bomb marker, the lead circle and every enemy
+// gunner call it, so what is drawn and what happens cannot disagree (docs/iron-tide-combat.md, section 2).
+import * as THREE from 'three';
 
-/** the gun elevation (relative to the horizontal) that lands a shell of speed v on a point d away and dy above; null if it is out of reach */
-export function solve(d: number, dy: number, v: number): number | null {
-  const v2 = v * v, disc = v2 * v2 - GRAVITY * (GRAVITY * d * d + 2 * dy * v2);
-  return disc < 0 ? null : Math.atan((v2 - Math.sqrt(disc)) / (GRAVITY * d));
+export const G = 9.82, H = 1 / 120;
+/** one row per kind of thing that flies; `speed` where every gun of that kind shares it */
+export const PROJ = {
+  ap: { drag: 0.01 }, he: { drag: 0.01 }, flak: { drag: 0.01 }, bullet: { drag: 0.25, speed: 820 }, bomb: { drag: 0.01 },
+} as const;
+export type ProjKind = keyof typeof PROJ;
+
+/** The only place a projectile moves. */
+export function stepBallistic(p: THREE.Vector3, v: THREE.Vector3, drag: number, h = H) { v.y -= G * h; v.multiplyScalar(1 - drag * h); p.addScaledVector(v, h); }
+/** Height and time of flight when a shell has gone R metres. */
+export function heightAtRange(R: number, elev: number, speed: number, drag: number) {
+  let x = 0, y = 0, vx = speed * Math.cos(elev), vy = speed * Math.sin(elev), t = 0;
+  while (t < 40) {
+    vy -= G * H; vx *= 1 - drag * H; vy *= 1 - drag * H; const nx = x + vx * H, ny = y + vy * H;
+    if (nx >= R) { const k = (R - x) / (nx - x); return { y: y + (ny - y) * k, t: t + H * k }; }
+    x = nx; y = ny; t += H;
+  }
+  return null;
 }
-/** a howitzer fires at one steep angle and picks its charge: the speed that lands a shell d away and dy above */
-export function lobSpeed(d: number, dy: number, angle: number) {
-  const c = Math.cos(angle), k = d * Math.tan(angle) - dy; return Math.min(400, Math.sqrt((GRAVITY * d * d) / (2 * c * c * Math.max(1, k))));
+/** Barrel elevation that hits a point R away and dy above: closed form, then corrected against the real flight. */
+export function solveElevation(R: number, dy: number, speed: number, drag: number): number | null {
+  const d = speed ** 4 - G * (G * R * R + 2 * dy * speed * speed); if (d < 0 || R <= 0) return null;
+  let e = Math.atan((speed * speed - Math.sqrt(d)) / (G * R));
+  for (let i = 0; i < 4; i++) { const r = heightAtRange(R, e, speed, drag); if (!r) return null; e += Math.atan2(dy - r.y, R) * Math.cos(e) ** 2; if (Math.abs(dy - r.y) < 1e-3) break; }
+  return e;
 }
-export const lobTime = (d: number, v: number, angle: number) => d / (v * Math.cos(angle));
+/** A howitzer fires at one steep angle and picks its charge: the speed that lands a shell R away and dy above, and how long it flies. */
+export function solveCharge(R: number, dy: number, angle: number, drag: number): { v: number; t: number } {
+  const c = Math.cos(angle); let v = Math.min(400, Math.sqrt((G * R * R) / (2 * c * c * Math.max(1, R * Math.tan(angle) - dy)))), t = R / (v * c);
+  for (let i = 0; i < 6; i++) { const r = heightAtRange(R, angle, v, drag); if (!r) { v *= 1.08; continue; } t = r.t; if (Math.abs(dy - r.y) < 0.01) break; v = Math.min(400, v + ((dy - r.y) * c * c * v ** 3) / (G * R * R)); }
+  return { v, t };
+}
+/** Turret yaw and gun pitch for a WORLD direction, whatever slope the hull is on. */
+export function gunAngles(dir: THREE.Vector3, hull: THREE.Quaternion) { const l = dir.clone().applyQuaternion(hull.clone().invert()); return { yaw: Math.atan2(l.x, l.z), pitch: Math.atan2(l.y, Math.hypot(l.x, l.z)) }; }
+/** The world direction to point a gun so its shell lands on `at`; null when that is out of reach. */
+export function layOn(muzzle: THREE.Vector3, at: THREE.Vector3, speed: number, drag: number): THREE.Vector3 | null {
+  const dx = at.x - muzzle.x, dz = at.z - muzzle.z, R = Math.hypot(dx, dz), e = solveElevation(R, at.y - muzzle.y, speed, drag); return e === null ? null : toward(dx, dz, e);
+}
+/** a direction from a bearing (dx, dz) and an elevation */
+export const toward = (dx: number, dz: number, e: number) => { const R = Math.hypot(dx, dz) || 1, c = Math.cos(e); return new THREE.Vector3((dx / R) * c, Math.sin(e), (dz / R) * c); };
+/** Direction to point a gun so it meets a moving target. Pass both velocities in world space, not relative. */
+export function intercept(muzzle: THREE.Vector3, shooterVel: THREE.Vector3, target: THREE.Vector3, targetVel: THREE.Vector3, speed: number, drag: number) {
+  let t = muzzle.distanceTo(target) / speed; const aim = new THREE.Vector3(), dir = new THREE.Vector3();
+  for (let i = 0; i < 6; i++) {
+    const f = drag > 1e-6 ? (1 - Math.exp(-drag * t)) / drag : t, fall = drag > 1e-6 ? (G * (t - f)) / drag : 0.5 * G * t * t;
+    aim.copy(target).addScaledVector(targetVel, t).sub(muzzle).addScaledVector(shooterVel, -f); aim.y += fall;
+    const L = aim.length(); dir.copy(aim).divideScalar(L); const k = (drag * L) / speed; if (k >= 1) return null;
+    t = drag > 1e-6 ? -Math.log(1 - k) / drag : L / speed;
+  }
+  return { dir, t };
+}
+/** Where a shell leaving `from` along `dir` is once it is `dist` metres from `eye`, or where it meets the ground before that. */
+export function alongPath(from: THREE.Vector3, dir: THREE.Vector3, speed: number, drag: number, dist: number, eye = from, ground?: (x: number, z: number) => number): THREE.Vector3 {
+  const p = from.clone(), v = dir.clone().multiplyScalar(speed), q = p.clone();
+  for (let i = 0; i < 3600; i++) {
+    q.copy(p); stepBallistic(p, v, drag); const a = q.distanceTo(eye), b = p.distanceTo(eye); if (b >= dist) return q.lerp(p, Math.max(0, Math.min(1, (dist - a) / Math.max(1e-6, b - a))));
+    if (ground && p.y < ground(p.x, p.z)) return p;
+  }
+  return p;
+}
+/** Where something let go at `pos` with `vel` comes down: the bomb marker. */
+export function fallTo(pos: THREE.Vector3, vel: THREE.Vector3, drag: number, ground: (x: number, z: number) => number): THREE.Vector3 | null {
+  const p = pos.clone(), v = vel.clone(), q = p.clone();
+  for (let i = 0; i < 7200; i++) { q.copy(p); stepBallistic(p, v, drag); const g = ground(p.x, p.z); if (p.y <= g) { const over = q.y - ground(q.x, q.z); return q.lerp(p, Math.max(0, Math.min(1, over / Math.max(1e-6, over + g - p.y)))); } }
+  return null;
+}
 
 export type Plate = 0 | 1 | 2 | 3;
 export const PLATES = ['front', 'side', 'rear', 'top'] as const;

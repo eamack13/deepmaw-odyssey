@@ -1,6 +1,7 @@
 // Iron Tide effects: smoke, fire, dust, sparks, muzzle flashes, explosions with debris, tracers and craters.
 // Everything lives in fixed pools and is drawn in five instanced batches (smoke, glow, debris, tracers, craters), so a
 // heavy firefight allocates nothing and costs five draw calls. The smoke and fire shapes are Kenney's (docs/assets.md).
+import { G } from './ballistics';
 import * as THREE from 'three';
 import { heightAt, normalAt, type Terrain } from './terrain';
 import puffsUrl from '../../../assets/textures/fx/puffs.webp';
@@ -164,7 +165,7 @@ export class Fx {
   update(dt: number) {
     this.smokes.update(dt); this.glows.update(dt);
     for (const d of this.bits) {
-      if (d.life <= 0) continue; d.life -= dt; d.v.y -= 9.8 * dt; d.p.addScaledVector(d.v, dt); d.r.addScaledVector(d.w, dt);
+      if (d.life <= 0) continue; d.life -= dt; d.v.y -= G * dt; d.p.addScaledVector(d.v, dt); d.r.addScaledVector(d.w, dt);
       const gy = heightAt(this.T, d.p.x, d.p.z); if (d.p.y < gy) { d.p.y = gy; d.v.multiplyScalar(0.3); d.v.y = Math.abs(d.v.y) * 0.3; d.w.multiplyScalar(0.5); }
     }
     for (const L of this.lights) { L.life -= dt; if (L.life <= 0) L.l.intensity = 0; }

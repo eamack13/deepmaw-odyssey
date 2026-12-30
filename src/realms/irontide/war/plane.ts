@@ -2,8 +2,8 @@
 // and diving back down; guns, homing missiles and bombs that keep the plane's speed and fall in an arc, with a
 // bomb-impact predictor; AI pilots who dogfight. Pure maths on THREE vectors, so it runs in Node tests.
 import * as THREE from 'three';
+import { G, PROJ, intercept } from './ballistics';
 
-export const G = 9.82;
 const X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1);
 export interface Ctrl { pitch: number; roll: number; yaw: number; throttle: number }
 export const density = (alt: number) => Math.exp(-Math.max(0, alt) / 8500);
@@ -98,21 +98,6 @@ export function pointFly(a: Aircraft, want: THREE.Vector3): { pitch: number; rol
   return { pitch: Math.abs(up) < 0.01 ? 0 : cl(up * 2.6), roll: cl(flat * 2.4), yaw: cl((-l.x / Math.max(0.3, l.z)) * 1.6) };
 }
 
-/** where a bomb released now would land (CCIP): simulate its fall against the ground */
-export function bombImpact(pos: THREE.Vector3, vel: THREE.Vector3, groundAt: (x: number, z: number) => number): THREE.Vector3 | null {
-  const p = pos.clone(), v = vel.clone(); const dt = 0.05;
-  for (let i = 0; i < 1200; i++) { v.y -= G * dt; v.multiplyScalar(1 - 0.004 * dt); p.addScaledVector(v, dt); const gy = groundAt(p.x, p.z); if (p.y <= gy) { p.y = gy; return p; } }
-  return null;
-}
-
-/** where to aim guns so bullets (speed s) meet a target moving at tv: the lead point */
-export function leadPoint(shooter: THREE.Vector3, target: THREE.Vector3, tv: THREE.Vector3, s: number) {
-  let t = shooter.distanceTo(target) / s;
-  for (let i = 0; i < 3; i++) { const p = target.clone().addScaledVector(tv, t); t = shooter.distanceTo(p) / s; }
-  const p = target.clone().addScaledVector(tv, t); p.y += 0.5 * G * t * t; // the bullets will drop: aim a little high
-  return p;
-}
-
 export interface Missile { pos: THREE.Vector3; vel: THREE.Vector3; team: 0 | 1; target: { pos: THREE.Vector3 } | null; life: number; decoy: boolean; dmg: number }
 /** proportional navigation; flares in range may pull it off (once) */
 export function steerMissile(m: Missile, dt: number, flares: { pos: THREE.Vector3; team: 0 | 1 }[]) {
@@ -140,7 +125,7 @@ export function aiPilot(me: Aircraft, target: { pos: THREE.Vector3; vel: THREE.V
   else if (threat && threat.pos.distanceTo(me.pos) < 500 && threat.forward().dot(me.pos.clone().sub(threat.pos).normalize()) > 0.9) {
     // someone on my tail: a break turn and a weave
     goal = me.pos.clone().add(me.right().multiplyScalar(Math.sin(t * 0.7) > 0 ? 400 : -400)).add(new THREE.Vector3(0, -60, 0));
-  } else if (target) goal = leadPoint(me.pos, target.pos, target.vel, 820);
+  } else if (target) { const L = intercept(me.pos, me.vel, target.pos, target.vel, PROJ.bullet.speed, PROJ.bullet.drag); goal = L ? me.pos.clone().addScaledVector(L.dir, me.pos.distanceTo(target.pos)) : target.pos.clone(); }
   else goal = new THREE.Vector3(Math.sin(t * 0.1) * 600, 900, Math.cos(t * 0.1) * 600);
   const local = goal.clone().sub(me.pos).applyQuaternion(me.q.clone().invert()); // x left?, y up, z forward
   const ang = Math.atan2(-local.x, local.y);
