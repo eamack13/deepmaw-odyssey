@@ -11,8 +11,8 @@ import { drawMinds } from './ai/minds';
 import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
 import type { DeepAPI } from '../../deep/types';
-import { Pace } from '../../../engine/pace';
-import { getGL, sizeGL } from '../../../engine/gl';
+import { remembered } from '../../../engine/pace';
+import { getGL, gpu, sizeGL } from '../../../engine/gl';
 import { RangeTools } from './range';
 import { Picture } from './picture';
 import { BATTLE_SIGHT, bearing, dropMarks, sightFov, sightPoint, ZOOMS } from './scope';
@@ -41,7 +41,7 @@ export class BattleView3D {
   private drag: { x: number; y: number; moved: boolean } | null = null; private lastDrag = false; private pending: { x: number; y: number }[] = [];
   private mm: HTMLCanvasElement;
   private camPos = new THREE.Vector3(); private shake = 0; private shakeT = 0; calm = false; /** the shake slider, 0..1 */ shakeAmt = 1;
-  quality: 'low' | 'medium' | 'high' = 'medium'; /** draws the picture smaller while the machine cannot keep up (not in the browser tests, which draw in software) */ readonly pace = Object.assign(new Pace(), { on: !navigator.webdriver }); private lastAt = 0;
+  quality: 'low' | 'medium' | 'high' = 'medium'; /** draws the picture smaller while the machine cannot keep up (not in the browser tests, which draw in software) */ readonly pace = Object.assign(remembered(), { on: !navigator.webdriver }); private lastAt = 0;
   /** the arm the camera hangs on: it pulls in at once when something is in the way, and eases out again */
   private arm = 17; private fov = 58; private kick = 0; private lift = 0; /** which step of the reload has been heard, and when the gun last went off */ private stage = 9; private shotAt = -9;
   /** what the crosshair is on: the tank, and what a shell from here would do to it */
@@ -261,7 +261,7 @@ const eye = b.sightEye(u); this.mag += (ZOOMS[this.zoom] - this.mag) * (1 - Math
     if (this.free) { b.player.model.group.visible = true; cam.up.set(0, 1, 0); cam.position.set(...this.free.at); cam.fov = this.free.fov ?? 58; cam.updateProjectionMatrix(); cam.lookAt(...this.free.to); }
     this.missileBeep(dt); b.eye.copy(cam.position); b.fx.pixel = (2 * Math.tan((cam.fov * Math.PI) / 360)) / Math.max(1, this.D.V.h); b.fx.draw(cam.position);
     leafClear.value = this.free ? 0 : b.plane ? 6 : b.scope ? 16 : cam.position.distanceTo(b.unitPos(b.player)) + 3;
-    b.W.contact.update(b.units.filter((u) => u.model.group.visible).map((u) => ({ p: u.model.group.position, q: u.model.group.quaternion, len: u.st.spec.len, wid: u.st.spec.wid, ride: 0 })), cam.position);
+    { const feet = b.units.filter((u) => u.model.group.visible).map((u) => ({ p: u.model.group.position, q: u.model.group.quaternion, len: u.st.spec.len, wid: u.st.spec.wid, ride: 0 })); b.W.contact.update(feet, cam.position); b.W.grass.tanks(feet, cam.position); }
     b.W.update(dt, cam, b.plane ? b.plane.a.pos : b.unitPos(b.player));
     this.picture.render(R, b.scene, cam, dt);
     this.hitcam.on = this.opts.xray !== false && !b.plane; this.hitcam.watch(b); const c = this.camBox(); this.hitcam.draw(R, c.x, c.y, c.w, c.h, this.D.V.w, this.D.V.h);
@@ -296,7 +296,7 @@ const eye = b.sightEye(u); this.mag += (ZOOMS[this.zoom] - this.mag) * (1 - Math
   private measureFrame() {
     const M = this.meter, now = performance.now(); if (M.last) { const f = now - M.last; M.worst = Math.max(M.worst, f); M.n++; M.p += M.phys; M.d += M.draw; }
     M.last = now; if (!M.since) M.since = now; const T = now - M.since; if (T < 1000) return;
-    const i = this.info(); M.line = [`${Math.round((M.n * 1000) / T)} fps   slowest ${M.worst.toFixed(1)} ms`, `${i.calls} draws   ${(i.triangles / 1e6).toFixed(2)} M triangles   size ${Math.round(this.pace.scale * 100)}%`, `graphics ${(M.d / M.n).toFixed(1)} ms   physics ${(M.p / M.n).toFixed(1)} ms`, `${this.quality}   ${Math.round(innerWidth)}×${Math.round(innerHeight)} at ×${devicePixelRatio}`]; M.n = M.worst = M.p = M.d = 0; M.since = now;
+    const i = this.info(); M.line = [`${Math.round((M.n * 1000) / T)} fps   slowest ${M.worst.toFixed(1)} ms`, `${i.calls} draws   ${(i.triangles / 1e6).toFixed(2)} M triangles   size ${Math.round(this.pace.scale * 100)}%`, `graphics ${(M.d / M.n).toFixed(1)} ms   physics ${(M.p / M.n).toFixed(1)} ms`, `${this.quality}   ${Math.round(innerWidth)}×${Math.round(innerHeight)} at ×${devicePixelRatio}`, gpu().name.slice(0, 60)]; M.n = M.worst = M.p = M.d = 0; M.since = now;
   }
   private meterHud() { const { ctx, V, ui } = this.D, L = this.meter.line, w = 264, x = V.w - w - 14, y = this.b.scope && !this.b.plane ? 14 : 176; ctx.shadowColor = 'transparent'; ctx.fillStyle = 'rgba(0,0,0,0.75)'; ui.rr(x, y, w, L.length * 18 + 14, 6); ctx.fill(); L.forEach((s, i) => ui.txt(s, x + 12, y + 17 + i * 18, 12.5, '#c8ffc0', 'left', FONT, 700)); }
   /** how bright the eye takes the scene to be */

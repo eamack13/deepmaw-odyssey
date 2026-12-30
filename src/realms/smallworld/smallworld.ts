@@ -6,7 +6,7 @@ import type { Realm, RealmResult } from '../../engine/realm';
 import type { GameState } from '../../state/gamestate';
 import { clear2D, getGL, showGL, sizeGL } from '../../engine/gl';
 import { ODYSSEY_MOODS } from '../../engine/music';
-import { Pace } from '../../engine/pace';
+import { remembered } from '../../engine/pace';
 import { OrbitCam } from '../../engine/thirdPerson';
 import { DialogueRunner, type Scene } from '../../story/dialogue';
 import { drawDialogue } from '../../story/dialogueView';
@@ -33,7 +33,7 @@ const PLACES: Partial<Record<BuildId, string>> = { mill: 'The Windmill', forge: 
 
 export function smallworldRealm(game: Game): Realm {
   const D = game.deep; let s: GameState = game.state, mode: Mode = 'look', t = 0, last = 0, load = { t: 0, frames: 0, built: false, ready: false }, card = 0;
-  let view: View | null = null, w: Walker | null = null, sky: Sky | null = null, ace: Ace | null = null; const cam = new OrbitCam(), hud = new Hud(D, () => view), pace = new Pace(); let lastAt = 0;
+  let view: View | null = null, w: Walker | null = null, sky: Sky | null = null, ace: Ace | null = null; const cam = new OrbitCam(), hud = new Hud(D, () => view), pace = remembered(); let lastAt = 0;
   let dlg: DialogueRunner | null = null, reported = 0, queue: string[] = [], panel: Panel = null, paused = false, sel = 0, acc = 0, fallT = 0, day: Day | null = null, overT = 0, mails: number[] = [], mail = -1, mailT = 0, hush = 0, wipe = 0, onWipe: (() => void) | null = null, stepAt = 0, near: Spot | null = null, held = { f: 0 }, dragged = false, drift = 0;
   const got = new Map<LandId, Set<number>>(), sun = { from: 0, to: 0, k: 1, a: 0, dim: 0 }, taught = new Set<string>();
   const F = () => s.odyssey.flags, say = (x: string, c = '#ffe8a8') => D.ui.showToast(x, c), tone = D.audio.tone, noise = D.audio.noise, red = () => !!s.settings.reducedMotion;

@@ -15,7 +15,7 @@ import { undertowRealm } from './realms/undertow/undertow';
 import { smallworldRealm } from './realms/smallworld/smallworld';
 import { refractionRealm } from './realms/refraction/refraction';
 import { tick as grottoTick, offlineEarnings, earn, checkAchievements, grottoLight } from './systems/grotto';
-import { greyGL } from './engine/gl';
+import { gpu, greyGL } from './engine/gl';
 import { on as rule } from './refraction/mutators';
 import { weather } from './systems/grotto';
 import { LAMPS } from './systems/light';
@@ -54,8 +54,9 @@ game.on('stageClear', () => {
 // Before the Reveal the game is (and looks exactly like) Deepmaw. After it, you wake in the Nexus.
 if (game.state.odyssey.revealed) document.title = 'Deepmaw: Odyssey';
 // The Still Grotto keeps working in the background while you play anywhere else (spec 2.9).
-let achT = 0;
+let achT = 0, cardSeen = false;
 game.on('frame', (dt: number) => {
+  if (!cardSeen && !navigator.webdriver && game.current?.dim === '3d') { cardSeen = true; if (gpu().none) game.deep.ui.showToast('This browser isn’t using your graphics card, so 3D will be slow. Look for “graphics acceleration” in its settings.', '#ffb347'); }
   const G = game.state.grotto;
   greyGL(rule(game.state, 'z-onecolour') && game.current?.id !== 'refraction' && game.current?.id !== 'nexus3d');
   weather.t += dt; weather.muts = game.state.refraction.plan?.muts ?? []; if (game.current?.id !== 'grotto') weather.here = weather.open = false;

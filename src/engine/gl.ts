@@ -17,6 +17,12 @@ export function getGL() {
   shared = { canvas, renderer };
   return shared;
 }
+/** the graphics card's name, and whether the browser is doing without one (then every 3D world crawls, whatever we do) */
+let card: { name: string; none: boolean } | null = null;
+export function gpu() {
+  if (card) return card; const c = getGL().renderer.getContext(), x = c.getExtension('WEBGL_debug_renderer_info'), name = String(c.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : c.RENDERER) ?? '');
+  return card = { name, none: /swiftshader|llvmpipe|softpipe|basic render|software/i.test(name) };
+}
 /** z-onecolour: the scenery goes grey; names, signs and prompts are on the other canvas and keep their colour */
 let grey = false;
 export function greyGL(on: boolean) { if (on === grey) return; grey = on; getGL().canvas.style.filter = on ? 'saturate(0.06) contrast(1.06)' : ''; }

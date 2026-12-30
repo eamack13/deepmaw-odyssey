@@ -147,13 +147,13 @@ export class Grass {
   constructor(private T: Terrain, private marks: Marks, quality: 'low' | 'medium' | 'high', calm: boolean, road: THREE.Texture, sun = new THREE.Vector3(0, 1, 0)) {
     const d = new Float32Array(N * N * 4); for (let k = 0; k < N * N; k++) { const i = k % N, j = Math.floor(k / N), H = T.h; d[k * 4] = H[k]; d[k * 4 + 1] = (H[k - (i ? 1 : 0)] - H[k + (i < N - 1 ? 1 : 0)]) / (2 * CELL); d[k * 4 + 2] = (H[k - (j ? N : 0)] - H[k + (j < N - 1 ? N : 0)]) / (2 * CELL); d[k * 4 + 3] = grassAt(T, k); }
     const land = new THREE.DataTexture(d, N, N, THREE.RGBAFormat, THREE.FloatType); land.needsUpdate = true; this.land = land;
-    const far = quality === 'low' ? 36 : quality === 'high' ? 88 : 62, near = quality === 'low' ? 13 : quality === 'high' ? 26 : 19, out = far * (quality === 'low' ? 1.9 : 2.1); this.reach = out;
-    this.u = { tRoad: { value: road }, tLand: { value: land }, tMark: { value: marks.map }, uC: { value: marks.centre }, uT: { value: 0 }, uEye: { value: new THREE.Vector3() }, uSun: { value: sun }, uFar: { value: out }, uMid: { value: far }, uWave: { value: Array.from({ length: 4 }, () => new THREE.Vector4(0, 0, -99, 0)) }, uWind: { value: calm ? 0.25 : 1 } };
+    const far = quality === 'low' ? 40 : quality === 'high' ? 88 : 62, near = quality === 'low' ? 24 : quality === 'high' ? 40 : 34 /* the change to broader blades begins at six tenths of this: beyond your own tank, which rides ten to eighteen metres ahead of the eye */, out = far * (quality === 'low' ? 1.9 : 2.1); this.reach = out;
+    this.u = { tRoad: { value: road }, tLand: { value: land }, tMark: { value: marks.map }, uC: { value: marks.centre }, uT: { value: 0 }, uEye: { value: new THREE.Vector3() }, uSun: { value: sun }, uFar: { value: out }, uMid: { value: far }, uWave: { value: Array.from({ length: 4 }, () => new THREE.Vector4(0, 0, -99, 0)) }, uHull: { value: this.hull }, uHalf: { value: this.half }, uWind: { value: calm ? 0.25 : 1 } };
     const make = (r0: number, r1: number) => { const mat = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
     mat.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, this.u, { uBand: { value: new THREE.Vector2(r0, r1) } });
       sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
-attribute vec4 aA; attribute vec4 aB; attribute vec2 iTile; uniform highp sampler2D tLand; uniform sampler2D tMark; uniform sampler2D tRoad; uniform vec2 uC; uniform float uT; uniform vec3 uEye; uniform vec3 uSun; uniform vec4 uWave[4]; uniform float uFar; uniform float uMid; uniform vec2 uBand; uniform float uWind; varying vec3 vCol; ${FIELD}
+attribute vec4 aA; attribute vec4 aB; attribute vec2 iTile; uniform highp sampler2D tLand; uniform sampler2D tMark; uniform sampler2D tRoad; uniform vec2 uC; uniform float uT; uniform vec3 uEye; uniform vec3 uSun; uniform vec4 uWave[4]; uniform vec4 uHull[6]; uniform vec2 uHalf[6]; uniform float uFar; uniform float uMid; uniform vec2 uBand; uniform float uWind; varying vec3 vCol; ${FIELD}
 vec4 gLand; vec3 gPos; vec3 gNor;
 void blade(){
   vec2 tuft = iTile + aA.xy, g = (tuft + ${HALF.toFixed(1)}) / ${CELL.toFixed(5)}, f = fract(g); ivec2 c = ivec2(clamp(floor(g), 0.0, ${(N - 2).toFixed(1)}));
@@ -174,6 +174,9 @@ void blade(){
   vec2 lean = dir * aB.z * 0.55 + vec2(0.92, 0.38) * sway * 0.75; vec2 push = (mk.yz * 2.0 - 1.0) * 1.1 + dir * 0.5;
   for (int i = 0; i < 4; i++) { float age = uT - uWave[i].z; if (age > 1.6) continue; vec2 o = tuft - uWave[i].xy; float d = length(o), front = age * 34.0, R = 15.0 * uWave[i].w; if (d > R * 1.4 || d > front) continue; float hit = exp(-(front - d) / 9.0 * 1.1) * (1.0 - smoothstep(R * 0.4, R * 1.4, d)); lean += o / max(d, 0.5) * hit * 1.5; }
   lean *= min(1.0, 1.25 / max(length(lean), 0.01)); lean = mix(lean, push, mk.x); h *= mix(1.0, 0.5, mk.x); if (mk.x > 0.95 || max(abs(tuft.x), abs(tuft.y)) > ${(HALF - 2).toFixed(1)}) h = 0.0; // a floor or a crater: nothing grows
+  // under a tank it lies flat, and along its sides it is pressed outward: nothing comes up through the hull
+  for (int i = 0; i < 6; i++) { if (uHalf[i].x <= 0.0) continue; vec2 o = tuft - uHull[i].xy; if (dot(o, o) > 49.0) continue; vec2 ax = uHull[i].zw, l = vec2(o.x * ax.y - o.y * ax.x, dot(o, ax)), q = abs(l) - uHalf[i]; float d = length(max(q, 0.0)); if (d > 0.7) continue;
+    float k = 1.0 - smoothstep(0.1, 0.7, d); vec2 e = q.x > q.y ? vec2(ax.y, -ax.x) * sign(l.x) : ax * sign(l.y); lean = mix(lean, e * 1.15, k); h *= mix(1.0, d > 0.0 ? 0.5 : 0.22, k); }
   float up = mix(sqrt(max(0.1, 1.0 - dot(lean, lean) * 0.5)), 0.12, mk.x);
   vec2 side = vec2(dir.y, -dir.x); float wide = aA.w * (1.0 + 1.9 * weed - 0.45 * seed * step(t, 0.9)) * (0.6 + 0.4 * grow) * step(0.02, grow) * (1.0 + min(dist, uMid) * 0.028);
   gPos = vec3(root.x + side.x * wide + lean.x * h * t * t, y - 0.03 + h * t * up, root.y + side.y * wide + lean.y * h * t * t);
@@ -200,6 +203,12 @@ void blade(){
     add(patch(Math.round(900 * k), 4, 0.02, true, 3), 0, near);
     add(patch(Math.round(560 * k), 3, 0.044, false, 4), near, far); add(patch(Math.round(130 * k), 3, 0.075, false, 6), far, out);
     this.group.name = 'grass';
+  }
+  private hull = Array.from({ length: 6 }, () => new THREE.Vector4()); private half = Array.from({ length: 6 }, () => new THREE.Vector2());
+  /** where the tanks stand: the grass gives way to the six nearest */
+  tanks(feet: { p: THREE.Vector3; q: THREE.Quaternion; len: number; wid: number }[], eye: THREE.Vector3) {
+    const L = feet.map((o) => ({ o, d: o.p.distanceToSquared(eye) })).filter((q) => q.d < 70 * 70 && q.o.p.y - groundAt(this.T, q.o.p.x, q.o.p.z) < 1.4).sort((a, b) => a.d - b.d); const f = new THREE.Vector3();
+    for (let i = 0; i < 6; i++) { const o = L[i]?.o; if (!o) { this.half[i].set(0, 0); continue; } f.set(0, 0, 1).applyQuaternion(o.q); const n = Math.hypot(f.x, f.z) || 1; this.hull[i].set(o.p.x, o.p.z, f.x / n, f.z / n); this.half[i].set(o.wid / 2 + 0.05, o.len / 2 + 0.05); }
   }
   /** less than 1 on a machine that cannot keep up */ ease = 1; private reach = 60; private nextWave = 0;
   /** a gun goes off, or a shell: the grass lies down in a ring that runs outward */

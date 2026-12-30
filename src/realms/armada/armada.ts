@@ -6,7 +6,7 @@ import type { Realm, RealmResult } from '../../engine/realm';
 import type { GameState } from '../../state/gamestate';
 import { clear2D, showGL, sizeGL } from '../../engine/gl';
 import { ODYSSEY_MOODS } from '../../engine/music';
-import { Pace } from '../../engine/pace';
+import { remembered } from '../../engine/pace';
 import { DialogueRunner, type Scene } from '../../story/dialogue';
 import { drawDialogue } from '../../story/dialogueView';
 import { CHAPTER9, cassDeck, harrowIdle } from '../../story/chapter9';
@@ -32,7 +32,7 @@ export function armadaRealm(game: Game): Realm {
   const D = game.deep; let s: GameState = game.state, mode: Mode = 'board', t = 0, last = 0;
   let deck: OnDeck | null = null, battle: Battle | null = null, view: SeaView | null = null, helm: Helm | null = null, hud: Hud | null = null, bot: Bot | null = null; const pilot = new Bot(), panels = new Panels(D), ear = new SeaSound(D);
   let panel: PanelId | null = null, dlg: DialogueRunner | null = null, reported = 0, queue: string[] = [], load: { t: number; frames: number; built: boolean; ready: boolean; def: MissionDef | null } = { t: 0, frames: 0, built: false, ready: false, def: null };
-  let acc = 0, paused = false, haul: Haul | null = null, overT = 0, resT = 0, card = 0, sel = 0, tickT = 0, quit = false, shaken = 0; let bye: { t: number; n: number; of: number; counting: boolean; held: number; told: boolean; out: number } | null = null; const taught = new Set<string>(); const pace = new Pace(); let lastAt = 0; pace.on = !navigator.webdriver;
+  let acc = 0, paused = false, haul: Haul | null = null, overT = 0, resT = 0, card = 0, sel = 0, tickT = 0, quit = false, shaken = 0; let bye: { t: number; n: number; of: number; counting: boolean; held: number; told: boolean; out: number } | null = null; const taught = new Set<string>(); const pace = remembered(); let lastAt = 0; pace.on = !navigator.webdriver;
   /** the picture gets a little smaller by itself when the machine can't keep sixty */
   const fit = () => { const n = performance.now(); pace.tick(lastAt ? n - lastAt : 0); lastAt = n; return sizeGL(s.settings.quality, pace.scale); };
   const say = (x: string, c = '#d8e4ee') => D.ui.showToast(x, c), won = (id: string) => !!s.armada.won[id], f = () => s.odyssey.flags;

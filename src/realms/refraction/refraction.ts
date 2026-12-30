@@ -5,7 +5,7 @@ import type { Realm, RealmResult } from '../../engine/realm';
 import type { GameState } from '../../state/gamestate';
 import { clear2D, getGL, showGL, sizeGL } from '../../engine/gl';
 import { ARRANGEMENTS, LEITMOTIF, ODYSSEY_MOODS, playLeitmotif } from '../../engine/music';
-import { Pace } from '../../engine/pace';
+import { remembered } from '../../engine/pace';
 import { drawPrism } from '../../engine/prism';
 import { setAside } from '../../refraction/backup';
 import { FRAMES, HANG, HEIRLOOMS, MISSING, VERBS, owned } from '../../refraction/frames';
@@ -37,7 +37,7 @@ const MET: Record<EraId, string> = { festival: 'keeperEra1', coral: 'keeperEra2'
 const SUNG = ['deep', 'skyward', 'grotto', 'irontide', 'rush', 'undertow', 'armada', 'smallworld', 'nexus', 'deep', 'skyward', 'grotto', 'nexus'];
 
 export function refractionRealm(game: Game): Realm {
-  const D = game.deep; let s: GameState = game.state, mode: Mode = 'load', t = 0, last = 0, lastAt = 0; const pace = new Pace();
+  const D = game.deep; let s: GameState = game.state, mode: Mode = 'load', t = 0, last = 0, lastAt = 0; const pace = remembered();
   let stair: Stair | null = null, lens: Lens | null = null, roofs: Roofs | null = null, era: EraPlace | null = null, dlg: DialogueRunner | null = null, reported = 0, queue: string[] = [], paused = false, panel: Panel = null;
   let load: { what: string; t: number; frames: number; make: () => Promise<unknown>; made: boolean; ready: boolean; then: () => void } | null = null, wipe = 0, onWipe: (() => void) | null = null, prism = false, note: { a: string; b: string; t: number; d: number } | null = null, crane = 0, noonI = -1;
   let pane = 0, plans: FacetPlan[] = [], hung: string[] = [], hookSel = 0, pen = '', held = 0, turnT = 0, sung = -1, plan: FacetPlan | null = null, noT = 0, step = -1, chime = 0, loginT = 0, typed = 0, lines: string[] = [], after = '', skip = false;
