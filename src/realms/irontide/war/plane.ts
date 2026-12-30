@@ -28,30 +28,46 @@ export class Aircraft {
   /** turning rates (nose up, to the left, rolling right), radians a second */ w = { x: 0, y: 0, z: 0 };
   /** 0..1: how near the wing is to letting go: it shakes from about 0.1 and lets go at 0.5 */ buffet = 0;
   /** what the pilot feels, in g */ g = 1;
+  /** 1 whole .. 0 gone: a hurt engine pulls less, a hurt wing drags you to its side and turns worse, a hurt tail answers slowly */ parts = { engine: 1, left: 1, right: 1, tail: 1 };
+  /** wheels held (it has come in to be rearmed) */ brake = false;
+  /** damage done at a point: the part nearest to it takes it */
+  hurt(dmg: number, at?: THREE.Vector3) { const l = at ? at.clone().sub(this.pos).applyQuaternion(this.q.clone().invert()) : new THREE.Vector3(0, 0, 1), k = Math.abs(l.x) > 1.2 ? (l.x > 0 ? 'left' : 'right') : l.z < -1 ? 'tail' : 'engine'; this.parts[k] = Math.max(0, this.parts[k] - (dmg / this.maxHp) * 1.3); return k; }
+  /** out when it is coming in to land: it slows, without gaining speed down the slope */ flaps = 0;
+  mend() { this.parts = { engine: 1, left: 1, right: 1, tail: 1 }; }
+  /** rolling on its wheels: level, steered by the tail, off again when it is fast enough and told to climb */
+  private taxi(dt: number, c: Ctrl, groundY: number) {
+    const f = this.forward().setY(0).normalize(), V0 = Math.hypot(this.vel.x, this.vel.z), hold = this.brake || c.throttle < 0.15, V = Math.max(0, V0 + ((this.brake ? 0 : this.throttle * AIR.thrustMax * (0.3 + 0.7 * this.parts.engine)) - 0.4 - (hold ? 11 : 0) - 0.0004 * V0 * V0) * dt);
+    this.throttle += (Math.max(0, Math.min(1, c.throttle)) - this.throttle) * Math.min(1, dt * 1.5);
+    const h = Math.atan2(f.x, f.z) - cl(c.roll + c.yaw, 1) * 0.7 * Math.min(1, V / 6) * dt, lift = V > 41 && c.g > 1.15; this.q.slerp(new THREE.Quaternion().setFromAxisAngle(Y, h), 1 - Math.exp(-dt * 8)); this.w.x = this.w.y = this.w.z = 0; this.g = 1; this.buffet = 0; this.stall = false;
+    this.vel.set(Math.sin(h) * V, 0, Math.cos(h) * V); this.pos.addScaledVector(this.vel, dt); this.pos.y = groundY + 1.6; if (lift) { this.landed = false; this.vel.y = 2.5; this.q.multiply(new THREE.Quaternion().setFromAxisAngle(X, -0.16)); this.pos.y += 0.3; }
+    return 'landed' as const;
+  }
   /**
    * One flight step; returns 'crash' if it hit the ground hard, 'landed' if it touched down gently. The wing makes lift from
    * its angle to the air, lift bends the path, and pulling hard costs speed. "So many g" is turned into a wing angle, and
    * never more than the wing has.
    */
-  step(dt: number, c: Ctrl, groundY: number): 'ok' | 'crash' | 'landed' {
+  step(dt: number, c: Ctrl, groundY: number, strip = false): 'ok' | 'crash' | 'landed' {
+    if (this.landed) return this.taxi(dt, c, groundY);
+    const B = this.parts, wing = Math.min(B.left, B.right);
     const A = AIR, V = Math.max(1, this.speed), rho = density(this.pos.y), qd = rho * V * V, aS = A.clMax / A.slope, w = this.w;
     this.throttle += (Math.max(0, Math.min(1, c.throttle)) - this.throttle) * Math.min(1, dt * 1.5);
     const vb = this.vel.clone().applyQuaternion(this.q.clone().invert()), alpha = Math.atan2(-vb.y, vb.z), slip = Math.atan2(vb.x, vb.z), over = Math.abs(alpha) - aS;
     const lifts = over <= 0 ? A.slope * alpha : Math.sign(alpha) * A.clMax * Math.max(0.35, 1 - 2.2 * over), lift = A.kL * qd * lifts;
     this.buffet = Math.max(0, Math.min(1, (Math.abs(alpha) - aS * 0.85) / (aS * 0.3))); this.stall = this.buffet >= 0.5; this.g = lift / G;
-    const drag = A.drag0 * qd * (1 + 6 * Math.max(0, (V - 115) / 50) ** 2) + A.kL * qd * A.induced * lifts * lifts, thrust = this.throttle * Math.min(A.thrustMax, A.power / V) * rho ** 0.8;
+    const drag = this.flaps * 0.0014 * qd + A.drag0 * qd * (1 + 6 * Math.max(0, (V - 115) / 50) ** 2) + A.kL * qd * A.induced * lifts * lifts, thrust = this.throttle * Math.min(A.thrustMax, A.power / V) * rho ** 0.8 * B.engine;
     const f = this.forward(), side = X.clone().applyQuaternion(this.q), vd = this.vel.clone().divideScalar(V), up = vd.clone().cross(side).normalize();
     const acc = f.multiplyScalar(thrust).addScaledVector(vd, -drag).addScaledVector(up, lift).addScaledVector(side, -A.kL * qd * 1.2 * cl(slip, 0.6)); acc.y -= G;
-    const g = Math.max(-1.5, Math.min(A.gFree, c.g)), want = Math.max(-0.12, Math.min(aS * 0.9, (g * G) / (A.kL * qd * A.slope)));
-    const pitch = cl((lift - G * up.y) / V + 3.2 * (want - alpha), 2.5), roll = cl(c.roll, 1) * A.rollRate * Math.min(1, qd / 3025), yaw = cl(2.2 * slip - cl(c.yaw, 1) * 0.3, 2);
+    const g = Math.max(-1.5, Math.min(A.gFree * (0.45 + 0.55 * wing), c.g)), want = Math.max(-0.12, Math.min(aS * 0.9, (g * G) / (A.kL * qd * A.slope)));
+    const pitch = cl((lift - G * up.y) / V + (1.6 + 1.6 * B.tail) * (want - alpha), 2.5), roll = (cl(c.roll, 1) * (0.55 + 0.45 * wing) + (B.left - B.right) * 0.3) * A.rollRate * Math.min(1, qd / 3025), yaw = cl(2.2 * slip - cl(c.yaw, 1) * 0.3, 2);
     w.x += (pitch - w.x) * (1 - Math.exp(-dt / 0.28)); w.z += (roll - w.z) * (1 - Math.exp(-dt / 0.3)); w.y += (yaw - w.y) * (1 - Math.exp(-dt / 0.3));
     const th = Math.hypot(w.x, w.y, w.z); if (th > 1e-6) this.q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(-w.x, w.y, w.z).divideScalar(th), th * dt)).normalize();
     this.vel.addScaledVector(acc, dt); this.pos.addScaledVector(this.vel, dt);
     this.gunCd = Math.max(0, this.gunCd - dt); this.missileCd = Math.max(0, this.missileCd - dt); this.bombCd = Math.max(0, this.bombCd - dt); this.flareCd = Math.max(0, this.flareCd - dt);
     if (this.pos.y < groundY + 1.6) {
-      const gentle = V < 48 && this.up().y > 0.9 && this.vel.y > -4;
+      const gentle = V < (strip ? 75 : 52) && this.up().y > (strip ? 0.8 : 0.9) && this.vel.y > (strip ? -9 : -4.5); // a mown strip forgives more than a field
       this.pos.y = groundY + 1.6;
-      if (gentle) { this.vel.y = 0; this.vel.multiplyScalar(1 - dt * 0.6); this.landed = true; return 'landed'; }
+      if (gentle) { this.vel.y = 0; this.landed = true; this.flaps = 0; return 'landed'; }
       return 'crash';
     }
     this.landed = false;

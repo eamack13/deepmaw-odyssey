@@ -56,10 +56,11 @@ Reference while working on any area: [polish-notes.md](polish-notes.md) (the own
 - [ ] Section 12.6: effects (muzzle blast, pressure wave, lit smoke, explosions in four beats, impacts)
 - [ ] Section 12.8: camera and a clear screen
 - [ ] Section 10: weight, sound layers, late sound, a look, sound and word for every result
-- [ ] Section 7 + bugs 4, 5: the real wing, the helper, point-to-fly, buffet and stall, the camera, launching and landing. Done: the wing (every row of the handling table is a test), the helper, point-to-fly, buffet, stall warning, wingtip streaks, the camera. To do: the launch strip and landing to rearm, hold C to look at the enemy, wing damage above 160 m/s, engine and wind sound
+- [ ] Section 7 + bugs 4, 5: the real wing, the helper, point-to-fly, buffet and stall, the camera, launching and landing. Done: the wing (every row of the handling table is a test), the helper, point-to-fly, buffet, stall warning, wingtip streaks, the camera, a landing strip in every battlefield that mends and rearms (L lands by itself: 60 of 60 approaches), C to look at the nearest enemy, wing damage above 160 m/s, engine and wind sound. To do: a launch run as an extra
 - [ ] Section 8 + bug 10: plane guns, bombs, energy-limited missiles, flak that walks
 - [ ] Section 12.7: air and sky (haze layers, real clouds, visible speed, a mood per mission)
-- [ ] Section 9 + bug 11: deaths with a cause (tanks, the Maus, planes that fall and crash)
+- [ ] Section 9 + bug 11: deaths with a cause (tanks, the Maus). Planes done: engine, wings and tail hurt separately; a wing or the tail breaks off, the rest falls burning, hits what is under it and stays as a wreck; the camera stays with yours for 2.5 s
+- [ ] Seen on the way: the river breaks into puddles in the valleys past the edge of the map
 - [ ] Section 12.9: quality levels, draws under 250 in all nine shots, F3 overlay, no per-frame garbage
 - [ ] Section 14: every listed test, the new-player play-through, an outside reviewer, and the plain-English summary
 
