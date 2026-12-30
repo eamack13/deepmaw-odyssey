@@ -54,7 +54,7 @@ export class BattleView3D {
     this.onUp = () => { if (this.drag?.moved) this.lastDrag = true; this.drag = null; if (this.b.plane) { /* free look springs back */ } };
     this.onWheel = (e: WheelEvent) => { if (e.ctrlKey) e.preventDefault(); if (this.b.scope) this.notch(e); else this.dist = Math.max(7, Math.min(60, this.dist * (1 + e.deltaY * 0.0012))); };
     cv.addEventListener('pointerdown', this.onDown); addEventListener('pointermove', this.onMove); addEventListener('pointerup', this.onUp); cv.addEventListener('wheel', this.onWheel, { passive: false });
-    this.picture = new Picture(this.quality); const sm = getGL().renderer.shadowMap; sm.enabled = sm.autoUpdate = true; sm.type = THREE.PCFShadowMap; b.fx.onBlast = (at, size) => { if (!this.calm) this.picture.blast(size * 26 / (12 + at.distanceTo(this.camera.position))); };
+    this.picture = new Picture(this.quality); const sm = getGL().renderer.shadowMap; sm.enabled = sm.autoUpdate = true; sm.type = THREE.PCFShadowMap; b.fx.onBlast = (at, size, shell) => { b.W.shake(at.x, at.z, this.calm ? size * 0.3 : size, shell && size > 1.6 ? size * 4 : 0); if (!this.calm) this.picture.blast(size * 26 / (12 + at.distanceTo(this.camera.position))); };
     b.sound = (k, at, size) => this.sound(k, at, size); addEventListener('keydown', this.onF3);
     if (b.def.kind === 'range') { this.tools = new RangeTools(D, b); b.after = (dt) => this.tools!.step(dt); }
   }

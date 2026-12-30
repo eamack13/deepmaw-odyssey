@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { HALF, distToPolyline, mulberry, type Terrain } from './terrain';
 import { groundAt } from './ground';
-import { hedge } from './trees';
+import { hedge, stateOf } from './trees';
 import { stone } from './models';
 import { makeTank, tankSize, type TankKind, type TankModel } from './tankModel';
 import type { Physics } from './physics';
@@ -34,7 +34,7 @@ export class Dressing {
   constructor(private T: Terrain, P: Physics, private quality: 'low' | 'medium' | 'high') {
     this.group.name = 'dressing'; const R = mulberry(T.seed * 211 + 3), L = new THREE.TextureLoader(), wood = L.load(woodC); wood.colorSpace = THREE.SRGBColorSpace; wood.wrapS = wood.wrapT = THREE.RepeatWrapping;
     const timber = new THREE.MeshStandardMaterial({ map: wood, color: 0xb0a490, roughness: 0.95 }), steel = new THREE.MeshStandardMaterial({ color: 0x5a3c2a, roughness: 0.8, metalness: 0.55 }), H = hedge(9);
-    const kinds: [THREE.BufferGeometry, THREE.Material][][] = [[[H.bark, H.barkMat], [H.leaves, H.leafMat]], [[wallPiece(5), stone()]], [[fencePiece(), timber]], [[polePiece(), timber]], [[trapPiece(), steel]]];
+    const kinds: [THREE.BufferGeometry, THREE.Material][][] = [[[H.geo, H.mat]], [[wallPiece(5), stone()]], [[fencePiece(), timber]], [[polePiece(), timber]], [[trapPiece(), steel]]];
     const lists: Piece[][] = kinds.map(() => []), put = (set: number, x: number, z: number, rot: number, s = 1, pitch = 0) => { const p: Piece = { x, z, rot, y: groundAt(T, x, z), pitch, s, down: 0, set, i: lists[set].length, dir: 1 }; lists[set].push(p); this.pieces.push(p); const k = this.key(x, z); if (!this.grid.has(k)) this.grid.set(k, []); this.grid.get(k)!.push(p); return p; };
     // the edges of the fields, three metres at a time, with a gap for the gate and gaps the war made
     for (const f of T.plots) { const set = f.edge === 'hedge' ? 0 : f.edge === 'wall' ? 1 : 2, c = Math.cos(f.rot), s = Math.sin(f.rot), gate = Math.floor(R() * 4);
@@ -46,7 +46,7 @@ export class Dressing {
     this.hang(poles);
     // tank traps in rows by the village entrances
     for (const v of T.villages) { const near = T.road.map((q, i) => [Math.abs(Math.hypot(q[0] - v.x, q[1] - v.z) - v.r - 12), i]).sort((a, b) => a[0] - b[0]).slice(0, 2); for (const [, i] of near) { const [x, z] = T.road[i], q = T.road[Math.min(T.road.length - 1, i + 1)], a = Math.atan2(q[0] - x, q[1] - z); for (const s of [-1, 1]) for (let k = 0; k < 4; k++) { const o = 11 + k * 3.4, j = (R() - 0.5) * 3, px = x + Math.cos(a) * s * o + Math.sin(a) * j, pz = z - Math.sin(a) * s * o + Math.cos(a) * j; if (groundAt(T, px, pz) > T.waterY + 1) put(4, px, pz, R() * 6.28, 0.9 + R() * 0.3); } } }
-    kinds.forEach((parts, k) => this.sets.push(parts.map(([g, m]) => { const im = new THREE.InstancedMesh(g, m, Math.max(1, lists[k].length)); im.count = lists[k].length; lists[k].forEach((p) => { im.setMatrixAt(p.i, this.place(p)); const q = 0.78 + R() * 0.3; im.setColorAt(p.i, new THREE.Color(q, q * (0.97 + R() * 0.05), q * 0.95)); }); im.castShadow = quality !== 'low'; im.receiveShadow = true; im.frustumCulled = false; this.group.add(im); return im; })));
+    kinds.forEach((parts, k) => this.sets.push(parts.map(([g, m]) => { const im = new THREE.InstancedMesh(g, m, Math.max(1, lists[k].length)); im.count = lists[k].length; if (k === 0) g.setAttribute('state', stateOf(Math.max(1, lists[k].length))); lists[k].forEach((p) => { im.setMatrixAt(p.i, this.place(p)); const q = 0.78 + R() * 0.3; im.setColorAt(p.i, new THREE.Color(q, q * (0.97 + R() * 0.05), q * 0.95)); }); im.castShadow = quality !== 'low'; im.receiveShadow = true; im.frustumCulled = false; this.group.add(im); return im; })));
     // the last battle's dead, by the road and out in the fields
     const kindsW: TankKind[] = ['crab', 'minnow', 'squid', 'crab', 'eel'];
     for (let i = 0, tries = 0; i < (quality === 'low' ? 3 : 5) && tries < 80; tries++) {
