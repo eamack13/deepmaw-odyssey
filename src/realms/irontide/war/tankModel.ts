@@ -29,6 +29,8 @@ export interface TankModel {
   low: number;
   /** how far each track has run, in metres; `roll` lays the links and turns the wheels to match */
   run: [number, number]; roll(): void;
+  /** each road wheel finds the ground under it, the belt bends with them, and the skirts swing: `side` is the push sideways in m/s² */
+  ride(ground: (x: number, z: number) => number, side: number, dt: number): void;
   /** how far the camera is: past 60 m the links are left out (a dark belt stands in for them), past 140 m the wheels too */
   far(metres: number): void;
   /** its turret is about to fly off: it is not to be left out of the picture because its hull is */
@@ -151,7 +153,7 @@ const rod = (pts: [number, number, number][], r: number, seg = 10) => new THREE.
 
 /** collects styled parts and bakes them into one geometry; (ox, oy, oz) is where this part sits on the tank */
 class Shop {
-  private parts: THREE.BufferGeometry[] = [];
+  readonly parts: THREE.BufferGeometry[] = [];
   constructor(private ox = 0, private oy = 0, private oz = 0) {}
   add(g: THREE.BufferGeometry, s: Style, m?: THREE.Matrix4) {
     const q = g.index ? g.toNonIndexed() : g; for (const k of Object.keys(q.attributes)) if (k !== 'position' && k !== 'normal') q.deleteAttribute(k);
@@ -196,7 +198,7 @@ export function makeTank(kind: TankKind, cargo = false): TankModel {
   const [len, wid, hh] = SIZE[kind], sp = SPEC[kind], [pc, camo, amt] = PAINT[kind], P = PNT(pc), PL = PNT(pc, 1.18), PD = PNT(pc, 0.8), mat = tankMaterial(camo, amt);
   const l = len / 2, { tw, th } = sp, tx = wid / 2 - tw / 2, heavy = kind === 'maus' || kind === 'gallow', cl = heavy ? 0.5 : 0.4;
   const forms: Form[] = [], keep = (id: PartId, space: Space, g: THREE.BufferGeometry, m?: THREE.Matrix4, dx = 0, dy = 0, dz = 0) => { const q = (g.index ? g.toNonIndexed() : g.clone()); if (m) q.applyMatrix4(m); q.translate(dx, dy, dz); forms.push({ id, space, pos: q.getAttribute('position').array }); return g; };
-  const H = new Shop(); const bolt = (x: number, y: number, z: number, r = 0.035) => H.add(new THREE.OctahedronGeometry(r, 0), PL, M4(x, y, z));
+  const H = new Shop(), SK = [-1, 1].map((s) => new Shop(s * (wid / 2 + 0.05), th + 0.05, 0)); const bolt = (x: number, y: number, z: number, r = 0.035) => H.add(new THREE.OctahedronGeometry(r, 0), PL, M4(x, y, z));
 
   // --- hull: a tub between the tracks, and an upper body over them with a sloped glacis
   const deck = hh, gl = sp.glacis;
@@ -211,7 +213,7 @@ export function makeTank(kind: TankKind, cargo = false): TankModel {
     H.add(rbox(tw + 0.06, 0.05, len - 0.5, 0.02), P, M4(s * tx, th + 0.05, -0.02));
     H.add(rbox(tw + 0.06, 0.05, 0.62, 0.02), P, M4(s * tx, th - 0.1, l - 0.03, 0.58)); H.add(rbox(tw + 0.06, 0.05, 0.5, 0.02), P, M4(s * tx, th - 0.08, -l + 0.02, -0.62));
     // side skirts: hung plates with gaps, one a little bent
-    if (sp.skirt > 0) { const n = heavy ? 6 : 5, L = (len - 1.1) / n, h = th * sp.skirt; for (let i = 0; i < n; i++) { const z = -l + 0.55 + L * (i + 0.5), bent = (i * 7 + kind.length) % 5 === 0 ? 0.07 : 0.015; H.add(rbox(0.05, h, L - 0.05, 0.02), i % 2 ? P : PNT(pc, 0.94), M4(s * (wid / 2 + 0.05), th + 0.05 - h / 2, z, 0, 0, s * bent)); for (const e of [-1, 1]) bolt(s * (wid / 2 + 0.09), th - 0.03, z + e * L * 0.36); } }
+    if (sp.skirt > 0) { const n = heavy ? 6 : 5, L = (len - 1.1) / n, h = th * sp.skirt; for (let i = 0; i < n; i++) { const z = -l + 0.55 + L * (i + 0.5), bent = (i * 7 + kind.length) % 5 === 0 ? 0.07 : 0.015; SK[s > 0 ? 1 : 0].add(rbox(0.05, h, L - 0.05, 0.02), i % 2 ? P : PNT(pc, 0.94), M4(0, -h / 2, z, 0, 0, s * bent)); for (const e of [-1, 1]) bolt(s * (wid / 2 + 0.09), th - 0.03, z + e * L * 0.36); } }
   }
   // engine deck: louvres in frames, two fans on the heavies
   const ez = -l + (heavy ? 1.35 : 1.0), ew = (up - 0.5) / 2;
@@ -242,7 +244,7 @@ export function makeTank(kind: TankKind, cargo = false): TankModel {
   const front: [number, number, number] = [l - end - 0.16, th - end - 0.07, end], rear: [number, number, number] = [-l + end + 0.14, th - end - 0.13, end * 0.94];
   const loop = belt([...road, front, rear]), pitch0 = heavy ? 0.3 : 0.22, nL = Math.round(loop.len / pitch0), pitch = loop.len / nL;
   const lk = tw.toFixed(2) + ':' + pitch.toFixed(3);
-  if (!linkGeo.has(lk)) { const K = new Shop(0, 0.35, 0), shoe: Style = { c: 0x4a443c, metal: 0.55, rough: 0.6, paint: 0 }; K.add(box(tw * 0.94, 0.045, pitch * 0.82), shoe, M4(0, 0.02, 0)); K.add(box(tw * 0.96, 0.05, pitch * 0.2), { ...shoe, c: 0x6a645a }, M4(0, 0.06, 0)); K.add(box(0.07, 0.13, pitch * 0.45), shoe, M4(0, -0.06, 0)); for (const s of [-1, 1]) K.add(box(tw * 0.16, 0.06, pitch * 0.98), { ...shoe, c: 0x38332c }, M4(s * tw * 0.34, 0.015, pitch * 0.25)); linkGeo.set(lk, K.bake()); }
+  if (!linkGeo.has(lk)) { const K = new Shop(0, 0.35, 0), shoe: Style = { c: 0x3f3830, metal: 0.18, rough: 0.82, paint: 0 }; K.add(box(tw * 0.94, 0.045, pitch * 0.82), shoe, M4(0, 0.02, 0)); K.add(box(tw * 0.96, 0.05, pitch * 0.2), { ...shoe, c: 0x6a645a }, M4(0, 0.06, 0)); K.add(box(0.07, 0.13, pitch * 0.45), shoe, M4(0, -0.06, 0)); for (const s of [-1, 1]) K.add(box(tw * 0.16, 0.06, pitch * 0.98), { ...shoe, c: 0x38332c }, M4(s * tw * 0.34, 0.015, pitch * 0.25)); linkGeo.set(lk, K.bake()); }
   const links = new THREE.InstancedMesh(linkGeo.get(lk)!, mat, nL * 2);
   // wheels: rubber tyre, dished disc, hub and bolts (axis along x)
   const wk = kind; if (!wheelGeo[wk]) {
@@ -327,20 +329,27 @@ export function makeTank(kind: TankKind, cargo = false): TankModel {
   }
   // --- assemble
   // one drawing for the whole tank: hull, belts, turret, gun and barrel are the bones of a single skin, each corner belonging to one of them
-  const base = new THREE.Object3D(), belts = new THREE.Object3D(), bones: THREE.Object3D[] = [base, belts, turret, gun, barrel], skins: THREE.BufferGeometry[] = [];
+  const base = new THREE.Object3D(), belts = new THREE.Object3D(), skirts = [new THREE.Object3D(), new THREE.Object3D()], bones: THREE.Object3D[] = [base, belts, turret, gun, barrel, ...skirts], skins: THREE.BufferGeometry[] = [];
   const mesh = (s: Shop, to: THREE.Object3D) => { const g = s.bake(), n = g.getAttribute('position').count, I = new Uint16Array(n * 4), W = new Float32Array(n * 4), b = bones.indexOf(to); for (let i = 0; i < n; i++) { I[i * 4] = b; W[i * 4] = 1; } g.setAttribute('skinIndex', new THREE.BufferAttribute(I, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(W, 4)); skins.push(g); };
-  hull.add(base, belts); mesh(H, base); mesh(back, belts); turret.position.set(0, ty, tz); hull.add(turret); if (!isCase && !cargo) mesh(T, turret); gun.position.set(0, gy, gz); turret.add(gun); if (!cargo) { mesh(G, gun); mesh(BR, barrel); } gun.add(barrel); muzzle.position.set(0, 0, L + 0.2); gun.add(muzzle);
+  hull.add(base, belts, ...skirts); skirts.forEach((k, i) => { k.position.set((i ? 1 : -1) * (wid / 2 + 0.05), th + 0.05, 0); if (SK[i].parts.length) mesh(SK[i], k); }); mesh(H, base); mesh(back, belts); turret.position.set(0, ty, tz); hull.add(turret); if (!isCase && !cargo) mesh(T, turret); gun.position.set(0, gy, gz); turret.add(gun); if (!cargo) { mesh(G, gun); mesh(BR, barrel); } gun.add(barrel); muzzle.position.set(0, 0, L + 0.2); gun.add(muzzle);
   const whole = mergeGeometries(skins)!; skins.forEach((g) => g.dispose()); const skin = new THREE.SkinnedMesh(whole, mat), bonesT = new THREE.Skeleton(bones as THREE.Bone[], bones.map(() => new THREE.Matrix4())); skin.bind(bonesT, new THREE.Matrix4()); skin.castShadow = skin.receiveShadow = true; skin.name = 'tank';
   const round = Math.hypot(len / 2, 2) + L; skin.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1, 0), round); hull.add(skin);
   for (const im of [links, wheels]) { im.receiveShadow = true; im.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1, 0), len * 0.75); im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); hull.add(im); }
   const run: [number, number] = [Math.random() * 3, Math.random() * 3], last = [NaN, NaN];
+  const nR = road.length, up8 = [new Float32Array(nR), new Float32Array(nR)], moved = [false, false], hang = [0, 0], hangV = [0, 0], q0 = new THREE.Vector3(), z0 = road[0][0], zs = (road[nR - 1][0] - z0) / (nR - 1);
+  const ride = (ground: (x: number, z: number) => number, side: number, dt: number) => {
+    hull.updateWorldMatrix(true, false); const e = hull.matrixWorld.elements, k = 1 - Math.exp(-dt * 16);
+    for (let s = 0; s < 2; s++) { let bump = 0; for (let i = 0; i < nR; i++) { q0.set((s ? 1 : -1) * tx, 0, road[i][0]).applyMatrix4(hull.matrixWorld); const gap = ground(q0.x, q0.z) - q0.y, want = gap < -0.7 ? 0 : Math.max(-0.13, Math.min(0.12, gap / Math.max(0.5, e[5]))), d = (want - up8[s][i]) * k; if (Math.abs(d) > 0.0015) { up8[s][i] += d; moved[s] = true; bump += Math.abs(d); } }
+      const out = s ? 1 : -1; hangV[s] += (-hang[s] * 70 - hangV[s] * 4 - out * side * 0.5 + (bump / nR / Math.max(0.004, dt)) * 4) * dt; hang[s] = Math.max(0, Math.min(0.22, hang[s] + hangV[s] * dt)); if (hang[s] === 0 && hangV[s] < 0) hangV[s] *= -0.3; skirts[s].rotation.z = out * hang[s]; }
+  };
+  const sink = (s: number, z: number) => { const f = Math.max(0, Math.min(nR - 1.001, (z - z0) / zs)), i = Math.floor(f); return up8[s][i] + (up8[s][i + 1] - up8[s][i]) * (f - i); };
   const roll = () => {
     const A = links.instanceMatrix.array, W = wheels.instanceMatrix.array;
     for (let s = 0; s < 2; s++) {
-      if (Math.abs(run[s] - last[s]) < 0.002) continue; last[s] = run[s]; const x = (s ? 1 : -1) * tx;
+      if (Math.abs(run[s] - last[s]) < 0.002 && !moved[s]) continue; last[s] = run[s]; moved[s] = false; const x = (s ? 1 : -1) * tx;
       // the belt is listed anticlockwise seen from +x's far side, so along the ground it runs forward: links there stay put as the hull moves on
-      for (let i = 0; i < nL; i++) { const [z, y, dz, dy] = loop.at(i * pitch - run[s]), o = (s * nL + i) * 16; A[o] = 1; A[o + 5] = -dz; A[o + 6] = dy; A[o + 9] = dy; A[o + 10] = dz; A[o + 12] = x; A[o + 13] = y; A[o + 14] = z; A[o + 15] = 1; }
-      all.forEach(([z, y, r], i) => { const q = run[s] / r, C = Math.cos(q), S2 = Math.sin(q), o = (s * all.length + i) * 16, k = i >= sp.wheels ? r * 0.96 : r; W[o] = tw * 0.62; W[o + 5] = C * k; W[o + 6] = S2 * k; W[o + 9] = -S2 * k; W[o + 10] = C * k; W[o + 12] = x; W[o + 13] = y; W[o + 14] = z; W[o + 15] = 1; });
+      for (let i = 0; i < nL; i++) { const [z, y, dz, dy] = loop.at(i * pitch - run[s]), o = (s * nL + i) * 16; A[o] = 1; A[o + 5] = -dz; A[o + 6] = dy; A[o + 9] = dy; A[o + 10] = dz; A[o + 12] = x; A[o + 13] = y < wr ? y + sink(s, z) * (1 - Math.max(0, y) / wr) : y; A[o + 14] = z; A[o + 15] = 1; }
+      all.forEach(([z, y, r], i) => { const q = run[s] / r, C = Math.cos(q), S2 = Math.sin(q), o = (s * all.length + i) * 16, k = i >= sp.wheels ? r * 0.96 : r; W[o] = tw * 0.62; W[o + 5] = C * k; W[o + 6] = S2 * k; W[o + 9] = -S2 * k; W[o + 10] = C * k; W[o + 12] = x; W[o + 13] = i < nR ? y + up8[s][i] : y; W[o + 14] = z; W[o + 15] = 1; });
       links.instanceMatrix.needsUpdate = wheels.instanceMatrix.needsUpdate = true;
     }
   };
@@ -357,5 +366,5 @@ export function makeTank(kind: TankKind, cargo = false): TankModel {
     const d = dir.clone().transformDirection(on.matrixWorld.clone().invert()), i = next++ % SCARS; U.uScar.value[i].set(p.x, p.y, p.z, size); hot[i] = through ? 1 : -1; U.uGash.value[i].set(d.x, d.y, d.z, hot[i]); U.uN.value = Math.min(SCARS, next);
   };
   const age = (dt: number) => { U.uWear.value.set(wear.mud, wear.dust, wear.wet, wear.soot); U.uWhip.value.x = wear.whip[0]; U.uWhip.value.y = wear.whip[1]; for (let i = 0; i < U.uN.value; i++) if (hot[i] > 0) { hot[i] = Math.max(0.0001, hot[i] - dt / 9); U.uGash.value[i].w = hot[i]; } };
-  return { apart: () => { skin.boundingSphere!.radius = 45; }, armour, scar, wear, age, low: low - 0.03, far: (d) => { const cast = d < 240; if (cast !== casts) { casts = skin.castShadow = cast; } links.visible = d < 60; wheels.visible = d < 140; belts.scale.x = d < 60 ? 1 : 1.06; }, group, hull, turret, gun, barrel, muzzle, run, roll, burn: (v) => { mat.userData.u.uBurn.value = v; }, dispose: () => { whole.dispose(); bonesT.dispose(); mat.dispose(); links.dispose(); wheels.dispose(); } };
+  return { apart: () => { skin.boundingSphere!.radius = 45; }, armour, scar, wear, age, low: low - 0.03, far: (d) => { const cast = d < 240; if (cast !== casts) { casts = skin.castShadow = cast; } links.visible = d < 60; wheels.visible = d < 140; belts.scale.x = d < 60 ? 1 : 1.06; }, group, hull, turret, gun, barrel, muzzle, run, roll, ride, burn: (v) => { mat.userData.u.uBurn.value = v; }, dispose: () => { whole.dispose(); bonesT.dispose(); mat.dispose(); links.dispose(); wheels.dispose(); } };
 }

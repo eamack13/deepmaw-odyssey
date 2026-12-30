@@ -577,14 +577,16 @@ export class Battle3D {
     const yaw = u.model.turret.rotation.y; w.whip[0] = -Math.sin(yaw) * L.p; w.whip[1] = Math.cos(yaw) * L.p; w.whip[0] += Math.sin(this.t * 2.1 + p.x) * 0.02; u.model.age(dt);
   }
   private worn = new Map<Unit, { t: number; v: number; w: number; o: number; p: number }>();
+  private rideAt = 0;
   private pose(k: number) {
     const S = this.fx.streaks; S.length = 0; for (const s of this.shells) if (s.kind !== 'bomb' && !s.dark) S.push({ p: s.pos.clone().addScaledVector(s.vel, -STEP * (1 - k)), d: s.vel.clone().normalize(), far: Math.max(1, (s.far ?? 0) - s.vel.length() * STEP * (1 - k)), kind: s.kind === 'ap' || s.kind === 'he' ? 'shell' : 'bullet', col: s.team === 0 ? 0xffe0a0 : 0xff9a70 });
     this.sync();
     const back = (o: object, g: THREE.Object3D) => { const s = this.poses.get(o); if (!s || s.p.distanceToSquared(g.position) > 400) return null; g.position.lerpVectors(s.p, g.position, k); return s; }; // (a jump, like a respawn, is not smeared)
     const q = new THREE.Quaternion(), turn = (g: THREE.Object3D, s: Pose | null) => { if (s) { q.copy(g.quaternion); g.quaternion.slerpQuaternions(s.q, q, k); } };
     for (const u of this.units) { const s = back(u, u.model.group); turn(u.model.group, s); if (s) { let d = u.yaw - s.yaw; d -= Math.round(d / (Math.PI * 2)) * Math.PI * 2; if (!u.end?.toss) u.model.turret.rotation.y = s.yaw + d * k; u.model.gun.rotation.x = -(s.pitch + (u.pitch - s.pitch) * k); } }
+    const now = this.t + k / 60, rideDt = Math.max(0, Math.min(0.05, now - this.rideAt)); this.rideAt = now;
     const old = this.units.filter((u) => !u.alive).length - 12; let nth = 0; // past a dozen, the oldest wrecks are drawn the cheap way
-    for (const u of this.units) { const d = u.model.group.position.distanceTo(this.eye) + (!u.alive && nth++ < old ? 145 : 0), f = d > 140 || !u.alive; u.model.far(d); if (!f) { u.model.roll(); this.weather(u); } }
+    for (const u of this.units) { const d = u.model.group.position.distanceTo(this.eye) + (!u.alive && nth++ < old ? 145 : 0), f = d > 140 || !u.alive; u.model.far(d); if (!f) { if (d < 60) u.model.ride((x, z) => heightAt(this.T, x, z), u.body.yawRate * u.body.speed, rideDt); u.model.roll(); this.weather(u); } }
     for (const p of this.planes) turn(p.model.group, back(p.a, p.model.group)); if (this.plane) turn(this.plane.model.group, back(this.plane.a, this.plane.model.group)); for (const w of this.falls) if (!w.f.down) turn(w.group, back(w.f, w.group));
     this.missiles.forEach((m, i) => { const g = this.missileMeshes[i] ??= (() => { const n = makeMissile(); this.scene.add(n); return n; })(); g.visible = true; g.position.copy(m.pos); back(m, g); g.lookAt(tmp.copy(g.position).add(m.vel)); });
     for (let i = this.missiles.length; i < this.missileMeshes.length; i++) this.missileMeshes[i].visible = false;
