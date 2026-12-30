@@ -25,6 +25,11 @@ async function openGame(browser, opts = {}) {
   const context = await browser.newContext({ viewport: opts.viewport || { width: 1280, height: 800 }, deviceScaleFactor: 1 });
   const page = await context.newPage();
   const errors = [];
+  // Macs and many other machines let a shader read sixteen textures; this one allows thirty-two, so the limit is kept by hand
+  await page.addInitScript(() => {
+    const P = WebGL2RenderingContext.prototype, use = P.useProgram, seen = new WeakSet(), T = new Set([0x8b5e, 0x8b5f, 0x8b60, 0x8b62, 0x8dc1, 0x8dc4, 0x8dc5, 0x8dca, 0x8dcf, 0x8dd2]); window.__samplers = 0;
+    P.useProgram = function (p) { if (p && !seen.has(p)) { seen.add(p); let n = 0; const L = []; for (let i = this.getProgramParameter(p, 0x8b86) - 1; i >= 0; i--) { const u = this.getActiveUniform(p, i); if (u && T.has(u.type)) { n += u.size; L.push(u.name); } } window.__samplers = Math.max(window.__samplers, n); if (n > 16) console.error(`a shader reads ${n} textures, a Mac allows 16: ${L.join(' ')}`); } return use.call(this, p); };
+  });
   page.on('console', (m) => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
   page.on('pageerror', (e) => errors.push('pageerror: ' + (e.stack || e.message)));
   if (opts.storage) {
