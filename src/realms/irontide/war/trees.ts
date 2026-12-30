@@ -43,11 +43,18 @@ function cylinder(r0: number, r1: number, h: number, from: THREE.Vector3, dir: T
 }
 const clean = (g: THREE.BufferGeometry) => { const n = g.index ? g.toNonIndexed() : g; for (const k of Object.keys(n.attributes)) if (!['position', 'normal', 'uv'].includes(k)) n.deleteAttribute(k); return n; };
 
+/** how far in front of the camera leaves dissolve, so nothing hides your tank (metres; set by the view every frame) */
+export const leafClear = { value: 0 };
 /** a card's two faces share one bent normal: without this the side turned from you is lit from behind and goes black */
 function leafMaterial(map: THREE.Texture, alphaTest: number, roughness: number) {
   const m = new THREE.MeshStandardMaterial({ map, alphaTest, side: THREE.DoubleSide, roughness });
-  m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', 'float faceDirection = 1.0; vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;'); };
-  m.customProgramCacheKey = () => 'iron-leaf'; return m;
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uClear = leafClear;
+    sh.fragmentShader = 'uniform float uClear;\n' + sh.fragmentShader.replace('#include <alphatest_fragment>', `#include <alphatest_fragment>
+      { float d = length(vViewPosition), off = length(vViewPosition.xy) / max(0.001, vViewPosition.z); // a round window over the middle of the view
+        float keep = max(smoothstep(uClear * 0.82, uClear, d), smoothstep(0.5, 0.95, off) * smoothstep(1.5, 5.0, d));
+        float dith = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); if (keep < dith * 0.98 + 0.01) discard; }`).replace('#include <normal_fragment_begin>', 'float faceDirection = 1.0; vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;'); };
+  m.customProgramCacheKey = () => 'iron-leaf2'; return m;
 }
 
 export interface TreeType { bark: THREE.BufferGeometry; leaves: THREE.BufferGeometry; barkMat: THREE.Material; leafMat: THREE.Material; height: number }

@@ -9,8 +9,9 @@ import * as CANNON from 'cannon-es';
 import type { DeepAPI } from '../../deep/types';
 import { getGL, sizeGL } from '../../../engine/gl';
 import { bearing, dropMarks, magnification, sightFov } from './scope';
-import { heightAt, N, HALF, SIZE } from './terrain';
+import { groundHit, heightAt, N, HALF, SIZE } from './terrain';
 import { Battle3D, type BattleInput, type Unit } from './battle';
+import { leafClear } from './trees';
 import { leadPoint, PilotAssist, pointFly } from './plane';
 import { PLATES } from './ballistics';
 import { CREW, type Skill } from '../../../systems/irontide';
@@ -25,7 +26,7 @@ export class BattleView3D {
   throttle = 0.85; private assist = new PilotAssist(); private beepT = 0;
   private drag: { x: number; y: number; moved: boolean } | null = null; private lastDrag = false; private pending: { x: number; y: number }[] = [];
   private mm: HTMLCanvasElement;
-  private camPos = new THREE.Vector3(); private shake = 0; private shakeT = 0; calm = false;
+  private camPos = new THREE.Vector3(); private shake = 0; private shakeT = 0; calm = false; /** the shake slider, 0..1 */ shakeAmt = 1;
   quality: 'low' | 'medium' | 'high' = 'medium';
   /** the arm the camera hangs on: it pulls in at once when something is in the way, and eases out again */
   private arm = 17; private fov = 58; private kick = 0;
@@ -143,17 +144,21 @@ export class BattleView3D {
         this.lens(dt, 58 + (this.calm ? 0 : 7 * Math.min(1, Math.abs(u.body.speed) / 16))); cam.lookAt(tgt.clone().addScaledVector(dir, -20).add(new THREE.Vector3(0, 2, 0)));
       }
       // a knock: its square drives a smooth wobble that dies away; never in the sight, and off with reduced motion
-      if (this.shake > 0) { this.shakeT += dt * 26; const a = b.scope || this.calm ? 0 : Math.min(1, this.shake) ** 2 * 0.045, t = this.shakeT; cam.rotateX(Math.sin(t) * Math.sin(t * 0.37 + 1) * a); cam.rotateY(Math.sin(t * 0.83 + 2) * Math.sin(t * 0.29) * a); cam.rotateZ(Math.sin(t * 0.61 + 4) * a * 0.7); this.shake = Math.max(0, this.shake - dt * 1.6); }
+      if (this.shake > 0) { this.shakeT += dt * 26; const a = b.scope || this.calm ? 0 : Math.min(1, this.shake) ** 2 * 0.045 * this.shakeAmt, t = this.shakeT; cam.rotateX(Math.sin(t) * Math.sin(t * 0.37 + 1) * a); cam.rotateY(Math.sin(t * 0.83 + 2) * Math.sin(t * 0.29) * a); cam.rotateZ(Math.sin(t * 0.61 + 4) * a * 0.7); this.shake = Math.max(0, this.shake - dt * 1.6); }
       // the aim point: whatever is under the crosshair (or far away along the ray, above the horizon)
       const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(cam.quaternion), from = cam.position.clone().addScaledVector(fwd, b.scope ? 4 : this.dist * 0.6), to = cam.position.clone().addScaledVector(fwd, 3000);
       const hit = b.P.ray(new CANNON.Vec3(from.x, from.y, from.z), new CANNON.Vec3(to.x, to.y, to.z), u.body.chassis);
       if (hit.hasHit) { this.aim = new THREE.Vector3(hit.hitPointWorld.x, hit.hitPointWorld.y, hit.hitPointWorld.z); this.range = this.aim.distanceTo(cam.position); }
-      else { this.aim = to; this.range = 0; }
+      // the physics ray can slip past open ground at a shallow angle: walk the ray over the terrain itself as well
+      const soil = groundHit(b.T, cam.position, fwd, b.scope ? 1 : this.dist * 0.6, hit.hasHit ? this.range - 0.5 : 2800);
+      if (soil) { this.aim = soil; this.range = soil.distanceTo(cam.position); }
+      else if (!hit.hasHit) { this.aim = to; this.range = 0; }
       // what a shell would do where the crosshair rests
-      this.read = null; const on = hit.hasHit ? b.unitOf(hit.body) : undefined;
-      if (on && on.alive && on.team === 1 && !on.quarter && u.alive) { const d = this.aim.clone().sub(b.muzzlePos(u)).normalize(), he = b.ammo === 'he', J = b.judge(on, d, new THREE.Vector3(hit.hitNormalWorld.x, hit.hitNormalWorld.y, hit.hitNormalWorld.z), b.now.charge ? 999 : (he ? u.st.pen * 0.3 : u.st.pen) * (b.now.steady > 0 ? 1.33 : 1), he); this.read = { u: on, plate: J.plate, eff: J.eff, ang: J.ang, what: b.now.charge ? 'pierce' : J.what }; }
+      this.read = null; const on = hit.hasHit && !soil && hit.body ? b.unitOf(hit.body) : undefined;
+      if (on && on.alive && on.team === 1 && !on.quarter && u.alive) { const d = this.aim!.clone().sub(b.muzzlePos(u)).normalize(), he = b.ammo === 'he', J = b.judge(on, d, new THREE.Vector3(hit.hitNormalWorld.x, hit.hitNormalWorld.y, hit.hitNormalWorld.z), b.now.charge ? 999 : (he ? u.st.pen * 0.3 : u.st.pen) * (b.now.steady > 0 ? 1.33 : 1), he); this.read = { u: on, plate: J.plate, eff: J.eff, ang: J.ang, what: b.now.charge ? 'pierce' : J.what }; }
     }
     this.missileBeep(dt); b.eye.copy(cam.position); b.fx.draw(cam.position);
+    leafClear.value = b.plane ? 6 : b.scope ? 16 : cam.position.distanceTo(b.unitPos(b.player)) + 3;
     b.W.update(dt, cam, b.plane ? b.plane.a.pos : b.unitPos(b.player));
     R.render(b.scene, cam);
   }

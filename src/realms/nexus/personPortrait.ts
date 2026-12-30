@@ -5,6 +5,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { LOOKS, PersonModel, type PersonSpec } from './personModel';
 
 const SITTERS: Record<string, { look: PersonSpec; rim: number; /** where the camera aims, and how wide it frames */ y?: number; dist?: number; x?: number }> = {
+  mara: { look: LOOKS.mara, rim: 0x7fe0e8 },
   wren: { look: LOOKS.wren, rim: 0xffd48a }, cassius: { look: LOOKS.cass, rim: 0x8fb0ff }, painter: { look: LOOKS.painter, rim: 0xe89ac8, dist: 1.25, y: 0.09 }, brine: { look: LOOKS.brine, rim: 0x8fe0c0, dist: 1.22, x: 0.05 },
 };
 const W = 300, H = 296, shots: Record<string, HTMLCanvasElement> = {};

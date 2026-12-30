@@ -9,10 +9,12 @@ import { CREW, FRONT, OPENS, TANKS, TREE, battleOpen, buyNode, ironLight, levelO
 import { drawMap, MAP_H, MAP_W } from './war/campmap';
 import { MISSIONS } from './war/missions';
 import type { Garage } from './war/garage';
+import type { TankKind } from './war/tankModel';
 import { drawCrew } from './crewArt';
 
 export type Tab = 'front' | 'garage' | 'crew';
 const INK = '#2a2018', PAPER = '#dccfae', CREAM = '#ece0c4', RUST = '#a2412a', BRASS = '#d2a548';
+const roman = (n: number) => (n === 5 ? 'V' : 'VII');
 const TABS: [Tab, string][] = [['front', 'The Front'], ['garage', 'The Garage'], ['crew', 'The Crew']];
 
 export class Campaign {
@@ -32,13 +34,14 @@ export class Campaign {
     // the header: name, tabs, light
     ctx.fillStyle = D.ui.grad(0, 0, 0, 74, [[0, 'rgba(14,11,8,0.94)'], [0.8, 'rgba(14,11,8,0.8)'], [1, 'rgba(14,11,8,0)']]); ctx.fillRect(0, 0, V.w, 78);
     D.ui.txt('IRON TIDE', 28, 32, 27, CREAM, 'left', D.util.FONT_T, 800);
+    ctx.fillStyle = D.ui.grad(0, V.h - 84, 0, V.h, [[0, 'rgba(14,11,8,0)'], [0.35, 'rgba(14,11,8,0.82)'], [1, 'rgba(14,11,8,0.95)']]); ctx.fillRect(0, V.h - 84, V.w, 84);
     TABS.forEach(([id, name], i) => {
       const w = 132, x = V.w / 2 - (TABS.length * w) / 2 + i * w, on = this.tab === id, hov = D.hover(x, 10, w, 44);
       D.ui.txt(name, x + w / 2, 31, 16, on ? '#fff3d4' : hov ? CREAM : 'rgba(236,224,196,0.6)', 'center', D.util.FONT_T, 800); if (on) { ctx.fillStyle = BRASS; ctx.fillRect(x + 24, 48, w - 48, 3); }
       if (!busy && (D.clickIn(x, 10, w, 44) || P['Digit' + (i + 1)])) this.go(id);
     });
     const S = this.s(), L = ironLight(S.iron), lamp = LAMPS.find((q) => q.world === 'irontide' && q.n > S.odyssey.lampsLit);
-    D.ui.txt(lamp ? `Light ${L.toFixed(1)} of ${lamp.need} for Lamp ${['', '', '', '', '', 'V', '', 'VII'][lamp.n]}` : `Light ${L.toFixed(1)}`, V.w - 28, 24, 13, '#fff1c8', 'right', D.util.FONT_U, 700);
+    D.ui.txt(lamp ? L >= lamp.need ? `Lamp ${roman(lamp.n)} can be lit: see Wren` : `Light ${L.toFixed(1)} of ${lamp.need} for Lamp ${roman(lamp.n)}` : `Light ${L.toFixed(1)}`, V.w - 28, 24, 13, '#fff1c8', 'right', D.util.FONT_U, 700);
     D.ui.txt(`${Math.floor(S.wallet.mats.scrap || 0)} scrap   ·   ${S.iron.stripes} stripe${S.iron.stripes === 1 ? '' : 's'}`, V.w - 28, 45, 13, CREAM, 'right', D.util.FONT_U, 700);
     if (this.tab === 'front') this.front(busy); else if (this.tab === 'garage') this.shop(busy); else this.crew(busy);
     if (!busy && (D.ui.button(24, V.h - 58, 178, 42, 'Back through the Gate', { size: 13 }) || D.hit('pause'))) this.home();
@@ -65,15 +68,15 @@ export class Campaign {
       ctx.fillStyle = won ? '#56683a' : open ? RUST : '#8a7c62'; ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.stroke(); ctx.strokeStyle = 'rgba(255,244,214,0.35)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(p.x, p.y, r - 3.5, 0, Math.PI * 2); ctx.stroke();
       D.ui.txt(String(i + 1), p.x, p.y + 1, 16, '#fbf0d4', 'center', D.util.FONT_T, 800);
       const tag = (txt: string, y: number, sz: number, col: string) => { ctx.font = `800 ${sz}px ${D.util.FONT_T}`; const w = ctx.measureText(txt).width + 14; ctx.fillStyle = 'rgba(228,214,180,0.86)'; D.ui.rr(p.x - w / 2, y - 10, w, 20, 4); ctx.fill(); D.ui.txt(txt, p.x, y + 1, sz, col, 'center', D.util.FONT_T, 800); };
-      tag(open ? m.name : '?', p.y + 37, 13.5, open ? INK : 'rgba(42,32,24,0.55)');
+      tag(open || won ? m.name : '?', p.y + 37, 13.5, open || won ? INK : 'rgba(42,32,24,0.55)');
       const pins = [won && '✓', s.ace[i] && '★', s.heroic[i] && '◆'].filter(Boolean).join(' '); if (pins) D.ui.txt(pins, p.x + r + 4, p.y - r + 1, 13, '#5a2a14', 'left', D.util.FONT_U, 800);
       if (!busy && D.clickIn(p.x - 46, p.y - 26, 92, 74)) { if (open) { if (this.sel !== i) { this.sel = i; this.heroic = false; D.audio.SFX.click(); } } else D.ui.showToast('The road there is not open yet.', '#ffd8a0'); }
     });
     if (!busy) for (const [key, d] of [['ArrowRight', 1], ['KeyD', 1], ['ArrowLeft', -1], ['KeyA', -1]] as const) if (P[key]) { for (let k = 1; k <= FRONT; k++) { const n = (this.sel + d * k + FRONT * k) % FRONT; if (battleOpen(s, n)) { this.sel = n; this.heroic = false; D.audio.SFX.click(); break; } } }
     // the orders: a typed sheet pinned over the map
-    const m = MISSIONS[this.sel], w = 352, x = V.w - w - 24, y = 84, h = V.h - 108; this.sheet(x, y, w, h);
+    const m = MISSIONS[this.sel], w = 352, x = V.w - w - 24, y = 84, h = V.h - 104; this.sheet(x, y, w, h);
     D.ui.txt('ORDERS', x + 26, y + 34, 12, RUST, 'left', D.util.FONT_U, 800); D.ui.txt(m.name, x + 26, y + 62, 27, INK, 'left', D.util.FONT_T, 800); D.ui.txt(m.sub, x + 26, y + 88, 14, 'rgba(42,32,24,0.7)', 'left', D.util.FONT_U, 600);
-    let yy = y + 122; yy += D.ui.wrap(m.brief, x + 26, yy, w - 52, 14.5, INK, 1.45, 'left', 500) + 12; yy += D.ui.wrap(m.tip, x + 26, yy, w - 52, 13, '#7a4a20', 1.4, 'left', 700) + 14;
+    let yy = y + 122; yy = D.ui.wrap(m.brief, x + 26, yy, w - 52, 14.5, INK, 1.45, 'left', 500) + 12; yy = D.ui.wrap(m.tip, x + 26, yy, w - 52, 13, '#7a4a20', 1.4, 'left', 700) + 14;
     const rec = [s.won[this.sel] ? 'Won' : 'Not yet won', s.best[this.sel] ? `best: ${s.best[this.sel]} knocked out` : '', s.ace[this.sel] ? 'without losing a tank' : ''].filter(Boolean).join('  ·  '); D.ui.txt(rec, x + 26, yy, 12.5, 'rgba(42,32,24,0.75)', 'left', D.util.FONT_U, 700);
     const by = y + h - 70, T = tankDef(s.tank);
     if (s.won[this.sel]) { // the heroic version: offered once the battle has been won
@@ -81,7 +84,7 @@ export class Campaign {
       D.ui.txt(`Heroic: one life, better crews${s.heroic[this.sel] ? '  ◆' : ''}`, x + 58, hy + 21, 13.5, INK, 'left', D.util.FONT_U, 800); D.ui.txt(m.heroic, x + 34, hy + 45, 11.5, 'rgba(42,32,24,0.8)', 'left', D.util.FONT_U, 600);
       if (!busy && (D.clickIn(x + 20, hy, w - 40, 62) || P['KeyH'])) { this.heroic = !this.heroic; D.audio.SFX.click(); }
     }
-    D.ui.txt(`Taking ${T.name}, ${T.role}`, x + 26, by - 26, 13, 'rgba(42,32,24,0.85)', 'left', D.util.FONT_U, 700); if (!busy && D.ui.button(x + w - 98, by - 42, 74, 30, 'Change', { size: 12 })) this.go('garage');
+    D.ui.txt(`Taking ${T.name}, ${T.role}`, x + 26, by - 26, 13, 'rgba(42,32,24,0.85)', 'left', D.util.FONT_U, 700); ctx.fillStyle = '#4a3a28'; D.ui.rr(x + w - 98, by - 42, 74, 30, 15); ctx.fill(); if (!busy && D.ui.button(x + w - 98, by - 42, 74, 30, 'Change', { size: 12 })) this.go('garage');
     if (!busy && (D.ui.button(x + 24, by, w - 48, 50, 'Roll out', { primary: true, size: 18 }) || P['Enter'])) { this.roll(this.sel, this.heroic); return; }
     const act = Object.entries(S.odyssey.quests).filter(([, v]) => v === 'active').map(([k]) => k).filter((k) => /iron|lamp5|lamp7|mercy/.test(k)); act.slice(0, 2).forEach((q, i) => D.ui.txt(questName(q), 224, V.h - 46 + i * 20, 13.5, '#ffd8a0', 'left', D.util.FONT_U, 700));
   }
@@ -91,7 +94,7 @@ export class Campaign {
   private stage(dt: number) {
     const D = this.game.deep, s = this.s(); D.setView();
     if (!this.garage) { D.ctx.fillStyle = '#0d0b09'; D.ctx.fillRect(0, 0, D.V.w, D.V.h); this.loadGarage(); return; }
-    clear2D(D.ctx); showGL(true); const id = this.look || s.iron.tank; this.garage.render(dt, id, !!s.iron.tanks[id], s.settings.reducedMotion);
+    clear2D(D.ctx); showGL(true); const id = this.look || s.iron.tank; this.garage.render(dt, id as TankKind, !!s.iron.tanks[id], s.settings.reducedMotion);
   }
   private loading = false;
   private loadGarage() { if (this.loading) return; this.loading = true; import('./war/garage').then(({ Garage }) => { this.loading = false; if (this.tab === 'garage') this.garage = new Garage(this.s().settings.quality); }); }
@@ -115,7 +118,7 @@ export class Campaign {
     // the tank on the turntable
     const T = tankDef(this.look || s.tank), own = !!s.tanks[T.id], w = Math.min(400, V.w - W - 72), x = V.w - w - 24, h = 226, y = V.h - h - 24, lock = own ? '' : nodeLocked(S, T.id);
     ctx.fillStyle = 'rgba(16,12,9,0.78)'; D.ui.rr(x, y, w, h, 8); ctx.fill(); D.ui.txt(T.name, x + 20, y + 28, 23, CREAM, 'left', D.util.FONT_T, 800); D.ui.txt(T.role, x + w - 20, y + 29, 13, BRASS, 'right', D.util.FONT_U, 800); D.ui.wrap(T.line, x + 20, y + 54, w - 40, 12.5, 'rgba(236,224,196,0.75)', 1.35, 'left', 500);
-    const best = (f: (d: typeof T) => number) => Math.max(...TANKS.map(f)), bars: [string, number][] = [['Armour', T.hp / best((d) => d.hp)], ['Gun', (T.dmg / T.reload) / best((d) => d.dmg / d.reload)], ['Reach', T.pen / best((d) => d.pen)], ['Speed', T.vmax / best((d) => d.vmax)]];
+    const best = (f: (d: typeof T) => number) => Math.max(...TANKS.map(f)), bars: [string, number][] = [['Armour', T.hp / best((d) => d.hp)], ['Gun', T.dmg / best((d) => d.dmg)], ['Reach', T.pen / best((d) => d.pen)], ['Speed', T.vmax / best((d) => d.vmax)]];
     bars.forEach(([n, k], i) => { const bx = x + 20 + (i % 2) * (w / 2 - 10), yy = y + 100 + Math.floor(i / 2) * 20, bw = w / 2 - 92; D.ui.txt(n, bx, yy, 11.5, 'rgba(236,224,196,0.7)', 'left', D.util.FONT_U, 700); ctx.fillStyle = 'rgba(236,224,196,0.14)'; ctx.fillRect(bx + 54, yy - 3, bw, 6); ctx.fillStyle = BRASS; ctx.fillRect(bx + 54, yy - 3, bw * k, 6); });
     D.ui.txt(`${T.key} (E): ${T.does}`, x + 20, y + 144, 12, '#a8e8dc', 'left', D.util.FONT_U, 700);
     if (own) { if (D.ui.button(x + 20, y + h - 60, w - 40, 44, s.tank === T.id ? 'This is the one' : 'Take this one', { primary: s.tank !== T.id, disabled: s.tank === T.id || busy, size: 15 })) { s.tank = T.id; D.audio.SFX.buy(); this.game.markDirty(); } }

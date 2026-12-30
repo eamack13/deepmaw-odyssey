@@ -1,3 +1,4 @@
+import { Vector3 } from 'three';
 // Iron Tide battlefields (Owner Playtest Feedback #1, item 1): enormous valleys, kilometres across. Pure data, so it
 // runs in Node for tests and in the browser for rendering. Everything is seeded: one seed, one map, every time.
 //
@@ -190,3 +191,16 @@ export function forestAt(T: Terrain, x: number, z: number) {
 }
 export function onRoad(T: Terrain, x: number, z: number) { return distToPolyline(x, z, T.road).d; }
 export { distToPolyline };
+
+/** where a ray meets the ground, between two distances along it, or null if it never does */
+export function groundHit(T: Terrain, o: Vector3, dir: Vector3, from: number, to: number): Vector3 | null {
+  const above = (d: number) => o.y + dir.y * d - heightAt(T, o.x + dir.x * d, o.z + dir.z * d);
+  if (above(from) <= 0) return null; let a = from;
+  for (let d = from; d < to;) {
+    const x = o.x + dir.x * d, z = o.z + dir.z * d; if (Math.abs(x) > HALF || Math.abs(z) > HALF) return null;
+    const h = above(d);
+    if (h <= 0) { let b = d; for (let k = 0; k < 14; k++) { const m = (a + b) / 2; if (above(m) > 0) a = m; else b = m; } return o.clone().addScaledVector(dir, b); }
+    a = d; d += Math.max(0.6, Math.min(12, h * 0.5 + d * 0.004));
+  }
+  return null;
+}
