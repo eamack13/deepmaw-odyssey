@@ -8,11 +8,11 @@ import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
 import type { DeepAPI } from '../../deep/types';
 import { getGL, sizeGL } from '../../../engine/gl';
-import { bearing, dropMarks, magnification, sightFov } from './scope';
+import { BATTLE_SIGHT, bearing, dropMarks, sightFov, sightPoint, ZOOMS } from './scope';
 import { groundHit, heightAt, N, HALF, SIZE } from './terrain';
 import { Battle3D, type BattleInput, type Unit } from './battle';
 import { leafClear } from './trees';
-import { leadPoint, PilotAssist, pointFly } from './plane';
+import { PilotAssist, pointFly } from './plane';
 import { PLATES } from './ballistics';
 import { CREW, type Skill } from '../../../systems/irontide';
 import { CHARS } from '../../../story/characters';
@@ -20,7 +20,9 @@ import { CHARS } from '../../../story/characters';
 const FONT = 'Rubik, system-ui, sans-serif';
 export class BattleView3D {
   camera = new THREE.PerspectiveCamera(58, 1, 0.5, 9000);
-  yaw = 0; pitch = 0.22; dist = 17; zoom = 0;
+  yaw = 0; pitch = 0.22; dist = 17; /** which of the sight's four steps, and how far the glass has got */ zoom = 0; private mag = ZOOMS[0]; private wheel = 0; private wheelAt = 0;
+  /** the range the middle of the sight is set for */
+  sight = BATTLE_SIGHT; private locked = false;
   look = { yaw: 0, pitch: 0 }; // free look while flying
   aim: THREE.Vector3 | null = null; range = 0;
   throttle = 0.85; private assist = new PilotAssist(); private beepT = 0;
@@ -36,17 +38,29 @@ export class BattleView3D {
     this.yaw = b.player.body.heading + Math.PI;
     this.mm = this.minimap();
     const cv = D.cv;
-    this.onDown = (e: PointerEvent) => { if (e.button === 0) { this.drag = { x: e.clientX, y: e.clientY, moved: false }; this.lastDrag = false; } if (e.button === 2) this.b.scope = !this.b.scope; };
+    this.onDown = (e: PointerEvent) => { if (e.button === 0) { this.drag = { x: e.clientX, y: e.clientY, moved: false }; this.lastDrag = false; } if (e.button === 2) this.peep(); };
     this.onMove = (e: PointerEvent) => { const d = this.drag; if (!d || (this.b.plane && this.opts.mouse)) return; const dx = e.clientX - d.x, dy = e.clientY - d.y; if (!d.moved && Math.hypot(dx, dy) < 6) return; d.moved = true; d.x = e.clientX; d.y = e.clientY; this.rotate(-dx * 0.005, dy * 0.004); };
     this.onUp = () => { if (this.drag?.moved) this.lastDrag = true; this.drag = null; if (this.b.plane) { /* free look springs back */ } };
-    this.onWheel = (e: WheelEvent) => { if (e.ctrlKey) e.preventDefault(); if (this.b.scope) this.zoom = Math.max(0, Math.min(2, this.zoom + (e.deltaY < 0 ? 1 : -1) * 0.34)); else this.dist = Math.max(7, Math.min(60, this.dist * (1 + e.deltaY * 0.0012))); };
+    this.onWheel = (e: WheelEvent) => { if (e.ctrlKey) e.preventDefault(); if (this.b.scope) this.notch(e); else this.dist = Math.max(7, Math.min(60, this.dist * (1 + e.deltaY * 0.0012))); };
     cv.addEventListener('pointerdown', this.onDown); addEventListener('pointermove', this.onMove); addEventListener('pointerup', this.onUp); cv.addEventListener('wheel', this.onWheel, { passive: false });
     b.sound = (k, at, size) => this.sound(k, at, size);
   }
   private onDown: (e: PointerEvent) => void; private onMove: (e: PointerEvent) => void; private onUp: () => void; private onWheel: (e: WheelEvent) => void;
   dispose() { const cv = this.D.cv; cv.removeEventListener('pointerdown', this.onDown); removeEventListener('pointermove', this.onMove); removeEventListener('pointerup', this.onUp); cv.removeEventListener('wheel', this.onWheel); }
+  /** a trackpad sends a stream of small scrolls: gather them into one step of the glass at a time */
+  private notch(e: WheelEvent) {
+    const t = e.timeStamp; if (t - this.wheelAt > 250) this.wheel = 0; this.wheelAt = t; this.wheel += e.deltaY; if (Math.abs(this.wheel) < 40) return;
+    this.zoom = Math.max(0, Math.min(ZOOMS.length - 1, this.zoom + (this.wheel < 0 ? 1 : -1))); this.wheel = this.wheel < 0 ? 260 : -260; // the rest of one swipe is spent before it steps again
+  }
+  /** a finger's width crosses the same part of the glass at every zoom */
+  private get slow() { return this.b.scope ? 1 / this.mag : 1; }
+  /** into the sight or out of it, still on the point you were aiming at */
+  private peep() {
+    const b = this.b, u = b.player, at = this.aim; b.scope = !b.scope; this.mag = ZOOMS[this.zoom]; if (!b.scope || !at || !u.alive) return;
+    const d = at.clone().sub(b.sightEye(u)).normalize(); this.yaw = Math.atan2(-d.x, -d.z); this.pitch = Math.max(-0.6, Math.min(1.25, -Math.asin(d.y)));
+  }
   private rotate(dy: number, dp: number) {
-    const k = this.b.scope ? 0.25 / (1 + this.zoom * 2) : 1;
+    const k = this.slow;
     if (this.b.plane) { this.look.yaw += dy; this.look.pitch = Math.max(-1.2, Math.min(1.2, this.look.pitch + dp)); return; }
     this.yaw += dy * k; this.pitch = Math.max(-0.6, Math.min(1.25, this.pitch + dp * k));
   }
@@ -56,7 +70,7 @@ export class BattleView3D {
     const I = this.D.Input, K = I.keys as Record<string, boolean>, Pk = I.pressed as Record<string, boolean>, b = this.b;
     // one-shot keys are consumed when handled, so a press acts exactly once however the frames fall
     const P = new Proxy(Pk, { get: (o, k: string) => { const v = !!o[k]; if (v) o[k] = false; return v; } });
-    const out: BattleInput = { throttle: 0, steer: 0, aim: null, fire: false, direct: false, flight: null, guns: false, bomb: false, missile: false };
+    const out: BattleInput = { throttle: 0, steer: 0, aim: null, fire: false, flight: null, guns: false, bomb: false, missile: false };
     if (b.plane) {
       if (K['KeyW']) this.throttle = Math.min(1, this.throttle + dt * 0.6); if (K['KeyS']) this.throttle = Math.max(0, this.throttle - dt * 0.6);
       const on = (a: string, z: string) => (K[a] ? 1 : 0) - (K[z] ? 1 : 0);
@@ -72,18 +86,18 @@ export class BattleView3D {
       return out;
     }
     // the camera: arrows orbit (slower in the scope)
-    const k = this.b.scope ? 0.25 / (1 + this.zoom * 2) : 1;
+    const k = this.b.scope ? 0.6 * this.slow : 1;
     if (K['ArrowLeft']) this.yaw += 1.6 * dt * k; if (K['ArrowRight']) this.yaw -= 1.6 * dt * k;
     if (K['ArrowUp']) this.pitch = Math.max(-0.6, this.pitch - 0.9 * dt * k); if (K['ArrowDown']) this.pitch = Math.min(1.25, this.pitch + 0.9 * dt * k);
     out.throttle = (K['KeyW'] ? 1 : 0) - (K['KeyS'] ? 1 : 0); out.steer = (K['KeyD'] ? 1 : 0) - (K['KeyA'] ? 1 : 0);
-    if (P['ShiftLeft'] || P['ShiftRight']) b.scope = !b.scope;
+    if (P['ShiftLeft'] || P['ShiftRight']) this.peep(); if (P['KeyZ'] && b.scope) this.zoom = (this.zoom + 1) % ZOOMS.length;
     if (P['Digit1']) b.ammo = 'ap'; if (P['Digit2']) b.ammo = 'he';
     if (P['KeyM']) b.layMine(b.player);
     if (P['KeyF']) b.popFlare(this.aim);
     if (P['KeyE']) this.trick('special'); CREW.forEach((c) => { if (P['Digit' + c.key]) this.trick(c.id); });
     if (P['KeyR']) this.repair();
     if (P['KeyQ'] && b.takeOff()) { this.look = { yaw: 0, pitch: 0 }; this.throttle = 0.85; this.assist = new PilotAssist(); }
-    out.aim = this.assisted(); out.direct = b.scope; out.fire = !!P['Space'] || (b.play.reload < 0.5 && (!!K['Space'] || (I.mdown && I.my < this.D.V.h - 140 && !this.drag?.moved)));
+    out.aim = this.laid(); out.fire = !!P['Space'] || (b.play.reload < 0.5 && (!!K['Space'] || (I.mdown && I.my < this.D.V.h - 140 && !this.drag?.moved)));
     // a click that isn't a drag (and wasn't used by a HUD button) fires
     this.pending.push(...I.clicks.splice(0));
     if (!I.mdown) { if (!this.lastDrag && this.pending.length) out.fire = true; this.pending = []; this.lastDrag = false; }
@@ -97,11 +111,15 @@ export class BattleView3D {
     const s = pointFly(a, want); return yaw ? { ...s, yaw } : s;
   }
   trick(id: Skill | 'special') { if (!this.b.trick(id, this.aim) && (id === 'special' || this.b.crew[id])) this.D.audio.tone(170, 0.08, 'square', 0.03, 0.8); }
+  /** which way the camera looks */
+  private lookDir() { return new THREE.Vector3(-Math.sin(this.yaw) * Math.cos(this.pitch), -Math.sin(this.pitch), -Math.cos(this.yaw) * Math.cos(this.pitch)); }
+  /** what the gun is laid on: in the sight, the middle of the glass at the range it is set for; outside it, whatever the crosshair is on */
+  private laid() { const b = this.b, u = b.player; return b.scope && u.alive && !u.st.lob ? sightPoint(b.sightEye(u), this.lookDir(), this.sight) : this.assisted(); }
   /** the light hand on the gun: near a tank the crosshair almost covers, it aims for the middle of it, and ahead of it if it moves */
   private assisted() {
     this.snap = null; const b = this.b, V = this.D.V; if (!this.opts.assist || b.scope || !this.aim) return this.aim;
     let best = 34; for (const u of b.units) if (u.alive && u.team === 1 && u.spotted && !u.quarter) { const p = b.unitPos(u); if (p.distanceTo(this.camera.position) > 900) continue; const q = this.project(p), d = Math.hypot(q.x - V.w / 2, q.y - V.h / 2); if (q.vis && d < best && !b.inked(this.camera.position, p)) { best = d; this.snap = u; } }
-    if (!this.snap) return this.aim; const p = b.unitPos(this.snap), v = this.snap.body.chassis.velocity, t = b.player.st.lob ? 0 : p.distanceTo(b.unitPos(b.player)) / b.shellSpeed(b.player); return p.add(new THREE.Vector3(v.x * t, 0.5, v.z * t));
+    if (!this.snap) return this.aim; const p = b.unitPos(this.snap); p.y += 0.5; const v = this.snap.body.chassis.velocity; return b.player.st.lob ? p : b.leadPos(b.player, p, { x: v.x, y: 0, z: v.z });
   }
   repair() { const u = this.b.player; if (u.repairCd > 0 || !u.alive) return; u.repairCd = 30; u.tracks = u.jam = u.engine = u.breech = 0; u.hp = Math.min(u.maxHp, u.hp + 300); this.b.event('info', this.b.unitPos(u), 'Bilge pump: repaired', true); }
 
@@ -127,8 +145,8 @@ export class BattleView3D {
       if (b.scope && u.alive) {
         // the gunner's sight: from the turret, looking where the camera looks
         // the sight sits just above the gun mantlet, clear of the turret roof
-        u.model.group.updateMatrixWorld(true); const eye = u.model.gun.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0.9, 0)).addScaledVector(b.gunDir(u).setY(0).normalize(), 0.8);
-        cam.position.copy(eye); cam.fov = sightFov(this.zoom); cam.updateProjectionMatrix(); cam.lookAt(eye.clone().sub(dir));
+const eye = b.sightEye(u); this.mag += (ZOOMS[this.zoom] - this.mag) * (1 - Math.exp(-dt / 0.04));
+        cam.position.copy(eye); cam.fov = sightFov(this.mag); cam.updateProjectionMatrix(); cam.lookAt(eye.clone().sub(dir));
         this.camPos.copy(eye);
       } else {
         // never through houses or rocks, never inside a tree's crown: the arm shortens at once, and lengthens slowly
@@ -278,15 +296,21 @@ export class BattleView3D {
       ctx.beginPath(); ctx.moveTo(o + w * 0.2, -8); ctx.lineTo(o + 14, 0); ctx.lineTo(o + w * 0.2, 8); ctx.fill(); ctx.restore();
     }
   }
+  /** where the barrel is, in the sight and out of it: a ring that closes as the gun loads, and locks onto the middle when the gun has got there */
+  private gunMark(at: THREE.Vector3, noteY: number) {
+    const { ctx, V, ui, audio } = this.D, u = this.b.player, p = this.project(at), cx = V.w / 2, cy = V.h / 2, off = Math.hypot(p.x - cx, p.y - cy), on = p.vis && off < (this.locked ? 7 : 4), rl = Math.min(1, u.reload / u.st.reload);
+    if (on && !this.locked && this.b.scope) audio.tone(1500, 0.025, 'square', 0.02, 0.9); this.locked = on;
+    // off the edge of the view, an arrow on the rim says which way the turret still has to come
+    const lim = Math.min(V.w, V.h) * (this.b.scope ? 0.4 : 0.3), out = !p.vis || off > lim, a = p.vis ? Math.atan2(p.y - cy, p.x - cx) : at.clone().sub(this.camera.position).dot(new THREE.Vector3(1, 0, 0).applyQuaternion(this.camera.quaternion)) > 0 ? 0 : Math.PI;
+    ctx.save(); ctx.shadowColor = 'rgba(0,0,0,0.7)'; ctx.shadowBlur = 3; ctx.strokeStyle = ctx.fillStyle = rl > 0 ? 'rgba(255,176,112,0.95)' : on ? '#c8ffc0' : 'rgba(159,232,160,0.95)'; ctx.lineWidth = on ? 3 : 2;
+    if (out) { ctx.translate(cx + Math.cos(a) * lim, cy + Math.sin(a) * lim); ctx.rotate(a); ctx.beginPath(); ctx.moveTo(10, 0); ctx.lineTo(-6, -8); ctx.lineTo(-6, 8); ctx.fill(); }
+    else { ctx.beginPath(); ctx.arc(p.x, p.y, 18, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (1 - rl)); ctx.stroke(); ctx.beginPath(); ctx.arc(p.x, p.y, 1.8, 0, 7); ctx.fill(); }
+    ctx.restore(); if (u.stop) ui.txt(u.stop === 'low' ? 'GUN CAN’T GO LOWER' : 'GUN CAN’T GO HIGHER', cx, noteY, 13, '#ffb070', 'center', FONT, 800);
+  }
   private tankCrosshair() {
     const D = this.D, ctx = D.ctx, V = D.V, b = this.b, u = b.player, cx = V.w / 2, cy = V.h / 2;
     ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(cx - 14, cy); ctx.lineTo(cx - 5, cy); ctx.moveTo(cx + 5, cy); ctx.lineTo(cx + 14, cy); ctx.moveTo(cx, cy + 5); ctx.lineTo(cx, cy + 14); ctx.stroke();
-    // where the gun really points: a ring at its predicted impact (the turret is still turning, or out of arc)
-    if (u.alive) {
-      const mp = b.muzzlePos(u), dir = b.gunDir(u), v = b.shellSpeed(u), p = mp.clone(), vel = dir.multiplyScalar(v);
-      for (let i = 0; i < 400; i++) { vel.y -= 9.82 * 0.02; p.addScaledVector(vel, 0.02); if (p.y < heightAt(b.T, p.x, p.z) || (this.aim && p.distanceTo(mp) > this.aim.distanceTo(mp))) break; }
-      const pr = this.project(p); if (pr.vis) { const rl = Math.min(1, u.reload / u.st.reload); ctx.strokeStyle = rl > 0 ? 'rgba(255,176,112,0.8)' : 'rgba(159,232,160,0.95)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(pr.x, pr.y, 18, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (1 - rl)); ctx.stroke(); }
-    }
+    if (u.alive) this.gunMark(b.gunMark(u, this.aim ? this.aim.distanceTo(b.muzzlePos(u)) : 800), cy - 34);
     if (this.range > 0) D.ui.txt(`${Math.round(this.range)} m`, cx + 24, cy + 22, 11, 'rgba(255,255,255,0.7)', 'left', FONT, 600);
     this.verdict(cx, cy + 46);
   }
@@ -310,9 +334,10 @@ export class BattleView3D {
     ctx.beginPath(); ctx.moveTo(cx - 10, cy); ctx.lineTo(cx, cy - 8); ctx.lineTo(cx + 10, cy); ctx.stroke();
     // gravity-drop marks: put the mark for a target's range on the target and fire
     const v = b.shellSpeed(u); this.verdict(cx, cy + 58);
-    if (!u.st.lob) for (const m of dropMarks(-this.pitch, v, 9.82, this.camera.fov, V.h, r - 10)) { const w = 8 + m.r / 100, y = cy + m.y; ctx.beginPath(); ctx.moveTo(cx - w, y); ctx.lineTo(cx + w, y); ctx.stroke(); D.ui.txt(String(m.r / 100), cx + w + 6, y + 1, 11, 'rgba(20,20,20,0.95)', 'left', FONT, 700); }
+    const eye = b.sightEye(u), look = this.lookDir(); if (!u.st.lob) for (const m of dropMarks(eye, look, b.muzzlePos(u), v, b.shellDrag(u), this.sight, this.camera.fov, V.h, r - 10)) { const w = 8 + m.r / 100, y = cy + m.y; ctx.beginPath(); ctx.moveTo(cx - w, y); ctx.lineTo(cx + w, y); ctx.stroke(); D.ui.txt(String(m.r / 100), cx + w + 6, y + 1, 11, 'rgba(20,20,20,0.95)', 'left', FONT, 700); }
+    this.gunMark(u.st.lob ? b.gunMark(u, this.aim?.distanceTo(b.muzzlePos(u)) ?? 800) : b.gunMark(u, this.sight, eye), cy - 44);
     D.ui.txt(this.range > 0 ? `RANGE ${Math.round(this.range)} m` : 'RANGE —', cx, cy + r * 0.72, 15, '#e8f0d8', 'center', FONT, 800);
-    D.ui.txt(`×${magnification(this.zoom)}   ·   marks in hundreds of metres   ·   scroll to zoom`, cx, cy + r * 0.72 + 20, 11, 'rgba(232,240,216,0.7)', 'center', FONT, 600);
+    D.ui.txt(`×${ZOOMS[this.zoom]}   ·   marks in hundreds of metres   ·   scroll or Z to zoom`, cx, cy + r * 0.72 + 20, 11, 'rgba(232,240,216,0.7)', 'center', FONT, 600);
     const rl = u.reload; D.ui.txt(rl > 0 ? `reloading ${u.reload.toFixed(1)}` : 'READY', cx - r * 0.5, cy + r * 0.5, 14, rl > 0 ? '#ffb070' : '#9fe8a0', 'center', FONT, 800);
   }
   private planeHud() {
@@ -322,7 +347,7 @@ export class BattleView3D {
     const nose = this.project(a.pos.clone().addScaledVector(a.forward(), 400)); if (nose.vis) { ctx.strokeStyle = green; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(nose.x, nose.y, 10, 0, Math.PI * 2); ctx.moveTo(nose.x - 22, nose.y); ctx.lineTo(nose.x - 10, nose.y); ctx.moveTo(nose.x + 10, nose.y); ctx.lineTo(nose.x + 22, nose.y); ctx.stroke(); }
     // lead circles: where to put the gun cross to hit each enemy fighter
     for (const p of b.planes) if (p.a.alive && p.a.team === 1 && p.a.pos.distanceTo(a.pos) < 1500) {
-      const lp = this.project(leadPoint(a.pos, p.a.pos, p.a.vel.clone().sub(a.vel), 820)), tp = this.project(p.a.pos);
+      const L = b.leadOn(a, p.a), lp = L ? this.project(L) : { x: 0, y: 0, vis: false }, tp = this.project(p.a.pos);
       if (tp.vis) { ctx.strokeStyle = '#ff8a6a'; ctx.strokeRect(tp.x - 12, tp.y - 12, 24, 24); D.ui.txt(`${Math.round(p.a.pos.distanceTo(a.pos))} m`, tp.x, tp.y - 18, 10, '#ff8a6a', 'center', FONT, 700); }
       if (lp.vis) { ctx.strokeStyle = '#ffd08a'; ctx.beginPath(); ctx.arc(lp.x, lp.y, 7, 0, Math.PI * 2); ctx.stroke(); if (tp.vis) { ctx.setLineDash([3, 4]); ctx.beginPath(); ctx.moveTo(tp.x, tp.y); ctx.lineTo(lp.x, lp.y); ctx.stroke(); ctx.setLineDash([]); } }
     }

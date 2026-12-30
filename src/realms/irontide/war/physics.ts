@@ -1,10 +1,11 @@
 // Iron Tide physics (Owner Playtest Feedback #1, item 1): a real rigid-body engine (cannon-es), not hand-rolled.
 // The terrain is a heightfield; houses, rocks and bridges are static boxes; tanks are raycast vehicles with mass and
 // suspension that climb, slide on slopes and can tip; shells raycast against all of it.
+import { G } from './ballistics';
 import * as CANNON from 'cannon-es';
 import { N, CELL, HALF, normalAt, type Terrain } from './terrain';
 
-export const GRAVITY = 9.82;
+export const GRAVITY = G;
 
 export class Physics {
   world = new CANNON.World({ gravity: new CANNON.Vec3(0, -GRAVITY, 0) });

@@ -3,6 +3,7 @@
 // A house stands as a few plain meshes until something hits it. Then its walls and roof are cut along Voronoi cells, the
 // cells near the blow fly out, whatever they held up comes down after them, and every piece lands on the ground and stays.
 // The flight is worked out once, when the piece breaks off; the graphics card plays it back, so a collapse costs a few draws.
+import { G } from './ballistics';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { mulberry, type Rng } from './terrain';
@@ -22,7 +23,7 @@ import timberN from '../../../assets/textures/iron/timber_normal.jpg?url';
 type Mat = 'plaster' | 'bricks' | 'stone' | 'worn' | 'roof' | 'timber' | 'glass';
 type P2 = [number, number];
 const TILE: Record<Mat, number> = { plaster: 3, bricks: 2.4, stone: 3, worn: 3.4, roof: 3, timber: 2.2, glass: 1 };
-const G = 9.82, THICK = 0.32;
+const THICK = 0.32;
 
 let mats: Record<Mat, THREE.MeshStandardMaterial> | null = null;
 function materials() {
