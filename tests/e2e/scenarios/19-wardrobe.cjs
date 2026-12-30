@@ -19,7 +19,7 @@ module.exports.run = async (g) => {
   await panel('collections'); await g.advance(0.2); await g.shot('collections'); v = await st(); assert(v.c.eaten === 4 && v.c.bosses === 3, 'ladders climbed: ' + JSON.stringify(v.c));
   // Mother Brine is at her stall: you can meet her, and her Market sells things
   await panel(null); await g.eval(() => { const o = window.__odyssey, d = o.current.debug; o.state.odyssey.flags.metBrine = true; o.state.deep.pearls = 500; d.body.place(48, 18.1); d.interact('brine'); }); await g.advance(2.5); await g.shot('brine-talk');
-  const seen = await g.eval(() => { const pz = window.__odyssey.current.debug.pz, c = pz.camera, p = pz.brine.group.position; const v = c.position.clone().set(p.x, p.y + 1.4, p.z).project(c); return { x: v.x, y: v.y, z: v.z, d: c.position.distanceTo(p) }; });
+  const seen = await g.eval(() => { const pz = window.__odyssey.current.debug.plaza, c = pz.camera, p = pz.brine.group.position; const v = c.position.clone().set(p.x, p.y + 1.4, p.z).project(c); return { x: v.x, y: v.y, z: v.z, d: c.position.distanceTo(p) }; });
   assert(Math.abs(seen.x) < 0.7 && Math.abs(seen.y) < 0.8 && seen.z < 1 && seen.d < 5, 'Brine is in the shot while you talk: ' + JSON.stringify(seen));
   for (let i = 0; i < 6 && await g.eval(() => window.__odyssey.current.debug.panel) !== 'market'; i++) { await g.page.keyboard.press('Space'); await g.advance(0.3); }
   assert(await g.eval(() => window.__odyssey.current.debug.panel) === 'market', 'Brine opens the Market'); await g.shot('brine-market');

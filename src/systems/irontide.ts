@@ -1,6 +1,7 @@
 // Iron Tide's rules (spec 2.8): tanks, armour angles and ricochets, module damage, shells that take time to arrive,
 // lanes and capture points, tickets, the paper-plane strike, the campaign and the Workshop. Pure logic on an x/z
 // plane (metres), so a bot can play it in unit tests; battleView.ts draws it in 3D.
+import { perk } from './account';
 import type { GameState } from '../state/gamestate';
 import { mulberry32 } from '../engine/rng';
 
@@ -319,7 +320,7 @@ export function recordBattle(gs: GameState, i: number, b: { state: string; lives
   const first = won && !s.won[i];
   if (won) { s.won[i] = true; if (b.livesLost === 0) s.ace[i] = true; }
   s.best[i] = Math.max(s.best[i], b.kills);
-  const scrap = (won ? 40 + 15 * i : 10) + b.kills * 4;
+  const scrap = Math.round(perk(gs, 'gunnery', (won ? 40 + 15 * i : 10) + b.kills * 4));
   const pearls = first ? 60 + 20 * i : 0;
   gs.wallet.mats.scrap = (gs.wallet.mats.scrap || 0) + scrap;
   gs.deep.pearls += pearls;

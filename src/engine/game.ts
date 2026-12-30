@@ -1,4 +1,5 @@
 // The shell: owns the loop, the GameState, the realms, saving and the Seams between realms.
+import { perk } from '../systems/account';
 import { createDeepLegacy } from '../realms/deep/legacy';
 import type { DeepAPI } from '../realms/deep/types';
 import type { Realm, RealmId } from './realm';
@@ -52,6 +53,7 @@ export class Game {
         openSaveCodes: () => game.openSaveCodes(),
         sessionNumber: () => game.state.odyssey.session,
         feel: () => game.feel(),
+        swimPerk: (n: number) => (game.state.odyssey.revealed ? Math.round(perk(game.state, 'swimming', n)) - n : 0),
       },
     });
     if (this.loadSource !== 'odyssey') this.save(true);

@@ -2,6 +2,7 @@
 // prestige and a Mope.io-style evolution. Pure functions on a small state block, so the economy is unit-tested.
 // Glow is the Grotto's own big-number currency; it reaches the shared pearl wallet only through the Basin,
 // with soft diminishing returns, so the idle numbers can never break the other worlds (spec 2.16).
+import { perk } from './account';
 import type { GameState } from '../state/gamestate';
 
 export interface GrottoState {
@@ -124,7 +125,7 @@ export function basinPearls(sold: number): number { return Math.floor(12 * Math.
 export function sellQuote(g: GrottoState, amt: number): number { return basinPearls(g.sold + amt) - basinPearls(g.sold); }
 export function sell(g: GrottoState, s: GameState, amt: number): number {
   amt = Math.min(amt, g.glow);
-  const p = sellQuote(g, amt);
+  const p = Math.round(perk(s, 'tending', sellQuote(g, amt)));
   g.glow -= amt; g.sold += amt; s.deep.pearls += p;
   return p;
 }
