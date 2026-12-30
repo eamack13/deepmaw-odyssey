@@ -537,7 +537,7 @@ export function skywardRealm(game: Game): Realm {
     render() {
       D.setView();
       if (mode === 'flight' && flight) { flight.render(); return; }
-      if (mode === 'island' && island) { island.render(); if (dlg) dialogueBox(); return; }
+      if (mode === 'island' && island) { if (dlg?.line) island.speaker = dlg.line.s; island.render(); if (dlg) dialogueBox(); return; }
       if (mode === 'defense' && defense) { defense.render(); if (defense.done) endDefense(); return; }
       if (mode === 'results' && results) { resultsRender(); return; }
       nestRender();

@@ -580,7 +580,7 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
     D.ctx.drawImage(portraitCanvas(s), x + 30, y + 30, pw, ph);
     const rx = x + 60 + pw, rw = w - pw - 90, spec = portraitSpec(s);
     D.ui.txt('Your Portrait', rx, y + 50, 30, PARCH, 'left', FONT_G, 700);
-    let yy = D.ui.wrap(`Today you are ${describePortrait(spec)}.`, rx, y + 92, rw, 16, '#f4eef8', 1.45, 'left', 500) + 12;
+    let yy = D.ui.wrap(s.odyssey.flags.painterDone ? 'You’re finished. Whatever you do now, it won’t show.' : `Today you are ${describePortrait(spec)}.`, rx, y + 92, rw, 16, '#f4eef8', 1.45, 'left', 500) + 12;
     D.ui.txt('What the paint remembers', rx, yy, 12, 'rgba(201,162,74,0.85)', 'left', FONT_M, 600); yy += 24;
     const lab: Record<string, [string, string]> = { warmth: ['cold', 'warm'], guard: ['open', 'guarded'], mirth: ['solemn', 'playful'], sorrow: ['light', 'grieving'], courage: ['careful', 'bold'], wonder: ['jaded', 'curious'] };
     for (const k of TRAIT_KEYS) { const v = s.traits[k] / 10; D.ui.txt(lab[k][0], rx, yy, 12, 'rgba(241,230,208,0.6)'); D.ui.txt(lab[k][1], rx + rw, yy, 12, 'rgba(241,230,208,0.6)', 'right'); const bx = rx + 70, bw = rw - 140; D.ctx.fillStyle = 'rgba(255,255,255,0.12)'; D.ctx.fillRect(bx, yy - 1, bw, 3); D.ctx.fillStyle = '#e8a0c8'; D.ctx.beginPath(); D.ctx.arc(bx + bw / 2 + v * bw / 2, yy, 6, 0, Math.PI * 2); D.ctx.fill(); yy += 24; }
