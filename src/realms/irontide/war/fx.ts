@@ -126,7 +126,8 @@ export class Fx {
   onBlast?: (at: THREE.Vector3, size: number, shell: boolean) => void;
   private fireball() { return FIRE + ((Math.random() * 2) | 0); }
   flashLight(pos: THREE.Vector3, power: number) { const L = this.lights.reduce((a, b) => (a.life < b.life ? a : b)); L.l.position.copy(pos); L.l.intensity = power; L.life = 0.12; }
-  muzzle(pos: THREE.Vector3, dir: THREE.Vector3, big: number) {
+  muzzle(pos: THREE.Vector3, dir: THREE.Vector3, big: number, sighting = false) { // (at the sight the smoke is drawn thin on the glass instead, so you can follow your shell)
+    if (sighting) { this.flashLight(pos, 60 * big); this.onBlast?.(pos, big, false); return; }
     this.spawn(GLOW, tv.copy(pos).addScaledVector(dir, 0.6 * big), V0, 0.08, 5 * big, 10, 0xffd090, 0xff7020);
     for (let i = 0; i < 3; i++) this.spawn(this.fireball(), tv.copy(pos).addScaledVector(dir, (0.5 + i * 0.9) * big), dir.clone().multiplyScalar(8), 0.1 + i * 0.02, (2.2 - i * 0.5) * big, 6, 0xffffff, 0xff8030);
     for (let i = 0; i < 7; i++) this.spawn(this.puff(), tv.copy(pos).addScaledVector(dir, 1 + i * 0.5), dir.clone().multiplyScalar(6 + i * 2).add(new THREE.Vector3(rnd(-1.5, 1.5), rnd(1, 2), rnd(-1.5, 1.5))), rnd(1.6, 2.8), 1.5 * big, 3 * big, 0xd8d0c0, 0x8a8478, 0.6, 0.6);

@@ -43,8 +43,8 @@ Reference while working on any area: [polish-notes.md](polish-notes.md) (the own
 - [x] Section 11.4: AI gunnery (target value, drifting aim error, line of fire). Shots that hit: 18.2% before, 25.8% after; hits that hurt 62% before, 83% after; hits on friends 11 before, 1 after; still target at 400 m: 46 to 84% by gun
 - [x] Section 6 + bug 3: player driving (rolls on 15 to 28 m, brakes in under 1.4 s to half speed, 0.2 s pause before reverse, squat, dip and lean, ground types, slopes, ramming, walls give way, wheels on the drawn ground). Mud thrown by the outside track and the change of sound by ground come with sections 12.6 and 10. Enemy crawling fell from 7.2% to 4.5%, because wheel rays no longer miss the ground
 - [x] Section 5 + bugs 8, 9: armour plates cut from the drawn tank, one `shoot()` for sight, shell and enemy gunners (200 random shots: 198 agree, the other 2 graze a track edge), crew and parts inside, honest blast, hit camera
-- [ ] Section 3: drop, shell visuals, near-miss crack, impacts by surface, the aiming circle
-- [ ] Section 4: the scope (two marks, drop marks, range finder and sight setting, will-it-go-through mark, clear glass)
+- [x] Section 3: drop, steady glowing shells, near-miss crack, impacts by surface (earth, stone, wood, water, steel), the aiming circle (0.8 m at 800 m when still, up to five times that; no shell ever leaves it)
+- [x] Section 4: the scope (two marks, drop marks, range finder and sight setting, will-it-go-through mark in colour and shape, thin smoke on the glass so you can follow your shell)
 - [ ] Section 11.3: AI choosing positions (cover, hull-down, peek and shoot, angling, falling back)
 - [ ] Section 11.5: AI teamwork (commander, base of fire, flankers, reserve, attack limits, radio lines)
 - [ ] Section 11.6: a personality for each enemy, allies on the same brain, fighters that use height
