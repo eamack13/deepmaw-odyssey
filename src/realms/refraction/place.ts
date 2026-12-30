@@ -8,7 +8,7 @@ import { DiverModel, diverLook } from '../nexus/diverModel';
 import { LOOKS, PersonModel, type PersonSpec } from '../nexus/personModel';
 
 export interface Spot { id: string; label: string; verb: string; x: number; z: number; y?: number; r: number; top?: number; hide?: () => boolean }
-export interface Folk { id: string; m: PersonModel; face: number; still?: boolean; walk?: [number, number][]; at?: number }
+export interface Folk { cast?: boolean; id: string; m: PersonModel; face: number; still?: boolean; walk?: [number, number][]; at?: number }
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
 export class Place {
@@ -40,7 +40,7 @@ export class Place {
     } else this.near = null; this.dragged = false;
     const e = body.step(dt, mx, mz, jump, this.speed * (K['ShiftLeft'] && free ? 1.4 : 1)); if (body.moving && body.grounded && body.walk - this.lastStep > 3.1) { this.lastStep = body.walk; this.onStep?.(); } void e;
     this.diver.group.position.set(body.x, body.y, body.z); this.diver.group.rotation.y = body.heading; this.diver.update(dt, { moving: body.moving, speed: body.moving ? this.speed : 0, air: !body.grounded, talking: false });
-    for (const f of this.folk) { const g = f.m.group, talking = busy === f.id, d = Math.hypot(g.position.x - body.x, g.position.z - body.z); let want = f.face; if (!f.still && (talking || d < 2.8)) want = Math.atan2(body.x - g.position.x, body.z - g.position.z); g.rotation.y += wrap(want - g.rotation.y) * Math.min(1, dt * 5); if (g.visible) f.m.update(dt, talking); }
+    for (const f of this.folk) { const g = f.m.group, talking = busy === f.id, d = Math.hypot(g.position.x - body.x, g.position.z - body.z); let want = f.face; if (!f.still && (talking || d < 2.8)) want = Math.atan2(body.x - g.position.x, body.z - g.position.z); g.rotation.y += wrap(want - g.rotation.y) * Math.min(1, dt * 5); const cast = d < 15 || talking; if (f.cast !== cast) { f.cast = cast; g.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = cast; }); } if (g.visible) f.m.update(dt, talking); }
     return use;
   }
   /** turn to somebody and frame the two of you */

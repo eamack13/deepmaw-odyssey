@@ -644,6 +644,8 @@ export class Plaza {
     if (!o.camMode && o.camHigh <= 0) {
       const tgt = new THREE.Vector3(o.px, o.py + 1.5, o.pz), dir = want.clone().sub(tgt);
       for (let k = 1; k <= 16; k++) { const p = tgt.clone().addScaledVector(dir, k / 16); if (this.world.blocked(p.x, p.z, p.y - 1.2, undefined, 'barrier') || this.world.ceilingAt(p.x, p.z, p.y - 1.2, p.y + 0.3)) { want = tgt.clone().addScaledVector(dir, Math.max(0.12, (k - 1.5) / 16)); break; } }
+      // never inside the Tide Gate's light, when you stand on the Salt Steps with your back to it
+      if (tgt.z < 17 && want.z > 17.4 && Math.abs(want.x) < 5) want = tgt.clone().addScaledVector(want.clone().sub(tgt), (17.4 - tgt.z) / (want.z - tgt.z));
       // never under the floor
       const gnd = this.world.groundAt(want.x, want.z, want.y + 0.3); if (gnd !== null && want.y < gnd + 0.35) want.y = gnd + 0.35;
     }
