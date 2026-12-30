@@ -41,6 +41,8 @@ export interface DeepEnv {
     /** extra pearls for a finished dive, from the Swimming skill (none before the Reveal) */
     swimPerk(pearls: number): number;
     /** dark dives (night.js): whether they are open, what day it is, and one more done */
+    /** what the Refraction changes (facet.js): the rules in force, the borrowed ability, and who likes you best */
+    rules(): string[]; verb(): string; bestFriend(): string; tideAt(t: number): { dir: number; warn: number }; giftFor(pearls: number): number;
     nightOpen(): boolean; today(): number; onNight(stage: string, clean: boolean): void;
   };
 }

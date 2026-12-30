@@ -16,6 +16,9 @@ export function getGL() {
   shared = { canvas, renderer };
   return shared;
 }
+/** z-onecolour: the scenery goes grey; names, signs and prompts are on the other canvas and keep their colour */
+let grey = false;
+export function greyGL(on: boolean) { if (on === grey) return; grey = on; getGL().canvas.style.filter = on ? 'saturate(0.06) contrast(1.06)' : ''; }
 export function showGL(on: boolean) { getGL().canvas.style.display = on ? 'block' : 'none'; }
 /** Size the renderer to the window at the quality's pixel ratio; returns the aspect ratio. */
 export function sizeGL(quality: 'low' | 'medium' | 'high', scale = 1): number {

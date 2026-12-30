@@ -14,6 +14,9 @@ import { undertowRealm } from './realms/undertow/undertow';
 import { smallworldRealm } from './realms/smallworld/smallworld';
 import { refractionRealm } from './realms/refraction/refraction';
 import { tick as grottoTick, offlineEarnings, earn, checkAchievements, grottoLight } from './systems/grotto';
+import { greyGL } from './engine/gl';
+import { on as rule } from './refraction/mutators';
+import { weather } from './systems/grotto';
 import { LAMPS } from './systems/light';
 import { applyEffects } from './story/dialogue';
 import { worldLight } from './systems/light';
@@ -51,6 +54,8 @@ if (game.state.odyssey.revealed) document.title = 'Deepmaw: Odyssey';
 let achT = 0;
 game.on('frame', (dt: number) => {
   const G = game.state.grotto;
+  greyGL(rule(game.state, 'z-onecolour') && game.current?.id !== 'refraction');
+  weather.t += dt; weather.muts = game.state.refraction.plan?.muts ?? []; if (game.current?.id !== 'grotto') weather.here = weather.open = false;
   if (!G.arrived) return;
   grottoTick(G, dt);
   G.lastTick = Date.now();

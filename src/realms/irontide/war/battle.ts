@@ -616,7 +616,8 @@ export class Battle3D {
   /** seconds until the plane meets the ground on its present course, if that is soon */
   groundWarning() { const a = this.plane?.a; if (!a || a.landed) return null; for (let t = 0.3; t <= 2.6; t += 0.3) if (a.pos.y + a.vel.y * t < heightAt(this.T, a.pos.x + a.vel.x * t, a.pos.z + a.vel.z * t) + 6) return t; return null; }
   /** damage to an aircraft; yours never loses more than PLANE_MAX_HIT of its strength to one hit */
-  private hurtPlane(pa: Aircraft, dmg: number, at?: THREE.Vector3) { const d = pa === this.plane?.a ? Math.min(dmg, pa.maxHp * PLANE_MAX_HIT) : dmg; pa.hp -= d; pa.hurt(d, at); }
+  /** z-gentle: neither your tank nor your plane can be lost to a shot */ gentle = false;
+  private hurtPlane(pa: Aircraft, dmg: number, at?: THREE.Vector3) { const d = pa === this.plane?.a ? Math.min(dmg, pa.maxHp * PLANE_MAX_HIT) : dmg; pa.hp -= d; if (this.gentle && pa === this.plane?.a) pa.hp = Math.max(1, pa.hp); pa.hurt(d, at); }
   /** a burst close by throws the plane about */
   private shove(a: Aircraft, from: THREE.Vector3) { const d = a.pos.clone().sub(from), k = Math.max(0, 1 - d.length() / 34); a.vel.addScaledVector(d.normalize(), 9 * k); a.w.x += (this.R() - 0.5) * 1.4 * k; a.w.z += (this.R() - 0.5) * 2.6 * k; this.sound?.('flak', from, 1); }
   /** what is doing it, for when it comes to that */ private planeWhy = '';
