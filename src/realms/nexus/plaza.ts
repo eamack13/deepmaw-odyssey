@@ -21,11 +21,13 @@ import { bureau } from './bureau';
 import { Crowd, soul } from './crowd';
 import { PersonModel, LOOKS } from './personModel';
 import { portraitCanvas } from '../../portrait/portrait';
-import { studioRow, market, harbour, archiveSteps, plazaCore, skyline, studioInterior, lanternCourt, saltSteps, archway, PUDDLE, type DistrictCtx } from './districts';
+import { studioRow, market, harbour, archiveSteps, plazaCore, skyline, studioInterior, lanternCourt, saltSteps, archway, type DistrictCtx } from './districts';
 
 export const GROUND_Y = 0.6;
 /** the fountain's raised stone dais (Feedback #3: a framed centrepiece) */
 export const DAIS = 0.14;
+/** where the rain stands: x, z, half-width, half-depth */
+const POOLS: [number, number, number, number][] = [[-4, 5.2, 3.2, 2], [-8.5, -4, 2, 1.4], [2, 7.9, 1.8, 1.2], [9, 4.4, 2.6, 1.5], [-1.5, -10.6, 2, 1.1], [-24, -3.7, 1.6, 0.8], [-32, 1, 2.2, 1.4], [-35.2, 2.6, 0.9, 0.7], [-34.6, -10.4, 1, 0.7], [28, -7.2, 2.6, 1.3], [47, -8.2, 3, 1.4], [40.8, 12.2, 2.4, 1.3]];
 /** materials that look identical merge together even when they were created separately (kit3d makes one per call) */
 function matSig(m: THREE.Material) {
   const a = m as THREE.MeshStandardMaterial & { flatShading?: boolean };
@@ -100,7 +102,6 @@ export class Plaza {
   private sky!: Sky; private sea!: Sea;
   private rainMat!: THREE.ShaderMaterial;
   private hemi!: THREE.HemisphereLight; private moon!: THREE.DirectionalLight;
-  private puddles: THREE.Mesh[] = [];
   private lampPosts: THREE.Group[] = [];
   private beamPool!: THREE.Mesh;
   fountain!: Fountain;
@@ -171,10 +172,8 @@ export class Plaza {
     // the Salt Steps' side walls, with a gap each side where the harbour piers meet the steps
     for (const x of [-3.9, 3.9]) for (const [z0, z1] of [[10.35, 13.9], [16.1, 18.85]]) { const wall = texBox(0.6, 1.1, z1 - z0, stoneMat('Brick', 0xd0c8dc), { per: 1.6 }); wall.position.set(x, GROUND_Y - 0.3, (z0 + z1) / 2); S.add(wall);
       const cope = texBox(0.75, 0.12, z1 - z0, stoneMat('RockTrim', 0xd0c8dc), { per: 1.5, band: [0.34, 0.57] }); cope.position.set(x, GROUND_Y + 0.31, (z0 + z1) / 2); S.add(cope); this.world.box(x, (z0 + z1) / 2, 0.75, z1 - z0, -1, GROUND_Y + 0.37); }
-    const pudMat = PUDDLE; // a glossy film, not a black mirror (Owner Playtest Feedback #4)
-    for (const [x, z, sx, sz] of [[-4, 5.2, 3.2, 2], [-8.5, -4, 2, 1.4], [2, 7.9, 1.8, 1.2], [9, 4.4, 2.6, 1.5], [-1.5, -10.6, 2, 1.1], [-24, -3.7, 1.6, 0.8], [-32, 1, 2.2, 1.4]] as [number, number, number, number][]) {
-      const p = new THREE.Mesh(new THREE.CircleGeometry(1, 10), pudMat); p.scale.set(sx, sz, 1); p.rotation.x = -Math.PI / 2; p.position.set(x, GROUND_Y + 0.02, z); S.add(p); this.puddles.push(p);
-    }
+    // standing rain: ragged pools that hold the sky and the lamps (they were glossy ten-sided discs)
+    S.add(this.sea.puddles(POOLS, GROUND_Y + 0.022));
     S.add(K.seaweedRim(Array.from({ length: 18 }, (_, i) => { const [x, z] = ISLAND[i % ISLAND.length]; return [x * 0.98, GROUND_Y - 0.2, z * 0.98] as [number, number, number]; }), this.swayT));
 
     // ---------- the Golden Fountain: the plaza's signature landmark (docs/design.md, Landmarks)
@@ -375,31 +374,35 @@ export class Plaza {
   static readonly ROUNDS: [number, number][][] = [
     [[24.5, -8.6], [40.5, -8.6], [40.8, -16], [40.6, -21], [38, -25], [38, -35.5], [41.5, -35.5], [42.4, -21], [43, -16], [43, -8], [55, -8], [55, -6.4], [24.5, -6.4]],
     [[54, -9.2], [26, -9.2], [26, -7.4], [54, -7.4]],
-    [[-8.6, 5.4], [-9.6, -3.6], [-8.6, -10.6], [-9.8, -3.4], [-9.4, 4.6], [0.6, 6.6], [6.6, 5.2], [0.4, 5.6]],
-    [[31, 10.6], [44, 10.6], [44, 11.8], [31, 11.8]],
+    [[-7.5, 5], [-7.5, -9.8], [7.3, -9.8], [7.3, 5]],
+    [[32, 11.9], [47, 11.9], [47, 18], [32, 18]],
+    [[43.2, -7], [43.2, 7.6], [44.9, 7.6], [44.9, -7]],
   ];
   /** every lamp that stands by the water lays its light across it */
   private lightSea() {
     const wet = (x: number, z: number) => { for (let i = 0; i < 16; i++) for (const r of [4, 7.5]) { const a = (i / 16) * Math.PI * 2; if (this.world.groundAt(x + Math.cos(a) * r, z + Math.sin(a) * r, 40) === null) return true; } return false; };
     const l: SeaLight[] = [{ p: new THREE.Vector3(0, 31, -19.5), c: new THREE.Color(3.4, 2.7, 1.7), on: () => Math.min(1, this.lh.light.intensity / 200) }];
     for (const x of [39.95, 44.05]) l.push({ p: new THREE.Vector3(x, GROUND_Y + 3.7, -16.2), c: new THREE.Color(1.5, 0.9, 0.42), on: () => 1 });
-    for (const p of this.lampPosts) { const v = (p.userData.head as THREE.Object3D).getWorldPosition(new THREE.Vector3()); if (wet(v.x, v.z)) l.push({ p: v, c: new THREE.Color(1.5, 0.86, 0.4), on: () => (((p.userData.glass as THREE.Mesh).material as THREE.MeshStandardMaterial).emissiveIntensity > 0 ? 1 : 0) }); }
-    this.sea.setLights(l);
+    const near: { d: number; q: SeaLight }[] = [];
+    for (const p of this.lampPosts) { const v = (p.userData.head as THREE.Object3D).getWorldPosition(new THREE.Vector3()); const q: SeaLight = { p: v, c: new THREE.Color(1.5, 0.86, 0.4), on: () => (((p.userData.glass as THREE.Mesh).material as THREE.MeshStandardMaterial).emissiveIntensity > 0 ? 1 : 0) }; if (wet(v.x, v.z)) l.push(q); near.push({ d: Math.min(...POOLS.map((o) => Math.hypot(o[0] - v.x, o[1] - v.z))), q }); }
+    this.sea.setLights(l); this.sea.setPoolLights([l[0], ...near.sort((a, b) => a.d - b.d).map((n) => n.q)]);
   }
+  /** nobody who moves is in the kept shadows */
+  private stillShadows() { for (const g of [...this.people.map((p) => p.model.group), this.diverModel?.group, this.wren.group, this.painter.group, this.cassius.group, this.brine.group, this.diver.group, ...this.signs, ...this.pickups.map((p) => p.obj)]) g?.traverse((o) => { o.castShadow = false; }); this.shadeDue = 2; }
   /** the rain stops at every roof (the 'barrier' columns mark them) */
   private keepDry() {
     const roofs = this.world.blocks.filter((b) => b.tag === 'barrier'); if (roofs.length > 40) console.warn(`rain: ${roofs.length} roofs, 40 kept dry`);
     roofs.sort((a, b) => (b.x1 - b.x0) * (b.z1 - b.z0) - (a.x1 - a.x0) * (a.z1 - a.z0)).slice(0, 40).forEach((b, i) => (this.rainMat.uniforms.uRoof.value as THREE.Vector4[])[i].set(b.x0, b.x1, b.z0, b.z1));
   }
   private peopleOut() {
-    Plaza.ROUNDS.forEach((path, r) => { const n = [7, 4, 5, 6][r]; for (let i = 0; i < n; i++) { const at = Math.floor((i / n) * path.length), a = path[(at + path.length - 1) % path.length], b = path[at], k = (i * 0.37) % 1; this.crowd.add({ ...soul(a[0] + (b[0] - a[0]) * k, GROUND_Y, a[1] + (b[1] - a[1]) * k, 0, 100 + r * 20 + i, path), at }); } });
+    Plaza.ROUNDS.forEach((path, r) => { const n = [7, 4, 5, 6, 3][r]; for (let i = 0; i < n; i++) { const at = Math.floor((i / n) * path.length), a = path[(at + path.length - 1) % path.length], b = path[at], k = (i * 0.37) % 1; this.crowd.add({ ...soul(a[0] + (b[0] - a[0]) * k, GROUND_Y, a[1] + (b[1] - a[1]) * k, 0, 100 + r * 20 + i, path), at }); } });
     this.crowd.add(soul(31.7, GROUND_Y, -25.2, 1.2, 77), soul(52.6, GROUND_Y, -29.6, -1.2, 78), soul(39.6, GROUND_Y, -36.8, 3.0, 79), soul(-9.2, GROUND_Y, 1.4, 1.9, 80), soul(37, GROUND_Y, 9.4, 2.6, 81), soul(38, GROUND_Y, 9.0, -1.2, 82));
   }
   private buildDistricts() {
     const c: DistrictCtx = { scene: this.scene, world: this.world, Y: GROUND_Y, quality: this.quality, spots: this.spots, flames: this.flames, lampPosts: this.lampPosts,
       solid: (cx, cz, w, d, y0, y1, mat, tag) => this.solid(cx, cz, w, d, y0, y1, mat, tag) };
     this.ready = Promise.all([...this.people.map((p) => p.model.loaded), plazaCore(c, DAIS), skyline(c), studioInterior(c, this.portrait).then((d) => { this.studioDoor = d; }), studioRow(c), bureau(c, this.crowd), market(c), harbour(c), archiveSteps(c), lanternCourt(c), saltSteps(c), Promise.resolve(archway(c, -12.4, -3.7, 3.2, 0.75, 1.21, 3.2)), this.diverModel?.loaded]).catch((e) => console.warn(String(e)))
-      .then(() => Promise.all(castleLoads)).then(() => { this.mergeStatics(); this.keepDry(); this.lightSea(); return this.crowd.load(this.scene); });
+      .then(() => Promise.all(castleLoads)).then(() => { this.mergeStatics(); this.keepDry(); this.lightSea(); this.stillShadows(); return this.crowd.load(this.scene); });
     this.peopleOut();
   }
 
@@ -514,6 +517,7 @@ export class Plaza {
 
   setLamps(lit: number) {
     if (this.lampsShown === lit) return;
+    this.shadeDue = 2;
     this.lampsShown = lit;
     this.lh.lampMat.forEach((m, i) => { m.emissiveIntensity = i < Math.floor(lit) ? 2.4 : i === 13 ? 0.15 : 0; m.emissive.setHex(i === 13 ? 0xff5a6a : 0xfff1c8); });
     this.lampPosts.forEach((p, i) => {
@@ -580,11 +584,11 @@ export class Plaza {
     for (const n of NOTES) { const g = this.scene.getObjectByName(n.id)?.getObjectByName('glow'); if (g) g.visible = !o.readNotes.has(n.id); }
     animateFountain(this.fountain, t);
     const bell = this.scene.getObjectByName('bell'); if (bell) { this.bellSwing = Math.max(0, this.bellSwing - dt * 0.25); bell.rotation.z = Math.sin(t * 5.5) * 0.5 * this.bellSwing + Math.sin(t * 0.7) * 0.02; }
-    for (const p of this.pickups) if (p.obj.visible) { p.obj.rotation.y = t * 1.6; p.obj.position.y = p.pos.y + 0.9 + Math.sin(t * 2 + p.pos.x) * 0.08; }
+    for (const p of this.pickups) if (p.obj.visible) { for (const c of p.obj.children) c.visible = Math.hypot(p.pos.x - o.px, p.pos.z - o.pz) < 45; p.obj.rotation.y = t * 1.6; p.obj.position.y = p.pos.y + 0.9 + Math.sin(t * 2 + p.pos.x) * 0.08; }
     const m4 = new THREE.Matrix4();
     this.rippleState.forEach((r, i) => {
       r.t += dt * 1.4;
-      if (r.t > 1) { r.t = 0; const p = this.puddles[i % this.puddles.length]; const a = Math.random() * Math.PI * 2, d = Math.sqrt(Math.random()) * 0.85; r.x = p.position.x + Math.cos(a) * d * p.scale.x; r.z = p.position.z + Math.sin(a) * d * p.scale.y; }
+      if (r.t > 1) { r.t = 0; const p = POOLS[i % POOLS.length]; const a = Math.random() * Math.PI * 2, d = Math.sqrt(Math.random()) * 0.85; r.x = p[0] + Math.cos(a) * d * p[2] * 0.7; r.z = p[1] + Math.sin(a) * d * p[3] * 0.7; }
       const sc = 0.1 + r.t * 0.7; m4.makeScale(sc, 1, sc).setPosition(r.x, GROUND_Y + 0.05, r.z); this.ripples.setMatrixAt(i, m4);
     });
     this.ripples.instanceMatrix.needsUpdate = true;
@@ -633,9 +637,16 @@ export class Plaza {
     this.camera.position.copy(this.camPos); this.camera.lookAt(this.camLook);
     // never look out from inside the Diver: when walls pull the camera right in, the Diver steps out of the shot
     if (this.diverModel?.ready) this.diverModel.group.visible = this.camPos.distanceTo(new THREE.Vector3(o.px, o.py + 1.5, o.pz)) > 0.85;
-    this.crowd.update(dt, o.px, o.pz, this.camera, (x, z) => !this.world.blocked(x, z, GROUND_Y) && this.world.groundAt(x, z, GROUND_Y + 0.3) !== null);
+    this.crowd.update(dt, o.px, o.pz, this.camera, (x, z) => !this.world.blocked(x, z, GROUND_Y) && this.world.groundAt(x, z, GROUND_Y + 0.3) !== null, this.footShade(o.px, o.py, o.pz));
     this.rainMat.uniforms.uT.value = t; this.rainMat.uniforms.uC.value.copy(this.camPos);
-    this.renderer.render(this.scene, this.camera);
+    const sm = this.renderer.shadowMap; sm.autoUpdate = false; if (this.shadeDue > 0) { this.shadeDue--; sm.needsUpdate = true; }
+    this.renderer.render(this.scene, this.camera); sm.autoUpdate = true; // (the renderer is shared: the other worlds redraw theirs)
+  }
+  /** the city's shadows are drawn once and kept (nothing in it moves); whoever walks has a soft shade underfoot instead */
+  private shadeDue = 0;
+  private footShade(x: number, y: number, z: number) {
+    const l = this.people.filter((p) => p.model.ready && p.model.group.visible).map((p) => ({ x: p.model.group.position.x, y: GROUND_Y, z: p.model.group.position.z, r: 1.3 })), g = this.world.groundAt(x, z, y + 0.1);
+    if (g !== null && y - g < 6) l.push({ x, y: g, z, r: 1.35 / (1 + (y - g) * 0.5) }); return l;
   }
   /** near enough and in front of the camera (last frame's): people outside it are neither posed nor drawn */
   private inView(p: THREE.Vector3, r: number) { const c = this.camera, d = p.clone().sub(c.position), k = d.length(); if (k < 5) return true; if (k > 70) return false; c.getWorldDirection(this.fwd); return d.dot(this.fwd) > k * 0.45 - r; }
@@ -668,5 +679,5 @@ export class Plaza {
   }
   /** the suit follows the Portrait */
   refreshDiver(s: GameState) { this.diverModel?.setLook(diverLook(s)); }
-  snapCamera() { this.camPos.set(0, 0, 0); }
+  snapCamera() { this.shadeDue = 2;  this.camPos.set(0, 0, 0); }
 }

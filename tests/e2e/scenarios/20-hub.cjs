@@ -1,7 +1,7 @@
 // The hub's floor and its people (Owner Playtest Feedback #6): the floor you see is the floor you stand on; nobody T-poses after a talk.
 const { assert } = require('../lib.cjs');
 module.exports.run = async (g) => {
-  await g.eval(() => { const o = window.__odyssey, s = o.state; s.odyssey.revealed = true; s.odyssey.name = 'Ada'; Object.assign(s.odyssey.flags, { arrived: true, metWren: true }); o.travel('nexus3d'); });
+  await g.eval(() => { const o = window.__odyssey, s = o.state; s.settings.quality = 'low'; s.odyssey.revealed = true; s.odyssey.name = 'Ada'; Object.assign(s.odyssey.flags, { arrived: true, metWren: true }); o.travel('nexus3d'); });
   await g.eval(() => window.__odyssey.current.debug.plaza.ready); await g.advance(3);
   const quiet = () => g.eval(() => { const d = window.__odyssey.current.debug; for (let i = 0; i < 80 && d.dlg; i++) { if (d.dlg.choosing) d.dlg.choose(0); else d.dlg.advance(); if (d.dlg.done) break; } d.panel = null; });
   await quiet(); await g.advance(1);
