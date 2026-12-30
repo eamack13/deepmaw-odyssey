@@ -8,7 +8,7 @@ export interface StageDef { me: P4; them: P4; sit: boolean; cam: [number, number
 const G = GROUND_Y, TOP = G - 2.1 + 30.8;
 export const STAGES: Record<Stage, StageDef> = {
   // the top of the Salt Steps, looking in at the two of you with the town and the Lighthouse behind
-  steps: { me: [-0.42, G, 11.5, 0.12], them: [0.42, G, 11.5, -0.14], sit: true, cam: [1.7, G + 1.05, 15.6], look: [0, G + 1.25, 11], drift: [0.5, 0.1], music: 'nexusLit' },
+  steps: { me: [-0.42, G, 11.5, 0.12], them: [0.42, G, 11.5, -0.14], sit: true, cam: [1.3, G + 1.15, 14.5], look: [0, G + 1.42, 11], drift: [0.5, 0.1], music: 'nexusLit' },
   // the gallery, outside the glass
   gallery: { me: [-0.5, TOP, -15.35, 0.35], them: [0.45, TOP, -15.3, -0.35], sit: false, cam: [2.6, TOP + 1.9, -10.6], look: [0, TOP + 1.25, -15.6], drift: [0.45, 0.12], music: 'studio' },
   // the empty square
@@ -23,8 +23,14 @@ export class EveningStage {
   on: { def: StageDef; who: Who; stage: Stage; t: number } | null = null;
   get busy() { return this.dir !== 0; }
   /** the picture goes dark; `then` happens while it is; the picture comes back */
-  cut(then: () => void) { this.then = then; this.dir = 1; }
+  cut(then: () => void) { this.then = () => { this.spin = 0; then(); }; this.dir = 1; }
   step(dt: number) { if (this.on) this.on.t += dt; if (!this.dir) return; this.k += this.dir * dt * 1.7; if (this.k >= 1.12 && this.dir > 0) { this.dir = -1; this.k = 1.12; const f = this.then; this.then = null; f?.(); } else if (this.k <= 0 && this.dir < 0) { this.k = 0; this.dir = 0; } }
+  /** going round, slowly, and minding the drain */
+  spin = 0;
+  dance(dt: number, on: boolean): { me: P4; them: P4 } | null {
+    if (!this.on || (!on && this.spin === 0)) return null; if (on) this.spin += dt * 0.55; const a = this.spin, [x0, y, z0] = [0, this.on.def.me[1], this.on.def.me[2]], r = 0.46, c = Math.cos(a) * r, q = Math.sin(a) * r, h = Math.atan2(c, -q);
+    return { me: [x0 - c, y, z0 + q, h], them: [x0 + c, y, z0 - q, h + Math.PI] };
+  }
   /** the camera, drifting a little, as if it were trying not to be noticed */
   shot(calm: boolean) { const { def, t } = this.on!, a = calm ? 0 : Math.sin(t * 0.13), b = calm ? 0 : Math.sin(t * 0.09 + 1); return { cam: [def.cam[0] + a * def.drift[0], def.cam[1] + b * def.drift[1], def.cam[2]] as [number, number, number], look: def.look }; }
 }

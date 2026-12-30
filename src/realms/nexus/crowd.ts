@@ -36,6 +36,7 @@ export function stepSoul(s: Soul, dt: number, px: number, pz: number, free: (x: 
 }
 
 export class Crowd {
+  /** an evening for two: whoever's this near has gone home */ hush: { x: number; z: number; r: number } | null = null;
   mesh: THREE.Mesh | null = null; far!: THREE.Mesh; blobs!: THREE.InstancedMesh; readonly souls: Soul[] = [];
   constructor(private max = 64) {}
   add(...s: Soul[]) { this.souls.push(...s.slice(0, this.max - this.souls.length)); }
@@ -88,6 +89,7 @@ export class Crowd {
     if (!this.mesh) return;
     const f = new THREE.Vector3(); cam.getWorldDirection(f); const c = new THREE.Color(), m = new THREE.Matrix4(), n = [0, 0], G = [this.mesh, this.far].map((q) => q.geometry as THREE.InstancedBufferGeometry); let all = 0;
     for (const s of this.souls) { // only the people in front of the camera and near enough to be people
+      if (this.hush && Math.hypot(s.x - this.hush.x, s.z - this.hush.z) < this.hush.r) continue;
       const dx = s.x - cam.position.x, dz = s.z - cam.position.z, d = Math.hypot(dx, dz); if (d > 62 || (d > 4 && dx * f.x + dz * f.z < d * 0.2 * Math.hypot(f.x, f.z))) continue;
       const L = d < 8 ? 0 : 1, g = G[L], i = n[L]++; (g.getAttribute('iA') as THREE.BufferAttribute).setXYZW(i, s.x, s.y, s.z, s.h); (g.getAttribute('iB') as THREE.BufferAttribute).setXYZ(i, s.phase, s.walk < 0.02 ? 0 : s.walk, s.size); c.setHex(s.tint); (g.getAttribute('iT') as THREE.BufferAttribute).setXYZ(i, c.r, c.g, c.b);
       this.blobs.setMatrixAt(all++, m.makeScale(1.15, 1, 1.15).setPosition(s.x, s.y + 0.03, s.z));

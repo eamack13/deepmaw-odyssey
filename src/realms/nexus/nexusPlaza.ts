@@ -412,8 +412,8 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
       if (panel === 'lamp') camMode = 'lamp'; else if (panel === 'wardrobe') camMode = 'wardrobe';
       if (cine?.kind === 'kindle') { look = new THREE.Vector3(0, 28, -19.5); camMode = 'kindle'; }
       if (dlg) { const who = dlg.scene.who ?? (dlg.line && dlg.line.s); const sp = who && pz.spots.find((x) => x.id === who); if (sp) { look = who === 'brine' ? new THREE.Vector3(48.1, 1.62 + GROUND_Y, 20.35) : new THREE.Vector3((sp.pos.x + P.x) / 2, 1.5, (sp.pos.z + P.z) / 2); camMode = 'talk'; } if (pz.supper) { look = null; camMode = 'supper'; } if (eve.on) { look = null; camMode = undefined; } }
-      const E = eve.on?.def; if (eve.on && pz.eve) Object.assign(pz.eve, eve.shot(!!s.settings.reducedMotion));
-      const npcs = { wren: true, cassius: aims.cassHere, painter: !!f.metPainter };
+      const step2 = eve.dance(dlg ? Math.max(0, Math.min(0.1, t - drawnAt)) : 0, dlg?.scene.id === 'w3_dance'), E = eve.on ? { ...eve.on.def, ...step2 } : undefined; if (eve.on && pz.eve) { pz.eve.def = E!; pz.evePlace(); } if (eve.on && pz.eve) Object.assign(pz.eve, eve.shot(!!s.settings.reducedMotion));
+      const npcs: { wren: boolean; cassius: boolean; painter: boolean } = { wren: true, cassius: aims.cassHere, painter: !!f.metPainter }; if (eve.on) for (const k of ['wren', 'cassius', 'painter'] as const) npcs[k] = k === eve.on.who;
       // waking: the Diver lies on the Salt Steps, then stands
       const since = Math.max(0, Math.min(0.1, t - drawnAt)); drawnAt = t;
       aims.render(since, t); pz.nightK = aims.night ? 0.5 : 1; pz.sitting = aims.sitting || !!E?.sit;

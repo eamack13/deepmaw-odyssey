@@ -503,10 +503,12 @@ export class Plaza {
   eve: { who: string; def: StageDef; cam: [number, number, number]; look: [number, number, number] } | null = null;
   evening(e: { who: Who; def: StageDef } | null) {
     const f = { wren: this.wren, cassius: this.cassius }, U = this.rainMat.uniforms.uRoof.value as THREE.Vector4[];
+    this.crowd.hush = e ? { x: e.def.me[0], z: e.def.me[2], r: 15 } : null;
     if (!e) { if (this.eve) { const h = this.home.get('eve'); if (h) f[this.eve.who as Who].group.position.copy(h); this.home.delete('eve'); if (this.eveRoof) U[39].copy(this.eveRoof); this.eveRoof = null; } this.eve = null; return; }
     const g = f[e.who].group; this.home.set('eve', g.position.clone()); g.position.set(e.def.them[0], GROUND_Y, e.def.them[2]); if (e.def.dry) { this.eveRoof = U[39].clone(); U[39].set(...e.def.dry); }
     this.eve = { ...e, cam: e.def.cam, look: e.def.look };
   }
+  evePlace() { const e = this.eve; if (!e) return; (e.who === 'wren' ? this.wren : this.cassius).group.position.set(e.def.them[0], GROUND_Y, e.def.them[2]); }
   private eveRoof: THREE.Vector4 | null = null;
   seat(on: boolean, who: string[]) { this.supper = on; if (this.table) this.table.full = on; for (const [f, id] of [[this.wren, 'wren'], [this.cassius, 'cassius'], [this.painter, 'painter'], [this.brine, 'brine']] as [K.Figure, string][]) { const p = f.group.position; if (!on) { const h = this.home.get(id); if (h) p.copy(h); continue; } if (!who.includes(id)) continue; if (!this.home.has(id)) this.home.set(id, p.clone()); const [x, z] = LongTable.SEATS[id]; p.set(TABLE.x + x, GROUND_Y, TABLE.z + z); } if (!on) this.home.clear(); } ledgerOpen = false; drainOpen = false; calm = false;
   /** portals glow once their lamp is lit */
