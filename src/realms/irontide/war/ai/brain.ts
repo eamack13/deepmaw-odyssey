@@ -77,7 +77,7 @@ const p2 = (p: Prop) => p.kind === 'lantern';
 function decide(b: Battle3D, u: Unit, me: THREE.Vector3) {
   const A = u.ai, far = u.st.role === 'artillery', flak = u.st.role === 'flak'; look(b, u); const T = u.tame ? null : pick(b, u, me), bd = T?.d ?? Infinity; A.target = T?.e ?? null; A.canPierce = T?.pierce ?? true;
   // or something that can be shot at but isn't a tank: the lantern, a wagon
-  A.mark = null; if (!flak && !u.tame) { let m: Prop | null = null, md = 460; for (const p of b.props) if (p.alive && p.team !== u.team && (p.kind !== 'dump' || b.objectives.some((o) => o.prop === p && o.kind === 'site')) && (!p.car || p.car.on)) { const d = p.pos.distanceTo(me); if (d < md && (p.kind !== 'lantern' || d < 130)) { md = d; m = p; } } A.mark = m && (!T?.vis || (p2(m) && bd > 150)) ? m : null; }
+  A.mark = null; if (!flak && !u.tame) { let m: Prop | null = null, md = 460; for (const p of b.props) if (p.alive && p.team !== u.team && (p.kind !== 'dump' || b.objectives.some((o) => o.prop === p && o.kind === 'site')) && (!p.car || p.car.on)) { const d = p.pos.distanceTo(me); if (d < md && (p.kind !== 'lantern' || d < 95)) { md = d; m = p; } } A.mark = m && (!T?.vis || (p2(m) && bd > 150)) ? m : null; }
   // where to be
   let raw: THREE.Vector3 | null, state = 'travel'; const own = (p: THREE.Vector3) => { raw = p; return p; }; raw = null; let goal: THREE.Vector3 | null = null;
   if (u.truck) { const dest = b.objectives[0]; const at = b.roadProgress(me); goal = own(u.arrived ? dest.pos : b.roadAt(Math.max(0, at - 0.025))); if (!u.arrived && b.player && at < b.roadProgress(b.unitPos(b.player)) + 0.03 && at > 0.08) { goal = null; state = 'wait for escort'; } } // (they keep behind the Maus, never out in front)

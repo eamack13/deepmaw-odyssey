@@ -140,7 +140,7 @@ export const SCRIPTS: Record<Exclude<MissionKind, 'range'>, Script> = {
   // a lamp in the dark, and four attacks on it from different sides
   night: {
     setup(b) {
-      const v = b.T.villages[2], { group, lamp } = makeLantern(), p = b.addProp({ name: 'The lantern', kind: 'lantern', x: v.x - 6, z: v.z + 14, size: [4.5, 12, 4.5], hp: b.heroic ? 3000 : 5000, armor: 40, team: 0, obj: group, rot: 0 }); p.lamp = lamp; b.W.beacon(p.pos.clone().setY(p.pos.y + 13.3));
+      const v = b.T.villages[2], { group, lamp } = makeLantern(), p = b.addProp({ name: 'The lantern', kind: 'lantern', x: v.x - 6, z: v.z + 14, size: [4.5, 12, 4.5], hp: b.heroic ? 3600 : 7000, armor: 40, team: 0, obj: group, rot: 0 }); p.lamp = lamp; b.W.beacon(p.pos.clone().setY(p.pos.y + 13.3));
       b.objectives.push({ name: 'Lantern', pos: p.pos.clone(), r: 30, owner: 0, cap: 0, kind: 'site', prop: p }); b.need = b.heroic ? 6 : 4; b.waveT = 14; b.base = V(v.x + 34, v.z + 34, b); b.player.flares = 10;
       const q = b.player.body.chassis.position, s = V(v.x + 34, v.z + 34, b); q.set(s.x, s.y + 3, s.z); b.units.filter((u) => u.team === 0 && !u.player).forEach((u, i) => { const a = i * 2.1, w = V(v.x + Math.cos(a) * 46, v.z + Math.sin(a) * 46, b); u.body.chassis.position.set(w.x, w.y + 3, w.z); u.ai.hold = w; });
       b.say('Squint', 'Can’t see a thing. Fire at the flashes.');
@@ -151,7 +151,7 @@ export const SCRIPTS: Record<Exclude<MissionKind, 'range'>, Script> = {
       const left = foes(b).length; if (b.wave < b.need) { b.waveT -= dt; if (b.waveT <= 0 || (b.wave && !left && b.waveT > 7)) { if (b.waveT > 7) { b.waveT = 7; return; }
         const a = [Math.PI, Math.PI * 0.5, Math.PI * 1.35, 0.3, Math.PI * 0.8, Math.PI * 1.7][b.wave], c = p.pos, at = b.edge(c, a, 420); b.wave++; b.waveT = 72;
         for (const u of wave(b, (['crab', 'crab', 'squid', 'crab', 'eel', 'crab', 'squid'] as TankKind[]).slice(0, (b.heroic ? 3 : 2) + b.wave), at, 70)) u.ai.mark = p; const side = ['south', 'south-east', 'east', 'north-east', 'north', 'north-west', 'west', 'south-west'][Math.round((((Math.atan2(at.x - c.x, at.z - c.z) / 6.2832) + 1) % 1) * 8) % 8];
-        b.event('info', c, `Attack ${b.wave} of ${b.need}: from the ${side}`, true); b.say('Morse', `Hmmmm. Engines. ${side[0].toUpperCase() + side.slice(1)}.`); b.player.flares = Math.min(12, b.player.flares + 3); b.reinforce(3); } }
+        b.event('info', c, `Attack ${b.wave} of ${b.need}: from the ${side}`, true); b.say('Morse', `Hmmmm. Engines. ${side[0].toUpperCase() + side.slice(1)}.`); b.player.flares = Math.min(12, b.player.flares + 3); b.reinforce(b.heroic ? 3 : 5); } }
       else if (!left) b.end(true);
     },
     goal(b, u) { return u.team === 1 ? b.objectives[0].pos : undefined; },

@@ -408,4 +408,7 @@ for 3 s and measures kit triangles (20,604 today, 15,000 required), and prints w
 149. **The hit camera** (2026-12-30): 1.5 s, under the map (or in the dark corner of the sight), can be switched off on the pause card. Drawn only for
     shots of yours that go through.
 150. **The convoy keeps behind the Maus, and the lantern must be attacked from close by** (2026-12-30). The better enemy won both missions by itself
-    in under 200 s: the carriers drove out in front, and four tanks shelled the lantern from 420 m. Raiders now have to come within 130 m of it.
+    in under 200 s: the carriers drove out in front, and four tanks shelled the lantern from 420 m. Raiders now have to come within 95 m of it.
+151. **Crews have a grade** (2026-12-30): green in the first three missions, regular after, veteran in the heroic ones. It changes how fast they react
+    and how well they lay the gun, never health, damage or what they know. Fewer attack at once in the normal missions too.
+152. **Bridges gather a tank in** (2026-12-30): a hull about to catch a corner on an end post slides to the middle and straightens, for every tank.
