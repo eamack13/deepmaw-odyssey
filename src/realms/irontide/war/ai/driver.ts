@@ -37,7 +37,8 @@ export function drive(D: Drive, me: Me, goal: { x: number; z: number } | null, n
     else if (o.mate && !o.dead && d < 18) side -= Math.sign(off || 1) * (18 - d) * 0.35;
   }
   if (block && cap === 0) { D.wait += dt; if (D.wait > 2.2) { cap = 0.6; if (D.wait > 4.5) D.wait = 0; } } else if (!block) D.wait = Math.max(0, D.wait - dt);
-  side = clamp(side, -9, 9); dx += uz * side; dz -= ux * side;
+  side = nav.onBridge(me.x, me.z) ? 0 : clamp(side, -9, 9); // (no room to swing out on a bridge)
+  dx += uz * side; dz -= ux * side;
   let d = turnTo(me.fx, me.fz, dx, dz), throttle: number, steer: number; const back = !!keep && far < 32 && Math.abs(d) > 1.7 && turnTo(me.fx, me.fz, keep.x - me.x, keep.z - me.z) ** 2 < 1.7;
   if (back) { d = turnTo(-me.fx, -me.fz, dx, dz); steer = clamp(me.speed < -0.5 ? d * 2 : -d * 2, -1, 1); throttle = Math.abs(d) > 0.9 ? -0.15 : -1; }
   else { steer = clamp(-d * 2.2, -1, 1); const a = Math.abs(d); throttle = a > 1 ? (Math.abs(me.speed) > 2 ? 0 : 0.08) : clamp(1.1 - a * 0.9 - bend * 0.6, 0.25, 1); }

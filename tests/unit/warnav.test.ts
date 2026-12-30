@@ -8,8 +8,8 @@ describe('the way across', () => {
   it.each(SEEDS)('map %i: from one base to the other without a cliff, and past every village', (seed) => {
     const T = generate(seed), N = new Nav(T), a = T.road[1], b = T.road[T.road.length - 2];
     for (const lane of [0, 1, 2, 3]) {
-      const p = N.path(a[0], a[1], b[0], b[1], lane); expect(p.length).toBeGreaterThan(20); expect(p[p.length - 1]).toEqual([b[0], b[1]]);
-      let last = a; for (const q of p) { expect(N.cost[N.cell(q[0], q[1])]).toBeLessThan(1000); expect(Math.hypot(q[0] - last[0], q[1] - last[1])).toBeLessThan(STEP * 4.5); last = q; }
+      const p = N.path(a[0], a[1], b[0], b[1], lane); expect(p.length).toBeGreaterThan(12); expect(p[p.length - 1]).toEqual([b[0], b[1]]);
+      let last = a; for (const q of p) { expect(N.cost[N.cell(q[0], q[1])]).toBeLessThan(1000); expect(Math.hypot(q[0] - last[0], q[1] - last[1])).toBeLessThan(STEP * 24); expect(N.straight(last[0], last[1], q[0], q[1], 1000)).toBe(true); last = q; }
     }
     for (const v of T.villages) expect(N.path(a[0], a[1], v.x, v.z, 1).every((q) => N.cost[N.cell(q[0], q[1])] < 1000)).toBe(true);
   });

@@ -29,7 +29,7 @@ function makeNoise(seed: number) {
 }
 
 export interface Village { x: number; z: number; r: number; name: string; houses: { x: number; z: number; w: number; d: number; h: number; rot: number; kind: number; ruined: boolean }[] }
-export interface Bridge { x: number; z: number; rot: number; len: number }
+export interface Bridge { x: number; z: number; rot: number; len: number; /** the height of the deck's middle: its top is 0.4 above */ y: number }
 export interface Terrain {
   seed: number;
   h: Float32Array; // N*N heights, row-major [iz*N + ix]
@@ -95,7 +95,7 @@ export function generate(seed: number, rails = false): Terrain {
   for (let i = 0; i < rd.length - 1; i++) {
     const a = distToPolyline(rd[i][0], rd[i][1], river).d, b = distToPolyline(rd[i + 1][0], rd[i + 1][1], river).d;
     const sideA = Math.sign(rd[i][0] - river[Math.round(((rd[i][1] + HALF + 100) / (SIZE + 200)) * 48)][0]), sideB = Math.sign(rd[i + 1][0] - river[Math.round(((rd[i + 1][1] + HALF + 100) / (SIZE + 200)) * 48)][0]);
-    if (sideA !== sideB && a < 120 && b < 120) bridges.push({ x: (rd[i][0] + rd[i + 1][0]) / 2, z: (rd[i][1] + rd[i + 1][1]) / 2, rot: Math.atan2(rd[i + 1][0] - rd[i][0], rd[i + 1][1] - rd[i][1]), len: 70 });
+    if (sideA !== sideB && a < 120 && b < 120) bridges.push({ x: (rd[i][0] + rd[i + 1][0]) / 2, z: (rd[i][1] + rd[i + 1][1]) / 2, rot: Math.atan2(rd[i + 1][0] - rd[i][0], rd[i + 1][1] - rd[i][1]), len: 70, y: 0 });
   }
   const waterY = 6;
   // the natural ground, before villages and roads shape it
@@ -140,6 +140,12 @@ export function generate(seed: number, rails = false): Terrain {
     const k = splat[(iz * N + ix) * 4 + 2]; if (k <= 0) continue;
     const avg = (h[iz * N + ix - 1] + h[iz * N + ix + 1] + h[(iz - 1) * N + ix] + h[(iz + 1) * N + ix] + h[iz * N + ix] * 2) / 6;
     h[iz * N + ix] = h[iz * N + ix] * (1 - k * 0.7) + avg * k * 0.7;
+  }
+  // bridges: the deck lies level at the height of the higher bank, and an earth ramp carries the road up to it at both ends
+  const lie = (x: number, z: number) => h[Math.round((z + HALF) / CELL) * N + Math.round((x + HALF) / CELL)];
+  for (const b of bridges) {
+    const s = Math.sin(b.rot), c = Math.cos(b.rot), e = b.len / 2; b.y = Math.max(lie(b.x - s * e, b.z - c * e), lie(b.x + s * e, b.z + c * e), waterY + 3) + 0.2;
+    for (let iz = 0; iz < N; iz++) for (let ix = 0; ix < N; ix++) { const dx = -HALF + ix * CELL - b.x, dz = -HALF + iz * CELL - b.z, on = Math.abs(dx * s + dz * c), off = Math.abs(dx * c - dz * s); if (on < e - 5 || on > e + 95 || off > 34) continue; const k = smooth(e + 95, e + 21, on) * smooth(34, 16, off), i = iz * N + ix; h[i] = h[i] * (1 - k) + (b.y + 0.25) * k; }
   }
   // slope → rock
   for (let iz = 1; iz < N - 1; iz++) for (let ix = 1; ix < N - 1; ix++) {

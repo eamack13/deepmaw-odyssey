@@ -112,14 +112,17 @@ export class TankBody {
       this.vehicle.applyEngineForce(-force, i);
       this.vehicle.setBrake(throttle === 0 && steer === 0 ? m * 0.9 / wheels : 0, i);
     }
+    // beached: the belly is on a bank and the wheels hang in the air. Real tracks would still claw at it, so the hull is
+    // hauled along (enough to beat the ground's drag on the belly), and it can still turn.
+    let grip = contact; if (contact < 0.75 && (throttle !== 0 || steer !== 0) && this.up().y > 0.5 && this.bellied()) { grip = Math.max(contact, 0.6); if (throttle !== 0 && Math.abs(want - v) > 0.3) { const a = Math.sign(want - v) * (s.accel * mods.accel * (1 - contact) + 6 + Math.abs(fw.y) * GRAVITY * 0.7) * dt, q = this.chassis.velocity; q.x += fw.x * a; q.z += fw.z * a; q.y += Math.max(0, fw.y * Math.sign(throttle)) * Math.abs(a) + 2.5 * dt; } }
     // Steering. A raycast vehicle's wheels enforce "no sideways slip" as a hard constraint, which a long tank hull
     // can't overcome, so the hull turns by a yaw rate with inertia (it builds up and runs down: weighty), applied to
     // the hull's orientation and carried into its velocity. Everything else (suspension, slopes, collisions,
     // tipping) stays physical. Slower when moving fast; reversed steering when reversing, like a tank.
     const yawWant = -steer * s.turn * (1 - Math.min(0.45, Math.abs(v) / (vmax * 2.2))) * (v < -0.5 ? -1 : 1);
     this.yawRate += (yawWant - this.yawRate) * Math.min(1, dt * 2.8);
-    if (contact > 0.3 && Math.abs(this.yawRate) > 1e-4) {
-      const upv = this.up(), q = new CANNON.Quaternion(); q.setFromAxisAngle(upv, this.yawRate * dt * contact);
+    if (grip > 0.3 && Math.abs(this.yawRate) > 1e-4) {
+      const upv = this.up(), q = new CANNON.Quaternion(); q.setFromAxisAngle(upv, this.yawRate * dt * grip);
       this.chassis.quaternion = q.mult(this.chassis.quaternion); this.chassis.quaternion.normalize();
       const vel = this.chassis.velocity, rv = q.vmult(vel); vel.copy(rv);
     }
@@ -143,6 +146,8 @@ export class TankBody {
     const spin = w.dot(ax), want = Math.min(1.9, (lean - LEAN) * 3.2 + 0.25), add = Math.max(0, Math.min((want - spin) * 8, 22)) * dt; // a steady roll back, never a snap
     w.x += ax.x * add; w.y += ax.y * add; w.z += ax.z * add;
   }
+  /** is the hull itself lying on the ground? */
+  private bellied() { for (const c of this.P.world.contacts) if ((c.bi === this.chassis && c.bj === this.P.ground) || (c.bj === this.chassis && c.bi === this.P.ground)) return true; return false; }
   right() {
     const h = this.heading, p = this.chassis.position;
     this.chassis.quaternion.setFromEuler(0, h, 0); this.chassis.position.set(p.x, p.y + 2.5, p.z);

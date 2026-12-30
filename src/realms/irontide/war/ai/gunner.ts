@@ -20,6 +20,6 @@ export function errorAt(g: Gun, dist: number) { const s = g.err * Math.max(0.3, 
 /** a moment passes: the error drifts, the watched shell lands and is corrected for, a target that swerves throws the gunner off */
 export function track(g: Gun, id: number, v: { x: number; z: number }, dt: number, fresh: number, least: number, roll: () => number) {
   if (g.on !== id) { if (g.on !== -1) g.knew.set(g.on, g.err); g.on = id; g.err = Math.min(fresh, (g.knew.get(id) ?? fresh) * 1.25); g.way = roll() * 6.283; g.settle = 0; g.land = 0; g.vx = v.x; g.vz = v.z; }
-  g.way += dt * 0.22; if (g.land > 0 && (g.land -= dt) <= 0) g.err = Math.max(least, g.err * 0.5);
+  g.way += dt * 0.22; if (g.land > 0 && (g.land -= dt) <= 0) g.err = Math.max(least, g.err * 0.72);
   const dv = Math.hypot(v.x - g.vx, v.z - g.vz); if (dv > 3.5) { g.err = Math.min(fresh, g.err + dv * 0.1); g.vx = v.x; g.vz = v.z; }
 }

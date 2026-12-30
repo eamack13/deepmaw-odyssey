@@ -10,7 +10,7 @@ export class Nav {
   /** wrecks and standing tanks; places somebody got stuck (until when); ground under fire, for each side */
   private lumps = new Float32Array(G * G); private bad = new Map<number, number>(); readonly heat = [new Float32Array(G * G), new Float32Array(G * G)];
   private D = new Float32Array(G * G); private from = new Int32Array(G * G); private seen = new Uint32Array(G * G); private done = new Uint32Array(G * G); private gen = 0; private hf = new Float32Array(G * G * 2); private hk = new Int32Array(G * G * 2); private hn = 0;
-  private swells = new Map<number, Float32Array>(); private next = 0;
+  private deck = new Map<number, number>(); private swells = new Map<number, Float32Array>(); private next = 0;
   constructor(public T: Terrain, rocks: Lump[] = []) {
     const road = new Uint8Array(G * G);
     for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) {
@@ -20,9 +20,17 @@ export class Nav {
       if (s > 0.64 || Math.max(Math.abs(x), Math.abs(z)) > HALF - 60) c = SHUT; else if (rd < 9) c = 0.62; else { c += forestAt(T, x, z) * 2; if (h < T.waterY + 0.6) c += 6; }
       this.cost[j * G + i] = c;
     }
+    // a bridge is a corridor one tank wide: open down its middle, shut either side (its ends stay open)
+    T.bridges.forEach((b, n) => {
+      const e = b.len / 2; for (let k = 0; k < G * G; k++) { const [a, o] = this.along(b, ...this.at(k)); if (Math.abs(o) < 15 && Math.abs(a) < e + 10) { this.cost[k] = SHUT; road[k] = 0; } }
+      for (let a = -e - 14; a <= e + 14; a += 2) { const k = this.cell(b.x + Math.sin(b.rot) * a, b.z + Math.cos(b.rot) * a); road[k] = 1; this.cost[k] = 0.62; this.deck.set(k, n); }
+    });
     for (const v of T.villages) for (const h of v.houses) this.disc(h.x, h.z, Math.hypot(h.w, h.d) / 2 + 3, (k) => { if (!road[k]) this.cost[k] = SHUT; });
     for (const r of rocks) this.disc(r.x, r.z, r.r + 3, (k) => { if (!road[k]) this.cost[k] = SHUT; });
   }
+  private along(b: { x: number; z: number; rot: number }, x: number, z: number): [number, number] { const s = Math.sin(b.rot), c = Math.cos(b.rot), dx = x - b.x, dz = z - b.z; return [dx * s + dz * c, dx * c - dz * s]; }
+  /** on a bridge (or right at its end)? */
+  onBridge(x: number, z: number) { return this.T.bridges.some((b) => { const [a, o] = this.along(b, x, z); return Math.abs(o) < 7 && Math.abs(a) < b.len / 2 + 14; }); }
   private disc(x: number, z: number, r: number, f: (k: number) => void) { const n = Math.ceil(r / STEP), c = this.cell(x, z), ci = c % G, cj = Math.floor(c / G); for (let j = Math.max(0, cj - n); j <= Math.min(G - 1, cj + n); j++) for (let i = Math.max(0, ci - n); i <= Math.min(G - 1, ci + n); i++) { const k = j * G + i, [a, b] = this.at(k); if (Math.hypot(a - x, b - z) < Math.max(r, STEP * 0.5)) f(k); } }
   cell(x: number, z: number) { const q = (v: number) => Math.max(0, Math.min(G - 1, Math.floor((v + HALF) / STEP))); return q(z) * G + q(x); }
   at(k: number): [number, number] { return [-HALF + ((k % G) + 0.5) * STEP, -HALF + (Math.floor(k / G) + 0.5) * STEP]; }
@@ -62,7 +70,10 @@ export class Nav {
     const way: number[] = []; for (let k = e; k >= 0; k = from[k]) way.push(k); way.reverse();
     // straighten: from each corner, look along the line as far as it stays as cheap as the way itself
     const line = (a: number, b: number) => { const x0 = a % G, y0 = (a / G) | 0, x1 = b % G, y1 = (b / G) | 0, d = Math.hypot(x1 - x0, y1 - y0), n = Math.ceil(d * 1.5); let c = 0; for (let i = 1; i <= n; i++) { const p = price(Math.round(y0 + ((y1 - y0) * i) / n) * G + Math.round(x0 + ((x1 - x0) * i) / n)); if (p >= SHUT) return Infinity; c += p; } return (c / n) * d; };
-    const out: [number, number][] = []; for (let i = 0; i < way.length - 1;) { let j = i + 1; for (let k = i + 2; k < way.length && k < i + 16; k++) { if (line(way[i], way[k]) > (D[way[k]] - D[way[i]]) * 1.06 + 0.3) break; j = k; } out.push(this.at(way[j])); i = j; }
+    const out: [number, number][] = []; for (let i = 0; i < way.length - 1;) {
+      // over a bridge: line up with it, and straight across down the middle
+      const n = this.deck.get(way[i + 1]); if (n !== undefined) { const B = this.T.bridges[n]; let j = i + 1; while (j + 1 < way.length && this.deck.get(way[j + 1]) === n) j++; const a0 = this.along(B, ...this.at(way[i]))[0], a1 = this.along(B, ...this.at(way[j]))[0], end = (a: number): [number, number] => [B.x + Math.sin(B.rot) * a, B.z + Math.cos(B.rot) * a], e = B.len / 2 + 15; if (Math.abs(a0) > B.len / 2) out.push(end(Math.sign(a0) * e)); if (Math.abs(a1) > B.len / 2) out.push(end(Math.sign(a1) * e)); else out.push(end(a1)); i = j; continue; }
+      let j = i + 1; for (let k = i + 2; k < way.length && k < i + 16 && !this.deck.has(way[k]); k++) { if (line(way[i], way[k]) > (D[way[k]] - D[way[i]]) * 1.06 + 0.3) break; j = k; } out.push(this.at(way[j])); i = j; }
     if (out.length) out[out.length - 1] = [bx, bz]; else out.push([bx, bz]); return out;
   }
 }

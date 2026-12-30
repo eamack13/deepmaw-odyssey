@@ -135,7 +135,7 @@ function gunner(b: Battle3D, u: Unit, me: THREE.Vector3, tgt: Unit | null, know:
   else if (tgt && know) {
     const w = weakSpot(tgt.st.spec, tgt.st.armor, u.st.pen, hullDir(b, tgt, me)), c = tgt.body.chassis.velocity; wide = tgt.st.spec.wid * 0.45; A.canPierce = w.pierce; if (A.high) w.at.y = tgt.st.spec.hgt * 0.5;
     at = know.vis ? w.at.applyQuaternion(b.hullQuat(tgt)).add(know.pos) : know.pos.clone().setY(know.pos.y + 0.6); v = know.vis ? { x: c.x, y: Math.abs(c.y) < 6 ? c.y * 0.8 : 0, z: c.z } : { x: 0, y: 0, z: 0 };
-    track(g, tgt.id, v, dt, (tgt.player ? 3.4 : 2.5) * (hard ? 0.8 : 1), hard ? 0.35 : 0.55, () => b.rnd()); // (the first shell at you lands close, not on you)
+    track(g, tgt.id, v, dt, (tgt.player ? 4.2 : 3.6) * (hard ? 0.8 : 1), hard ? 1.1 : 1.7, () => b.rnd()); // (the first shell at you lands close, not on you)
   } else { A.masked = 0; A.high = false; return; }
   const d = at.distanceTo(me), lead = b.leadPos(u, at, v, lob ? 0.7 : 1), e = errorAt(g, d), nx = (at.z - me.z) / (d || 1), nz = -(at.x - me.x) / (d || 1); lead.x += nx * e.across; lead.z += nz * e.across; lead.y += lob ? 0 : e.up;
   const off = b.aimAt(u, lead, dt), need = Math.max(0.003, Math.min(0.03, (wide * 0.6) / Math.max(30, d))); g.settle = off < need ? g.settle + dt : 0;

@@ -213,11 +213,10 @@ vec3 wcol = mix(vec3(0.115, 0.10, 0.052), vec3(0.018, 0.042, 0.036), smoothstep(
 
   private buildBridges() {
     for (const b of this.T.bridges) {
-      const ax = b.x - Math.sin(b.rot) * b.len / 2, az = b.z - Math.cos(b.rot) * b.len / 2, bx2 = b.x + Math.sin(b.rot) * b.len / 2, bz = b.z + Math.cos(b.rot) * b.len / 2;
-      const y = Math.max(heightAt(this.T, ax, az), heightAt(this.T, bx2, bz), this.T.waterY + 3) + 0.2;
+      const y = b.y;
       const br = makeBridge(b.len + 20, y - this.T.waterY + 5); br.position.set(b.x, y, b.z); br.rotation.y = b.rot; this.scene.add(br);
       this.P.box(b.x, y, b.z, 8, 0.8, b.len + 20, b.rot, 'bridge');
-      for (const s of [-1, 1]) this.P.box(b.x + Math.cos(b.rot) * s * 3.9, y + 0.9, b.z - Math.sin(b.rot) * s * 3.9, 0.4, 1.0, b.len + 20, b.rot, 'rail');
+      for (const s of [-1, 1]) this.P.box(b.x + Math.cos(b.rot) * s * 3.9, y + 1.6, b.z - Math.sin(b.rot) * s * 3.9, 0.4, 2.4, b.len + 20, b.rot, 'rail');
     }
   }
 
