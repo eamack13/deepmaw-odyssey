@@ -31,6 +31,8 @@ export class Nav {
   private along(b: { x: number; z: number; rot: number }, x: number, z: number): [number, number] { const s = Math.sin(b.rot), c = Math.cos(b.rot), dx = x - b.x, dz = z - b.z; return [dx * s + dz * c, dx * c - dz * s]; }
   /** on a bridge (or right at its end)? */
   onBridge(x: number, z: number) { return this.T.bridges.some((b) => { const [a, o] = this.along(b, x, z); return Math.abs(o) < 7 && Math.abs(a) < b.len / 2 + 14; }); }
+  /** underneath a bridge, down by the water: the way out sideways, or null */
+  under(x: number, y: number, z: number): { x: number; z: number } | null { for (const b of this.T.bridges) { const [a, o] = this.along(b, x, z); if (Math.abs(o) < 9 && Math.abs(a) < b.len / 2 + 8 && y < b.y - 0.5) { const s = (o >= 0 ? 1 : -1) * 24; return { x: b.x + Math.sin(b.rot) * a + Math.cos(b.rot) * s, z: b.z + Math.cos(b.rot) * a - Math.sin(b.rot) * s }; } } return null; }
   private disc(x: number, z: number, r: number, f: (k: number) => void) { const n = Math.ceil(r / STEP), c = this.cell(x, z), ci = c % G, cj = Math.floor(c / G); for (let j = Math.max(0, cj - n); j <= Math.min(G - 1, cj + n); j++) for (let i = Math.max(0, ci - n); i <= Math.min(G - 1, ci + n); i++) { const k = j * G + i, [a, b] = this.at(k); if (Math.hypot(a - x, b - z) < Math.max(r, STEP * 0.5)) f(k); } }
   cell(x: number, z: number) { const q = (v: number) => Math.max(0, Math.min(G - 1, Math.floor((v + HALF) / STEP))); return q(z) * G + q(x); }
   at(k: number): [number, number] { return [-HALF + ((k % G) + 0.5) * STEP, -HALF + (Math.floor(k / G) + 0.5) * STEP]; }

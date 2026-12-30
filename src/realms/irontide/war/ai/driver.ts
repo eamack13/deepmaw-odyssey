@@ -5,7 +5,7 @@ import type { Nav } from './nav';
 
 export interface Drive { path: [number, number][]; to: [number, number] | null; plan: number; stuck: number; tries: number; free: number; out: number; thr: number; str: number; wait: number; back: boolean; /** what it is doing, for the F4 view */ why: string }
 export const newDrive = (): Drive => ({ path: [], to: null, plan: 0, stuck: 0, tries: 0, free: 0, out: 0, thr: 0, str: 0, wait: 0, back: false, why: '' });
-export interface Me { id: number; x: number; z: number; fx: number; fz: number; speed: number; mass: number; lane: number; team: 0 | 1 }
+export interface Me { id: number; x: number; y: number; z: number; fx: number; fz: number; speed: number; mass: number; lane: number; team: 0 | 1 }
 export interface Other { id: number; x: number; z: number; vx: number; vz: number; mass: number; team: 0 | 1; mate: boolean; dead: boolean }
 const turnTo = (fx: number, fz: number, x: number, z: number) => { let d = Math.atan2(x, z) - Math.atan2(fx, fz); d -= Math.round(d / 6.28318) * 6.28318; return d; }, clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 /**
@@ -18,6 +18,7 @@ export function drive(D: Drive, me: Me, goal: { x: number; z: number } | null, n
   if (!goal) { D.path.length = 0; D.to = null; return still('stand'); }
   const gx = goal.x - me.x, gz = goal.z - me.z, far = Math.hypot(gx, gz); if (far < arrive) { D.path.length = 0; D.to = null; return still('there'); }
   // the plan: straight over good ground, otherwise by the map
+  const out = nav.under(me.x, me.y, me.z); if (out) { D.path = [[out.x, out.z]]; D.to = [goal.x, goal.z]; D.plan = now + 1; }
   const moved = D.to ? Math.hypot(D.to[0] - goal.x, D.to[1] - goal.z) : Infinity;
   if (!D.path.length || moved > Math.max(18, far * 0.12) || now > D.plan) {
     if (far < 70 && nav.straight(me.x, me.z, goal.x, goal.z)) { D.path = [[goal.x, goal.z]]; D.to = [goal.x, goal.z]; D.plan = now + 2; }

@@ -69,7 +69,7 @@ const LEAN = 0.42;
 export class TankBody {
   vehicle: CANNON.RaycastVehicle;
   chassis: CANNON.Body;
-  flippedT = 0;
+  flippedT = 0; private hung = 0;
   yawRate = 0;
   constructor(public P: Physics, public spec: TankSpec, x: number, y: number, z: number, heading: number) {
     const { len, wid, hgt, mass } = spec;
@@ -114,7 +114,7 @@ export class TankBody {
     }
     // beached: the belly is on a bank and the wheels hang in the air. Real tracks would still claw at it, so the hull is
     // hauled along (enough to beat the ground's drag on the belly), and it can still turn.
-    let grip = contact; if (contact < 0.75 && (throttle !== 0 || steer !== 0) && this.up().y > 0.5 && this.bellied()) { grip = Math.max(contact, 0.6); if (throttle !== 0 && Math.abs(want - v) > 0.3) { const a = Math.sign(want - v) * (s.accel * mods.accel * (1 - contact) + 6 + Math.abs(fw.y) * GRAVITY * 0.7) * dt, q = this.chassis.velocity; q.x += fw.x * a; q.z += fw.z * a; q.y += Math.max(0, fw.y * Math.sign(throttle)) * Math.abs(a) + 2.5 * dt; } }
+    let grip = contact; if (contact < 0.75 && (throttle !== 0 || steer !== 0) && this.up().y > 0.5 && this.bellied()) { grip = Math.max(contact, 0.6); if (throttle !== 0 && Math.abs(want - v) > 0.3) { const a = Math.sign(want - v) * (s.accel * mods.accel * (1 - contact) + 6 + Math.abs(fw.y) * GRAVITY * 0.7) * dt, q = this.chassis.velocity; q.x += fw.x * a; q.z += fw.z * a; q.y += Math.max(0, fw.y * Math.sign(throttle)) * Math.abs(a) + 2.5 * dt; if (Math.abs(v) > 0.8) this.hung = 0; else if ((this.hung += dt) > 0.7) { this.hung = 0.25; q.y = Math.max(q.y, 1.9); q.x += fw.x * Math.sign(throttle) * 1.5; q.z += fw.z * Math.sign(throttle) * 1.5; } /* (hung up for good: the engine heaves her over it) */ } }
     // Steering. A raycast vehicle's wheels enforce "no sideways slip" as a hard constraint, which a long tank hull
     // can't overcome, so the hull turns by a yaw rate with inertia (it builds up and runs down: weighty), applied to
     // the hull's orientation and carried into its velocity. Everything else (suspension, slopes, collisions,

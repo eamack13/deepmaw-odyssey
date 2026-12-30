@@ -113,7 +113,7 @@ export function crewStep(b: Battle3D, u: Unit, dt: number) {
   const f = u.body.forward(), tgt = A.target?.alive && !A.target.quarter && !A.target.parked ? A.target : null, know = tgt ? believes(b, u, tgt) : null; let throttle = 0, steer = 0;
   if (u.tracks <= 0) {
     const near = b.minds.others.filter((o) => o.id !== u.id && Math.abs(o.x - me.x) < 27 && Math.abs(o.z - me.z) < 27); for (const o of near) o.mate = o.team === u.team;
-    const r = drive(A.drv, { id: u.id, x: me.x, z: me.z, fx: f.x, fz: f.z, speed: u.body.speed, mass: u.st.spec.mass, lane: u.truck ? 0 : A.lane, team: u.team }, A.goal, b.nav, near, b.t, dt, know?.pos ?? null, () => touching(b, u), u.truck ? 5 : A.move ? 12 : 9);
+    const r = drive(A.drv, { id: u.id, x: me.x, y: me.y, z: me.z, fx: f.x, fz: f.z, speed: u.body.speed, mass: u.st.spec.mass, lane: u.truck ? 0 : A.lane, team: u.team }, A.goal, b.nav, near, b.t, dt, know?.pos ?? null, () => touching(b, u), u.truck ? 5 : A.move ? 12 : 9);
     throttle = r.throttle; steer = r.steer; if (r.lost && !u.truck) { const a = b.rnd() * 6.283, [x, z] = b.nav.openNear(me.x + Math.cos(a) * 45, me.z + Math.sin(a) * 45); if (Math.max(Math.abs(x), Math.abs(z)) < HALF * 0.9) { A.aside = new THREE.Vector3(x, heightAt(b.T, x, z), z); A.asideT = 7; A.think = 0; } }
   } else A.drv.why = 'tracks off';
   // an eel has no turret: once it stands still it must turn its whole hull to bear
