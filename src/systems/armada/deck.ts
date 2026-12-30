@@ -75,9 +75,10 @@ export class Deck {
 }
 /** what a pilot who knows the way does: used by the lantern man's tests and by the plane when it is called home */
 export function homeward(b: Battle, a: Aircraft, wobble = 0, t = 0) {
-  const m = b.me, f = new THREE.Vector3(Math.sin(m.h), 0, Math.cos(m.h)), r = b.deck.rel(a.pos), right = new THREE.Vector3(-f.z, 0, f.x), lined = r.along < -60 && Math.abs(r.side) < 60 + -r.along * 0.25 && a.vel.dot(f) > 0; let T: THREE.Vector3;
+  const m = b.me, f = new THREE.Vector3(Math.sin(m.h), 0, Math.cos(m.h)), r = b.deck.rel(a.pos), right = new THREE.Vector3(-f.z, 0, f.x), lined = r.along < -60 && Math.abs(r.side) < 60 + -r.along * 0.25 && a.vel.dot(f) > 0; let T: THREE.Vector3, low = false;
   if (lined || (r.along < -10 && Math.abs(r.side) < 20)) { const back = Math.max(0, -r.along - m.def.len * 0.36), ahead = Math.max(0, back - 90); T = new THREE.Vector3(m.x, 0, m.z).addScaledVector(f, -m.def.len * 0.36 - ahead + m.v * 1.2); T.y = DECK_Y + 2.4 + ahead * 0.075; if (back < 60) T.addScaledVector(f, 60); }
-  else { const s = r.side >= 0 ? -1 : 1, gone = a.vel.dot(f) > 0 && r.along > -300; T = new THREE.Vector3(m.x, 75, m.z).addScaledVector(f, gone ? r.along + 60 : -520).addScaledVector(right, s * (r.along > -380 ? 240 : 0)); if (gone) T.addScaledVector(right, s * 200); }
-  T.x += Math.sin(t * 1.3) * wobble; T.y += Math.sin(t * 0.9 + 1) * wobble * 0.35; T.z += Math.cos(t * 1.1) * wobble; const back = -r.along; return flyTo(a, T.sub(a.pos).normalize(), lined && back < 420 ? (a.speed > 50 ? 0.05 : 0.6) : 0.7, 3.5, 1.4);
+  else { // a circuit: out to one side, back past the stern, then turn in
+    const s = r.side >= 0 ? 1 : -1, far = r.along < -430; T = new THREE.Vector3(m.x, 60, m.z).addScaledVector(f, far ? -360 : -640).addScaledVector(right, far ? 0 : -s * 230); low = true; }
+  T.x += Math.sin(t * 1.3) * wobble; T.y += Math.sin(t * 0.9 + 1) * wobble * 0.35; T.z += Math.cos(t * 1.1) * wobble; const back = -r.along; T.sub(a.pos).normalize(); if (low || back > 180) { const h = Math.atan2(a.vel.x, a.vel.z), w = h + Math.max(-0.6, Math.min(0.6, wrap(Math.atan2(T.x, T.z) - h))); T.set(Math.sin(w), low ? Math.max(-0.1, Math.min(0.3, (60 - a.pos.y) / 120)) : Math.max(a.pos.y < 30 ? 0.02 : -0.16, Math.min(0.3, T.y)), Math.cos(w)); } return flyTo(a, T.normalize(), lined && back < 420 ? (a.speed > 50 ? 0.05 : 0.6) : 0.7, 3.5, 1.4);
 }
 export type { Ship };

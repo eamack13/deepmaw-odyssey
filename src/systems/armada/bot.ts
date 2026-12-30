@@ -14,7 +14,7 @@ export class Bot {
     if (b.troubles.some((q) => !q.hands)) c.mend = true; if (b.deck.flying) return this.fly(b, c, dt);
     const inc = b.torps.filter((q) => q.side === 1 && b.dist(q, me) < 420 && Math.abs(wrap(Math.atan2(me.x - q.x, me.z - q.z) - q.h)) < 0.35).sort((p, q) => b.dist(p, me) - b.dist(q, me))[0]; if (inc && b.smokeCd <= 0) c.smoke = true;
     if (b.def.id === 'first_watch' && (b.step === 'ahead' || b.step === 'gap')) { order(1); to(60, b.me.z > -300 ? 200 : -258); return c; }
-    if (b.step === 'fly') { order(1); c.plane = b.deck.cd <= 0 && b.t > 3; }
+    if (b.def.plane && (b.step === 'fly' || b.step === 'bomb')) { c.plane = b.deck.cd <= 0 && b.deck.ink > 45 && b.t > 3; }
     if (b.def.id === 'lanterns' && (b.step === 'join' || b.step === 'keep')) { const a = b.stat.a - 3 * 0.19 + (b.stat.d > 150 ? 0.32 : 0.09), d = b.stat.d; order(d > 45 ? 2 : 1); to(Math.sin(a) * 620, Math.cos(a) * 620); return c; }
     if (b.step === 'course') { const L = b.props.filter((p) => p.kind === 'lampbuoy')[b.stat.at ?? 0]; order(2); if (L) to(L.x, L.z); }
     if (b.step === 'light') { const d = Math.hypot(b.stat.lx - me.x, b.stat.lz - me.z); order(d > 130 ? 2 : d > 24 ? 1 : 0); to(b.stat.lx, b.stat.lz); return c; }

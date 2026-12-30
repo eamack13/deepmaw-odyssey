@@ -48,7 +48,7 @@ export const MISSIONS: MissionDef[] = [
     setup(b) { b.me.x = 0; b.me.z = -850; b.me.order = 1; b.me.v = 8; const s = b.add('battleship', 1, -200, 420, 1.2, { nerve: 1 }); s.seen = true; b.go('fly', 'Q to launch the plane'); b.say('There she is. Out of our reach, and we’re nearly not out of hers.'); },
     tick(b) {
       const s = b.ships.find((q) => q.type === 'battleship')!; if (b.step === 'fly' && b.deck.flying) b.go('bomb', 'Bomb her two turrets'); if (b.stepT > 25 && b.step === 'bomb' && !b.stat.gulls) { b.stat.gulls = 1; b.deck.addGull(); b.say('Gulls. The kind with engines.'); } if (b.stat.gulls === 1 && b.stepT > 70) { b.stat.gulls = 2; b.deck.addGull(); b.deck.addGull(); }
-      if ((b.step === 'bomb' || b.step === 'fly') && (!s.alive || s.turrets.every((h) => h <= 0) || s.hull < s.max * 0.5)) { s.mode = 'script'; s.goal = { x: s.x * 6, z: s.z * 6 + 3000 }; b.attackers.delete(s.id); b.stat.base = b.deck.landings; b.go('land', b.deck.flying ? 'Bring the plane home onto the deck' : 'She’s leaving'); }
+      if ((b.step === 'bomb' || b.step === 'fly') && (!s.alive || s.turrets.every((h) => h <= 0) || s.hull < s.max * 0.3)) { s.mode = 'script'; s.goal = { x: s.x * 6, z: s.z * 6 + 3000 }; b.attackers.delete(s.id); b.stat.base = b.deck.landings; b.go('land', b.deck.flying ? 'Bring the plane home onto the deck' : 'She’s leaving'); }
       if (b.step === 'land') { if (b.deck.landings > b.stat.base) { b.stat.first = b.deck.perfect ? 1 : 0; b.win(); } else if (!b.deck.flying && b.stepT > 6) b.win(); }
     }, marked: (b) => !!b.stat.first },
 
