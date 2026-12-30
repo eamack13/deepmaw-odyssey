@@ -5,6 +5,8 @@
 // Axes: +x east, -z north (toward the Lighthouse), y up. Plaza surface at y = 0.6.
 import { RUSH_DOOR, RushDoor } from './rushDoor';
 import { Drain } from './drain';
+import type { StageDef } from './eveningStage';
+import type { Who } from '../../story/evenings';
 import { ARMADA_PIER, ArmadaPier } from './armadaPier';
 import { OBSERVATORY, Observatory } from './observatory';
 import { LedgerDoor } from './ledger';
@@ -497,6 +499,15 @@ export class Plaza {
   /** the long table is out: something to walk round */
   setTable(on: boolean) { this.tableOut = on; if (!this.tableBox.length) this.tableBox = [this.world.box(TABLE.x, TABLE.z, 6.7, 2.4, -90, -89), this.world.box(TABLE.x, TABLE.z, 7.9, 0.6, -90, -89)]; for (const b of this.tableBox) { b.y0 = on ? GROUND_Y : -90; b.y1 = on ? GROUND_Y + 0.95 : -89; } }
   /** everybody sits down, or goes home again */
+  /** an evening with somebody (eveningStage.ts): they stand or sit where it says, and nowhere else */
+  eve: { who: string; def: StageDef; cam: [number, number, number]; look: [number, number, number] } | null = null;
+  evening(e: { who: Who; def: StageDef } | null) {
+    const f = { wren: this.wren, cassius: this.cassius }, U = this.rainMat.uniforms.uRoof.value as THREE.Vector4[];
+    if (!e) { if (this.eve) { const h = this.home.get('eve'); if (h) f[this.eve.who as Who].group.position.copy(h); this.home.delete('eve'); if (this.eveRoof) U[39].copy(this.eveRoof); this.eveRoof = null; } this.eve = null; return; }
+    const g = f[e.who].group; this.home.set('eve', g.position.clone()); g.position.set(e.def.them[0], GROUND_Y, e.def.them[2]); if (e.def.dry) { this.eveRoof = U[39].clone(); U[39].set(...e.def.dry); }
+    this.eve = { ...e, cam: e.def.cam, look: e.def.look };
+  }
+  private eveRoof: THREE.Vector4 | null = null;
   seat(on: boolean, who: string[]) { this.supper = on; if (this.table) this.table.full = on; for (const [f, id] of [[this.wren, 'wren'], [this.cassius, 'cassius'], [this.painter, 'painter'], [this.brine, 'brine']] as [K.Figure, string][]) { const p = f.group.position; if (!on) { const h = this.home.get(id); if (h) p.copy(h); continue; } if (!who.includes(id)) continue; if (!this.home.has(id)) this.home.set(id, p.clone()); const [x, z] = LongTable.SEATS[id]; p.set(TABLE.x + x, GROUND_Y, TABLE.z + z); } if (!on) this.home.clear(); } ledgerOpen = false; drainOpen = false; calm = false;
   /** portals glow once their lamp is lit */
   private portalsOpen(lit: number, t: number) {
@@ -621,7 +632,7 @@ export class Plaza {
     const lookAt = (f: K.Figure, base: number) => { const p = f.group.position; if (this.supper) { const id = f === this.wren ? 'wren' : f === this.cassius ? 'cassius' : f === this.painter ? 'painter' : 'brine'; f.group.rotation.y = LongTable.SEATS[id][2]; return; } const d = Math.hypot(me.x - p.x, me.z - p.z); const want = d < 7 ? Math.atan2(me.x - p.x, me.z - p.z) : base; f.group.rotation.y += (((want - f.group.rotation.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI) * Math.min(1, dt * 3); };
     for (const [f, base, i] of [[this.wren, 0.5, 0], [this.painter, -1.2, 1], [this.cassius, 0.4, 2], [this.brine, Math.PI, 3]] as [K.Figure, number, number][]) { f.parts.coat.scale.y = 1 + Math.sin(t * 1.4 + i) * 0.012; f.parts.head.rotation.z = Math.sin(t * 0.7 + i) * 0.05; f.parts.armL.rotation.x = Math.sin(t * 1.1 + i) * 0.05; lookAt(f, base); }
     this.wren.group.visible = o.npcs.wren; this.painter.group.visible = o.npcs.painter; this.cassius.group.visible = o.npcs.cassius;
-    for (const p of this.people) { const f = p.fig().group, g = p.model.group; if (!p.model.ready) continue; g.visible = f.visible && (o.camMode === 'talk' || o.camMode === 'supper' || this.inView(f.position, 1.6)); g.position.set(f.position.x, GROUND_Y - (this.supper ? 0.46 : 0), f.position.z); g.rotation.y = f.rotation.y; if (g.visible) p.model.update(dt, (o.camMode === 'talk' || o.camMode === 'supper') && o.talkWho === p.id); }
+    for (const p of this.people) { const f = p.fig().group, g = p.model.group; if (!p.model.ready) continue; g.visible = f.visible && (o.camMode === 'talk' || o.camMode === 'supper' || this.eve?.who === p.id || this.inView(f.position, 1.6)); const ev = this.eve?.who === p.id ? this.eve.def : null; g.position.set(f.position.x, ev ? ev.them[1] - (ev.sit ? 0.52 : 0) : GROUND_Y - (this.supper ? 0.46 : 0), f.position.z); g.rotation.y = ev ? ev.them[3] : f.rotation.y; if (g.visible) p.model.update(dt, (o.camMode === 'talk' || o.camMode === 'supper' || !!this.eve) && o.talkWho === p.id); }
     if (this.wren.parts.lantern) { this.wren.parts.lantern.rotation.z = Math.sin(t * 1.6) * 0.12; const k = 0.8 + 0.2 * Math.sin(t * 13) * Math.sin(t * 7); this.wren.parts.flame!.scale.set(0.9 * k, 0.9 * k, 1); }
     const dv = this.diver;
     dv.group.position.set(o.px, o.py + this.feetOf(dv.group), o.pz); dv.group.rotation.y = o.heading;
@@ -644,9 +655,10 @@ export class Plaza {
       want = new THREE.Vector3(o.px + f.x * d, o.py + 1.35, o.pz + f.z * d); look.set(o.px, o.py + 1.0, o.pz).addScaledVector(side, 0.27 * d);
     }
     if (o.camMode === 'supper') { const a = this.calm ? 0 : Math.sin(t * 0.09) * 0.7; want = new THREE.Vector3(TABLE.x + 0.3 + a, GROUND_Y + 2.3, TABLE.z + 4.6); look.set(TABLE.x + 0.1, GROUND_Y + 0.5, TABLE.z - 0.3); }
+    if (this.eve) { want = new THREE.Vector3(...this.eve.cam); look.set(...this.eve.look); }
     if (o.camMode === 'kindle') want = new THREE.Vector3(-9, 6, 0);
     if (o.camMode === 'lamp') { const a = 2.2 + t * 0.05; want = new THREE.Vector3(Math.sin(a) * 9.5, 33.5, -19.5 + Math.cos(a) * 9.5); look.set(-1.5 + Math.cos(a) * 2, 31.2, -19.5 - Math.sin(a) * 2); }
-    if (!o.camMode && o.camHigh <= 0) {
+    if (!o.camMode && !this.eve && o.camHigh <= 0) {
       const tgt = new THREE.Vector3(o.px, o.py + 1.5, o.pz), dir = want.clone().sub(tgt);
       for (let k = 1; k <= 16; k++) { const p = tgt.clone().addScaledVector(dir, k / 16); if (this.world.blocked(p.x, p.z, p.y - 1.2, undefined, 'barrier') || this.world.ceilingAt(p.x, p.z, p.y - 1.2, p.y + 0.3)) { want = tgt.clone().addScaledVector(dir, Math.max(0.12, (k - 1.5) / 16)); break; } }
       // never inside the Tide Gate's light, when you stand on the Salt Steps with your back to it

@@ -7,7 +7,7 @@ const DIR = path.resolve(__dirname, '../../src/story');
 const lines: { file: string; who: string; t: string }[] = [];
 for (const f of fs.readdirSync(DIR).filter((x) => x.endsWith('.ts'))) {
   const src = fs.readFileSync(path.join(DIR, f), 'utf8');
-  for (const m of src.matchAll(/\{ s: '([a-z_]+)', t: '((?:[^'\\]|\\.)*)'/g)) lines.push({ file: f, who: m[1], t: m[2] });
+  for (const m of src.matchAll(/\{ s: '?([a-z_]+)'?, t: '((?:[^'\\]|\\.)*)'/g)) lines.push({ file: f, who: m[1], t: m[2] });
 }
 // tutorial ("sys") texts are being replaced by contextual hints as each world is rebuilt (docs/progress.md)
 const SYS_TODO = 4;

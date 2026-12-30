@@ -1,5 +1,6 @@
 // The Nexus in 2D: a drowned gothic city around a dying Lighthouse (spec 2.5).
 // Click/tap to walk, A/D or arrows to walk, click people/doors or press E to interact, Esc for the menu.
+import { EVENING_SCENES } from '../../story/evenings';
 import type { Game } from '../../engine/game';
 import type { Realm, RealmResult } from '../../engine/realm';
 import type { CharId, GameState } from '../../state/gamestate';
@@ -37,7 +38,7 @@ import { Nexus3D } from './scene3d';
 type Panel = null | 'lamp' | 'studio' | 'market' | 'archive' | 'menu' | 'people';
 interface Target { kind: 'npc' | 'lm'; id: string; x: number }
 
-export const SCENES: Record<string, Scene> = { ...CHAPTER1, ...MISC, ...CHAPTER2, ...CHAPTER4, ...CHAPTER5, ...CHAPTER6, ...CHAPTER7, ...CHAPTER8, ...CHAPTER9, ...CHAPTER10, ...CHAPTER11, ...CHAPTER12, ...FACETS, ...MYSTERY, ...BUREAU };
+export const SCENES: Record<string, Scene> = { ...CHAPTER1, ...MISC, ...CHAPTER2, ...CHAPTER4, ...CHAPTER5, ...CHAPTER6, ...CHAPTER7, ...CHAPTER8, ...CHAPTER9, ...CHAPTER10, ...CHAPTER11, ...CHAPTER12, ...FACETS, ...MYSTERY, ...BUREAU, ...EVENING_SCENES };
 
 const QUEST_TARGET: Record<string, string> = { q_wren: 'lighthouse', q_painter: 'studio', q_lamp: 'lighthouse', q_sky: 'skystair', q_brine: 'market', q_lamp2: 'lighthouse', q_lamp3: 'lighthouse', q_fly: 'skystair', q_defend: 'skystair', q_race: 'skystair', q_well: 'well', q_lamp4: 'lighthouse' };
 
