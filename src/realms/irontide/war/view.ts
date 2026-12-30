@@ -13,7 +13,7 @@ import { getGL, sizeGL } from '../../../engine/gl';
 import { RangeTools } from './range';
 import { Picture } from './picture';
 import { BATTLE_SIGHT, bearing, dropMarks, sightFov, sightPoint, ZOOMS } from './scope';
-import { groundHit, heightAt, N, HALF, SIZE } from './terrain';
+import { groundHit, groundOf, heightAt, N, HALF, SIZE } from './terrain';
 import { Battle3D, type BattleInput, type Unit } from './battle';
 import { leafClear } from './trees';
 import { PilotAssist, flyTo, type Aircraft } from './plane';
@@ -69,7 +69,11 @@ export class BattleView3D {
   private hear() {
     const b = this.b, a = b.plane?.a, u = b.player; if (b.state !== 'play') return;
     if (a) { const v = a.speed, E = a.parts.engine, miss = E < 0.6 && Math.sin(b.t * 31) * Math.sin(b.t * 17) > 0.3 ? 0.5 : 1; this.motor.run((38 + a.throttle * 34 + v * 0.16) * (0.75 + 0.25 * E), (0.045 + a.throttle * 0.05) * miss, 420 + a.throttle * 700, Math.max(0, Math.min(1, (v - 45) / 100))); }
-    else if (u.alive && !b.lastFlight) { const v = Math.abs(u.body.speed), go = Math.min(1, v / u.st.spec.vmax); this.motor.run((21 + go * 17) * (u.engine > 0 ? 0.8 : 1), 0.03 + go * 0.035, 170 + go * 190, go * 0.12); }
+    if (!a && u.alive && !b.lastFlight) { // the tracks: links slapping on a road, a dull tread on grass, a suck of mud, a wash of water
+      const v = Math.abs(u.body.speed), p = u.body.chassis.position; this.trod += Math.min(3, Math.hypot(p.x - this.trodAt.x, p.z - this.trodAt.y)); this.trodAt.set(p.x, p.z);
+      if (this.trod > 0.75 && v > 0.6) { this.trod = 0; const g = groundOf(b.T, p.x, p.z), k = 0.5 + 0.5 * Math.min(1, v / 7), q = 0.85 + Math.random() * 0.3, A = this.D.audio; if (g === 'road' || g === 'rock') { A.noise(0.03, 0.028 * k, 1900 * q, 2, 'bandpass'); A.tone(330 * q, 0.04, 'square', 0.008 * k, 0.7); } else if (g === 'grass') A.noise(0.06, 0.03 * k, 420 * q, 0.8, 'lowpass'); else if (g === 'mud') A.noise(0.12, 0.04 * k, 300 * q, 1.6, 'bandpass', 0, 1.7); else A.noise(0.22, 0.04 * k, 1300 * q, 0.6, 'bandpass', 0, 0.6); }
+    }
+    if (!a && u.alive && !b.lastFlight) { const v = Math.abs(u.body.speed), go = Math.min(1, v / u.st.spec.vmax); this.motor.run((21 + go * 17) * (u.engine > 0 ? 0.8 : 1), 0.03 + go * 0.035, 170 + go * 190, go * 0.12); }
   }
   dispose() { this.motor.dispose(); const cv = this.D.cv; removeEventListener('keydown', this.onF3); this.picture.dispose(); this.hitcam.dispose(); cv.removeEventListener('pointerdown', this.onDown); removeEventListener('pointermove', this.onMove); removeEventListener('pointerup', this.onUp); cv.removeEventListener('wheel', this.onWheel); }
   /** a trackpad sends a stream of small scrolls: gather them into one step of the glass at a time */
@@ -152,7 +156,7 @@ export class BattleView3D {
   /** which way the camera looks */
   private lookDir() { return new THREE.Vector3(-Math.sin(this.yaw) * Math.cos(this.pitch), -Math.sin(this.pitch), -Math.cos(this.yaw) * Math.cos(this.pitch)); }
   /** the chase camera's place and what it looks at, for the way it points now */
-  private chase() { const c = this.b.drawnPos(this.b.player), t = new THREE.Vector3(c.x, c.y + 2.4, c.z), d = this.lookDir(); return { at: t.clone().addScaledVector(d, -this.arm), to: t.addScaledVector(d, 20).add(new THREE.Vector3(0, 2, 0)) }; }
+  private chase() { const c = this.b.drawnPos(this.b.player), t = new THREE.Vector3(c.x, c.y + 2.9, c.z), d = this.lookDir(); return { at: t.clone().addScaledVector(d, -this.arm), to: t.addScaledVector(d, 20).add(new THREE.Vector3(0, 2.6, 0)) }; }
   /** E in the sight: measure (0.6 s), and once it holds a number, set the sight to it. Aimed at nothing, it goes back to the battle sight */
   private measure() {
     const F = this.finder; if (F.t > 0) return; if (F.held > 0 && F.held !== this.sight) { this.sight = F.held; this.D.audio.tone(900, 0.04, 'square', 0.03, 1.2); return; }
@@ -259,6 +263,7 @@ const eye = b.sightEye(u); this.mag += (ZOOMS[this.zoom] - this.mag) * (1 - Math
     this.D.audio.tone(m.eta < 2 ? 1500 : 1150, 0.06, 'square', 0.05, 1);
   }
   private hudAt = 0;
+  private trod = 0; private trodAt = new THREE.Vector2();
   private missileHud() {
     const m = this.b.incoming(); if (!m) return;
     const ctx = this.D.ctx, V = this.D.V, cx = V.w / 2, cy = V.h / 2, v = m.pos.clone().applyMatrix4(this.camera.matrixWorldInverse), a = Math.atan2(-v.y, v.x || 1e-6);

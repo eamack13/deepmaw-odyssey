@@ -10,6 +10,8 @@ import { makeBridge, makeWindmill } from './models';
 import { Building, windowGlow } from './buildings';
 import { placeKit, mergeKit, at as put, type KitPart } from '../../../engine/kit';
 import { Sun, Contact, bakeShade } from './shade';
+import { Bank } from './bank';
+import { RIM } from './tankModel';
 import { Marks, Grass, FIELD, ROAD, landMap, sideMap, groundAt } from './ground';
 import { Forest, KINDS, BUSH, SNAG, blow, whip, type Tree } from './trees';
 import grassC from '../../../assets/textures/iron/grass_color.jpg?url';
@@ -60,7 +62,7 @@ export class BattleWorld {
   forest!: Forest; private falling = new Set<Tree>();
   water!: THREE.Mesh;
   private waterNormal!: THREE.Texture; private waterT = { value: 0 };
-  constructor(public T: Terrain, public P: Physics, public quality: 'low' | 'medium' | 'high', calm = false, readonly mood: Mood = MOODS.day) {
+  constructor(public T: Terrain, public P: Physics, public quality: 'low' | 'medium' | 'high', private calm = false, readonly mood: Mood = MOODS.day) {
     const S = this.scene, HAZE = air(mood.haze), SUN = new THREE.Vector3(...mood.sun).normalize(), glare = new THREE.Color(mood.sunC).multiplyScalar(mood.glare);
     S.background = new THREE.Color(HAZE);
     S.fog = new THREE.FogExp2(HAZE, mood.fog * THIN * (quality === 'low' ? 1.45 : 1));
@@ -81,12 +83,13 @@ export class BattleWorld {
     }));
     sky.name = 'sky'; sky.frustumCulled = false; sky.renderOrder = -1; S.add(sky); this.sky = sky;
     S.add(new THREE.HemisphereLight(...mood.hemi)); windowGlow(mood.lamps);
+    RIM.set(HAZE).multiplyScalar(0.24 * Math.min(1, mood.gain) * mood.env);
     this.sun = new Sun(S, mood.sun, mood.sunC, mood.sunI, quality, mood.glare > 0.4 ? 0.62 : 0);
     const land = landMap(T); this.road = new THREE.DataTexture(land, ROAD, ROAD); this.road.magFilter = this.road.minFilter = THREE.LinearFilter; this.road.needsUpdate = true;
     this.buildTerrain();
     this.marks = new Marks(T).paint(); S.add(this.marks.mesh);
     for (const v of T.villages) for (const h of v.houses) this.marks.floor(h.x, h.z, h.w + 0.8, h.d + 0.8, h.rot);
-    this.grass = new Grass(T, this.marks, quality, calm, this.road); S.add(this.grass.group);
+    this.grass = new Grass(T, this.marks, quality, calm, this.road, SUN); S.add(this.grass.group);
     this.buildWater();
     this.buildBridges();
     this.buildVillages();
@@ -105,6 +108,8 @@ export class BattleWorld {
     this.lamp?.position.copy(p); const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d')!, g = x.createRadialGradient(32, 32, 1, 32, 32, 32); g.addColorStop(0, 'rgba(255,214,140,0.9)'); g.addColorStop(0.25, 'rgba(255,180,90,0.32)'); g.addColorStop(1, 'rgba(255,150,60,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64);
     this.glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); this.glow.position.copy(p); this.glow.scale.setScalar(26); this.scene.add(this.glow); this.beaconPower(1);
   }
+  /** the smoke and dust are lit by this mission's sun and sky */
+  lightSmoke(fx: { light(sun: THREE.Vector3, sunC: THREE.Color, amb: THREE.Color): void }) { const m = this.mood; fx.light(new THREE.Vector3(...m.sun).normalize(), new THREE.Color(m.sunC).multiplyScalar(0.24 * m.sunI), new THREE.Color(m.hemi[0]).lerp(new THREE.Color(1, 1, 1), 0.35).multiplyScalar(0.95 * m.env * Math.min(1, m.gain) * (m.sunI < 1 && m.gain < 0.56 && m.wet < 0.5 ? 0.3 : 1))); }
   beaconPower(k: number) { if (this.lamp) this.lamp.intensity = 420 * k; if (this.glow) this.glow.material.opacity = k; }
   /** starshells drifting down under their parachutes */
   starlight(S: { pos: THREE.Vector3; life: number }[]) { this.shells.forEach((l, i) => { const s = S[i]; l.intensity = s ? 2600 * Math.min(1, s.life / 3) * (0.9 + 0.1 * Math.sin(s.life * 23)) : 0; if (s) l.position.copy(s.pos); }); }
@@ -140,6 +145,7 @@ float offRoad(vec2 p){ return (texture2D(tSide, p / ${SIZE.toFixed(1)} + 0.5).r 
 float ridge(float s, float w){ float a = abs(s); return -0.16 * exp(-pow((a - 1.55 - w) / 0.42, 2.0)) - 0.20 * exp(-pow((a - 6.3 - w * 2.0) / 0.8, 2.0)) + 0.05 * exp(-pow((a - 3.6) / 0.7, 2.0)); }
 ${low ? '' : 'uniform highp sampler2DArray nAll;\nvec2 tn(float k, vec2 uv){ return texture(nAll, vec3(uv, k)).xy * 2.0 - 1.0; }'}
 varying vec4 vSplat; varying vec3 vWP; varying vec3 vWN; float kMoss, kDirt, kMud, kRoad, kRock, kDitch, kRut = 0.0, gRough; vec3 rw; ${FIELD}
+#define RIVER ${T.waterY.toFixed(2)}
 float lum(vec3 c){ return dot(c, vec3(0.3, 0.6, 0.1)); }
 // one ground meets another where its stones stand up through the other's soil, not in a smooth fade
 float meet(float k, float top, float under){ return smoothstep(0.32, 0.68, k + (top - under) * 0.9 * (1.0 - abs(k * 2.0 - 1.0))); }`)
@@ -152,7 +158,7 @@ vec3 moss = mix(texture2D(tMoss, wp / 4.6).rgb, texture2D(tMoss, wp / 27.0).rgb,
 vec2 wq = bent(wp); float km = smoothstep(0.4, 0.66, vn(wq / 19.0) * 0.5 + vn(mat2(0.6, -0.8, 0.8, 0.6) * wq / 6.7) * 0.3 + vn(wp / 2.3) * 0.2); kMoss = mix(meet(km, lum(moss) * 2.0, lum(grass) * 2.0), 0.36 + km * 0.2, big);
 vec3 col = mix(grass, moss, kMoss * 0.85); vec4 plot = texture2D(tRoad, wp / ${SIZE.toFixed(1)} + 0.5) * step(max(abs(wp.x), abs(wp.y)), ${HALF.toFixed(1)}); col = crop(col, plot.y); float under = lum(col) * 2.2;
 // under the blades it is darker: they shade their own roots
-col *= mix(0.72, 1.0, smoothstep(8.0, 60.0, away) );
+col *= mix(vec3(0.50, 0.58, 0.44), vec3(1.0), smoothstep(15.0, 95.0, away));
 vec3 dirt = mix(texture2D(tDirt, wp / 5.0).rgb, texture2D(tDirt, wp / 37.0).rgb, 0.15 + big * 0.5);
 vec3 mud = texture2D(tMud, wp / 4.5).rgb * 0.8, gravel = mix(texture2D(tGravel, wp / 3.0).rgb, texture2D(tGravel, wp / 19.0).rgb, big * 0.6);
 rw = pow(abs(vWN), vec3(4.0)); rw /= rw.x + rw.y + rw.z; vec3 rock = texture2D(tRock, vWP.zy / 14.0).rgb * rw.x + texture2D(tRock, wp / 14.0).rgb * rw.y + texture2D(tRock, vWP.xy / 14.0).rgb * rw.z;
@@ -160,7 +166,10 @@ rock = mix(rock, (texture2D(tRock, vWP.zy / 61.0).rgb * rw.x + texture2D(tRock, 
 float kd = clamp(vSplat.x * 0.9 + (mv - 0.5) * 0.7, 0.0, 1.0); kDirt = mix(meet(kd, lum(dirt) * 2.2, under), smoothstep(0.1, 0.9, kd), big); col = mix(col, dirt, kDirt);
 // ploughed land: brown, in furrows you can see from close by
 float fur = 0.5 + 0.5 * sin((wp.x + vn(wp / 9.0) * 0.8) * 5.2); col = mix(col, dirt * vec3(0.78, 0.68, 0.6) * mix(1.0, 0.62 + 0.6 * fur, 1.0 - smoothstep(25.0, 110.0, away)), plot.z * (1.0 - plot.x)); kDirt = max(kDirt, plot.z);
-kMud = meet(clamp(vSplat.w * 1.15 + (mv - 0.5) * 0.4, 0.0, 1.0), lum(mud) * 2.0, under); col = mix(col, mud, kMud);
+float dry = vWP.y - RIVER, shore = smoothstep(4.6, 1.6, dry + (mv - 0.5) * 3.0); kMud = meet(clamp(vSplat.w * 1.15 * shore + (mv - 0.5) * 0.4, 0.0, 1.0), lum(mud) * 2.0, under);
+// the bank: grey silt, a belt of washed gravel, and a dark wet line where the water has just been
+mud = mix(vec3(lum(mud)), mud, 0.6) * vec3(0.86, 0.83, 0.76); float peb = smoothstep(0.35, 0.62, vn(wp / 5.0) * 0.6 + vn(wp / 1.3) * 0.4 + 0.16 * smoothstep(1.6, 0.3, dry)) * smoothstep(2.6, 1.0, dry); mud = mix(mud, gravel * vec3(0.80, 0.79, 0.76), peb); col = mix(col, mud, kMud);
+float damp = smoothstep(0.75 + 0.5 * vn(wp / 3.0), 0.1, dry) * kMud;
 // the road: gravel between two worn ruts of bare earth, grass down the middle, edges that crumble away into the verge
 float roadS = 9.0, wob = (vn(wp / 7.0) - 0.5) * 0.55; vec2 roadN = vec2(0.0); kRoad = 0.0; kDitch = 0.0;
 if (plot.x > 0.0) {
@@ -177,7 +186,7 @@ kRock = meet(clamp(vSplat.y * 1.1 + (mv - 0.5) * 0.45, 0.0, 1.0), lum(rock) * 1.
 // wet mud shines, and lies in puddled patches
 float wet = kMud * smoothstep(0.5, 0.85, vn(wp / 11.0) * 0.55 + vn(wp / 2.7) * 0.25 + (1.0 - lum(mud) * 3.5) * 0.25) * smoothstep(0.5, 1.0, vSplat.w) * (1.0 - kRoad) * (1.0 - kRock); 
 // rain: everything darker and smoother, and standing water in the ruts of the road
-wet = max(wet, uWet * smoothstep(0.52, 0.66, vn(wp / 7.0) * 0.6 + vn(wp / 1.9) * 0.4) * max(kRoad, kMud) * 0.95 * (1.0 - kRoad * 0.7 * (1.0 - kRut))); col *= (1.0 - 0.3 * wet) * (1.0 - 0.24 * uWet); gRough = mix(0.95 - 0.35 * uWet * (0.4 + 0.6 * mv), mix(0.28, 0.08, uWet), wet);
+wet = max(wet, uWet * smoothstep(0.52, 0.66, vn(wp / 7.0) * 0.6 + vn(wp / 1.9) * 0.4) * max(kRoad, kMud) * 0.95 * (1.0 - kRoad * 0.7 * (1.0 - kRut))); col *= (1.0 - 0.3 * wet) * (1.0 - 0.24 * uWet); col *= 1.0 - 0.42 * damp; gRough = mix(0.95 - 0.35 * uWet * (0.4 + 0.6 * mv), mix(0.28, 0.08, uWet), wet); gRough = mix(gRough, 0.38, damp * 0.8);
 col *= mix(vec3(1.0), vec3(0.36, 0.40, 0.44), plot.w); // under trees, along walls, in hollows
 diffuseColor.rgb *= col;`)
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gRough;')
@@ -221,8 +230,8 @@ float bed(vec2 p){ if (max(abs(p.x), abs(p.y)) > ${(HALF - 0.5).toFixed(1)}) ret
         .replace('#include <color_fragment>', `
 vec2 fl = normalize(vFlow), wq = vWP.xz; vec3 r1 = texture2D(tRip, wq / 15.0 - fl * uT * 0.055).xyz, r2 = texture2D(tRip, vec2(-wq.y, wq.x) / 7.3 - vec2(-fl.y, fl.x) * uT * 0.13).xyz;
 float deep = max(0.0, uY - bed(wq) + (r1.z - 0.4) * 0.12); rip = (r1.xy - 0.5) * 1.2 + (vec2(r2.y, -r2.x) + vec2(-0.5, 0.5)) * 0.9; rip *= mix(1.0, 0.3, smoothstep(60.0, 500.0, length(vViewPosition)));
-float lap = 0.5 + 0.5 * sin(uT * 1.3 + r2.z * 4.0), edge = 1.0 - smoothstep(0.03, 0.3 + 0.22 * lap, deep), streak = smoothstep(0.62, 0.9, r1.z * 0.7 + r2.z * 0.5) * smoothstep(1.8, 0.5, deep);
-foam = clamp(edge * (0.35 + 0.9 * r2.z) + streak * 0.35, 0.0, 0.85);
+float lap = 0.5 + 0.5 * sin(uT * 1.3 + r2.z * 4.0), edge = (1.0 - smoothstep(0.02, 0.10 + 0.12 * lap, deep)) * smoothstep(0.35, 0.75, r1.z * 0.6 + r2.z * 0.6), streak = smoothstep(0.62, 0.9, r1.z * 0.7 + r2.z * 0.5) * smoothstep(1.8, 0.5, deep);
+foam = clamp(edge * (0.35 + 0.9 * r2.z) + streak * 0.16, 0.0, 0.85);
 vec3 wcol = mix(vec3(0.115, 0.10, 0.052), vec3(0.018, 0.042, 0.036), smoothstep(0.1, 2.4, deep)); diffuseColor.rgb = mix(wcol, vec3(0.62, 0.63, 0.58), foam); diffuseColor.a = max(smoothstep(0.0, 0.05, deep) * (1.0 - exp(-deep * 1.9 - 0.25)), foam * smoothstep(0.0, 0.04, deep));`)
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(0.07, 0.8, foam);').replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(normalize(vec3(rip.x * 0.55, 1.0, rip.y * 0.55)), 0.0)).xyz);');
     };
@@ -333,15 +342,21 @@ vec3 wcol = mix(vec3(0.115, 0.10, 0.052), vec3(0.018, 0.042, 0.036), smoothstep(
     this.rainM.frustumCulled = false; this.rainM.renderOrder = 7; this.scene.add(this.rainM);
   }
   readonly rocks: { x: number; z: number; r: number }[] = [];
+  private bank: Bank | null = null;
   private buildRocks() {
     const T = this.T, R = mulberry(T.seed * 53 + 1), shapes = [1, 2, 3, 4].map(boulder), per: THREE.Matrix4[][] = shapes.map(() => []);
-    for (let i = 0; i < 260; i++) {
-      const x = (R() - 0.5) * SIZE * 0.86, z = (R() - 0.5) * SIZE * 0.86, y = heightAt(T, x, z);
-      if (y < T.waterY + 1 || distToPolyline(x, z, T.road).d < 15 || T.villages.some((v) => Math.hypot(v.x - x, v.z - z) < v.r + 20)) continue;
-      const s = 3 + R() * 6, k = Math.floor(R() * shapes.length), n = normalAt(T, x, z);
-      const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(...n)).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), R() * 6.28));
-      per[k].push(new THREE.Matrix4().compose(new THREE.Vector3(x, y - s * 0.15, z), q, new THREE.Vector3(s, s * (0.6 + R() * 0.6), s)));
-      if (s > 4.5) { this.P.box(x, y + s * 0.3, z, s * 1.4, s * 0.9, s * 1.4, R() * 6, 'rock'); this.rocks.push({ x, z, r: s * 0.7 }); }
+    // stones lie where something brought them: below a steep slope, with the biggest in the middle and its splinters round it
+    const lay = (x: number, z: number, s: number) => {
+      const y = heightAt(T, x, z); if (y < T.waterY + 1 || Math.max(Math.abs(x), Math.abs(z)) > HALF * 0.9 || distToPolyline(x, z, T.road).d < 13 + s || T.villages.some((v) => Math.hypot(v.x - x, v.z - z) < v.r + 20) || T.plots.some((p) => Math.hypot(p.x - x, p.z - z) < Math.hypot(p.w, p.d))) return;
+      const k = Math.floor(R() * shapes.length), n = normalAt(T, x, z), q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(...n)).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), R() * 6.28));
+      per[k].push(new THREE.Matrix4().compose(new THREE.Vector3(x, y - s * 0.18, z), q, new THREE.Vector3(s, s * (0.55 + R() * 0.6), s * (0.75 + R() * 0.4))));
+      if (s > 3.2) { this.P.box(x, y + s * 0.3, z, s * 1.4, s * 0.9, s * 1.4, R() * 6, 'rock'); this.rocks.push({ x, z, r: s * 0.7 }); }
+    };
+    const steep = (x: number, z: number) => 1 - normalAt(T, x, z)[1];
+    for (let i = 0, n = 0; i < 4000 && n < 46; i++) {
+      const x = (R() - 0.5) * SIZE * 0.86, z = (R() - 0.5) * SIZE * 0.86, above = Math.max(...[0, 1, 2, 3, 4, 5].map((k) => steep(x + Math.cos(k * 1.047) * 45, z + Math.sin(k * 1.047) * 45)));
+      if (steep(x, z) > 0.1 || (above < 0.12 && i % 60)) continue; n++; const big = 3.4 + R() * 4.2, m = 5 + Math.floor(R() * 9), lie = R() * 6.28; lay(x, z, big);
+      for (let k = 0; k < m; k++) { const d = big * (0.9 + R() * R() * 4), a = lie + (R() - 0.5) * 2.6 + (k % 3 ? 0 : 3.1); lay(x + Math.cos(a) * d, z + Math.sin(a) * d, big * (0.08 + R() * R() * 0.4)); }
     }
     // the boulders wear the cliffs' own rock, projected from three sides, with moss and dust on top (no painted green caps)
     const m = new THREE.MeshStandardMaterial({ roughness: 0.93, metalness: 0 });
@@ -354,6 +369,7 @@ vec3 ms = texture2D(tMoss, vRP.xz / 3.0).rgb; diffuseColor.rgb = mix(rk * 1.25, 
     };
     m.customProgramCacheKey = () => 'iron-boulder';
     shapes.forEach((g, k) => { const im = new THREE.InstancedMesh(g, m, per[k].length); per[k].forEach((q, n) => im.setMatrixAt(n, q)); im.castShadow = this.quality !== 'low'; im.receiveShadow = true; im.name = 'boulders'; this.scene.add(im); });
+    this.bank = new Bank(T, shapes[1], m, this.quality, this.calm); this.scene.add(this.bank.group);
   }
 
   /** per frame: falling trees, the sun's shadow box follows the camera's target, distant chunks are culled */
@@ -363,6 +379,6 @@ vec3 ms = texture2D(tMoss, vRP.xz / 3.0).rgb; diffuseColor.rgb = mix(rk * 1.25, 
     blow(dt); for (const t of this.falling) { t.down = Math.min(1, t.down + dt * (0.6 + t.down * 2.5)); this.treeMatrix(t); this.forest.touch(t); if (t.down >= 1) this.falling.delete(t); }
     this.forest.update(getGL().renderer, cam);
     for (const m of this.mills) m.rotation.z += dt * 0.32; for (const h of this.houses) h.obj.step(dt);
-    this.grass.update(dt, cam); if (!this.grass.group.visible) this.marks.follow(cam.position.x, cam.position.z);
+    this.bank?.update(dt, cam.position); this.grass.update(dt, cam); if (!this.grass.group.visible) this.marks.follow(cam.position.x, cam.position.z);
   }
 }
