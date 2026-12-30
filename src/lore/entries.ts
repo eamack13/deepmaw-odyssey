@@ -3,6 +3,8 @@
 // and the Diver Who Came Before), COIN (Mother Brine's coins), GALLERY (the Painter's notes).
 // The notes are fragments of the self: memories, fears and impulses. Never say so.
 
+import { STACKS } from './stacks';
+
 export interface LoreEntry { id: string; title: string; src: string; text: string; cites: string[]; where: string }
 
 export const LORE: LoreEntry[] = [
@@ -234,6 +236,7 @@ export const LORE: LoreEntry[] = [
     text: 'Light one for the name, in whoever’s own hand, / for the page and the margin, the sea and the sand. / Twelve and it’s warm, and the stair’s dry and clear. / (The next line is worn away. It has been touched a great deal.)' },
 ];
 
+LORE.push(...STACKS);
 export const LORE_BY_ID: Record<string, LoreEntry> = Object.fromEntries(LORE.map((e) => [e.id, e]));
 export const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI'];
 /** The tablet carried by relic k (0..2) of Deep stage si (0..5). */

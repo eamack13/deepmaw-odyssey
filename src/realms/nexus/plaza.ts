@@ -5,6 +5,7 @@
 // Axes: +x east, -z north (toward the Lighthouse), y up. Plaza surface at y = 0.6.
 import { RUSH_DOOR, RushDoor } from './rushDoor';
 import { awning } from '../rush/fair';
+import { WaitingRoom } from './waitingRoom';
 import { DrownedStreet } from './drownedStreet';
 import { Drain } from './drain';
 import type { StageDef } from './eveningStage';
@@ -513,6 +514,10 @@ export class Plaza {
     if (!this.maraHere) { if (!this.save?.odyssey.flags.darkKept) return; const m = this.maraHere = new PersonModel(LOOKS.mara, 'mara'); m.group.position.set(2.1, GROUND_Y - 6 * 0.16, 16.4); this.scene.add(m.group); this.spots.push({ id: 'mara', kind: 'npc', pos: m.group.position, r: 1.6, label: 'Mara Vey', obj: m.group }); m.loaded.then(() => { m.group.traverse((o) => { if ((o as THREE.Mesh).isMesh) Object.assign(o.userData, { kind: 'npc', id: 'mara' }); }); if (m.hitBox) this.pickables.push(m.hitBox); }).catch(() => { /* she's under */ }); }
     const m = this.maraHere, d = Math.hypot(px - m.group.position.x, pz - m.group.position.z); m.group.visible = m.ready && !this.eve; const w = d < 6 ? Math.atan2(px - m.group.position.x, pz - m.group.position.z) : 0.15; m.group.rotation.y += Math.atan2(Math.sin(w - m.group.rotation.y), Math.cos(w - m.group.rotation.y)) * Math.min(1, dt * 3); if (m.group.visible) m.update(dt, talking);
   }
+  /** the room behind the shelves: there while you're in it */
+  waiting: WaitingRoom | null = null; private inRoom = false; somebody = true;
+  waitStart() { if (!this.waiting) { this.waiting = new WaitingRoom(); this.scene.add(this.waiting.group); this.lampAt.copy(this.lh.light.position); } this.waiting.group.visible = this.inRoom = this.somebody = true; }
+  waitEnd() { if (!this.inRoom) return; this.inRoom = false; this.waiting!.group.visible = false; this.lh.light.position.copy(this.lampAt); }
   darkEnd() { Object.assign(this.dark, { out: false, away: false, k: 0, sea: 0, since: 0 }); if (this.street) { this.street.group.visible = false; this.lh.light.position.copy(this.lampAt); } }
   evening(e: { who: Who; def: StageDef } | null) {
     const f = { wren: this.wren, cassius: this.cassius }, U = this.rainMat.uniforms.uRoof.value as THREE.Vector4[];
@@ -619,6 +624,7 @@ export class Plaza {
     (this.lh.lantern.material as THREE.MeshStandardMaterial).emissiveIntensity = (0.45 + o.lit * 0.18) * steady;
     const lamp = 1 - dk.k; this.lh.beam.visible = lamp > 0.02; if (dk.k > 0) { ((this.lh.beam.children[0] as THREE.Mesh).material as THREE.MeshBasicMaterial).opacity *= lamp; this.lh.light.intensity *= lamp; (this.lh.lantern.material as THREE.MeshStandardMaterial).emissiveIntensity *= lamp; }
     if (this.street) { if (dk.sea > 0 && dk.k > 0.5) this.street.update(dk.sea, dk.since, dt, o.talkWho ?? '', this.lh.light, this.lh.group.position.z); else { this.street.group.visible = dk.sea > 0; this.lh.light.position.copy(this.lampAt); } }
+    if (this.inRoom) this.waiting!.update(t, this.lh.light, this.lh.group.position, this.somebody);
     const halo = this.lh.group.getObjectByName('halo') as THREE.Sprite; (halo.material as THREE.SpriteMaterial).opacity = (0.55 + Math.min(0.4, o.lit * 0.1)) * steady * lamp;
     const vane = this.lh.group.getObjectByName('vane'); if (vane) vane.rotation.y = Math.sin(t * 0.3) * 0.8;
     const ba = this.lh.beam.rotation.y, bd = 9 + Math.abs(Math.sin(t * 0.21)) * 6;
