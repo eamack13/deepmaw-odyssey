@@ -140,7 +140,7 @@ export async function studioRow(c: DistrictCtx) {
     const s = name === 'Bench' ? [2.8, 0.6] : name === 'Prop_Wagon' ? [2.1, 4.2] : [1.1, 1.1];
     c.world.box(x, name === 'Prop_Wagon' ? z - 1.1 : z, s[0], s[1], 0, Y + (name === 'Prop_Wagon' ? 1.5 : 1.1));
   }
-  const g = await mergeKit(parts, 'nexus'); g.name = 'studioRow'; c.scene.add(g);
+  const g = await mergeKit(parts, 'nexus', { cells: true }); g.name = 'studioRow'; c.scene.add(g);
 }
 
 /** a string of festoon lights between two points, sagging; cheap glow sprites */
@@ -202,7 +202,7 @@ export async function market(c: DistrictCtx) {
   if (c.quality !== 'low') { const L = new THREE.PointLight(0xffb060, 16, 22, 1.6); L.position.set(37, Y + 4.5, 14); c.scene.add(L); }
   // Mother Brine's stall is open: jars, bottles, a coin pile and a candle on the counter (she stands behind it: plaza.ts)
   for (const [name, dx, dz, r] of [['Coin_Pile', -0.62, -0.1, 0], ['SmallBottles_1', -0.25, 0.12, 0.2], ['Potion_2', 0.12, 0.1, 0], ['Potion_4', 0.3, -0.12, 0.6], ['Mug', 0.52, 0.12, 0.4], ['CandleStick', 0.76, 0, 0]] as [string, number, number, number][]) parts.push({ pack: 'qp', name, m: at(48 + dx, Y + STALL_TOP, 19.6 + dz, r) });
-  const g = await mergeKit(parts, 'nexus'); g.name = 'market'; c.scene.add(g);
+  const g = await mergeKit(parts, 'nexus', { cells: true }); g.name = 'market'; c.scene.add(g);
 }
 
 // ---------------------------------------------------------------- the Harbour (piers either side of the Salt Steps)
@@ -282,7 +282,7 @@ export async function archiveSteps(c: DistrictCtx) {
   if (c.quality !== 'low') { const L = new THREE.PointLight(0xffa060, 8, 7, 1.6); L.position.set(X0 + 3, FL + 2.5, ZD); S.add(L); }
   for (const z of [-6.2, -0.8]) { parts.push({ pack: 'qp', name: 'Vase_2', m: at(-41.2, Y + 1.5, z, 0) }); c.world.box(-41.2, z, 0.8, 0.8, 0, Y + 2.1); }
   c.spots.push({ id: 'archive', kind: 'lm', pos: new THREE.Vector3(-42.3, Y + 1.5, -3.5), r: 1.7, label: 'The Archive' });
-  const g = await mergeKit(parts, 'nexus'); g.name = 'archive'; c.scene.add(g);
+  const g = await mergeKit(parts, 'nexus', { cells: true }); g.name = 'archive'; c.scene.add(g);
 }
 
 // ---------------------------------------------------------------- the Lighthouse Plaza itself (Overhaul #1: "the centre must look the best")
@@ -359,7 +359,7 @@ export async function plazaCore(c: DistrictCtx, DAIS: number) {
   // an iron balustrade along the open north shores (no stepping off into the sea by accident)
   railing(c, parts, -14, -9.3, -9.3, -14);
   railing(c, parts, 9.3, -14, 11.2, -12.1);
-  const g = await mergeKit(parts, 'nexus'); g.name = 'plazaCore'; S.add(g);
+  const g = await mergeKit(parts, 'nexus', { cells: true }); g.name = 'plazaCore'; S.add(g);
 }
 
 // ---------------------------------------------------------------- the drowned skyline: real houses half under water, far off
@@ -375,7 +375,7 @@ export async function skyline(c: DistrictCtx) {
     const n = R() < 0.5 ? 2 : 3, st = 2 + Math.floor(R() * 3), face = Math.atan2(-x, -z - 20);
     townhouse(parts, x, -1.6 - R() * 1.5, z, face, n, st, 900 + Math.floor(R() * 999), { dn: 2, tower: R() < 0.2 });
   }
-  const g = await mergeKit(parts, 'nexus', { shadows: false }); g.name = 'skyline'; c.scene.add(g);
+  const g = await mergeKit(parts, 'nexus', { shadows: false, least: 1.7 }); g.name = 'skyline'; c.scene.add(g);
 }
 
 // ---------------------------------------------------------------- the Painter's Studio: a real room you walk into (Overhaul #1 §2.3)
@@ -431,7 +431,7 @@ export async function studioInterior(c: DistrictCtx, portrait: HTMLCanvasElement
   const block = c.world.box(X0 + 0.16, ZD, 0.25, 1.5, 0, Y + 2.45, 'studioDoor');
   const leaf = await placeKit(S, 'qv', 'Door_1_Round', 'nexus', 10.32, Y, -2.02, -Math.PI / 2);
   let openK = 0;
-  const g = await mergeKit(parts, 'nexus'); g.name = 'studioInterior'; S.add(g);
+  const g = await mergeKit(parts, 'nexus', { cells: true }); g.name = 'studioInterior'; S.add(g);
   return {
     /** call every frame: the door eases open or shut, and its collision follows */
     setOpen(open: boolean, dt: number) {
@@ -561,7 +561,7 @@ export async function lanternCourt(c: DistrictCtx) {
   c.world.box(-32, 4.8, 10.4, 0.5, 0, Y + 1.2);
   c.world.box(-31.5, 4.15, 2.6, 0.9, 0, Y + 1.0); // the well stands close to the quay: no slot narrower than the Diver between them
   parts.push({ pack: 'qp', name: 'Bucket_Wooden_1', m: at(-32.3, Y, 4.15, 0.4, 1) }, { pack: 'qp', name: 'Rope_3', m: at(-30.9, Y, 4.2, 1.1, 1) }); // what fills that slot: a spare bucket and the well rope
-  const g = await mergeKit(parts, 'nexus'); g.name = 'lanternCourt'; S.add(g);
+  const g = await mergeKit(parts, 'nexus', { cells: true }); g.name = 'lanternCourt'; S.add(g);
 }
 
 /** The way down to the Tide Gate (Owner Playtest Feedback #4: "a dramatic approach"): lamp posts on the Salt Steps'
@@ -574,7 +574,7 @@ export async function saltSteps(c: DistrictCtx) {
     const f = new THREE.Sprite(K.M.glow(0xffc880, 0.85)); f.scale.set(1.1, 1.1, 1); f.position.set(x + (x < 0 ? 0.7 : -0.7), top + 2.35, z); c.scene.add(f); c.flames.push(f);
     c.world.box(x, z, 0.3, 0.3, 0, top + 3);
   }
-  const g = await mergeKit(parts, 'nexus'); g.name = 'saltSteps'; c.scene.add(g);
+  const g = await mergeKit(parts, 'nexus', { cells: true }); g.name = 'saltSteps'; c.scene.add(g);
 }
 
 /** A brick archway across an east–west lane: two piers (depth `px` along x, width `pz` along z, centred ±`dz` from the

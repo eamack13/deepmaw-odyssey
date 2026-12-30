@@ -145,5 +145,5 @@ export async function bureau(c: DistrictCtx, crowd: Crowd) {
   const globe = new THREE.MeshBasicMaterial({ color: 0xffd9a0 });
   for (const x of [35, 42.5, 50]) for (const z of [-25, -32]) { put(new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 2.2, 6), brass), x, Y + h - 1.1, z); put(new THREE.Mesh(new THREE.SphereGeometry(0.24, 18, 14), globe), x, Y + h - 2.35, z); const g = new THREE.Sprite(K.M.glow(0xffc070, 0.55)); g.scale.set(2.4, 2.4, 1); g.position.set(x, Y + h - 2.35, z); S.add(g); }
   if (c.quality !== 'low') { const L = new THREE.PointLight(0xffc890, 90, 26, 1.5); L.position.set(42, Y + 6, -28); S.add(L); }
-  const g = await mergeKit(parts, 'nexus'); g.name = 'bureau'; S.add(g);
+  const g = await mergeKit(parts, 'nexus', { cells: true }); g.name = 'bureau'; S.add(g);
 }

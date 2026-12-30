@@ -3,6 +3,7 @@
 // Court, an outside stair and rooftops you reach by jumping, a plank bridge, a hidden niche, a stilt walkway
 // behind the Lighthouse that loops back to the plaza, a climbable Sky Stair, and seven Returned Keys.
 // Axes: +x east, -z north (toward the Lighthouse), y up. Plaza surface at y = 0.6.
+import { common } from '../../engine/pace';
 import { RUSH_DOOR, RushDoor } from './rushDoor';
 import { awning } from '../rush/fair';
 import { WaitingRoom } from './waitingRoom';
@@ -24,7 +25,7 @@ import { getGL, greyPass, showGL, sizeGL } from '../../engine/gl';
 import { mulberry32 } from '../../engine/rng';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { World, type Block } from '../../engine/thirdPerson';
-import { placeKit, stoneMat, texBox } from '../../engine/kit';
+import { indexed, placeKit, seenTo, stoneMat, texBox } from '../../engine/kit';
 import * as K from './kit3d';
 import { A, placeCastle, castleLoads } from './assets3d';
 import { goldenDinoFountain, animateFountain, type Fountain } from './landmarks';
@@ -354,17 +355,18 @@ export class Plaza {
     ['water', 'sky', 'bell', 'note'].forEach((n) => keepTree(this.scene.getObjectByName(n)));
     this.scene.traverse((o) => { if (o.name.startsWith('note:')) keepTree(o); });
     this.scene.updateMatrixWorld(true);
-    const buckets = new Map<string, { mat: THREE.Material; cast: boolean; geos: THREE.BufferGeometry[]; meshes: THREE.Mesh[] }>();
+    const buckets = new Map<string, { small: number; mat: THREE.Material; cast: boolean; geos: THREE.BufferGeometry[]; meshes: THREE.Mesh[] }>();
     this.scene.traverse((o) => {
       const m = o as THREE.Mesh;
       if (!m.isMesh || keep.has(m) || m.children.length > 0 /* removing it would take its children too */ || (m as THREE.InstancedMesh).isInstancedMesh || (m as THREE.SkinnedMesh).isSkinnedMesh || Array.isArray(m.material)) return;
       const mat = m.material as THREE.Material; if (mat.transparent || !m.visible) return;
       let anc: THREE.Object3D | null = m.parent; let hidden = false; while (anc) { if (!anc.visible) hidden = true; anc = anc.parent; } if (hidden) return;
-      const g = (m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone());
+      const g = indexed(m.geometry.clone());
       for (const a of Object.keys(g.attributes)) if (!['position', 'normal', 'uv', 'color'].includes(a)) g.deleteAttribute(a);
       g.clearGroups(); g.morphAttributes = {}; g.applyMatrix4(m.matrixWorld);
-      const key = matSig(mat) + '|' + Object.keys(g.attributes).sort().join(',') + '|' + m.castShadow;
-      let b = buckets.get(key); if (!b) { b = { mat, cast: m.castShadow, geos: [], meshes: [] }; buckets.set(key, b); }
+      g.computeBoundingBox(); const wide = g.boundingBox!.getSize(new THREE.Vector3()).length(), small = (m.userData.small as number | undefined) ?? seenTo(wide, g.index!.count / 3);
+      const key = small + '|' + matSig(mat) + '|' + Object.keys(g.attributes).sort().join(',') + '|' + m.castShadow;
+      let b = buckets.get(key); if (!b) { b = { small, mat, cast: m.castShadow, geos: [], meshes: [] }; buckets.set(key, b); }
       b.geos.push(g); b.meshes.push(m);
     });
     let before = 0, after = 0;
@@ -372,15 +374,15 @@ export class Plaza {
       if (b.meshes.length < 2) continue;
       before += b.meshes.length;
       for (const m of b.meshes) if (click.has(m)) m.visible = false; else m.parent?.remove(m);
-      // the heavy ones in three pieces, west, middle and east: what is behind you is not drawn
-      const tris = b.geos.reduce((a, g) => a + g.getAttribute('position').count / 3, 0), side = (g: THREE.BufferGeometry) => { g.computeBoundingBox(); const x = (g.boundingBox!.min.x + g.boundingBox!.max.x) / 2; return x < -17 ? 0 : x < 19 ? 1 : 2; };
-      const sets = tris > 40000 ? [0, 1, 2].map((k) => b.geos.filter((g) => side(g) === k)) : [b.geos];
+      // the heavy ones by the square, twenty-two metres to a side: what is behind you is not drawn, and what is near is drawn first
+      const tris = b.geos.reduce((a, g) => a + g.index!.count / 3, 0), cell = (g: THREE.BufferGeometry) => { g.computeBoundingBox(); const q = g.boundingBox!; return `${Math.round((q.min.x + q.max.x) / 44)},${Math.round((q.min.z + q.max.z) / 44)}`; };
+      let sets = [b.geos]; if (tris > 14000 || b.small) { const by = new Map<string, THREE.BufferGeometry[]>(); for (const g of b.geos) { const k = cell(g); if (!by.has(k)) by.set(k, []); by.get(k)!.push(g); } const small: THREE.BufferGeometry[] = []; sets = [...by.values()].filter((l) => l.reduce((a, g) => a + g.index!.count / 3, 0) > (b.small ? 700 : 2500) || (small.push(...l), false)); if (small.length) sets.push(small); }
       for (const set of sets) { if (!set.length) continue; const geo = mergeGeometries(set, false); if (!geo) continue; after++;
-        const merged = new THREE.Mesh(geo, b.mat); merged.castShadow = b.cast; merged.receiveShadow = true; merged.name = 'merged'; this.scene.add(merged); }
+        const merged = new THREE.Mesh(geo, b.mat); merged.castShadow = b.cast; merged.receiveShadow = true; merged.name = 'merged'; this.scene.add(merged); if (b.small) { geo.computeBoundingSphere(); const q = geo.boundingSphere!; if (q.radius < 40) this.smalls.push({ m: merged, c: q.center, far: b.small + q.radius }); } }
     }
     this.mergedStats = { before, after };
   }
-  mergedStats = { before: 0, after: 0 };
+  mergedStats = { before: 0, after: 0 }; private smalls: { m: THREE.Mesh; c: THREE.Vector3; far: number }[] = [];
 
   /** the districts around the plaza (docs/nexus-layout.md); the kit pieces stream in, the collision is there at once */
   ready: Promise<unknown> = Promise.resolve();
@@ -701,7 +703,7 @@ export class Plaza {
     if (this.diverModel?.ready) this.diverModel.group.visible = this.camPos.distanceTo(new THREE.Vector3(o.px, o.py + 1.5, o.pz)) > 0.85;
     this.crowd.update(dt, o.px, o.pz, this.camera, (x, z) => !this.world.blocked(x, z, GROUND_Y) && this.world.groundAt(x, z, GROUND_Y + 0.3) !== null, this.footShade(o.px, o.py, o.pz));
     this.rainMat.uniforms.uT.value = t; this.rainMat.uniforms.uC.value.copy(this.camPos);
-    const sm = this.renderer.shadowMap; sm.autoUpdate = false; if (this.shadeDue > 0) { this.shadeDue--; sm.needsUpdate = true; }
+    const sm = this.renderer.shadowMap; sm.autoUpdate = false; { const k = this.shadeDue > 0 ? 99 : [1, 0.75, 0.5][common.ease] * (this.quality === 'high' ? 1.5 : this.quality === 'low' ? 0.8 : 1); for (const q of this.smalls) q.m.visible = q.c.distanceTo(this.camPos) < q.far * k; } if (this.shadeDue > 0) { this.shadeDue--; sm.needsUpdate = true; }
     this.renderer.render(this.scene, this.camera); if (o.grey) greyPass(this.scene, this.camera, [...this.people.map((p) => p.model.group), this.diverModel?.group, this.lh.beam]); sm.autoUpdate = true; // (the renderer is shared: the other worlds redraw theirs)
   }
   /** the city's shadows are drawn once and kept (nothing in it moves); whoever walks has a soft shade underfoot instead */

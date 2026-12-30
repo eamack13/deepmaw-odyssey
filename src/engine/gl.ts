@@ -3,6 +3,9 @@
 import { common } from './pace';
 import * as THREE from 'three';
 
+// Every pixel asked every lamp for its light, even lamps too far off to reach it. A lamp out of range now costs one comparison.
+{ const C = THREE.ShaderChunk as Record<string, string>, k = 'lights_fragment_begin', b = '\t\tRE_Direct( directLight,'; if (C[k].includes(b)) C[k] = C[k].split(b).join('\t\tif ( directLight.visible ) RE_Direct( directLight,'); else console.warn('three.js moved its lamps: see gl.ts'); }
+
 let shared: { canvas: HTMLCanvasElement; renderer: THREE.WebGLRenderer } | null = null;
 export function getGL() {
   if (shared) return shared;
