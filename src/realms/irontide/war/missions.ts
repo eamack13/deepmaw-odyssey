@@ -56,7 +56,7 @@ export const SCRIPTS: Record<Exclude<MissionKind, 'range'>, Script> = {
       if (!b.heroic) b.tickets[1] = 800; // the first battle leans your way
       const W = b.T.villages;
       [W[2], W[1], W[0]].forEach((v, i) => b.objectives.push({ name: 'ABC'[i], pos: V(v.x, v.z, b), r: 45, owner: i === 2 ? 1 : 0, cap: i === 2 ? 1 : 0, kind: 'point' }));
-      for (let i = 0; i < 6; i++) b.spawn(i % 3 === 2 ? 'squid' : 'crab', 1, north(b), 0);
+      for (let i = 0; i < 6; i++) b.spawn(i % 3 === 2 ? 'squid' : 'crab', 1, i < 2 ? b.near(b.roadAt(0.46), 60) : i < 4 ? b.near(V(W[1].x, W[1].z, b), 90) : north(b), 0); // two are out ahead, two in the middle village, two still on the road
       b.say('gallow', b.heroic ? 'BUCKET. I came early. I could not SLEEP for looking forward to this.' : 'This is MY mud. I have the paperwork.'); if (b.heroic) b.spawn('gallow', 1, b.roadAt(0.05), 0);
     },
     step(b, dt) {
