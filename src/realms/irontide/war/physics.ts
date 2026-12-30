@@ -115,7 +115,7 @@ export class TankBody {
     if (!dir) return; const c = this.chassis, p = c.position, f = this.forward(), nose = (this.spec.len / 2) * dir, x = p.x + f.x * nose, z = p.z + f.z * nose;
     for (const b of this.P.T.bridges) {
       const s = Math.sin(b.rot), k = Math.cos(b.rot), dx = x - b.x, dz = z - b.z, on = dx * s + dz * k, off = dx * k - dz * s, half = this.spec.wid / 2; if (Math.abs(on) > b.len / 2 + 16 || Math.abs(off) > 3.7 + half + 0.4 || Math.abs(p.y - b.y) > 4) continue;
-      const turn = f.x * k - f.z * s, line = f.x * s + f.z * k, toward = line * dir * (Math.abs(on) > b.len / 2 ? -Math.sign(on) : 1); if (Math.abs(line) < 0.7 || (Math.abs(on) > b.len / 2 && toward < 0)) return; // (across it, or leaving)
+      const turn = f.x * k - f.z * s, line = f.x * s + f.z * k, mid = (p.x - b.x) * s + (p.z - b.z) * k; if (Math.abs(line) < 0.7 || (Math.abs(mid) > b.len / 2 + 10 && line * dir * mid > 0)) return; // (across it, or gone)
       const over = Math.abs(off) - (3.7 - half - 0.2); if (over > 0) { const d = -Math.sign(off) * Math.min(over, 1.1 * dt); p.x += k * d; p.z -= s * d; }
       if (over > -1.2 && Math.abs(turn) > 0.02) { const q = new CANNON.Quaternion(); q.setFromAxisAngle(this.up(), -Math.sign(turn * line) * Math.min(0.25 * dt, Math.abs(turn))); q.mult(c.quaternion, c.quaternion); } return;
     }
