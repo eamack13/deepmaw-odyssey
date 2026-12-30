@@ -141,6 +141,7 @@ function gunner(b: Battle3D, u: Unit, me: THREE.Vector3, tgt: Unit | null, know:
   const off = b.aimAt(u, lead, dt), need = Math.max(0.003, Math.min(0.03, (wide * 0.6) / Math.max(30, d))); g.settle = off < need ? g.settle + dt : 0;
   if (off < 0.06 && A.clearT <= 0) { A.clearT = 0.35; const l = lane(b, u, at, tgt, useMark); if (l === 'clear') A.masked = 0; else { A.masked += 0.35; if (l === 'wall') A.high = !A.high; if (l === 'friend' && A.asideT <= 0) { const s = b.rnd() < 0.5 ? 1 : -1, [x, z] = b.nav.openNear(me.x + nx * s * 15, me.z + nz * s * 15); A.aside = new THREE.Vector3(x, heightAt(b.T, x, z), z); A.asideT = 5; A.think = 0; } } }
   if (d > 760 && u.st.role !== 'sniper' && !lob) return; // too far for a gun like this: close in first
+  if (!lob && u.kind !== 'puffer' && Math.tan(u.spread) * d > wide * 1.4) return; // let the gun steady first
   if (u.reload > 0 || g.settle < [0.6, 0.4, 0.25][grade] || A.masked > 0 || u.stop) return;
   if (!useMark && !know!.vis && !lob) { if (know!.age > 3 || d > 450 || b.t - A.guessed < 12) return; A.guessed = b.t; } // one shell into the place it vanished from, now and then
   if (!useMark && !A.canPierce && !lob && A.state === 'flank' && d > 60 && u.st.pen < 130 && b.t - A.guessed < 9) return; // no plinking while it works round

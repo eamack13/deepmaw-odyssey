@@ -208,7 +208,7 @@ const eye = b.sightEye(u); this.mag += (ZOOMS[this.zoom] - this.mag) * (1 - Math
       if (on && on.alive && on.team === 1 && !on.quarter && u.alive) { const J = b.judge(u, on, this.aim!); if (J) this.read = { u: on, plate: J.plate, eff: J.res.eff, ang: J.ang, why: J.res.why, what: J.res.what === 'broke' ? 'tracks' : J.res.near ? 'maybe' : J.res.what }; }
     }
     if (this.free) { b.player.model.group.visible = true; cam.up.set(0, 1, 0); cam.position.set(...this.free.at); cam.fov = this.free.fov ?? 58; cam.updateProjectionMatrix(); cam.lookAt(...this.free.to); }
-    this.missileBeep(dt); b.eye.copy(cam.position); b.fx.draw(cam.position);
+    this.missileBeep(dt); b.eye.copy(cam.position); b.fx.pixel = (2 * Math.tan((cam.fov * Math.PI) / 360)) / Math.max(1, this.D.V.h); b.fx.draw(cam.position);
     leafClear.value = this.free ? 0 : b.plane ? 6 : b.scope ? 16 : cam.position.distanceTo(b.unitPos(b.player)) + 3;
     b.W.contact.update(b.units.filter((u) => u.model.group.visible).map((u) => ({ p: u.model.group.position, q: u.model.group.quaternion, len: u.st.spec.len, wid: u.st.spec.wid, ride: 0 })), cam.position);
     b.W.update(dt, cam, b.plane ? b.plane.a.pos : b.unitPos(b.player));
@@ -354,7 +354,13 @@ const eye = b.sightEye(u); this.mag += (ZOOMS[this.zoom] - this.mag) * (1 - Math
     const lim = Math.min(V.w, V.h) * (this.b.scope ? 0.4 : 0.3), out = !p.vis || off > lim, a = p.vis ? Math.atan2(p.y - cy, p.x - cx) : at.clone().sub(this.camera.position).dot(new THREE.Vector3(1, 0, 0).applyQuaternion(this.camera.quaternion)) > 0 ? 0 : Math.PI;
     ctx.save(); ctx.shadowColor = 'rgba(0,0,0,0.7)'; ctx.shadowBlur = 3; ctx.strokeStyle = ctx.fillStyle = rl > 0 ? 'rgba(255,176,112,0.95)' : on ? '#c8ffc0' : 'rgba(159,232,160,0.95)'; ctx.lineWidth = on ? 3 : 2;
     if (out) { ctx.translate(cx + Math.cos(a) * lim, cy + Math.sin(a) * lim); ctx.rotate(a); ctx.beginPath(); ctx.moveTo(10, 0); ctx.lineTo(-6, -8); ctx.lineTo(-6, 8); ctx.fill(); }
-    else { ctx.beginPath(); ctx.arc(p.x, p.y, 18, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (1 - rl)); ctx.stroke(); ctx.beginPath(); ctx.arc(p.x, p.y, 1.8, 0, 7); ctx.fill(); }
+    else {
+      // the aiming circle: no shell can leave it, and it is drawn exactly as wide as that. Keep still and it closes
+      const px = V.h / 2 / Math.tan((this.camera.fov * Math.PI) / 360), r = Math.tan(u.spread) * px, ring = Math.max(18, r + 7); if (r > 5) { ctx.save(); ctx.lineWidth = 1.5; ctx.globalAlpha = 0.9; ctx.strokeStyle = '#f4f0dc'; ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, 7); ctx.stroke(); ctx.restore(); }
+      ctx.beginPath(); ctx.arc(p.x, p.y, ring, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (1 - rl)); ctx.stroke();
+      // will it go through? full, half or empty, as well as green, amber or red
+      const W = this.read?.what, full = W === 'penetrated', half = W === 'maybe' || W === 'tracks'; if (!W) { ctx.beginPath(); ctx.arc(p.x, p.y, 1.8, 0, 7); ctx.fill(); } else { ctx.strokeStyle = ctx.fillStyle = full ? '#7dff8a' : half ? '#ffd24a' : '#ff6a4a'; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.arc(p.x, p.y, 4.5, 0, 7); ctx.stroke(); if (full || half) { ctx.beginPath(); ctx.arc(p.x, p.y, 4.5, full ? 0 : Math.PI / 2, full ? 7 : Math.PI * 1.5); ctx.fill(); } }
+    }
     ctx.restore(); if (u.stop) ui.txt(u.stop === 'low' ? 'GUN CAN’T GO LOWER' : 'GUN CAN’T GO HIGHER', cx, noteY, 13, '#ffb070', 'center', FONT, 800);
   }
   private tankCrosshair() {
@@ -443,6 +449,9 @@ const eye = b.sightEye(u); this.mag += (ZOOMS[this.zoom] - this.mag) * (1 - Math
     const q = 0.9 + Math.random() * 0.2, late = d / 340, near = Math.max(0, 1 - d / 260);
     if (k === 'fire') { const big = Math.min(1.6, size); if (size < 0.5) { A.noise(0.09, 0.2 * v, 900 * q, 0.7, 'bandpass', late, 0.6); A.tone(120 * q, 0.08, 'triangle', 0.12 * v, 0.6, late); } else { A.noise(0.05, 0.26 * v * near, 2600 * q, 0.6, 'highpass', 0, 0.5); A.noise(0.42, 0.32 * v, 420 * q, 0.6, 'lowpass', late * near, 0.3); A.tone(62 * q / big, 0.45, 'sine', 0.32 * v, 0.45, late * near); A.noise(1.5, 0.07 * v, 190 * q, 0.5, 'lowpass', late + 0.16, 0.4); } if (d < 30) { this.shake = Math.min(1, 0.5 * size); if (!this.calm && size > 0.5) this.kick = 0.9 * size; } }
     else if (k === 'boom') { A.noise(0.07, 0.2 * v * near, 1800 * q, 0.5, 'highpass', late, 0.4); A.noise(0.9, 0.3 * v, 230 * q, 0.5, 'lowpass', late, 0.28); A.tone(44 * q, 0.8, 'sine', 0.26 * v, 0.4, late); for (let i = 0; i < 3; i++) A.noise(0.08, 0.05 * v * near, 1500 + Math.random() * 1500, 1.5, 'bandpass', late + 0.25 + Math.random() * 0.5, 0.6); }
+    else if (k === 'thud') { A.noise(0.06, 0.16 * v * near, 1300 * q, 0.6, 'bandpass', late, 0.5); A.noise(0.5, 0.26 * v, 260 * q, 0.6, 'lowpass', late, 0.35); A.tone(58 * q, 0.35, 'sine', 0.2 * v, 0.5, late); for (let i = 0; i < 4; i++) A.noise(0.05, 0.03 * v * near, 900 + Math.random() * 900, 1.2, 'bandpass', late + 0.4 + Math.random() * 0.7, 0.6); }
+    else if (k === 'plunge') { A.noise(0.12, 0.2 * v, 700 * q, 0.6, 'lowpass', late, 0.5); A.noise(1.1, 0.16 * v, 1500 * q, 0.5, 'bandpass', late + 0.08, 0.3); }
+    else if (k === 'whip') { A.noise(0.035, 0.42, 3200 * q, 0.5, 'highpass', 0, 0.5); A.tone(900 * q, 0.05, 'square', 0.05, 0.4); A.noise(0.55, 0.2, 760 * q, 0.7, 'bandpass', 0.05, 0.3); }
     else if (k === 'ping') { A.tone(2300 * q, 0.34, 'triangle', 0.08 * v, 0.35, late); A.tone(3470 * q, 0.2, 'sine', 0.045 * v, 0.5, late); A.noise(0.04, 0.1 * v, 3200, 1, 'highpass', late); }
     else if (k === 'pierce') { A.noise(0.05, 0.2 * v, 2100 * q, 1, 'bandpass', late); A.tone(170 * q, 0.22, 'square', 0.07 * v, 0.4, late, 700); A.noise(0.3, 0.16 * v, 420, 0.8, 'lowpass', late + 0.03, 0.5); }
     else if (k === 'clank') { A.tone(410 * q, 0.16, 'square', 0.05 * v, 0.7, late, 1400); A.tone(633 * q, 0.22, 'triangle', 0.06 * v, 0.8, late); A.noise(0.05, 0.12 * v, 1500, 1.2, 'bandpass', late); }

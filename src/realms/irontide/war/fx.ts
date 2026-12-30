@@ -91,7 +91,7 @@ class Puffs {
   dispose() { this.geo.dispose(); (this.mesh.material as THREE.Material).dispose(); }
 }
 
-const rnd = (a: number, b: number) => a + Math.random() * (b - a), V0 = new THREE.Vector3(), tv = new THREE.Vector3();
+const rnd = (a: number, b: number) => a + Math.random() * (b - a), V0 = new THREE.Vector3(), tv = new THREE.Vector3(), tw = new THREE.Vector3(), tc = new THREE.Color();
 const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), SC = new THREE.Vector3(), UP = new THREE.Vector3(0, 0, 1), NONE = new THREE.Matrix4().makeScale(0, 0, 0);
 export class Fx {
   private map: THREE.Texture; private smokes: Puffs; private glows: Puffs;
@@ -99,8 +99,7 @@ export class Fx {
   private bitMesh: THREE.InstancedMesh;
   private craterMesh: THREE.InstancedMesh; private nextCrater = 0; onCrater?: (x: number, z: number, r: number) => void;
   private lights: { l: THREE.PointLight; life: number }[] = [];
-  private tr = Array.from({ length: MAX_TRACERS }, () => ({ a: new THREE.Vector3(), b: new THREE.Vector3(), c: new THREE.Color(), life: 0 })); private nextTr = 0;
-  private trMesh: THREE.LineSegments;
+  private trMesh: THREE.Mesh;
   constructor(public scene: THREE.Scene, public T: Terrain) {
     this.map = new THREE.TextureLoader().load(puffsUrl); this.map.colorSpace = THREE.SRGBColorSpace;
     this.smokes = new Puffs(MAX_SMOKE, this.map, false); this.glows = new Puffs(MAX_GLOW, this.map, true);
@@ -110,8 +109,8 @@ export class Fx {
     const g = x.createRadialGradient(64, 64, 4, 64, 64, 50); g.addColorStop(0, 'rgba(16,11,7,0.95)'); g.addColorStop(0.55, 'rgba(32,24,16,0.72)'); g.addColorStop(1, 'rgba(40,30,20,0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 128);
     const ct = new THREE.CanvasTexture(cc); ct.colorSpace = THREE.SRGBColorSpace;
     this.craterMesh = new THREE.InstancedMesh(new THREE.CircleGeometry(1, 20), new THREE.MeshStandardMaterial({ map: ct, roughness: 1, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 }), MAX_CRATERS); this.craterMesh.receiveShadow = true;
-    const tg = new THREE.BufferGeometry(); for (const k of ['position', 'color']) { const a = new THREE.BufferAttribute(new Float32Array(MAX_TRACERS * 6), 3); a.setUsage(THREE.DynamicDrawUsage); tg.setAttribute(k, a); } tg.setDrawRange(0, 0);
-    this.trMesh = new THREE.LineSegments(tg, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.9, depthWrite: false }));
+    const tg = new THREE.BufferGeometry(), ix: number[] = []; for (const k of ['position', 'color']) { const a = new THREE.BufferAttribute(new Float32Array(MAX_TRACERS * 12), 3); a.setUsage(THREE.DynamicDrawUsage); tg.setAttribute(k, a); } for (let i = 0; i < MAX_TRACERS; i++) ix.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4 + 1, i * 4 + 3, i * 4 + 2); tg.setIndex(ix); tg.setDrawRange(0, 0);
+    this.trMesh = new THREE.Mesh(tg, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false, fog: false }));
     for (const im of [this.bitMesh, this.craterMesh]) for (let i = 0; i < im.count; i++) im.setMatrixAt(i, NONE);
     for (const m of [this.smokes.mesh, this.glows.mesh, this.bitMesh, this.craterMesh, this.trMesh]) { m.frustumCulled = false; scene.add(m); }
     for (let i = 0; i < 4; i++) { const l = new THREE.PointLight(0xffc080, 0, 40, 2); scene.add(l); this.lights.push({ l, life: 0 }); }
@@ -163,7 +162,21 @@ export class Fx {
   fire(pos: THREE.Vector3) { this.spawn(this.fireball(), tv.set(pos.x + rnd(-0.5, 0.5), pos.y + Math.random(), pos.z + rnd(-0.5, 0.5)), new THREE.Vector3(0, 2.5, 0), 0.55, 1.6, 1.2, 0xffffff, 0xc04010); }
   flare(pos: THREE.Vector3, v: THREE.Vector3) { this.spawn(GLOW, pos, v, 0.12, 3.2, -6, 0xffd8a0, 0xff8030, 0, 0.6); this.spawn(SPARK, pos, v, 0.1, 1.1, 0, 0xffffff, 0xfff0d0); this.spawn(this.puff(), pos, V0, 2.2, 0.7, 0.9, 0xf0ece4, 0xd8d4cc, 0.2, 0.5); }
   spark(pos: THREE.Vector3, n = 8) { for (let i = 0; i < n; i++) this.spawn(SPARK, pos, new THREE.Vector3(Math.random() - 0.5, Math.random(), Math.random() - 0.5).normalize().multiplyScalar(rnd(8, 18)), rnd(0.3, 0.6), 0.35, 0, 0xffffff, 0xffa040, -10); }
-  tracer(a: THREE.Vector3, b: THREE.Vector3, col = 0xffd890) { const t = this.tr[this.nextTr]; this.nextTr = (this.nextTr + 1) % MAX_TRACERS; t.a.copy(a); t.b.copy(b); t.c.setHex(col).multiplyScalar(6); t.life = 0.06; }
+/** the shells in the air this frame: where each is drawn, which way it flies, how far it has come (set by battle.ts) */
+  readonly streaks: { p: THREE.Vector3; d: THREE.Vector3; far: number; kind: 'shell' | 'bullet'; col: number }[] = [];
+  /** how much of the world one pixel covers, a metre from the eye (set by the view) */
+  pixel = 0.0016;
+  /** what a shell throws up depends on what it lands in */
+  impact(what: 'earth' | 'stone' | 'wood' | 'water' | 'steel', pos: THREE.Vector3, n: THREE.Vector3, size = 1) {
+    const out = (up: number, side: number) => new THREE.Vector3(n.x * up * 0.6 + rnd(-side, side), up * (0.35 + 0.65 * Math.max(0, n.y)), n.z * up * 0.6 + rnd(-side, side)), at = tv.copy(pos).addScaledVector(n, 0.2);
+    if (what === 'steel') { this.spark(pos, 14); this.spawn(GLOW, at, V0, 0.08, 2.4 * size, 6, 0xffe0b0, 0xff8030); return; }
+    if (what === 'water') { for (let i = 0; i < 16; i++) this.spawn(this.puff(), tv.set(pos.x + rnd(-0.5, 0.5) * size, pos.y, pos.z + rnd(-0.5, 0.5) * size), new THREE.Vector3(rnd(-0.7, 0.7), rnd(4, 15) * Math.sqrt(size), rnd(-0.7, 0.7)), rnd(0.9, 1.7), 0.9 * size, 1.5 * size, 0xe8f0f0, 0xb8c8cc, -7, 0.75); for (let i = 0; i < 9; i++) { const a = i * 0.7, q = rnd(2, 4) * size; this.spawn(this.puff(), pos, new THREE.Vector3(Math.cos(a) * q, 0.6, Math.sin(a) * q), 1, 0.7 * size, 1.6 * size, 0xe0ecec, 0xc0d0d4, -1, 0.5); } return; }
+    const [c0, c1, n0, up] = what === 'earth' ? [0x4a3a28, 0x8a7a62, 12, 13] : what === 'stone' ? [0xb8b0a2, 0xd0cabe, 11, 7] : [0x8a7050, 0xb09a78, 7, 8];
+    for (let i = 0; i < n0; i++) this.spawn(this.puff(), at, out(rnd(up * 0.25, up) * Math.sqrt(size), 1.6), rnd(1.1, 2.6), 0.8 * size, 1.9 * size, c0, c1, what === 'earth' ? -5 : -0.6, 0.72);
+    if (what === 'stone') this.spark(pos, 5);
+    for (let i = 0; i < 7 + size * 3; i++) { const b = this.bits[this.nextBit]; this.nextBit = (this.nextBit + 1) % MAX_DEBRIS; b.p.copy(at); b.v.copy(out(rnd(5, 13), 4)); b.w.set(rnd(-9, 9), rnd(-9, 9), rnd(-9, 9)); b.s = (what === 'wood' ? 0.22 : 0.18) + Math.random() * 0.3 * size; b.life = 2.4; }
+    if (what === 'earth') this.crater(pos.x, pos.z, 0.9 * size);
+  }
   update(dt: number) {
     this.smokes.update(dt); this.glows.update(dt);
     for (const d of this.bits) {
@@ -171,15 +184,17 @@ export class Fx {
       const gy = heightAt(this.T, d.p.x, d.p.z); if (d.p.y < gy) { d.p.y = gy; d.v.multiplyScalar(0.3); d.v.y = Math.abs(d.v.y) * 0.3; d.w.multiplyScalar(0.5); }
     }
     for (const L of this.lights) { L.life -= dt; if (L.life <= 0) L.l.intensity = 0; }
-    for (const t of this.tr) t.life -= dt;
   }
   /** fill the batches for this frame's camera */
   draw(eye: THREE.Vector3) {
     this.smokes.draw(eye); this.glows.draw(eye);
     this.bits.forEach((d, i) => { if (d.life > 0) M.compose(d.p, Q.setFromEuler(E.set(d.r.x, d.r.y, d.r.z)), SC.setScalar(d.s * Math.min(1, d.life * 2))); this.bitMesh.setMatrixAt(i, d.life > 0 ? M : NONE); }); this.bitMesh.instanceMatrix.needsUpdate = true;
     const g = this.trMesh.geometry, P = g.getAttribute('position') as THREE.BufferAttribute, C = g.getAttribute('color') as THREE.BufferAttribute; let n = 0;
-    for (const t of this.tr) if (t.life > 0) { P.setXYZ(n, t.a.x, t.a.y, t.a.z); P.setXYZ(n + 1, t.b.x, t.b.y, t.b.z); C.setXYZ(n, t.c.r, t.c.g, t.c.b); C.setXYZ(n + 1, t.c.r, t.c.g, t.c.b); n += 2; }
-    g.setDrawRange(0, n); P.needsUpdate = C.needsUpdate = true;
+    for (const t of this.streaks) { if (n >= MAX_TRACERS) break; // a glowing head and a tail 20 m long, turned to face the eye and never thinner than two pixels
+      const shell = t.kind === 'shell', L = Math.min(shell ? 20 : 9, t.far), d = t.p.distanceTo(eye), w = Math.max(shell ? 0.2 : 0.07, this.pixel * d * (shell ? 1.3 : 0.8)), side = tw.copy(t.p).sub(eye).cross(t.d).normalize().multiplyScalar(w), k = 4 * n++, f = (shell ? 9 : 5) / (1 + d / 1400); tc.setHex(t.col).multiplyScalar(f);
+      for (let e = 0; e < 2; e++) for (let h = 0; h < 2; h++) { const s = h ? 1 : -1, q = e ? 0.25 : 1; P.setXYZ(k + e * 2 + h, t.p.x + side.x * s * q - t.d.x * L * e, t.p.y + side.y * s * q - t.d.y * L * e, t.p.z + side.z * s * q - t.d.z * L * e); C.setXYZ(k + e * 2 + h, e ? 0 : tc.r, e ? 0 : tc.g, e ? 0 : tc.b); }
+    }
+    g.setDrawRange(0, n * 6); P.needsUpdate = C.needsUpdate = true;
   }
   dispose() {
     this.smokes.dispose(); this.glows.dispose(); this.map.dispose();

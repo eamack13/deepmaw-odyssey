@@ -1,7 +1,7 @@
 // Shells land where the guns think they will, and the crosshair and the armour tell the same story.
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { PROJ, alongPath, fallTo, gunAngles, heightAtRange, intercept, layOn, solveCharge, solveElevation, stepBallistic, toward } from '../../src/realms/irontide/war/ballistics';
+import { LOOSE, PROJ, looseness, penAt, steady, steadyOf, stray, alongPath, fallTo, gunAngles, heightAtRange, intercept, layOn, solveCharge, solveElevation, stepBallistic, toward } from '../../src/realms/irontide/war/ballistics';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z); let seed = 5; const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 /** fly the real step and say how near it came to a point */
@@ -30,4 +30,10 @@ describe('the guns', () => {
     const p = V(0, 900, 0), v = V(80, -10, 30), m = fallTo(p, v, 0.01, () => 0)!, q = p.clone(), w = v.clone(); while (q.y > 0) stepBallistic(q, w, 0.01); expect(Math.hypot(q.x - m.x, q.z - m.z)).toBeLessThan(1);
     const dir = toward(3, 4, 0.02), at = alongPath(V(0, 50, 0), dir, 430, 0.01, 700); expect(at.distanceTo(V(0, 50, 0))).toBeCloseTo(700, 0); expect(nearest(V(0, 50, 0), dir.clone().multiplyScalar(430), 0.01, at)).toBeLessThan(0.01);
   });
+  it('the aiming circle: 0.8 m at 800 m when still, five times that at the most, and it closes in a second or two', () => {
+    const S = steadyOf(60000), at800 = (r: number) => Math.tan(r) * 800; expect(at800(looseness(S, 0, 0, 0))).toBeCloseTo(0.8, 1); expect(looseness(S, 1, 1, 1) / S.min).toBeCloseTo(LOOSE, 5); expect(looseness(S, 1, 0, 0)).toBeGreaterThan(S.min * 3);
+    let r = S.min * LOOSE, t = 0; while (r > S.min * 1.2 && t < 9) { r = steady(r, S.min, S, 1 / 60); t += 1 / 60; } expect(t).toBeGreaterThan(1.5); expect(t).toBeLessThan(2.6); let q = steadyOf(12000).min * LOOSE, tq = 0; while (q > steadyOf(12000).min * 1.2) { q = steady(q, steadyOf(12000).min, steadyOf(12000), 1 / 60); tq += 1 / 60; } expect(tq).toBeLessThan(t);
+  });
+  it('no shell ever leaves the circle, and they fall all round it', () => { const d = new THREE.Vector3(0.3, 0.1, 1).normalize(); let worst = 0, n = 0, left = 0; for (let i = 0; i < 4000; i++) { const s = stray(d, 0.004, (i * 0.618034) % 1, (i * 0.414214) % 1), a = s.angleTo(d); worst = Math.max(worst, a); if (a < 0.002) n++; if (s.x * d.z - s.z * d.x > 0) left++; } expect(worst).toBeLessThan(0.00401); expect(worst).toBeGreaterThan(0.0038); expect(n / 4000).toBeGreaterThan(0.3); expect(left / 4000).toBeGreaterThan(0.45); expect(left / 4000).toBeLessThan(0.55); });
+  it('solid shot loses about 12% of its bite by a kilometre, and high explosive none', () => { expect(penAt({ pen: 200, cal: 75, kind: 'ap' }, 1000)).toBeCloseTo(176, 0); expect(penAt({ pen: 50, cal: 75, kind: 'he' }, 1000)).toBe(50); });
 });
