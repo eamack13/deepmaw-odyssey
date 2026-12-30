@@ -7,6 +7,7 @@ import { DiverModel, canvasTex, diverLook } from '../nexus/diverModel';
 import { LOOKS, PersonModel } from '../nexus/personModel';
 import { M4, dye, fuse } from '../rush/fair';
 import { EMPTY, PANES, glass } from './panes';
+import { mayEnd } from './credits';
 
 const TAU = Math.PI * 2, TURN = Math.PI / 2, STEPS = 11, RISE = 0.2, FLAT = 0.42; // each landing: a flat part, then steps
 export const LANDINGS = 14, R = 3.95, WALL = 5.55, IN = 2.75, OUT = 5.3, UP = STEPS * RISE; // metres
@@ -53,8 +54,10 @@ export class Stair {
     // the clockwork's weight on its chain: it comes down as you go up
     const wg: THREE.BufferGeometry[] = [dye(new THREE.CylinderGeometry(0.34, 0.34, 1.3, 20), '#8a6e3c'), dye(new THREE.CylinderGeometry(0.4, 0.4, 0.1, 20), '#5a4a30', M4(0, 0.6, 0)), dye(new THREE.CylinderGeometry(0.4, 0.4, 0.1, 20), '#5a4a30', M4(0, -0.6, 0)), dye(new THREE.ConeGeometry(0.34, 0.4, 20), '#8a6e3c', M4(0, 0.85, 0))]; for (let i = 0; i < 90; i++) wg.push(dye(new THREE.TorusGeometry(0.07, 0.018, 5, 8), iron, M4(0, 1.12 + i * 0.36 * 0.98, 0, 0, i % 2 ? Math.PI / 2 : 0, 0, [1, 1.9, 1]))); this.weight.add(fuse(wg, { roughness: 0.4, metalness: 0.6 })); S.add(this.weight);
     this.diver = new DiverModel(diverLook(s)); S.add(this.diver.group); this.wren = new PersonModel(LOOKS.wren, 'stair_wren'); this.wren.group.position.set(Math.cos(0.02) * 4.35, 0, Math.sin(0.02) * 4.35); this.wren.group.rotation.y = Math.PI; S.add(this.wren.group);
+    this.helmet = mayEnd(s) || !!s.odyssey.flags.helmetDown; if (this.helmet) { const a = 12 * TURN + TURN * FLAT * 0.62, b = '#a87c3e', g = fuse([dye(new THREE.SphereGeometry(0.25, 26, 18), b, M4(0, 0.31, 0)), dye(new THREE.CylinderGeometry(0.2, 0.27, 0.12, 24), '#8a6432', M4(0, 0.06, 0)), ...[0, 1.15, -1.15].flatMap((q) => [dye(new THREE.TorusGeometry(0.115, 0.022, 8, 24), '#c89a50', M4(Math.sin(q) * 0.225, 0.33, Math.cos(q) * 0.225, 0, q, 0)), dye(new THREE.CircleGeometry(0.11, 20), '#141c26', M4(Math.sin(q) * 0.232, 0.33, Math.cos(q) * 0.232, 0, q, 0))]), dye(new THREE.CylinderGeometry(0.045, 0.05, 0.08, 12), '#c89a50', M4(0, 0.57, 0))], { roughness: 0.42, metalness: 0.7 }); g.position.set(Math.cos(a) * 4.75, 12 * UP, Math.sin(a) * 4.75); g.rotation.set(0, s.odyssey.flags.helmetDown ? -a + Math.PI / 2 : -a - Math.PI / 2 - 0.5, 0.06); S.add(g); const l = new THREE.PointLight('#ffd9a0', 5, 3.4, 1.6); l.position.set(Math.cos(a) * 4.1, 12 * UP + 1.1, Math.sin(a) * 4.1); S.add(l); }
     S.add(this.lamp, ...this.paneL); const mp = new Float32Array(260 * 3); for (let i = 0; i < 260; i++) { const a = i * 2.4, r = 0.6 + ((i * 0.377) % 1) * 4.4; mp.set([Math.cos(a) * r, ((i * 0.731) % 1) * H, Math.sin(a) * r], i * 3); } const mg = new THREE.BufferGeometry(); mg.setAttribute('position', new THREE.BufferAttribute(mp, 3)); this.motes = new THREE.Points(mg, new THREE.PointsMaterial({ map: softTex('glow'), color: '#ffe9c0', size: 0.055, transparent: true, opacity: 0.55, depthWrite: false })); S.add(this.motes);
   }
+  /** there's a helmet on the thirteenth landing */ helmet = false;
   private pools = new Map<string, THREE.Texture>();
   private pool(c: string) { let t = this.pools.get(c); if (!t) { t = canvasTex(128, 128, (g) => { const l = g.createRadialGradient(64, 64, 4, 64, 64, 62); l.addColorStop(0, c); l.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = l; g.fillRect(0, 0, 128, 128); }, 1); this.pools.set(c, t); this.tex.push(t); } return t; }
   ready() { return Promise.all([this.diver.loaded, this.wren.loaded]); }

@@ -300,7 +300,7 @@ function updateEnemies(dt) {
     e.px = e.x; e.py = e.y;
     if (e.spawnT > 0) { e.spawnT -= dt; e.t += dt; e.fv = damp(e.fv, Math.sign(p.x - e.x) || 1, 9, dt); continue; }
     if (e.kb > 0) { knockedStep(e, dt); continue; }
-    if (e.mate) fxMate(e, dt); else if (e.fed) fxFed(e, dt); else enemyAI(e, dt);
+    if (e.mate) fxMate(e, dt); else if (e.fed) fxFed(e, dt); else if (e.hold > 0) fxHeld(e, dt); else enemyAI(e, dt); if (G.fx && G.fx.light > 0) fxShy(e, dt);
     if (e.walker) walkerStep(e, dt);
     else if (e.type !== 'eel' && e.type !== 'urchin') { e.x += e.vx * dt; e.y += e.vy * dt; if (!e.anchored) collideTerrain(e, e.r * 0.8, 0.3); }
     // contact damage

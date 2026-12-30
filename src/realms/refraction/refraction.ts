@@ -17,6 +17,7 @@ import { CHAPTER13 } from '../../story/chapter13';
 import { DialogueRunner, type Scene } from '../../story/dialogue';
 import { drawDialogue } from '../../story/dialogueView';
 import { FONT_M } from '../nexus/ui';
+import { GAP, SPEED, creditRows, creditsLong, mayEnd, type Row } from './credits';
 import { Coral, Festival, type EraPlace } from './eras';
 import { Fair, Launch } from './eras2';
 import { Soup } from './soup';
@@ -27,7 +28,7 @@ import { SPAN, Stair, TOP } from './stair';
 import { R as RAD } from './stair';
 import { WAYS } from './street';
 
-type Mode = 'load' | 'stair' | 'lens' | 'window' | 'beam' | 'era' | 'turn' | 'login';
+type Mode = 'load' | 'stair' | 'lens' | 'window' | 'beam' | 'era' | 'turn' | 'login' | 'credits';
 type Panel = 'sheet' | 'pen' | 'hold' | null;
 const GOLD = '#ffd890', PALE = '#f4eee0', IRON = '#15171d', TERM = '#cfe9d8', HOLD = 3, TURN_T = 38;
 /** two days to begin with; the other two once he has asked you to come back for him, or in any life after this one */
@@ -61,7 +62,7 @@ export function refractionRealm(game: Game): Realm {
   function flush() { if (!dlg) return; const m = dlg.report.messages; for (; reported < m.length; reported++) D.ui.showToast(m[reported].text, m[reported].col); }
   function hushed() {
     const id = dlg!.scene.id, ev = [...dlg!.report.events]; flush(); dlg = null; clean(); if (id === 'lens_first') say('', 'The wheel turns the beam', 5); if (id === 'turn_look') { lens?.setPlans(plans); toWindow(OFFERS[0]); } if (id === 'turn_not') lens?.setPlans(plans);
-    for (const e of ev) { if (e.startsWith('act:') && era) { const a = e.slice(4); era.did(a); F().__ask = a === 'ask'; [0, 0.16, 0.34, 0.6].forEach((d, i) => tone([392, 494, 587, 784][i], 0.9, 'triangle', 0.05, 1, d)); } if (e === 'cook' && era) { soup = new Soup(red() ? 0.6 : 1); era.shot = (era as Fair).potShot; } if (e === 'eraEnd' && era) { const a = era.act; if (a) s.refraction.eras[era.id] = a; cut(() => toBeam(a), true); } } if (era?.cam) era.cam.dist = 6.6; game.markDirty(); game.save();
+    for (const e of ev) { if (e.startsWith('act:') && era) { const a = e.slice(4); era.did(a); F().__ask = a === 'ask'; [0, 0.16, 0.34, 0.6].forEach((d, i) => tone([392, 494, 587, 784][i], 0.9, 'triangle', 0.05, 1, d)); } if (e === 'credits') { s.refraction.ending = true; rows = creditRows(s); cut(() => open('', () => { roofs = new Roofs([], { ...s.refraction.eras }, red()); return roofs.loaded; }, () => { mode = 'credits'; rollT = 0; step = -1; mood('nexusLit'); }), false); } if (e === 'cook' && era) { soup = new Soup(red() ? 0.6 : 1); era.shot = (era as Fair).potShot; } if (e === 'eraEnd' && era) { const a = era.act; if (a) s.refraction.eras[era.id] = a; cut(() => toBeam(a), true); } } if (era?.cam) era.cam.dist = 6.6; game.markDirty(); game.save();
   }
 
   // ---------------------------------------------------------------- the stair
@@ -69,6 +70,7 @@ export function refractionRealm(game: Game): Realm {
     const S = stair!, I = D.Input, K = I.keys, P = I.pressed, free = !dlg && !paused && !onWipe; chime -= dt; let f = 0; if (free) { f = (K['KeyW'] || K['ArrowUp'] ? 1 : 0) - (K['KeyS'] || K['ArrowDown'] ? 1 : 0); S.look += ((K['ArrowRight'] || K['KeyD'] ? 1 : 0) - (K['ArrowLeft'] || K['KeyA'] ? 1 : 0)) * dt * 1.4; if (f) S.look *= 1 - Math.min(1, dt * 1.5); S.look = Math.max(-1.3, Math.min(1.3, S.look)); }
     const n = S.step(dt, f, !!K['ShiftLeft']); if (n && chime <= 0) { chime = 0.09; const i = (((Math.round((S.m / SPAN) * 100) / 100) * 9) | 0) % LEITMOTIF.length, sc = [0, 2, 3, 5, 7, 9, 10], d = LEITMOTIF[i].d, up = Math.floor(S.landing.i / 5) * 12; tone(D.audio.midi(62 + sc[d % 7] + 12 * Math.floor(d / 7) + up), 1.5, 'sine', 0.055, 1); tone(D.audio.midi(74 + sc[d % 7] + up), 0.7, 'triangle', 0.012, 1); }
     if (!free) return; if (queue.length) { talk(queue.shift()!); return; }
+    if (S.landing.i === 12 && S.helmet && mayEnd(s) && (P['KeyE'] || P['Enter'])) { clean(); S.look = 0; talk('helmet'); return; }
     if (S.m >= TOP + 1.05 * RAD - 0.02) { cut(() => toLens()); return; }
     if (S.m < 2.6) { if (P['KeyE'] || P['Enter']) { P['KeyE'] = P['Enter'] = false; greet(); if (!queue.length) talk('stair_mug'); } else if (P['KeyF'] && F().lensSeen) cut(() => toLens()); else if (P['KeyQ']) { P['KeyQ'] = false; leave(); } }
   }
@@ -88,6 +90,10 @@ export function refractionRealm(game: Game): Realm {
     if (P['KeyE'] || P['Enter']) { clean(); if (pane === 13) { noT = 2.4; tone(98, 1.2, 'sine', 0.06, 0.98); } else if (L.offer(pane)) { plan = L.offer(pane); hung = []; hookSel = 0; panel = 'sheet'; } } else if (P['Escape'] || P['KeyQ']) { clean(); mode = 'lens'; L.shot = null; L.pick(-1); }
   }
 
+  // ---------------------------------------------------------------- names, going up over the street
+  let rows: Row[] = [], rollT = 0;
+  function creditsStep(dt: number) { const I = D.Input, on = I.keys['Space'] || I.keys['KeyE'] || I.keys['Enter'] || I.mdown; rollT += dt * (on ? 7 : 1); roofs!.steer(dt, red() ? 0 : Math.cos(t * 0.09) * 0.07, 0); if (rollT > creditsLong(rows, D.V.h) + 1.5 || I.pressed['Escape']) { rollT = 1e6; clean(); cut(leave); } }
+  function drawCredits() { const { V, ctx } = D; ctx.fillStyle = 'rgba(8,6,16,0.42)'; ctx.fillRect(0, 0, V.w, V.h); if (rollT > 1e5) return; let y = V.h + 30 - rollT * SPEED; for (const r of rows) { y += GAP[r.k]; if (y < -40 || y > V.h + 40 || r.k === 'gap') continue; ctx.globalAlpha = Math.max(0, Math.min(1, (V.h - 46 - y) / 70, y / 90)); if (r.k === 'title') shade(r.t, V.w / 2, y, 46, GOLD, 'center', ui().FONT_T, 700); else shade(r.t, V.w / 2, y, r.k === 'head' ? 15 : 23, r.k === 'head' ? GOLD : PALE, 'center', r.k === 'head' ? ui().FONT_U : ui().FONT_T, 600); ctx.globalAlpha = 1; } keys('Hold Space to hurry them    ·    Esc  back to the street'); }
   // ---------------------------------------------------------------- the beam
   function beamStep(dt: number) {
     const R = roofs!, I = D.Input, K = I.keys, P = I.pressed; if (step >= 0) { step += dt / (red() ? 1 : 2.3); if (step >= 1 && !onWipe && R.caught) { const id = R.caught.era; cut(() => toEra(id), true); } return; } if (dlg || paused || onWipe) return;
@@ -132,7 +138,7 @@ export function refractionRealm(game: Game): Realm {
   }
   function login() {
     const p = plan!, word = pen, was = s, next = newFacet(s, p, Date.now(), { note: word, hang: hung }); void was; game.replaceState(next); s = game.state; drop(); showGL(false); mode = 'login'; loginT = 0; typed = 0; clean();
-    lines = ['> CONNECTION LOST', '> . . .', '> CONNECTION RESTORED', '', '> WELCOME BACK, DIVER.', `> SESSION ${String(s.odyssey.session).padStart(4, '0')} RESTORED.`, '> LAST WORDS ON RECORD:', word ? `  “${word}”` : '  [NONE LEFT]', '', '> WAKE UP.']; D.audio.SFX.crack();
+    lines = s.refraction.ending ? ['DIVER.'] : ['> CONNECTION LOST', '> . . .', '> CONNECTION RESTORED', '', '> WELCOME BACK, DIVER.', `> SESSION ${String(s.odyssey.session).padStart(4, '0')} RESTORED.`, '> LAST WORDS ON RECORD:', word ? `  “${word}”` : '  [NONE LEFT]', '', '> WAKE UP.']; D.audio.SFX.crack();
   }
   function loginStep(dt: number) {
     loginT += dt; if (loginT < 1.4) return; const total = lines.join('\n').length, was = typed; typed = Math.min(total, typed + dt * 34); if (Math.floor(typed) !== Math.floor(was) && (chime -= dt) <= 0) { chime = 0.045; tone(1400 + Math.random() * 300, 0.03, 'square', 0.02, 0.8); } if (was === 0) mood('login');
@@ -174,12 +180,13 @@ export function refractionRealm(game: Game): Realm {
   function hudOf() {
     const { V, ctx } = D; if (mode === 'stair' && stair) {
       const { i, flat } = stair.landing, foot = stair.m < 2.6; if (foot) { shade('E  Wren' + (F().lensSeen ? '      F  straight up' : '') + '      Q  out to the square', V.w / 2, V.h - 50, 15, GOLD, 'center', ui().FONT_U, 700); }
+      else if (i === 12 && stair.helmet && mayEnd(s)) { shade('A helmet. It’s your size', V.w / 2, V.h - 98, 25, GOLD, 'center', ui().FONT_T, 700); shade('E  pick it up', V.w / 2, V.h - 68, 15.5, GOLD, 'center', ui().FONT_U, 700); }
       else if (flat && i < 14) { const p = i < stair.lit && i < 12 ? PANES[i] : null; if (p) { shade(p.title, V.w / 2, V.h - 98, 25, GOLD, 'center', ui().FONT_T, 700); shade(p.line, V.w / 2, V.h - 68, 15.5); } else if (i === 12) shade(s.refraction.turned ? 'Clear glass, and somebody’s breath on it.' : 'A frame with no picture in it. It’s your height.', V.w / 2, V.h - 68, 15.5); else if (i === 13) shade('No window here. The wall’s slightly warm.', V.w / 2, V.h - 68, 15.5); } keys('W  climb    ·    S  down    ·    A D  look round    ·    Shift  hurry');
     } else if (mode === 'lens' && lens) { if (lens.near) label(lens.screen(lens.near), lens.near); }
     else if (mode === 'window' && lens) {
       if (panel === 'sheet') { drawSheet(); return; } if (panel === 'pen') { drawPen(); return; } if (panel === 'hold') { shade('Hold E to turn it', V.w / 2, V.h * 0.8, 24, GOLD, 'center', ui().FONT_T, 700); const w = 320; ctx.fillStyle = 'rgba(12,12,18,0.8)'; ctx.fillRect(V.w / 2 - w / 2, V.h * 0.8 + 26, w, 8); ctx.fillStyle = GOLD; ctx.fillRect(V.w / 2 - w / 2, V.h * 0.8 + 26, (w * held) / HOLD, 8); keys('Let go and it stops    ·    Esc  back'); return; }
       ctx.fillStyle = D.ui.grad(0, V.h - 130, 0, V.h, [[0, 'rgba(8,8,14,0)'], [0.4, 'rgba(8,8,14,0.72)'], [1, 'rgba(8,8,14,0.88)']]); ctx.fillRect(0, V.h - 130, V.w, 130); const o = lens.offer(pane); if (pane === 13) { if (noT > 0) shade('No.', V.w / 2, V.h - 70, 26, PALE, 'center', ui().FONT_T, 700); } else if (o) { shade(FRAMES[o.frame].name + '. ' + VERBS[o.verb].name, V.w / 2, V.h - 84, 23, GOLD, 'center', ui().FONT_T, 700); shade(FRAMES[o.frame].how, V.w / 2, V.h - 56, 15.5); } else shade(WAYS[pane].say, V.w / 2, V.h - 68, 16.5); keys(o ? '←  →  look along    ·    E  read what it costs    ·    Q  step back' : '←  →  look along    ·    Q  step back');
-    } else if (mode === 'turn') { if (skip) keys('Space  on'); }
+    } else if (mode === 'credits') drawCredits(); else if (mode === 'turn') { if (skip) keys('Space  on'); }
     else if (mode === 'beam' && roofs) {
       if (roofs.showing || step >= 0) return; const c = roofs.caught, h = roofs.hint(); if (c) { shade(c.what, V.w / 2, 60, 24, GOLD, 'center', ui().FONT_T, 700); shade(s.refraction.eras[c.era] ? 'You’ve been. That day is as you left it' : roofs.hold >= 2 ? 'E  step into it' : 'Hold it there', V.w / 2, 92, 16, PALE, 'center', ui().FONT_U, 700); } else if (h) shade(h.side ? (h.side < 0 ? '←  something catches the light, that way' : 'something catches the light, that way  →') : roofs.far < h.r.far ? 'It’s further out' : 'It’s nearer in', V.w / 2, 60, 16.5); keys('A D  turn the beam    ·    W S  further, nearer    ·    Q  back from the wheel');
     } else if (mode === 'era' && era && soup && !dlg && !paused) { soup.draw(D); keys('E or a click, when the needle is on the red');
@@ -194,7 +201,7 @@ export function refractionRealm(game: Game): Realm {
       if (onWipe) { wipe += dt * (prism ? 0.9 : 3.2); if (wipe >= 1.05) { const f = onWipe; onWipe = null; wipe = 1; f(); } } else if (mode !== 'load') wipe = Math.max(0, wipe - dt * (prism ? 1.1 : 2.4));
       if (mode === 'load' && load) { const L = load; L.t += dt; if (L.frames >= 2 && !L.made) { L.made = true; L.make().then(() => { L.ready = true; }, () => { L.ready = true; }); } if (L.made && (L.ready || L.t > 15) && L.t > 0.5) { load = null; clean(); L.then(); } return; }
       if (mode === 'login') { loginStep(dt); return; } if (mode === 'turn') { turnStep(dt); return; } if (!dlg && !panel && mode !== 'window' && !onWipe && !(mode === 'era' && crane >= 0) && !(mode === 'beam' && (roofs?.showing || step >= 0)) && D.hit('pause')) { paused = !paused; clean(); } if (paused) return;
-      if (mode === 'stair') stairStep(dt); else if (mode === 'lens') lensStep(dt); else if (mode === 'window') windowStep(dt); else if (mode === 'beam') beamStep(dt); else if (mode === 'era') eraStep(dt);
+      if (mode === 'stair') stairStep(dt); else if (mode === 'lens') lensStep(dt); else if (mode === 'window') windowStep(dt); else if (mode === 'beam') beamStep(dt); else if (mode === 'era') eraStep(dt); else if (mode === 'credits' && roofs && !onWipe) creditsStep(dt);
     },
     render() { const dt = Math.min(0.1, Math.max(1 / 240, t - last)); last = t; draw(dt); },
     exit(): RealmResult { removeEventListener('keydown', onKey, true); drop(); dlg = null; load = null; panel = null; showGL(false); return {}; },
