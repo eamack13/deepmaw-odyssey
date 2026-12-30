@@ -46,7 +46,12 @@ export class Street {
     this.bulbs = new Bulbs(B); G.add(this.bulbs.points);
     const at: THREE.Vector3[] = []; for (let i = 0; i < 44; i++) { const x = -19 + (i / 44) * 38 + Math.sin(i * 7.7) * 0.5; if (SPOTS.some((s) => Math.abs(s.x - x) < 1.5 && s.id !== 'mortimer')) continue; at.push(new THREE.Vector3(x, 0, -7.4 - (i % 3) * 0.8)); } this.crowd = new Crowd(at, new THREE.Vector3(0, 0, 10)); G.add(this.crowd.mesh);
     this.you = new Figure('you', 1.05); G.add(this.you.group); this.flag = marker('you', 0.44); G.add(this.flag);
-    for (const f of FOLK) { const o = new Figure(f.id); o.group.position.set(f.x, f.id === 'mortimer' ? 1.0 : 0, f.z); o.group.rotation.y = f.face; G.add(o.group); this.folk.set(f.id, o); }
+    for (const f of FOLK) { const o = new Figure(f.id); o.group.position.set(f.x, f.id === 'mortimer' ? 1.0 : f.id === 'gallow' ? 0.46 : 0, f.z); o.group.rotation.y = f.face; G.add(o.group); this.folk.set(f.id, o); }
+    { const c = FOLK.find((f) => f.id === 'gallow')!, L: THREE.BufferGeometry[] = [dye(new THREE.BoxGeometry(0.98, 0.4, 0.72), '#5a3a26', M4(0, 0.22, 0))]; // the crate he stands on
+      for (const y of [0.09, 0.23, 0.37]) for (const z of [-0.38, 0.38]) L.push(dye(new THREE.BoxGeometry(1.06, 0.115, 0.05), y > 0.2 && y < 0.3 ? '#8a6040' : '#7a5236', M4(0, y, z)));
+      for (let i = 0; i < 5; i++) L.push(dye(new THREE.BoxGeometry(0.2, 0.045, 0.82), i % 2 ? '#8a6242' : '#7c5638', M4(-0.43 + i * 0.215, 0.44, 0)));
+      for (const x of [-0.5, 0.5]) for (const z of [-0.41, 0.41]) L.push(dye(new THREE.BoxGeometry(0.09, 0.44, 0.04), '#4a3020', M4(x, 0.22, z)));
+      const o = fuse(L); o.position.set(c.x, 0, c.z); o.rotation.y = c.face; G.add(o); }
     G.add(this.shelf);
   }
   private booth(s: Spot, [c1, c2]: [string, string], B: BulbAt[]) {
