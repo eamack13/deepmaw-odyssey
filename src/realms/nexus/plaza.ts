@@ -3,6 +3,7 @@
 // Court, an outside stair and rooftops you reach by jumping, a plank bridge, a hidden niche, a stilt walkway
 // behind the Lighthouse that loops back to the plaza, a climbable Sky Stair, and seven Returned Keys.
 // Axes: +x east, -z north (toward the Lighthouse), y up. Plaza surface at y = 0.6.
+import { RUSH_DOOR, RushDoor } from './rushDoor';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import type { DeepAPI } from '../deep/types';
@@ -402,7 +403,7 @@ export class Plaza {
     const c: DistrictCtx = { scene: this.scene, world: this.world, Y: GROUND_Y, quality: this.quality, spots: this.spots, flames: this.flames, lampPosts: this.lampPosts,
       solid: (cx, cz, w, d, y0, y1, mat, tag) => this.solid(cx, cz, w, d, y0, y1, mat, tag) };
     this.ready = Promise.all([...this.people.map((p) => p.model.loaded), plazaCore(c, DAIS), skyline(c), studioInterior(c, this.portrait).then((d) => { this.studioDoor = d; }), studioRow(c), bureau(c, this.crowd), market(c), harbour(c), archiveSteps(c), lanternCourt(c), saltSteps(c), Promise.resolve(archway(c, -12.4, -3.7, 3.2, 0.75, 1.21, 3.2)), this.diverModel?.loaded]).catch((e) => console.warn(String(e)))
-      .then(() => Promise.all(castleLoads)).then(() => { this.mergeStatics(); this.keepDry(); this.lightSea(); this.stillShadows(); return this.crowd.load(this.scene); });
+      .then(() => Promise.all(castleLoads)).then(() => { this.mergeStatics(); this.keepDry(); this.lightSea(); this.rushDoor = new RushDoor(this.scene, GROUND_Y, this.quality); Object.assign(this.rushDoor.hit.userData, { kind: 'lm', id: 'rush' }); this.pickables.push(this.rushDoor.hit); this.stillShadows(); return this.crowd.load(this.scene); });
     this.peopleOut();
   }
 
@@ -474,8 +475,10 @@ export class Plaza {
     placeCastle(gate, 'metal-gate', 0, 0, 0, Math.PI / 2, 4.4, 4.0, 4.4, rust);
     const ig = new THREE.Sprite(K.M.glow(0xff8a4a, 0)); ig.scale.set(5, 5, 1); ig.position.set(0, 1.6, -0.6); gate.add(ig); this.portalGlows.push({ id: 'irongate', s: ig, col: 0xff8a4a });
     for (const sx of [-1.6, 1.6]) { const w = new THREE.Vector3(sx, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), -0.65); this.world.box(13.6 + w.x, 6.2 + w.z, 1, 1, 0, Y + 3.4); }
+    this.spots.push({ id: 'rush', kind: 'lm', pos: new THREE.Vector3(RUSH_DOOR.x - 1.3, Y, RUSH_DOOR.z), r: 2, label: 'The Rush' });
     this.spots.push({ id: 'irongate', kind: 'lm', pos: new THREE.Vector3(12.6, Y, 4.9), r: 1.8, label: 'The Iron Gate' });
   }
+  private rushDoor: RushDoor | null = null; calm = false;
   /** portals glow once their lamp is lit */
   private portalsOpen(lit: number, t: number) {
     const open = lit >= 3 && this.futureOpen;
@@ -562,7 +565,7 @@ export class Plaza {
     if (this.camera.aspect !== aspect) { this.camera.aspect = aspect; this.camera.updateProjectionMatrix(); }
     const t = o.t, dt = o.dt;
     this.setLamps(o.lit);
-    this.portalsOpen(o.lit, o.t);
+    this.portalsOpen(o.lit, o.t); this.rushDoor?.update(o.t, dt, o.lit >= 5, this.renderer.domElement.height, this.calm);
     const steady = o.lit >= 1 ? 1 : (Math.sin(t * 5.3) * Math.sin(t * 1.7 + 1) > -0.2 ? 1 : 0.2);
     this.lh.beam.rotation.y = t * (Math.PI * 2 / 12);
     ((this.lh.beam.children[0] as THREE.Mesh).material as THREE.MeshBasicMaterial).opacity = (0.16 + Math.min(1, o.lit / 6) * 0.24) * steady;

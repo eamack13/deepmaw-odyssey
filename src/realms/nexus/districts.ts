@@ -165,7 +165,8 @@ export async function market(c: DistrictCtx) {
   }
   // railings: the canal side (with the bridge gap), the east quay, the west quay (with the pier stair gap)
   railing(c, parts, 24, 7, 42.4, 7); railing(c, parts, 45.6, 7, 54, 7);
-  railing(c, parts, 54, 7, 54, 21);
+  railing(c, parts, 54, 7, 54, 11); railing(c, parts, 54, 16, 54, 21); c.world.box(54.3, 13.5, 0.5, 5.4, -1, Y + 6, 'barrier'); // between them, the way up to the Rush (rushDoor.ts)
+  for (const z of [11.4, 15.6]) c.world.box(53.9, z, 0.9, 0.9, 0, Y + 4);
   railing(c, parts, 24, 7, 24, 13.9); railing(c, parts, 24, 16.1, 24, 21);
   lamp(c, 24.8, 7.8, 0); lamp(c, 53.2, 7.8, Math.PI);
   // the market well at the centre of the square
@@ -180,13 +181,13 @@ export async function market(c: DistrictCtx) {
   stall('qp', 'Stall_Empty', 48, 19.6, Math.PI, 2, 1.1); // Mother Brine's
   stall('qp', 'Stall_Cart_Empty', 29.5, 8.6, 0, 3.2, 1.2);
   stall('qp', 'Stall_Cart_Empty', 35.5, 8.6, 0, 3.2, 1.2);
-  placeKit(c.scene, 'town', 'stall-red', 'nexus', 51.6, Y, 11.5, -Math.PI / 2, 2.1); c.world.box(51.6, 11.5, 2.2, 2.2, 0, Y + 2.6);
-  placeKit(c.scene, 'town', 'stall-green', 'nexus', 51.6, Y, 15.5, -Math.PI / 2, 2.1); c.world.box(51.6, 15.5, 2.2, 2.2, 0, Y + 2.6);
+  placeKit(c.scene, 'town', 'stall-red', 'nexus', 51.6, Y, 9.5, -Math.PI / 2, 2.1); c.world.box(51.6, 9.5, 2.2, 2.2, 0, Y + 2.6);
+  placeKit(c.scene, 'town', 'stall-green', 'nexus', 51.6, Y, 17.5, -Math.PI / 2, 2.1); c.world.box(51.6, 17.5, 2.2, 2.2, 0, Y + 2.6);
   // goods, against the stalls and walls
   const goods: [string, number, number, number][] = [
     ['Barrel_Apples', 26.6, 19.9, 0], ['FarmCrate_Apple', 29.4, 19.9, 0.2], ['Crate_Wooden', 33, 20.2, 0.1], ['Barrel', 36.6, 20, 0], ['Bag', 39.5, 20, 0.6],
     ['Vase_2', 43, 20.2, 0], ['Barrel', 52.9, 19.5, 0], ['Crate_Metal', 27.8, 8.2, 0.3], ['Barrel_Apples', 32.0, 8.1, 0], ['Bucket_Wooden_1', 38, 8, 0],
-    ['Crate_Wooden', 53, 9, 0.4], ['Chest_Wood', 53.1, 18, -Math.PI / 2],
+    ['Crate_Wooden', 48.6, 8.1, 0.4], ['Chest_Wood', 51.4, 20.0, Math.PI],
   ];
   for (const [name, x, z, r] of goods) { parts.push({ pack: 'qp', name, m: at(x, Y, z, r) }); c.world.box(x, z, 1.1, 1.1, 0, Y + 1.1); }
   // a potion seller's table, with candles
