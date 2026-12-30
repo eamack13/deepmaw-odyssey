@@ -34,8 +34,8 @@ export function drawDialogue(D: DeepAPI, s: GameState, d: DialogueRunner, t: num
       } else if (CHARS[sp]) drawPerson(D, CHARS[sp], bx + 88, by + bh + 104, { face: 1, t, scale: 1.75, talk: d.shown < d.text().length ? 1 : 0 });
       ctx.restore();
       tx = bx + 180; tw = bw - 210;
-      const nm = sp === 'you' ? (s.odyssey.name || 'You') : d.scene.id.startsWith('stall_') ? CHARS[sp]?.name ?? sp : cast(CHARS[sp]?.name ?? sp);
-      D.ui.txt(nm, tx, by + 28, 20, sp === 'you' ? '#bff8ee' : CHARS[sp]?.color ?? '#fff', 'left', FONT_G, 700);
+      if (sp === 'gran') { tx = bx + 30; tw = bw - 60; } const nm = sp === 'gran' ? 'Mara’s gran' : sp === 'you' ? (s.odyssey.name || 'You') : d.scene.id.startsWith('stall_') ? CHARS[sp]?.name ?? sp : cast(CHARS[sp]?.name ?? sp);
+      D.ui.txt(nm, tx, by + 28, 20, sp === 'gran' ? '#ffcf8a' : sp === 'you' ? '#bff8ee' : CHARS[sp]?.color ?? '#fff', 'left', FONT_G, 700);
       if (sp !== 'you' && CHARS[sp]) D.ui.txt(relName(s, sp as CharId), tx + ctx.measureText(nm).width + 14, by + 29, 11, 'rgba(255,241,200,0.45)', 'left', FONT_M, 600);
     }
     const txt = d.text();
