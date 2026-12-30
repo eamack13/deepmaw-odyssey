@@ -43,6 +43,8 @@ export class Physics {
   remove(b: CANNON.Body) { this.world.removeBody(b); }
   step(dt: number) { this.world.step(1 / 60, dt, 4); }
   /** the first thing a segment hits (terrain, statics, tanks) */
+  /** the same, but only what never moves by itself: ground, houses, rocks, props (tanks have armour.ts) */
+  solid(from: { x: number; y: number; z: number }, to: { x: number; y: number; z: number }) { const r = new CANNON.RaycastResult(); this.world.raycastClosest(new CANNON.Vec3(from.x, from.y, from.z), new CANNON.Vec3(to.x, to.y, to.z), { skipBackfaces: true, collisionFilterMask: ~(RAIL | 2) }, r); return r; }
   ray(from: CANNON.Vec3, to: CANNON.Vec3, skip?: CANNON.Body) {
     const r = new CANNON.RaycastResult();
     this.world.raycastClosest(from, to, { skipBackfaces: true, collisionFilterMask: ~RAIL }, r);
@@ -108,6 +110,16 @@ export class TankBody {
    * throttle -1..1 (W/S), steer -1..1 (A/D). Heavy but not sluggish: it answers at once and takes time to change. Off the
    * throttle it rolls on; the other way brakes hard, waits a breath and then backs up.
    */
+  /** a bridge gathers you in: a hull about to catch a corner on the end post is eased to the middle and straightened, as its driver would */
+  private gather(dir: number, dt: number) {
+    if (!dir) return; const c = this.chassis, p = c.position, f = this.forward(), nose = (this.spec.len / 2) * dir, x = p.x + f.x * nose, z = p.z + f.z * nose;
+    for (const b of this.P.T.bridges) {
+      const s = Math.sin(b.rot), k = Math.cos(b.rot), dx = x - b.x, dz = z - b.z, on = dx * s + dz * k, off = dx * k - dz * s, half = this.spec.wid / 2; if (Math.abs(on) > b.len / 2 + 16 || Math.abs(off) > 3.7 + half + 0.4 || Math.abs(p.y - b.y) > 4) continue;
+      const turn = f.x * k - f.z * s, line = f.x * s + f.z * k, mid = (p.x - b.x) * s + (p.z - b.z) * k; if (Math.abs(line) < 0.7 || (Math.abs(mid) > b.len / 2 + 10 && line * dir * mid > 0)) return; // (across it, or gone)
+      const over = Math.abs(off) - (3.7 - half - 0.2); if (over > 0) { const d = -Math.sign(off) * Math.min(over, 1.1 * dt); p.x += k * d; p.z -= s * d; }
+      if (over > -1.2 && Math.abs(turn) > 0.02) { const q = new CANNON.Quaternion(); q.setFromAxisAngle(this.up(), -Math.sign(turn * line) * Math.min(0.25 * dt, Math.abs(turn))); q.mult(c.quaternion, c.quaternion); } return;
+    }
+  }
   drive(throttle: number, steer: number, dt: number, mods = { accel: 1, vmax: 1 }) {
     const s = this.spec, m = this.chassis.mass, wheels = this.vehicle.wheelInfos.length, c = this.chassis, vel = c.velocity;
     const v = this.speed, fw = this.forward(), climb = fw.y * (v < -0.3 ? -1 : v > 0.3 ? 1 : Math.sign(throttle)), tilt = Math.asin(Math.min(1, Math.abs(fw.y))); this.last = v; this.going += (going(this.P.T, c.position.x, c.position.y, c.position.z) - this.going) * Math.min(1, dt * 4);
@@ -135,6 +147,7 @@ export class TankBody {
     // beached: the belly is on a bank and the wheels hang in the air. Real tracks would still claw at it, so the hull is
     // hauled along (enough to beat the ground's drag on the belly), and it can still turn.
     let grip = contact; if (contact < 0.75 && (throttle !== 0 || steer !== 0) && this.up().y > 0.5 && this.bellied()) { grip = Math.max(contact, 0.6); if (throttle !== 0 && Math.abs(want - v) > 0.3) { const a = Math.sign(want - v) * (s.accel * mods.accel * (1 - contact) + 6 + Math.abs(fw.y) * GRAVITY * 0.7) * dt, q = vel; q.x += fw.x * a; q.z += fw.z * a; q.y += Math.max(0, fw.y * Math.sign(throttle)) * Math.abs(a) + 2.5 * dt; if (Math.abs(v) > 0.8) this.hung = 0; else if ((this.hung += dt) > 0.7) { this.hung = 0.25; q.y = Math.max(q.y, 1.9); q.x += fw.x * Math.sign(throttle) * 1.5; q.z += fw.z * Math.sign(throttle) * 1.5; } /* (hung up for good: the engine heaves her over it) */ } }
+    if (Math.abs(steer) < 0.5) this.gather(Math.sign(throttle), dt);
     // Steering. A raycast vehicle's wheels enforce "no sideways slip" as a hard constraint, which a long tank hull
     // can't overcome, so the hull turns by a yaw rate with inertia (it builds up and runs down: weighty), applied to
     // the hull's orientation and carried into its velocity. Everything else (suspension, slopes, collisions,

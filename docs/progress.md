@@ -42,7 +42,7 @@ Reference while working on any area: [polish-notes.md](polish-notes.md) (the own
 - [x] Section 11.2: AI seeing, hearing and remembering, with no cheating
 - [x] Section 11.4: AI gunnery (target value, drifting aim error, line of fire). Shots that hit: 18.2% before, 25.8% after; hits that hurt 62% before, 83% after; hits on friends 11 before, 1 after; still target at 400 m: 46 to 84% by gun
 - [x] Section 6 + bug 3: player driving (rolls on 15 to 28 m, brakes in under 1.4 s to half speed, 0.2 s pause before reverse, squat, dip and lean, ground types, slopes, ramming, walls give way, wheels on the drawn ground). Mud thrown by the outside track and the change of sound by ground come with sections 12.6 and 10. Enemy crawling fell from 7.2% to 4.5%, because wheel rays no longer miss the ground
-- [ ] Section 5 + bugs 8, 9: armour plates, one `shotResult()`, internal parts, honest blast, hit camera
+- [x] Section 5 + bugs 8, 9: armour plates cut from the drawn tank, one `shoot()` for sight, shell and enemy gunners (200 random shots: 198 agree, the other 2 graze a track edge), crew and parts inside, honest blast, hit camera
 - [ ] Section 3: drop, shell visuals, near-miss crack, impacts by surface, the aiming circle
 - [ ] Section 4: the scope (two marks, drop marks, range finder and sight setting, will-it-go-through mark, clear glass)
 - [ ] Section 11.3: AI choosing positions (cover, hull-down, peek and shoot, angling, falling back)
@@ -50,6 +50,7 @@ Reference while working on any area: [polish-notes.md](polish-notes.md) (the own
 - [ ] Section 11.6: a personality for each enemy, allies on the same brain, fighters that use height
 - [ ] Sections 11.7 and 11.8: fair difficulty, F4 view of their minds, 20-seed battle test of every target
 - [x] Owner: planes must not be turned round at the edge of the map; the land has to carry on past it
+- [x] Found on the way: a Maus could be caught for good on a bridge’s end post; village windmills were a pair of sails lying in the grass with an unseen block round them (now real windmills that turn); convoy, lantern and the first missions retuned for the better enemy
 - [ ] Section 12.4: ground, road, grass, mud, rock, river bank, fields
 - [ ] Section 12.5: the Maus and the other tanks (separate materials, detail, wear, loose parts, tracks)
 - [ ] Section 12.6: effects (muzzle blast, pressure wave, lit smoke, explosions in four beats, impacts)

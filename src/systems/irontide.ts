@@ -8,7 +8,7 @@ export type PlayTank = 'maus' | 'minnow' | 'crab' | 'squid' | 'eel' | 'octopus' 
 export type Special = 'brace' | 'sprint' | 'autoload' | 'ink' | 'charge' | 'barrage' | 'inflate' | 'salute';
 export interface IronState {
   won: boolean[]; ace: boolean[]; heroic: boolean[]; best: number[]; up: Record<string, number>; battles: number; gallow: '' | 'spared' | 'sunk'; arrived: boolean;
-  tanks: Record<string, boolean>; tank: string; crew: Record<string, number>; stripes: number; opts: { mouse: boolean; assist: boolean };
+  tanks: Record<string, boolean>; tank: string; crew: Record<string, number>; stripes: number; opts: { mouse: boolean; assist: boolean; /** the hit camera; left out means on */ xray?: boolean };
 }
 /** how many battles the campaign has; Mercy is the last */
 export const FRONT = 10, MERCY = 9;

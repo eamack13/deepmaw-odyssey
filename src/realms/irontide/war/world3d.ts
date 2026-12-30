@@ -6,7 +6,7 @@ import { mergeVertices, toCreasedNormals } from 'three/examples/jsm/utils/Buffer
 import { getGL } from '../../../engine/gl';
 import { SIZE, N, CELL, HALF, heightAt, normalAt, mulberry, distToPolyline, type Terrain } from './terrain';
 import type { Physics } from './physics';
-import { makeBridge } from './models';
+import { makeBridge, makeWindmill } from './models';
 import { Building, windowGlow } from './buildings';
 import { placeKit, mergeKit, at as put, type KitPart } from '../../../engine/kit';
 import { Sun, Contact, bakeShade } from './shade';
@@ -220,6 +220,7 @@ vec3 wcol = mix(vec3(0.115, 0.10, 0.052), vec3(0.018, 0.042, 0.036), smoothstep(
     }
   }
 
+  private mills: THREE.Object3D[] = [];
   private buildVillages() {
     const T = this.T;
     for (const v of T.villages) {
@@ -234,8 +235,8 @@ vec3 wcol = mix(vec3(0.115, 0.10, 0.052), vec3(0.018, 0.042, 0.036), smoothstep(
       // the square: a windmill on the edge (a landmark you can see from anywhere in the valley), a well, carts, stalls
       const R = mulberry(Math.round(v.x * 7 + v.z));
       const wm = [v.x + v.r * 0.85, v.z - v.r * 0.4];
-      void placeKit(this.scene, 'town', 'windmill', 'iron', wm[0], heightAt(T, wm[0], wm[1]) - 0.3, wm[1], R() * 6, 9, (o) => { o.name = 'windmill'; });
-      this.P.box(wm[0], heightAt(T, wm[0], wm[1]) + 8, wm[1], 7, 16, 7, 0, 'house');
+      const low = Math.min(...[-3, 3].flatMap((x) => [-3, 3].map((z) => heightAt(T, wm[0] + x, wm[1] + z)))), mill = makeWindmill(); mill.group.position.set(wm[0], low + 0.35, wm[1]); mill.group.rotation.y = Math.atan2(v.x - wm[0], v.z - wm[1]) + 0.9; mill.group.traverse((o) => { o.castShadow = o.receiveShadow = true; }); mill.sails.rotation.z = R() * 6; this.mills.push(mill.sails); this.scene.add(mill.group);
+      this.P.box(wm[0], heightAt(T, wm[0], wm[1]) + 8, wm[1], 5.6, 16, 5.6, 0, 'house');
       // the street: what people left outside when they went down to the cellars, in a few merged meshes a village
       const props: [string, string, number][] = [['town', 'cart', 3.2], ['town', 'cart-high', 3.2], ['town', 'stall-red', 3.4], ['town', 'stall-green', 3.4], ['survival', 'barrel', 2.4], ['survival', 'box-large', 2.6], ['graveyard', 'hay-bale', 3], ['town', 'fence-broken', 3.5], ['survival', 'resource-wood', 3], ['town', 'planks', 2.8], ['graveyard', 'lightpost-single', 3], ['survival', 'resource-planks', 3], ['town', 'wall-broken', 3], ['graveyard', 'bench', 2.8], ['survival', 'bucket', 2.4], ['graveyard', 'debris-wood', 3.2]], parts: KitPart[] = [];
       const lay = (n: [string, string, number], x: number, z: number, rot: number) => parts.push({ pack: n[0], name: n[1], m: put(x, heightAt(T, x, z), z, rot, n[2]) });
@@ -341,7 +342,7 @@ vec3 ms = texture2D(tMoss, vRP.xz / 3.0).rgb; diffuseColor.rgb = mix(rk * 1.25, 
     this.waterT.value += dt; this.sky.position.copy(cam.position); this.wilds.update(cam.position);
     blow(dt); for (const t of this.falling) { t.down = Math.min(1, t.down + dt * (0.6 + t.down * 2.5)); this.treeMatrix(t); this.forest.touch(t); if (t.down >= 1) this.falling.delete(t); }
     this.forest.update(getGL().renderer, cam);
-    for (const h of this.houses) h.obj.step(dt);
+    for (const m of this.mills) m.rotation.z += dt * 0.32; for (const h of this.houses) h.obj.step(dt);
     this.grass.update(dt, cam); if (!this.grass.group.visible) this.marks.follow(cam.position.x, cam.position.z);
   }
 }

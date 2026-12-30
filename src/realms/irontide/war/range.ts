@@ -3,7 +3,7 @@
 // circling planes, bomb circles; every shot drawn as it was predicted and as it flew; sliders for the numbers behind it.
 import * as THREE from 'three';
 import type { DeepAPI } from '../../deep/types';
-import type { Battle3D, BattleInput, Shell, Unit } from './battle';
+import type { Battle3D, BattleInput, Shell, TankShape, Unit } from './battle';
 import type { MissionDef, Script } from './missions';
 import type { TankKind } from './tankModel';
 import { PROJ, stepBallistic } from './ballistics';
@@ -76,7 +76,7 @@ const put = (l: THREE.Line, i: number, p: THREE.Vector3) => { const a = l.geomet
 export class RangeTools {
   open = false; armour = false; /** the pointer is on the panel, so a press there is not a shot */ over = false;
   shot: { s: Shell; plan: THREE.Vector3[]; n: number; off: number; near: number; name: string; dist: number; done: boolean } | null = null;
-  private plan = line(0xffc040); private real = line(0x50e8ff); private boxes = new Map<Unit, THREE.Group>(); private drag = -1; private vWas = new THREE.Vector3(); private g = 1; note = '';
+  private plan = line(0xffc040); private real = line(0x50e8ff); private boxes = new Map<Unit, TankShape>(); private drag = -1; private vWas = new THREE.Vector3(); private g = 1; note = '';
   dials: Dial[];
   constructor(private D: DeepAPI, private b: Battle3D) {
     const u = b.player, st = u.st, sp = st.spec; b.scene.add(this.plan, this.real);
@@ -103,9 +103,9 @@ export class RangeTools {
   input(P: Record<string, boolean>) { if (P['KeyT']) this.open = !this.open; if (P['KeyH']) this.armour = !this.armour; }
   /** the shapes shells are tested against, coloured by thickness */
   private paint() {
-    for (const [u, g] of this.boxes) if (!this.armour || !u.alive || !this.b.units.includes(u)) { this.b.scene.remove(g); this.boxes.delete(u); }
+    for (const [u, g] of this.boxes) if (!this.armour || !u.alive || !this.b.units.includes(u)) { this.b.scene.remove(g.root); this.boxes.delete(u); }
     if (!this.armour) return;
-    for (const u of this.b.units) { if (!u.alive || u === this.b.player) continue; let g = this.boxes.get(u); if (!g) { g = this.b.armourShape(u); this.b.scene.add(g); this.boxes.set(u, g); } const c = u.body.chassis; g.position.set(c.position.x, c.position.y, c.position.z); g.quaternion.set(c.quaternion.x, c.quaternion.y, c.quaternion.z, c.quaternion.w); }
+    for (const u of this.b.units) { if (!u.alive || u === this.b.player) continue; let g = this.boxes.get(u); if (!g) { g = this.b.armourShape(u); this.b.scene.add(g.root); this.boxes.set(u, g); } const p = this.b.stance(u); g.root.position.copy(p.pos); g.root.quaternion.copy(p.q); g.turret.rotation.y = p.yaw; g.gun.rotation.x = -p.pitch; }
   }
   draw() {
     this.paint(); const { ctx, V, ui, Input: I } = this.D, F = this.D.util.FONT_U, b = this.b, S = this.shot, x = 14, y = 14; this.over = false;

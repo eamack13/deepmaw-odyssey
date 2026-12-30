@@ -15,7 +15,7 @@ export const MISSIONS: MissionDef[] = [
   { i: 1, name: 'Octopus Ridge', sub: 'silence the guns', kind: 'breakthrough', seed: 11, mood: 'morning', map: [0.2, 0.42], brief: 'Four artillery batteries are shelling the valley from the northern village. Break through and destroy them all.', tip: 'Keep moving: their shells land where you were.', heroic: 'Six batteries, and they have your range.' },
   { i: 2, name: 'The Flak Orchard', sub: 'own the sky', kind: 'air', seed: 17, mood: 'noon', map: [0.24, 0.84], brief: 'Flak and fighters own this valley. Destroy the three flak sites and shoot down four fighters. Your plane is ready.', tip: 'Q: fly. Turn often, the flak finds a straight line.', heroic: 'Six fighters to bring down, and they hunt in pairs.' },
   { i: 3, name: 'Eel Crossing', sub: 'hold the bridge', kind: 'bridge', seed: 23, mood: 'overcast', map: [0.36, 0.6], brief: 'Hold the bridge for five minutes. Eel tank destroyers will try to cross. Mines are your friend.', tip: 'M: lay a mine where they will come.', heroic: 'Every wave brings two more.' },
-  { i: 4, name: 'The Grey Shore', sub: 'see them through', kind: 'convoy', seed: 31, mood: 'dusk', map: [0.48, 0.82], brief: 'Escort four supply carriers along the road to the northern village. At least two must arrive.', tip: 'Go ahead of them, not beside them.', heroic: 'Three of the four must arrive.' },
+  { i: 4, name: 'The Grey Shore', sub: 'see them through', kind: 'convoy', seed: 31, mood: 'dusk', map: [0.48, 0.82], brief: 'Escort four supply carriers along the road to the northern village. They keep behind you, so go first and clear the way. At least two must arrive.', tip: 'Go ahead of them, not beside them.', heroic: 'Three of the four must arrive.' },
   { i: 5, name: 'Rustwater', sub: 'burn the fuel', kind: 'works', seed: 41, mood: 'mist', map: [0.5, 0.36], brief: 'Their fuel is hidden in the morning mist: four dumps, somewhere inside the marked circles. Find them and burn them before the mist lifts. Squid crews are laying ink to hide them.', tip: 'Nobody sees far today. Neither do they.', heroic: 'Less time, and thicker ink.' },
   { i: 6, name: 'Low Lantern', sub: 'keep it burning', kind: 'night', seed: 47, mood: 'night', map: [0.63, 0.6], brief: 'The lantern at Low Lantern is the only light on the front, and they want it out. Four attacks, from every side, in the dark. Your flares are starshells tonight: what they light, everyone can see.', tip: 'F: starshell. Fire at the flashes.', heroic: 'Six attacks, and the lamp is cracked already.' },
   { i: 7, name: 'The 6:15', sub: 'it must not arrive', kind: 'train', seed: 53, mood: 'evening', rail: true, map: [0.76, 0.8], brief: 'An armoured train is coming down the valley with everything the enemy has left. Stop the engine, or shoot away its freight: no more than one wagon may get through. Shoot a wagon loose and all behind it stay behind.', tip: 'A bomb on the rails ahead stops it while they mend the line.', heroic: 'It does not stop for water, and nothing may get through.' },
@@ -61,7 +61,7 @@ export const SCRIPTS: Record<Exclude<MissionKind, 'range'>, Script> = {
     step(b, dt) {
       b.capture(dt); const mine = b.objectives.filter((o) => o.owner === 0).length, theirs = b.objectives.filter((o) => o.owner === 1).length;
       if (mine > theirs) b.tickets[1] -= (mine - theirs) * 2.4 * dt; else if (theirs > mine) b.tickets[0] -= (theirs - mine) * 2.4 * dt;
-      b.waveT -= dt; if (b.waveT <= 0) { b.waveT = 32; if (foes(b).length < 9) wave(b, [0, 1, 2].map(() => pick(b, ['crab', 7], ['squid', 3])), b.roadAt(0.03)); b.reinforce(3); }
+      b.waveT -= dt; if (b.waveT <= 0) { b.waveT = 32; if (foes(b).length < (b.heroic ? 9 : 6)) wave(b, (b.heroic ? [0, 1, 2] : [0, 1]).map(() => pick(b, ['crab', 7], ['squid', 3])), b.roadAt(0.03)); b.reinforce(4); }
       if (b.tickets[1] < 600 && !b.units.some((u) => u.kind === 'gallow')) { b.spawn('gallow', 1, b.roadAt(0.05), 0); b.event('info', b.unitPos(b.player), 'Sergeant Gallow enters the field!', true); b.say('gallow', 'Enough. ENOUGH. Stand aside, all of you. I will pinch it myself.'); }
       if (b.tickets[1] <= 0) b.end(true); if (b.tickets[0] <= 0) b.end(false);
     },
@@ -76,7 +76,7 @@ export const SCRIPTS: Record<Exclude<MissionKind, 'range'>, Script> = {
     },
     step(b, dt) {
       b.tickOff(); if (b.objectives.every((o) => o.owner === 0)) b.end(true);
-      b.waveT -= dt; if (b.waveT <= 0) { b.waveT = 40; if (foes(b).length < 8) wave(b, [pick(b, ['eel', 1], ['crab', 1]), 'crab'], b.roadAt(0.03)); b.reinforce(3); }
+      b.waveT -= dt; if (b.waveT <= 0) { b.waveT = 40; if (foes(b).length < (b.heroic ? 8 : 6)) wave(b, [pick(b, ['eel', 1], ['crab', 1]), 'crab'], b.roadAt(0.03)); b.reinforce(3); }
     },
     goal(b, u) { return u.team === 0 ? undefined : b.roadAt(0.5); },
     status: (b) => `${b.objectives.filter((o) => o.owner === 0).length} / ${b.objectives.length} batteries silenced`,
@@ -107,7 +107,7 @@ export const SCRIPTS: Record<Exclude<MissionKind, 'range'>, Script> = {
     setup(b) {
       for (let i = 0; i < 4; i++) b.spawn('minnow', 0, b.roadAt(0.95 - i * 0.012), Math.PI, { truck: true });
       const v = b.T.villages; b.objectives.push({ name: v[0].name, pos: V(v[0].x, v[0].z, b), r: 50, owner: 0, cap: 0, kind: 'destination' });
-      for (const q of [v[2], v[1]]) for (let i = 0; i < 3; i++) { const u = b.spawn(i === 2 ? 'eel' : 'crab', 1, b.near(new THREE.Vector3(q.x, 0, q.z), 120), 0); u.ai.hold = new THREE.Vector3(q.x, 0, q.z); }
+      for (const q of [v[2], v[1]]) for (let i = b.heroic ? 0 : 1; i < 3; i++) { const u = b.spawn(i === 2 ? 'eel' : 'crab', 1, b.near(new THREE.Vector3(q.x, 0, q.z), 120), 0); u.ai.hold = new THREE.Vector3(q.x, 0, q.z); }
       for (let i = 0; i < 2; i++) b.spawnFighter(1); b.need = b.heroic ? 3 : 2;
     },
     step(b, dt) {
@@ -140,7 +140,7 @@ export const SCRIPTS: Record<Exclude<MissionKind, 'range'>, Script> = {
   // a lamp in the dark, and four attacks on it from different sides
   night: {
     setup(b) {
-      const v = b.T.villages[2], { group, lamp } = makeLantern(), p = b.addProp({ name: 'The lantern', kind: 'lantern', x: v.x - 6, z: v.z + 14, size: [4.5, 12, 4.5], hp: b.heroic ? 2200 : 3600, armor: 40, team: 0, obj: group, rot: 0 }); p.lamp = lamp; b.W.beacon(p.pos.clone().setY(p.pos.y + 13.3));
+      const v = b.T.villages[2], { group, lamp } = makeLantern(), p = b.addProp({ name: 'The lantern', kind: 'lantern', x: v.x - 6, z: v.z + 14, size: [4.5, 12, 4.5], hp: b.heroic ? 3600 : 7000, armor: 40, team: 0, obj: group, rot: 0 }); p.lamp = lamp; b.W.beacon(p.pos.clone().setY(p.pos.y + 13.3));
       b.objectives.push({ name: 'Lantern', pos: p.pos.clone(), r: 30, owner: 0, cap: 0, kind: 'site', prop: p }); b.need = b.heroic ? 6 : 4; b.waveT = 14; b.base = V(v.x + 34, v.z + 34, b); b.player.flares = 10;
       const q = b.player.body.chassis.position, s = V(v.x + 34, v.z + 34, b); q.set(s.x, s.y + 3, s.z); b.units.filter((u) => u.team === 0 && !u.player).forEach((u, i) => { const a = i * 2.1, w = V(v.x + Math.cos(a) * 46, v.z + Math.sin(a) * 46, b); u.body.chassis.position.set(w.x, w.y + 3, w.z); u.ai.hold = w; });
       b.say('Squint', 'Can’t see a thing. Fire at the flashes.');
@@ -150,8 +150,8 @@ export const SCRIPTS: Record<Exclude<MissionKind, 'range'>, Script> = {
       if (!p.alive) { b.end(false); return; }
       const left = foes(b).length; if (b.wave < b.need) { b.waveT -= dt; if (b.waveT <= 0 || (b.wave && !left && b.waveT > 7)) { if (b.waveT > 7) { b.waveT = 7; return; }
         const a = [Math.PI, Math.PI * 0.5, Math.PI * 1.35, 0.3, Math.PI * 0.8, Math.PI * 1.7][b.wave], c = p.pos, at = b.edge(c, a, 420); b.wave++; b.waveT = 72;
-        for (const u of wave(b, (['crab', 'crab', 'squid', 'crab', 'eel', 'crab', 'squid'] as TankKind[]).slice(0, 3 + b.wave), at, 70)) u.ai.mark = p; const side = ['south', 'south-east', 'east', 'north-east', 'north', 'north-west', 'west', 'south-west'][Math.round((((Math.atan2(at.x - c.x, at.z - c.z) / 6.2832) + 1) % 1) * 8) % 8];
-        b.event('info', c, `Attack ${b.wave} of ${b.need}: from the ${side}`, true); b.say('Morse', `Hmmmm. Engines. ${side[0].toUpperCase() + side.slice(1)}.`); b.player.flares = Math.min(12, b.player.flares + 3); b.reinforce(3); } }
+        for (const u of wave(b, (['crab', 'crab', 'squid', 'crab', 'eel', 'crab', 'squid'] as TankKind[]).slice(0, (b.heroic ? 3 : 2) + b.wave), at, 70)) u.ai.mark = p; const side = ['south', 'south-east', 'east', 'north-east', 'north', 'north-west', 'west', 'south-west'][Math.round((((Math.atan2(at.x - c.x, at.z - c.z) / 6.2832) + 1) % 1) * 8) % 8];
+        b.event('info', c, `Attack ${b.wave} of ${b.need}: from the ${side}`, true); b.say('Morse', `Hmmmm. Engines. ${side[0].toUpperCase() + side.slice(1)}.`); b.player.flares = Math.min(12, b.player.flares + 3); b.reinforce(b.heroic ? 3 : 5); } }
       else if (!left) b.end(true);
     },
     goal(b, u) { return u.team === 1 ? b.objectives[0].pos : undefined; },
