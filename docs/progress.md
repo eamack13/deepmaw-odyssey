@@ -40,7 +40,12 @@ Reference while working on any area: [polish-notes.md](polish-notes.md) (the own
 - [x] Return to the Deep: six dark dives, one changed trick per keeper, a daily dive (e2e 35; `docs/shots/dark-*.jpg`)
 - [x] The Small World (`docs/worlds/smallworld.md`): a planet to walk and fly round, ten days, seven errands, eight buildings, sixty letters, a lap; the Observatory and the Ledger Room in the hub; chapters XI and XII (e2e 36, 37; `docs/shots/small-*.jpg`)
 - [ ] The Refraction
-- [ ] Romance, lore and the last chapters
+- [x] Evenings with Wren (six) and Cass (five), and a second look at some of them in later lives (`docs/shots/eve-*.jpg`)
+- [x] The way home: Pip and Bramble's last flight, the island, the nest (e2e 43)
+- [x] The Painter's last sitting: hold still and be finished, or move and spoil it (e2e 43)
+- [x] The Dark Hour: the light goes out for a minute, the sea goes home, and there's a street under it (e2e 43)
+- [x] The kettle: Gallow and Harrow, nine years late (unit test; its scenes on deck not yet looked at)
+- [x] Lore: 198 pages, an Archive with shelves and links, loose pages, a puzzle chain, the waiting room (`docs/lore/README.md`; e2e 44)
 - [ ] Last polish: 200 assets, accessibility, jank hunt
 
 **Iron Tide combat (the owner’s instructions: [iron-tide-combat.md](iron-tide-combat.md)). Next after the hub; built in the order of its section 14**
