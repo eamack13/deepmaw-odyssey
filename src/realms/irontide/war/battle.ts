@@ -185,7 +185,7 @@ export class Battle3D {
     const a = new Aircraft(p, team === 1 ? 0 : Math.PI, 100, team, { hp: 70, missiles: 2 }), model = makePlane(team === 1);
     this.scene.add(model.group); this.planes.push({ a, model, respawn: 0, mind: newFighter(this.R()) });
   }
-  event(kind: Ev['kind'], pos: THREE.Vector3 | CANNON.Vec3, text: string, mine = false) { this.events.push({ kind, pos: new THREE.Vector3(pos.x, pos.y, pos.z), text: cast(text), t: 0, mine }); }
+  event(kind: Ev['kind'], pos: THREE.Vector3 | CANNON.Vec3, text: string, mine = false) { if (kind === 'info' && mine) { const was = this.events.find((e) => e.mine && e.kind === 'info' && e.text === cast(text)); if (was) { was.t = 0; return; } } /* the same line twice is one line */ this.events.push({ kind, pos: new THREE.Vector3(pos.x, pos.y, pos.z), text: cast(text), t: 0, mine }); }
   unitPos(u: Unit) { const p = u.body.chassis.position; return new THREE.Vector3(p.x, p.y, p.z); }
   muzzlePos(u: Unit) { u.model.group.updateMatrixWorld(true); return u.model.muzzle.getWorldPosition(new THREE.Vector3()); }
   /** how far a wall stands inside the gun's own length (0: the barrel is clear) */

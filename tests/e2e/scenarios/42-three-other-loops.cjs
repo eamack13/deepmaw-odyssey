@@ -6,7 +6,7 @@ exports.run = async (g) => {
   const R = (js) => g.eval(new Function('const G=__odyssey,S=G.state,r=G.current,d=r&&r.debug;' + (js.includes('return') ? js : 'return ' + js)));
   const draw = (n) => R(`G.renderEvery=${n};return 1`);
   const until = async (js, n = 400) => { for (let i = 0; i < n; i++) { if (await R(js)) return; await draw(1); await g.advance(0.1); await draw(1e6); await new Promise((q) => setTimeout(q, 60)); } throw new Error('never: ' + js); };
-  const talk = async () => { for (let k = 0; k < 90 && (await R('!!d.dlg')); k++) { await draw(1); await g.page.keyboard.press((await R('d.dlg&&d.dlg.choosing')) ? 'Digit1' : 'Space'); await g.advance(0.35); } await draw(1e6); assert(!(await R('!!d.dlg')), 'the talk ends'); };
+  const talk = async () => { for (let k = 0; k < 90 && (await R('!!d.dlg')); k++) { await draw(10); await g.page.keyboard.press((await R('d.dlg&&d.dlg.choosing')) ? 'Digit1' : 'Space'); await g.advance(0.35); } await draw(1e6); assert(!(await R('!!d.dlg')), 'the talk ends'); };
   const near = (x, z) => R(`const p=d.aims.free(${x},${z});d.body.place(p.x,p.z,p.y);return 1`);
   await R("G.renderEvery=1e6;const s=S.odyssey;S.settings.quality='low';Object.assign(s,{revealed:true,name:'Ada',lampsLit:0});Object.assign(s.flags,{arrived:true,metWren:true,metCass:true,metCassius:true,metPainter:true,stairWren:true,lensSeen:true});S.rel.cassius.met=S.rel.wren.met=true;S.loops=2;return 1");
   const facet = async (frame, verb, an = '') => { await R(`Object.assign(S.refraction,{aim:false,told:[],recognised:2,plan:{n:3,seed:1,frame:'${frame}',verb:'${verb}',missing:'moon',muts:[],atmos:{weather:'snow'},chunks:{},bends:['mortimer-mayor','fennimore-fish','wren-pretends'],anomaly:'${an}'}});S.odyssey.quests={['q_'+'${frame}']:'active'};return 1`); };
@@ -18,7 +18,7 @@ exports.run = async (g) => {
 
   // sitting down
   await facet('quiet', 'sit'); await g.advance(0.3);
-  for (const [x, z] of [[0, 5], [0, 14], [-27, 4], [11, 5], [3, -11], [44, 16]]) { await near(x, z); await g.advance(0.3); await draw(6); await g.page.keyboard.press('KeyR'); await g.advance(7.6); if (await R('!!d.dlg')) break; await g.page.keyboard.down('KeyW'); await g.advance(0.25); await g.page.keyboard.up('KeyW'); await draw(1e6); }
+  for (const [x, z] of [[0, 5], [0, 14], [-27, 4], [11, 5], [3, -11], [44, 16]]) { await near(x, z); await g.advance(0.3); await draw(60); await g.page.keyboard.press('KeyR'); await g.advance(7.6); if (await R('!!d.dlg')) break; await g.page.keyboard.down('KeyW'); await g.advance(0.25); await g.page.keyboard.up('KeyW'); await draw(1e6); }
   await talk(); assert(await R('S.refraction.aim'), 'the Quiet One is done');
 
   // the paper, both sides; and what changed is what they talk about

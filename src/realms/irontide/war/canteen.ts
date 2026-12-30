@@ -5,7 +5,7 @@ import { heightAt } from './terrain';
 import type { Battle3D } from './battle';
 
 export class Canteen {
-  readonly at = new THREE.Vector3(); readonly r = 15; private steam: THREE.Mesh[] = []; private told = false; private t = 0; private flame: THREE.Mesh;
+  readonly at = new THREE.Vector3(); readonly r = 15; private pot = new THREE.Vector3(); private puffAt = 0; private told = false; private t = 0; private flame: THREE.Mesh;
   constructor(private b: Battle3D) {
     // beside the road, a little way in from where you start, on the nearest flat ground
     let at = b.roadAt(0.86), rot = 0; find: for (const k of [0.86, 0.84, 0.88, 0.82, 0.8, 0.9]) { const p = b.roadAt(k), q = b.roadAt(k + 0.015), dx = q.x - p.x, dz = q.z - p.z, l = Math.hypot(dx, dz) || 1; for (const off of [13, -13, 17, -17]) { const x = p.x + (dz / l) * off, z = p.z - (dx / l) * off; if (b.open(x, z, 6)) { at = new THREE.Vector3(x, 0, z); rot = Math.atan2(p.x - x, p.z - z); break find; } } }
@@ -16,11 +16,10 @@ export class Canteen {
     for (let i = 0; i < 10; i++) P.push(dye(new THREE.CylinderGeometry(0.3, 0.3, 0.8, 12).rotateZ(Math.PI / 2), i % 2 ? '#4e5a42' : '#5c4a36', M4(3.6 + (i % 2) * 0.86 - 0.3, 0.3 + Math.floor(i / 4) * 0.55, -1.6 + (i % 4) * 0.62)));
     G.add(fuse(P, { roughness: 0.9 })); const sg = signBoard(3.6, 0.85, 'CANTEEN', 'both sides. wipe your feet', '#8a2a20'); sg.position.set(0, 3.25, 2.35); G.add(sg);
     this.flame = new THREE.Mesh(new THREE.ConeGeometry(0.35, 0.6, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 1.1, 0.35) })); this.flame.position.set(-1.4, 0.4, -0.5); G.add(this.flame);
-    for (let i = 0; i < 5; i++) { const m = new THREE.Mesh(new THREE.SphereGeometry(0.5, 10, 8), new THREE.MeshBasicMaterial({ color: '#e8e2d8', transparent: true, opacity: 0.16, depthWrite: false })); G.add(m); this.steam.push(m); }
-    G.position.copy(at); G.rotation.y = rot; G.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && !this.steam.includes(m) && m !== this.flame) m.castShadow = m.receiveShadow = true; }); b.scene.add(G); b.P.box(at.x, at.y + 1.6, at.z, 6.6, 3.2, 4.4, rot, 'rock'); b.W.marks.floor(at.x, at.z, 8, 6, rot);
+    G.position.copy(at); G.rotation.y = rot; this.pot.set(-1.4, 1.95, -0.5).applyAxisAngle(new THREE.Vector3(0, 1, 0), rot).add(at); G.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && m !== this.flame) m.castShadow = m.receiveShadow = true; }); b.scene.add(G); b.P.box(at.x, at.y + 1.6, at.z, 6.6, 3.2, 4.4, rot, 'rock'); b.W.marks.floor(at.x, at.z, 8, 6, rot);
   }
   update(dt: number) {
-    this.t += dt; this.steam.forEach((m, i) => { const u = (this.t * 0.18 + i / 5) % 1; m.position.set(-1.4 + Math.sin(this.t * 0.7 + i) * 0.2 + u * 0.8, 1.9 + u * 3.4, -0.5); m.scale.setScalar(0.6 + u * 1.5); (m.material as THREE.MeshBasicMaterial).opacity = 0.18 * Math.sin(u * Math.PI); }); this.flame.scale.y = 1 + Math.sin(this.t * 13) * 0.16;
+    this.t += dt; if ((this.puffAt -= dt) < 0) { this.puffAt = 0.28; this.b.fx.spawn((Math.random() * 4) | 0, this.pot, new THREE.Vector3((Math.random() - 0.5) * 0.3, 1.1, (Math.random() - 0.5) * 0.3), 2 + Math.random(), 0.35, 0.75, 0xf0ece4, 0xd8d4cc, 0.5, 0.3); } this.flame.scale.y = 1 + Math.sin(this.t * 13) * 0.16;
     for (const u of this.b.units) {
       if (!u.alive || this.b.unitPos(u).distanceTo(this.at) > this.r) continue; const me = u === this.b.player, was = u.hp;
       u.hp = Math.min(u.maxHp, u.hp + u.maxHp * 0.055 * dt); if (me && u.hp > u.maxHp * 0.6) u.tracks = u.jam = u.engine = u.breech = u.fire = u.loader = u.gunner = u.driver = 0;
