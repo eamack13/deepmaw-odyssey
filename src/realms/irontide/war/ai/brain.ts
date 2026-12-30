@@ -43,7 +43,7 @@ export function believes(b: Battle3D, u: Unit, e: Unit): { pos: THREE.Vector3; v
   return k ? { pos: whereNow(k, b.t), vis: false, age: b.t - k.t } : null;
 }
 function look(b: Battle3D, u: Unit) {
-  const A = u.ai, dt = Math.min(1, b.t - A.looked), eye = eyeOf(b, u), quick = b.heroic && u.team === 1 ? 0.3 : 0.5; A.looked = b.t;
+  const A = u.ai, dt = Math.min(1, b.t - A.looked), eye = eyeOf(b, u), quick = [0.9, 0.5, 0.3][b.grade(u)]; A.looked = b.t;
   for (const e of b.units) {
     if (e.team === u.team) continue; let c = A.mem.get(e.id); if (!e.alive || e.parked || e.quarter) { if (c) A.mem.delete(e.id); continue; }
     const p = e.body.chassis.position, v = e.body.chassis.velocity, sp = Math.hypot(v.x, v.z), d = Math.hypot(p.x - eye.x, p.z - eye.z), see = d < 900 && inView(b, u, e, eye), hear = !see && d < 55 && sp > 2;
@@ -129,19 +129,19 @@ function lane(b: Battle3D, u: Unit, at: THREE.Vector3, e: Unit | null, prop: Pro
   const r0 = b.P.ray(new CANNON.Vec3(mp.x, mp.y, mp.z), mid, u.body.chassis), r = r0.hasHit ? r0 : b.P.ray(mid, new CANNON.Vec3(at.x, at.y, at.z), u.body.chassis); if (!r.hasHit) return 'clear'; const h = b.unitOf(r.body!); return (e && h === e) || (prop && b.propOf(r.body!) === prop) || Math.hypot(r.hitPointWorld.x - at.x, r.hitPointWorld.z - at.z) < 3 ? 'clear' : h && h.team === u.team ? 'friend' : 'wall';
 }
 function gunner(b: Battle3D, u: Unit, me: THREE.Vector3, tgt: Unit | null, know: ReturnType<typeof believes>, dt: number) {
-  const A = u.ai, g = A.gun, hard = b.heroic && u.team === 1, lob = !!u.st.lob; A.clearT -= dt;
+  const A = u.ai, g = A.gun, grade = b.grade(u), lob = !!u.st.lob; A.clearT -= dt;
   const mark = A.mark?.alive ? A.mark : null, useMark = mark && (!tgt || !know?.vis || (p2(mark) && know.pos.distanceTo(me) > 150)) ? mark : null; let at: THREE.Vector3, v: { x: number; y: number; z: number }, wide: number;
   if (useMark) { at = useMark.pos.clone(); at.y += useMark.kind === 'lantern' ? 2 : 0.3; v = useMark.car ? useMark.body.velocity : { x: 0, y: 0, z: 0 }; wide = 1.6; track(g, -7, v, dt, 1.6, 0.5, () => b.rnd()); }
   else if (tgt && know) {
     const w = weakSpot(tgt.model.armour, tgt.st.armor, b.stance(tgt), me, b.roundOf(u)), c = tgt.body.chassis.velocity; wide = tgt.st.spec.wid * 0.45; A.canPierce = w.pierce; if (A.high) w.at.y = Math.max(w.at.y, b.unitPos(tgt).y + tgt.st.spec.hgt * 0.5);
     at = know.vis ? w.at.sub(b.unitPos(tgt)).add(know.pos) : know.pos.clone().setY(know.pos.y + 0.6); v = know.vis ? { x: c.x, y: Math.abs(c.y) < 6 ? c.y * 0.8 : 0, z: c.z } : { x: 0, y: 0, z: 0 };
-    track(g, tgt.id, v, dt, (tgt.player ? 4.2 : 3.6) * (hard ? 0.8 : 1), hard ? 1.1 : 1.7, () => b.rnd()); // (the first shell at you lands close, not on you)
+    track(g, tgt.id, v, dt, (tgt.player ? 4.2 : 3.6) * [1.4, 1, 0.8][grade], [2.6, 1.7, 1.1][grade], () => b.rnd()); // (the first shell at you lands close, not on you)
   } else { A.masked = 0; A.high = false; return; }
   const d = at.distanceTo(me), lead = b.leadPos(u, at, v, lob ? 0.7 : 1), e = errorAt(g, d), nx = (at.z - me.z) / (d || 1), nz = -(at.x - me.x) / (d || 1); lead.x += nx * e.across; lead.z += nz * e.across; lead.y += lob ? 0 : e.up;
   const off = b.aimAt(u, lead, dt), need = Math.max(0.003, Math.min(0.03, (wide * 0.6) / Math.max(30, d))); g.settle = off < need ? g.settle + dt : 0;
   if (off < 0.06 && A.clearT <= 0) { A.clearT = 0.35; const l = lane(b, u, at, tgt, useMark); if (l === 'clear') A.masked = 0; else { A.masked += 0.35; if (l === 'wall') A.high = !A.high; if (l === 'friend' && A.asideT <= 0) { const s = b.rnd() < 0.5 ? 1 : -1, [x, z] = b.nav.openNear(me.x + nx * s * 15, me.z + nz * s * 15); A.aside = new THREE.Vector3(x, heightAt(b.T, x, z), z); A.asideT = 5; A.think = 0; } } }
   if (d > 760 && u.st.role !== 'sniper' && !lob) return; // too far for a gun like this: close in first
-  if (u.reload > 0 || g.settle < (hard ? 0.25 : 0.4) || A.masked > 0 || u.stop) return;
+  if (u.reload > 0 || g.settle < [0.6, 0.4, 0.25][grade] || A.masked > 0 || u.stop) return;
   if (!useMark && !know!.vis && !lob) { if (know!.age > 3 || d > 450 || b.t - A.guessed < 12) return; A.guessed = b.t; } // one shell into the place it vanished from, now and then
   if (!useMark && !A.canPierce && !lob && A.state === 'flank' && d > 60 && u.st.pen < 130 && b.t - A.guessed < 9) return; // no plinking while it works round
   if (!lob && lane(b, u, at, tgt, useMark) !== 'clear') { A.clearT = 0; return; } // (somebody may have driven in front since)

@@ -61,7 +61,7 @@ export const SCRIPTS: Record<Exclude<MissionKind, 'range'>, Script> = {
     step(b, dt) {
       b.capture(dt); const mine = b.objectives.filter((o) => o.owner === 0).length, theirs = b.objectives.filter((o) => o.owner === 1).length;
       if (mine > theirs) b.tickets[1] -= (mine - theirs) * 2.4 * dt; else if (theirs > mine) b.tickets[0] -= (theirs - mine) * 2.4 * dt;
-      b.waveT -= dt; if (b.waveT <= 0) { b.waveT = 32; if (foes(b).length < 9) wave(b, [0, 1, 2].map(() => pick(b, ['crab', 7], ['squid', 3])), b.roadAt(0.03)); b.reinforce(3); }
+      b.waveT -= dt; if (b.waveT <= 0) { b.waveT = 32; if (foes(b).length < (b.heroic ? 9 : 6)) wave(b, (b.heroic ? [0, 1, 2] : [0, 1]).map(() => pick(b, ['crab', 7], ['squid', 3])), b.roadAt(0.03)); b.reinforce(4); }
       if (b.tickets[1] < 600 && !b.units.some((u) => u.kind === 'gallow')) { b.spawn('gallow', 1, b.roadAt(0.05), 0); b.event('info', b.unitPos(b.player), 'Sergeant Gallow enters the field!', true); b.say('gallow', 'Enough. ENOUGH. Stand aside, all of you. I will pinch it myself.'); }
       if (b.tickets[1] <= 0) b.end(true); if (b.tickets[0] <= 0) b.end(false);
     },
@@ -76,7 +76,7 @@ export const SCRIPTS: Record<Exclude<MissionKind, 'range'>, Script> = {
     },
     step(b, dt) {
       b.tickOff(); if (b.objectives.every((o) => o.owner === 0)) b.end(true);
-      b.waveT -= dt; if (b.waveT <= 0) { b.waveT = 40; if (foes(b).length < 8) wave(b, [pick(b, ['eel', 1], ['crab', 1]), 'crab'], b.roadAt(0.03)); b.reinforce(3); }
+      b.waveT -= dt; if (b.waveT <= 0) { b.waveT = 40; if (foes(b).length < (b.heroic ? 8 : 6)) wave(b, [pick(b, ['eel', 1], ['crab', 1]), 'crab'], b.roadAt(0.03)); b.reinforce(3); }
     },
     goal(b, u) { return u.team === 0 ? undefined : b.roadAt(0.5); },
     status: (b) => `${b.objectives.filter((o) => o.owner === 0).length} / ${b.objectives.length} batteries silenced`,
@@ -107,7 +107,7 @@ export const SCRIPTS: Record<Exclude<MissionKind, 'range'>, Script> = {
     setup(b) {
       for (let i = 0; i < 4; i++) b.spawn('minnow', 0, b.roadAt(0.95 - i * 0.012), Math.PI, { truck: true });
       const v = b.T.villages; b.objectives.push({ name: v[0].name, pos: V(v[0].x, v[0].z, b), r: 50, owner: 0, cap: 0, kind: 'destination' });
-      for (const q of [v[2], v[1]]) for (let i = 0; i < 3; i++) { const u = b.spawn(i === 2 ? 'eel' : 'crab', 1, b.near(new THREE.Vector3(q.x, 0, q.z), 120), 0); u.ai.hold = new THREE.Vector3(q.x, 0, q.z); }
+      for (const q of [v[2], v[1]]) for (let i = b.heroic ? 0 : 1; i < 3; i++) { const u = b.spawn(i === 2 ? 'eel' : 'crab', 1, b.near(new THREE.Vector3(q.x, 0, q.z), 120), 0); u.ai.hold = new THREE.Vector3(q.x, 0, q.z); }
       for (let i = 0; i < 2; i++) b.spawnFighter(1); b.need = b.heroic ? 3 : 2;
     },
     step(b, dt) {
@@ -150,7 +150,7 @@ export const SCRIPTS: Record<Exclude<MissionKind, 'range'>, Script> = {
       if (!p.alive) { b.end(false); return; }
       const left = foes(b).length; if (b.wave < b.need) { b.waveT -= dt; if (b.waveT <= 0 || (b.wave && !left && b.waveT > 7)) { if (b.waveT > 7) { b.waveT = 7; return; }
         const a = [Math.PI, Math.PI * 0.5, Math.PI * 1.35, 0.3, Math.PI * 0.8, Math.PI * 1.7][b.wave], c = p.pos, at = b.edge(c, a, 420); b.wave++; b.waveT = 72;
-        for (const u of wave(b, (['crab', 'crab', 'squid', 'crab', 'eel', 'crab', 'squid'] as TankKind[]).slice(0, 3 + b.wave), at, 70)) u.ai.mark = p; const side = ['south', 'south-east', 'east', 'north-east', 'north', 'north-west', 'west', 'south-west'][Math.round((((Math.atan2(at.x - c.x, at.z - c.z) / 6.2832) + 1) % 1) * 8) % 8];
+        for (const u of wave(b, (['crab', 'crab', 'squid', 'crab', 'eel', 'crab', 'squid'] as TankKind[]).slice(0, (b.heroic ? 3 : 2) + b.wave), at, 70)) u.ai.mark = p; const side = ['south', 'south-east', 'east', 'north-east', 'north', 'north-west', 'west', 'south-west'][Math.round((((Math.atan2(at.x - c.x, at.z - c.z) / 6.2832) + 1) % 1) * 8) % 8];
         b.event('info', c, `Attack ${b.wave} of ${b.need}: from the ${side}`, true); b.say('Morse', `Hmmmm. Engines. ${side[0].toUpperCase() + side.slice(1)}.`); b.player.flares = Math.min(12, b.player.flares + 3); b.reinforce(3); } }
       else if (!left) b.end(true);
     },

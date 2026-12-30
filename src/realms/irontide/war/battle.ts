@@ -155,6 +155,8 @@ export class Battle3D {
   }
   private get friends() { return 3 + (this.crew.radio >= 2 ? 2 : 0); }
   /** fresh tankettes come up the road when there are few left */
+  /** how good a crew is: 0 green (the enemy in the first three missions), 1 regular, 2 veteran (heroic). It changes how fast they react and how well they lay the gun: never what they know, or how tough they are */
+  grade(u: Unit): 0 | 1 | 2 { return u.team === 0 ? 1 : this.heroic ? 2 : this.def.i < 3 && this.def.kind !== 'range' && !u.name ? 0 : 1; }
   reinforce(least: number) { if (this.units.filter((u) => u.alive && u.team === 0 && !u.player && !u.truck).length < least) for (let i = 0; i < 2; i++) this.spawn('minnow', 0, this.near(this.roadAt(0.96), 30), Math.PI); }
   spawnFighter(team: 0 | 1) {
     const side = team === 1 ? -1 : 1, p = new THREE.Vector3((this.R() - 0.5) * 800, 700 + this.R() * 400, side * (HALF - 200));
