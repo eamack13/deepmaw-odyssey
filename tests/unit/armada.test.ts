@@ -1,0 +1,3 @@
+import { test } from 'vitest';
+import { Battle } from '../../src/systems/armada/sim'; import { Bot, playOut } from '../../src/systems/armada/bot'; import { MISSIONS } from '../../src/systems/armada/missions';
+test('look', () => { for (const lv of ['easy', 'normal'] as const) for (const m of MISSIONS) { const L = []; for (let s = 1; s < 4; s++) { const b = new Battle(m, lv, {}, s); const r = playOut(b, new Bot()); L.push(`${r.over} ${r.t}s hull${r.hull} ${r.hits}/${r.shots} sunk${r.sunk} ${r.over !== 'won' ? r.step : ''} gap${Math.round(Math.max(...b.newsLog))}${m.marked(b) ? ' *' : ''}`); } console.log(lv, m.id, L.join(' | ')); } }, 100000);

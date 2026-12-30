@@ -18,7 +18,7 @@ module.exports.run = async (g) => {
   assert(await scene() === 'roots_call', 'the Gardener speaks of the roots: ' + await scene());
   await g.shot('roots-1-call');
   await runDialogue(g, [1]);
-  await R('S.grotto.sleeps = 1;'); // slept; coming back down plays the dream (the button path is checked by the unit test of rootsScene)
+  await R('S.grotto.sleeps = 2;'); // slept; coming back down plays the dream (the button path is checked by the unit test of rootsScene)
   await R('r.debug.goUp()'); await g.advance(5); await runDialogue(g);
   await R('r.debug.interactLandmark ? r.debug.interactLandmark("well") : r.debug.interact("well");');
   await runDialogue(g); await g.advance(5);
