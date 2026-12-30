@@ -162,7 +162,7 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
   function flush() { if (!dlg) return; const m = dlg.report.messages; for (; reported < m.length; reported++) say(m[reported].text, m[reported].col); if (dlg.report.events.includes('showPortrait')) showPortrait = Math.max(showPortrait, 0.001); }
   function endDialogue() {
     flush(); const ev = [...dlg!.report.events, ...afterDlg]; if (ev.includes('openMarket')) panel = 'market'; dlg = null; afterDlg = []; showPortrait = 0; game.markDirty(); game.save();
-    for (const e of ev) { if (e === 'kindle') startKindle(); if (e === '__dive') dive(); if (e === '__sky') climb(); if (e === '__well') descend(); if (e === '__iron') toIron(); }
+    for (const e of ev) { if (e === 'kindle') startKindle(); if (e === '__dive') dive(); if (e === '__sky') climb(); if (e === '__well') descend(); if (e === '__iron') toIron(); if (e === '__appeals') { B().place(30.4, -18.7); P.heading = Math.PI / 2; cam.yaw = -Math.PI / 2; } }
   }
 
   // ---------------- story routing (same rules as the 2D Nexus had) ----------------
@@ -187,6 +187,12 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
       case 'fountain': startScene('fountain'); return;
       case 'tidewatch': startScene('tidewatch'); return;
       case 'archive': panel = 'archive'; return;
+      case 'b_ticket': startScene(f.bureauTicket ? 'bureau_ticket2' : 'bureau_ticket'); return;
+      case 'b_queue': startScene('bureau_queue'); return;
+      case 'b_shut': startScene('bureau_shut'); return;
+      case 'b_appeals': startScene('bureau_appeals'); return;
+      case 'b_noentry': startScene('bureau_noentry'); return;
+      case 'b_window': startScene(f.bureauServed ? 'bureau_after' : f.bureauTicket ? 'bureau_window' : 'bureau_wait'); return;
       case 'bell': P3().ringBell(); D.audio.tone(D.audio.midi(45), 1.2, 'sine', 0.05, 0, 0); startScene('bell'); return;
       case 'tidegate': if (!f.sawTideGate) { startScene('tidegate_first'); afterDlg.push('__dive'); } else dive(); return;
       case 'lighthouse': if (!f.metWren) { startScene('wren_meet'); return; } panel = 'lamp'; return;

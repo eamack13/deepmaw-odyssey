@@ -16,6 +16,8 @@ import * as K from './kit3d';
 import { A, placeCastle, castleLoads } from './assets3d';
 import { goldenDinoFountain, animateFountain, type Fountain } from './landmarks';
 import { DiverModel, diverLook } from './diverModel';
+import { bureau } from './bureau';
+import { Crowd, soul } from './crowd';
 import { PersonModel, LOOKS } from './personModel';
 import { portraitCanvas } from '../../portrait/portrait';
 import { studioRow, market, harbour, archiveSteps, plazaCore, skyline, studioInterior, lanternCourt, saltSteps, archway, PUDDLE, type DistrictCtx } from './districts';
@@ -379,11 +381,25 @@ export class Plaza {
 
   /** the districts around the plaza (docs/nexus-layout.md); the kit pieces stream in, the collision is there at once */
   ready: Promise<unknown> = Promise.resolve();
+  /** everyone else in Vey (crowd.ts) */
+  readonly crowd = new Crowd(64);
+  /** the rounds they walk: petitioners to and from the Bureau, people along the quay, round the plaza and through the Market */
+  static readonly ROUNDS: [number, number][][] = [
+    [[24.5, -8.6], [40.5, -8.6], [40.8, -16], [40.6, -21], [38, -25], [38, -35.5], [41.5, -35.5], [42.4, -21], [43, -16], [43, -8], [55, -8], [55, -6.4], [24.5, -6.4]],
+    [[54, -9.2], [26, -9.2], [26, -7.4], [54, -7.4]],
+    [[-8.6, 5.4], [-9.6, -3.6], [-8.6, -10.6], [-9.8, -3.4], [-9.4, 4.6], [0.6, 6.6], [6.6, 5.2], [0.4, 5.6]],
+    [[31, 11], [44, 11.5], [46, 14.5], [33, 15]],
+  ];
+  private peopleOut() {
+    Plaza.ROUNDS.forEach((path, r) => { const n = [7, 4, 5, 6][r]; for (let i = 0; i < n; i++) { const at = Math.floor((i / n) * path.length), a = path[(at + path.length - 1) % path.length], b = path[at], k = (i * 0.37) % 1; this.crowd.add({ ...soul(a[0] + (b[0] - a[0]) * k, GROUND_Y, a[1] + (b[1] - a[1]) * k, 0, 100 + r * 20 + i, path), at }); } });
+    this.crowd.add(soul(31.7, GROUND_Y, -25.2, 1.2, 77), soul(52.6, GROUND_Y, -29.6, -1.2, 78), soul(39.6, GROUND_Y, -36.8, 3.0, 79), soul(-9.2, GROUND_Y, 1.4, 1.9, 80), soul(37, GROUND_Y, 9.4, 2.6, 81), soul(38, GROUND_Y, 9.0, -1.2, 82));
+  }
   private buildDistricts() {
     const c: DistrictCtx = { scene: this.scene, world: this.world, Y: GROUND_Y, quality: this.quality, spots: this.spots, flames: this.flames, lampPosts: this.lampPosts,
       solid: (cx, cz, w, d, y0, y1, mat, tag) => this.solid(cx, cz, w, d, y0, y1, mat, tag) };
-    this.ready = Promise.all([...this.people.map((p) => p.model.loaded), plazaCore(c, DAIS), skyline(c), studioInterior(c, this.portrait).then((d) => { this.studioDoor = d; }), studioRow(c), market(c), harbour(c), archiveSteps(c), lanternCourt(c), saltSteps(c), Promise.resolve(archway(c, -12.4, -3.7, 3.2, 0.75, 1.21, 3.2)), this.diverModel?.loaded]).catch((e) => console.warn(String(e)))
-      .then(() => Promise.all(castleLoads)).then(() => this.mergeStatics());
+    this.ready = Promise.all([...this.people.map((p) => p.model.loaded), plazaCore(c, DAIS), skyline(c), studioInterior(c, this.portrait).then((d) => { this.studioDoor = d; }), studioRow(c), bureau(c, this.crowd), market(c), harbour(c), archiveSteps(c), lanternCourt(c), saltSteps(c), Promise.resolve(archway(c, -12.4, -3.7, 3.2, 0.75, 1.21, 3.2)), this.diverModel?.loaded]).catch((e) => console.warn(String(e)))
+      .then(() => Promise.all(castleLoads)).then(() => { this.mergeStatics(); return this.crowd.load(this.scene); });
+    this.peopleOut();
   }
 
   /** Kenney Castle Kit geometry (recoloured), kit-bashed into the district: arches, a harbour parapet, rocks, banners. */
@@ -615,6 +631,7 @@ export class Plaza {
     this.camera.position.copy(this.camPos); this.camera.lookAt(this.camLook);
     // never look out from inside the Diver: when walls pull the camera right in, the Diver steps out of the shot
     if (this.diverModel?.ready) this.diverModel.group.visible = this.camPos.distanceTo(new THREE.Vector3(o.px, o.py + 1.5, o.pz)) > 0.85;
+    this.crowd.update(dt, o.px, o.pz, this.camera);
     this.rainMat.uniforms.uT.value = t; this.rainMat.uniforms.uC.value.copy(this.camPos);
     this.renderer.render(this.scene, this.camera);
   }

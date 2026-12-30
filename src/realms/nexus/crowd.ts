@@ -1,0 +1,91 @@
+// The people of Vey, dozens of them in one draw call. One figure (personModel.ts) is recorded standing and walking into a
+// texture; the vertex shader plays it back for every person at their own moment, place and coat colour.
+import * as THREE from 'three';
+import { LOOKS, PersonModel } from './personModel';
+import * as K from './kit3d';
+
+export const IDLE_F = 16, WALK_F = 20, WALK_CYCLE = 1.45; // metres walked in one turn of the walk clip
+export interface Soul {
+  x: number; y: number; z: number; h: number; tint: number; size: number;
+  /** a round to walk, corner to corner; none: they stand (and wait) */
+  path?: [number, number][]; at: number; speed: number; pause: number; phase: number; walk: number;
+}
+export const soul = (x: number, y: number, z: number, h: number, seed: number, path?: [number, number][]): Soul => {
+  const r = (k: number) => { const v = Math.sin(seed * 127.1 + k * 311.7) * 43758.5453; return v - Math.floor(v); };
+  return { x, y, z, h, tint: [0x4a4854, 0x54505a, 0x3e424e, 0x5a5250, 0x46404c][Math.floor(r(1) * 5)], size: 0.95 + r(2) * 0.1, path, at: 0, speed: 1.0 + r(3) * 0.35, pause: 0, phase: r(4), walk: 0 };
+};
+const wrap = (a: number) => ((a + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+
+/** one step of someone's round: they turn like people, stop for the Diver, and step aside if walked into (pure: tested) */
+export function stepSoul(s: Soul, dt: number, px: number, pz: number) {
+  s.phase = (s.phase + dt / 3.2) % 1;
+  const dx = px - s.x, dz = pz - s.z, d = Math.hypot(dx, dz);
+  if (!s.path) { s.walk = 0; return; }
+  if (s.pause > 0) { s.pause -= dt; s.walk += (0 - s.walk) * Math.min(1, dt * 6); return; }
+  const [tx, tz] = s.path[s.at], gx = tx - s.x, gz = tz - s.z, g = Math.hypot(gx, gz);
+  if (g < 0.25) { s.at = (s.at + 1) % s.path.length; if ((s.at * 7 + Math.floor(s.tint)) % 5 === 0) s.pause = 2.5; return; }
+  const want = Math.atan2(gx, gz); s.h += wrap(want - s.h) * Math.min(1, dt * 5);
+  const ahead = d < 1.5 && Math.abs(wrap(Math.atan2(dx, dz) - s.h)) < 1; // the Diver is in the way: after you
+  s.walk += ((ahead ? 0 : 1) - s.walk) * Math.min(1, dt * 6);
+  const v = s.speed * s.walk * Math.max(0.15, Math.cos(wrap(want - s.h))); s.x += Math.sin(want) * v * dt; s.z += Math.cos(want) * v * dt;
+  s.phase = (s.phase + (v * dt) / WALK_CYCLE) % 1;
+}
+
+export class Crowd {
+  mesh: THREE.Mesh | null = null; blobs!: THREE.InstancedMesh; readonly souls: Soul[] = [];
+  private geo!: THREE.InstancedBufferGeometry; private A!: THREE.InstancedBufferAttribute; private B!: THREE.InstancedBufferAttribute; private T!: THREE.InstancedBufferAttribute;
+  constructor(private max = 64) {}
+  add(...s: Soul[]) { this.souls.push(...s.slice(0, this.max - this.souls.length)); }
+  async load(scene: THREE.Scene) {
+    const who = new PersonModel(LOOKS.clerk, 'crowd'); await who.loaded; if (!who.ready) return;
+    const b = who.bake([['Idle_Loop', IDLE_F], ['Walk_Loop', WALK_F]]), W = 1024, H = Math.ceil((b.nv * b.nf) / W);
+    // normals per frame, from the posed shape itself
+    const P = new Float32Array(W * H * 4), N = new Int8Array(W * H * 4), nrm = new Float32Array(b.nv * 3), twin = new Int32Array(b.nv), key = new Map<string, number>();
+    for (let v = 0; v < b.nv; v++) { const k = `${b.pos[v * 3].toFixed(4)},${b.pos[v * 3 + 1].toFixed(4)},${b.pos[v * 3 + 2].toFixed(4)},${b.kind[v] === 1 ? 1 : 0}`; const t = key.get(k); twin[v] = t ?? v; if (t === undefined) key.set(k, v); }
+    for (let f = 0; f < b.nf; f++) {
+      const o = f * b.nv * 3; nrm.fill(0);
+      for (let i = 0; i < b.index.length; i += 3) {
+        const p = o + b.index[i] * 3, q = o + b.index[i + 1] * 3, r = o + b.index[i + 2] * 3, X = b.pos;
+        const ax = X[q] - X[p], ay = X[q + 1] - X[p + 1], az = X[q + 2] - X[p + 2], bx = X[r] - X[p], by = X[r + 1] - X[p + 1], bz = X[r + 2] - X[p + 2];
+        const nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx;
+        for (let k = 0; k < 3; k++) { const v = twin[b.index[i + k]] * 3; nrm[v] += nx; nrm[v + 1] += ny; nrm[v + 2] += nz; }
+      }
+      for (let v = 0; v < b.nv; v++) { const j = (f * b.nv + v) * 4, q = o + v * 3, t = twin[v] * 3, l = Math.hypot(nrm[t], nrm[t + 1], nrm[t + 2]) || 1; P[j] = b.pos[q]; P[j + 1] = b.pos[q + 1]; P[j + 2] = b.pos[q + 2]; for (let k = 0; k < 3; k++) N[j + k] = Math.round((nrm[t + k] / l) * 127); }
+    }
+    const tp = new THREE.DataTexture(P, W, H, THREE.RGBAFormat, THREE.FloatType); tp.needsUpdate = true;
+    const tn = new THREE.DataTexture(N, W, H, THREE.RGBAFormat, THREE.ByteType); tn.internalFormat = 'RGBA8_SNORM'; tn.needsUpdate = true;
+    const g = this.geo = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(b.pos.slice(0, b.nv * 3), 3)); g.setAttribute('uv', new THREE.BufferAttribute(b.uv, 2)); g.setAttribute('aCol', new THREE.BufferAttribute(b.col, 3)); g.setAttribute('aK', new THREE.BufferAttribute(b.kind, 1)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(b.nv * 3), 3)); g.setIndex(b.index);
+    this.A = new THREE.InstancedBufferAttribute(new Float32Array(this.max * 4), 4); this.B = new THREE.InstancedBufferAttribute(new Float32Array(this.max * 3), 3); this.T = new THREE.InstancedBufferAttribute(new Float32Array(this.max * 3), 3);
+    for (const a of [this.A, this.B, this.T]) a.setUsage(THREE.DynamicDrawUsage); g.setAttribute('iA', this.A); g.setAttribute('iB', this.B); g.setAttribute('iT', this.T); g.instanceCount = 0;
+    const mat = new THREE.MeshStandardMaterial({ map: b.skinMap, roughness: 0.82, side: THREE.DoubleSide }); mat.name = 'crowd';
+    mat.onBeforeCompile = (sh) => {
+      Object.assign(sh.uniforms, { tP: { value: tp }, tN: { value: tn } });
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
+        uniform highp sampler2D tP; uniform highp sampler2D tN; attribute vec4 iA; attribute vec3 iB; attribute vec3 iT; attribute vec3 aCol; attribute float aK; varying vec3 vC; varying float vK;
+        ivec2 at(float f) { int i = int(f) * ${b.nv} + gl_VertexID; return ivec2(i % ${W}, i / ${W}); }
+        vec3 rec(highp sampler2D t, float ph, float walk) { // the recording, between its frames, between standing and walking
+          float a = ph * ${IDLE_F}.0, b = ph * ${WALK_F}.0, a0 = floor(a), b0 = floor(b);
+          vec3 s = walk < 0.999 ? mix(texelFetch(t, at(mod(a0, ${IDLE_F}.0)), 0).xyz, texelFetch(t, at(mod(a0 + 1.0, ${IDLE_F}.0)), 0).xyz, a - a0) : vec3(0.0);
+          vec3 w = walk > 0.001 ? mix(texelFetch(t, at(${IDLE_F}.0 + mod(b0, ${WALK_F}.0)), 0).xyz, texelFetch(t, at(${IDLE_F}.0 + mod(b0 + 1.0, ${WALK_F}.0)), 0).xyz, b - b0) : vec3(0.0);
+          return mix(s, w, walk); }
+        vec3 spin(vec3 v) { float c = cos(iA.w), s = sin(iA.w); return vec3(v.x * c + v.z * s, v.y, v.z * c - v.x * s); }`)
+        .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = spin(normalize(rec(tN, iB.x, iB.y)));')
+        .replace('#include <begin_vertex>', 'vec3 transformed = spin(rec(tP, iB.x, iB.y) * iB.z) + iA.xyz; vC = aCol * (aK < 0.5 ? iT : vec3(1.0)); vK = aK;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vC; varying float vK;').replace('#include <map_fragment>', 'diffuseColor.rgb = vC * (vK > 0.5 && vK < 1.5 ? texture2D(map, vMapUv).rgb : vec3(1.0));');
+    };
+    this.mesh = new THREE.Mesh(g, mat); this.mesh.frustumCulled = false; this.mesh.name = 'crowd'; this.mesh.receiveShadow = true; scene.add(this.mesh);
+    const bg = new THREE.PlaneGeometry(1, 1); bg.rotateX(-Math.PI / 2);
+    this.blobs = new THREE.InstancedMesh(bg, new THREE.MeshBasicMaterial({ map: K.softTex('glow'), color: 0x000000, transparent: true, opacity: 0.6, depthWrite: false }), this.max); this.blobs.frustumCulled = false; this.blobs.name = 'crowdShade'; this.blobs.count = 0; scene.add(this.blobs);
+  }
+  update(dt: number, px: number, pz: number, cam: THREE.Camera) {
+    for (const s of this.souls) stepSoul(s, dt, px, pz);
+    if (!this.mesh) return;
+    const f = new THREE.Vector3(); cam.getWorldDirection(f); const c = new THREE.Color(), m = new THREE.Matrix4(); let n = 0;
+    for (const s of this.souls) { // only the people in front of the camera and near enough to be people
+      const dx = s.x - cam.position.x, dz = s.z - cam.position.z, d = Math.hypot(dx, dz); if (d > 62 || (d > 4 && dx * f.x + dz * f.z < d * 0.2 * Math.hypot(f.x, f.z))) continue;
+      this.A.setXYZW(n, s.x, s.y, s.z, s.h); this.B.setXYZ(n, s.phase, s.walk < 0.02 ? 0 : s.walk, s.size); c.setHex(s.tint); this.T.setXYZ(n, c.r, c.g, c.b);
+      this.blobs.setMatrixAt(n, m.makeScale(1.15, 1, 1.15).setPosition(s.x, s.y + 0.03, s.z)); n++;
+    }
+    this.geo.instanceCount = n; this.mesh.visible = n > 0; this.blobs.count = n; this.blobs.instanceMatrix.needsUpdate = true; for (const a of [this.A, this.B, this.T]) a.needsUpdate = true;
+  }
+}

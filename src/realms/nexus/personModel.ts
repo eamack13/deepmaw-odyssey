@@ -30,6 +30,8 @@ export interface PersonSpec {
   helmetUnderArm?: boolean; lantern?: boolean; wideHat?: string;
   /** the Painter: a brush in hand, and a smear of paint where the face should be */
   brush?: boolean; smudge?: string;
+  /** the Bureau's round hat, the same for everyone */
+  bowler?: string;
   /** Mother Brine: layered shawls, and Mortimer the crab on her shoulder */
   shawls?: string[]; crab?: boolean;
   /** breadth: 1 is the base body */
@@ -77,6 +79,7 @@ export class PersonModel {
   private idle!: THREE.AnimationAction; private talk!: THREE.AnimationAction; private talking = false;
   private hanging: THREE.Object3D[] = []; private still: [THREE.Object3D, THREE.Quaternion][] = [];
   private posture: { b: THREE.Object3D; rest: THREE.Quaternion; raw: THREE.Quaternion }[] = [];
+  private skin!: THREE.MeshStandardMaterial; private clips: THREE.AnimationClip[] = [];
   private lanternFlame: THREE.Sprite | null = null; private claw: THREE.Group | null = null;
   private t = Math.random() * 10;
   constructor(readonly spec: PersonSpec, readonly id: string) { this.loaded = this.build(); }
@@ -87,8 +90,9 @@ export class PersonModel {
     const root = clone(sh.body) as THREE.Object3D; root.updateMatrixWorld(true);
     const bone = (n: string) => root.getObjectByName(n) as THREE.Bone;
     const skinMat = new THREE.MeshStandardMaterial({ map: tex(skinUrl, true), normalMap: tex(skinNUrl, false), roughness: 0.62, color: 0xf0e6ea });
+    this.skin = skinMat; this.clips = sh.clips;
     const wool = woolTex();
-    const coatMat = new THREE.MeshStandardMaterial({ map: wool, color: sp.coat, roughness: 0.88 }); wool.repeat.set(4, 4);
+    const coatMat = new THREE.MeshStandardMaterial({ map: wool, color: sp.coat, roughness: 0.88, name: 'coat' }); wool.repeat.set(4, 4);
     const bootMat = new THREE.MeshStandardMaterial({ color: sp.boots, roughness: 0.45, metalness: 0.05, envMapIntensity: 1.3 });
     let body: THREE.SkinnedMesh | null = null;
     root.traverse((o) => {
@@ -140,7 +144,7 @@ export class PersonModel {
     const trim = new THREE.MeshStandardMaterial({ color: sp.coatTrim, roughness: 0.4, metalness: 0.6, envMapIntensity: 1.6 });
     if (sp.skirt) { // the long coat below the waist: an open, flared skirt hung from the hips, with a trim hem
       const gap = sp.skirt.open ?? 0, th0 = gap / 2, thL = Math.PI * 2 - gap; // three.js measures theta from +z: the gap faces front
-      const sk = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17 + sp.skirt.flare, sp.skirt.length, 36, 10, true, th0, thL), new THREE.MeshStandardMaterial({ map: wool, color: sp.skirt.color ?? sp.coat, roughness: 0.88, side: THREE.DoubleSide }));
+      const sk = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17 + sp.skirt.flare, sp.skirt.length, 36, 10, true, th0, thL), new THREE.MeshStandardMaterial({ map: wool, color: sp.skirt.color ?? sp.coat, roughness: 0.88, side: THREE.DoubleSide, name: sp.skirt.color ? '' : 'coat' }));
       { const sp0 = sk.geometry.getAttribute('position') as THREE.BufferAttribute; // room for the hips, or they show through at the sides
         for (let k = 0; k < sp0.count; k++) { const x = sp0.getX(k), z = sp0.getZ(k), d = (0.5 - sp0.getY(k) / sp.skirt.length) * sp.skirt.length, R0 = Math.hypot(x, z), side = (x / R0) ** 2, add = 0.05 * side * Math.exp(-(((d - 0.12) / 0.1) ** 2)); sp0.setXYZ(k, x * (1 + add / R0), sp0.getY(k), z * (1 + add / R0)); }
         sk.geometry.computeVertexNormals(); }
@@ -195,6 +199,11 @@ export class PersonModel {
       hat.add(new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.015, 32), hm)); const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 0.14, 24), hm); crown.position.y = 0.07; hat.add(crown);
       attach(bone('Head'), hat, W(0, 1.735, -0.015, -0.1));
     }
+    if (sp.bowler) {
+      const hm = new THREE.MeshStandardMaterial({ color: sp.bowler, roughness: 0.7 }), hat = new THREE.Group();
+      hat.add(new THREE.Mesh(new THREE.LatheGeometry([[0, 0.125], [0.05, 0.12], [0.085, 0.098], [0.104, 0.06], [0.108, 0.012], [0.112, 0.004], [0.15, 0.004], [0.166, 0.018], [0.168, 0.012], [0.15, -0.004], [0.1, -0.004]].map(([x, y]) => new THREE.Vector2(x, y)), 24), hm)); hat.scale.set(1, 1, 1.12);
+      attach(bone('Head'), hat, W(0, 1.712, -0.012, -0.08));
+    }
     if (sp.brush) {
       const bg = new THREE.Group(), wood = new THREE.MeshStandardMaterial({ color: 0x5a3a24, roughness: 0.6 });
       const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.006, 0.26, 6), wood); bg.add(handle);
@@ -246,6 +255,45 @@ export class PersonModel {
   }
   get hitBox() { return this.group.children.find((c) => c.userData.kind === 'npc') as THREE.Mesh | undefined; }
 
+  /**
+   * The whole figure, posed at `n` moments of a clip, as plain arrays: every skinned vertex and every rigid thing it wears
+   * (crowd.ts draws dozens of people from one such recording, in one draw call).
+   */
+  bake(clips: [string, number][]) {
+    this.group.updateMatrixWorld(true);
+    const parts: { m: THREE.Mesh; mats: THREE.Material[]; n: number }[] = [];
+    this.group.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh || (m.userData as { kind?: string }).kind === 'npc') return; const mats = Array.isArray(m.material) ? m.material : [m.material]; if (mats[0].transparent) return; parts.push({ m, mats, n: m.geometry.getAttribute('position').count }); });
+    const nv = parts.reduce((a, p) => a + p.n, 0), nf = clips.reduce((a, c) => a + c[1], 0), pos = new Float32Array(nv * nf * 3), col = new Float32Array(nv * 3), kind = new Float32Array(nv), uv = new Float32Array(nv * 2), idx: number[] = [];
+    let base = 0;
+    for (const { m, mats, n } of parts) {
+      const g = m.geometry, u = g.getAttribute('uv') as THREE.BufferAttribute | undefined, ix = g.index ? g.index : null, cnt = ix ? ix.count : n;
+      const groups = g.groups.length && Array.isArray(m.material) ? g.groups : [{ start: 0, count: cnt, materialIndex: 0 }];
+      for (const gr of groups) { const mt = mats[gr.materialIndex ?? 0] as THREE.MeshStandardMaterial, k = mt === this.skin ? 1 : mt.name === 'coat' ? 0 : 2;
+        for (let q = gr.start; q < gr.start + gr.count; q++) { const v = ix ? ix.getX(q) : q; idx.push(base + v); kind[base + v] = k; col.set(m.name === 'Eyes' ? [0.32, 0.26, 0.24] : [mt.color.r, mt.color.g, mt.color.b], (base + v) * 3); } }
+      if (u) for (let v = 0; v < n; v++) uv.set([u.getX(v), u.getY(v)], (base + v) * 2);
+      base += n;
+    }
+    const v3 = new THREE.Vector3(); let f = 0; this.mixer.stopAllAction();
+    for (const [name, count] of clips) {
+      const clip = this.clips.find((c) => c.name === name)!, a = this.mixer.clipAction(clip); a.reset().setEffectiveWeight(1).play();
+      for (let i = 0; i < count; i++, f++) {
+        for (const p of this.posture) p.b.quaternion.copy(p.raw);
+        a.time = (i / count) * clip.duration; this.mixer.update(0);
+        for (const p of this.posture) { p.raw.copy(p.b.quaternion); p.b.quaternion.slerp(p.rest, 0.5); }
+        this.group.updateMatrixWorld(true);
+        const o = f * nv * 3; let b = 0, low = Infinity;
+        for (const { m, n } of parts) {
+          const P = m.geometry.getAttribute('position') as THREE.BufferAttribute, sk = m as THREE.SkinnedMesh; if (sk.isSkinnedMesh) sk.skeleton.update();
+          for (let v = 0; v < n; v++) { v3.fromBufferAttribute(P, v); if (sk.isSkinnedMesh) sk.applyBoneTransform(v, v3); v3.applyMatrix4(m.matrixWorld); const q = o + (b + v) * 3; pos[q] = v3.x; pos[q + 1] = v3.y; pos[q + 2] = v3.z; if (v3.y < low) low = v3.y; }
+          b += n;
+        }
+        for (let q = o + 1; q < o + nv * 3; q += 3) pos[q] -= low; // the lower foot always on the ground
+      }
+      a.stop();
+    }
+    return { nv, nf, pos, col, kind, uv, index: idx, skinMap: this.skin.map! };
+  }
+
   update(dt: number, talking: boolean) {
     if (!this.ready) return;
     this.t += dt;
@@ -266,5 +314,6 @@ export const LOOKS: Record<string, PersonSpec> = {
   painter: { hair: 'long', hairColor: '#0a0608', coat: '#2a1420', coatTrim: '#e86aa0', boots: '#120c10', skirt: { length: 0.98, flare: 0.3, color: '#241018' }, wideHat: '#141016', brush: true, smudge: '#e86aa0', scale: 1.08 },
   brine: { hair: 'buns', hairColor: '#cfc8bc', coat: '#3a4a3a', coatTrim: '#8a6a3a', boots: '#241a16', skirt: { length: 0.92, flare: 0.26, color: '#2e3a34' }, shawls: ['#6a5a3a', '#4a5a6a', '#6a3a4a', '#3f5a44'], crab: true, scale: 0.93, girth: 1.14 },
   mara: { hair: 'long', hairColor: '#4a6a68', coat: '#27484a', coatTrim: '#8ad0d8', boots: '#1a2224', skirt: { length: 0.98, flare: 0.24, color: '#1e3a3e' }, shawls: ['#3a6a6a', '#2c5254'], scale: 1.0 },
+  clerk: { hair: 'simpleparted', hairColor: '#1c1a20', coat: '#c8c8d0', coatTrim: '#3a3840', boots: '#14121a', skirt: { length: 0.3, flare: 0.05, open: 0.5 }, trousers: '#24222c', buttons: true, bowler: '#17151c' },
   wren: { hair: 'buns', hairColor: '#1c1418', coat: '#2a2234', coatTrim: '#ffb35a', boots: '#241a16', skirt: { length: 0.78, flare: 0.2, color: '#221c2a' }, cape: '#1a1624', lantern: true, scale: 0.96 },
 };

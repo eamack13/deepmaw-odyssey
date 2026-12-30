@@ -30,6 +30,8 @@ export const CLUES: Clue[] = [
     text: 'A table set for two. A calendar with every day crossed out, then the crossings-out crossed out.' },
   { id: 'shrine', title: 'The third lamp', where: 'the shrine in Lantern Court', has: lore('LANE-1'),
     text: '“If you come back by the lane, the third lamp is the one that never goes out.” It is out.' },
+  { id: 'form14', title: 'A form, already filled in', where: 'the Bureau of Arrivals, north of Studio Row', has: lore('FORM-14'),
+    text: 'NOTICE OF LATE ARRIVAL, in your handwriting, the ink still wet. “You never have written it,” said the clerk.' },
 ];
 
 /** clues needed before you can put the question to Wren */
