@@ -3,7 +3,24 @@ import type { CharId, GameState } from '../state/gamestate';
 import type { FacetFact, Stood } from '../refraction/state';
 import { registerQuests, type Ctx, type Scene, type Speaker } from './dialogue';
 
-registerQuests({ q_supper: 'Get everyone to one table', q_supper_sit: 'Sit down to supper' });
+registerQuests({ q_rival: 'Get somewhere before Cass', q_night: 'Take the flame round the town', q_supper: 'Get everyone to one table', q_supper_sit: 'Sit down to supper' });
+
+/** The Rival's Loop: what Cass leaves in each place, on a card */
+export const CASS_LEFT = ['I’ve done this bit. — C.', 'You can have the half with the tooth in. — C.', 'I had a nap while I waited. — C.', 'I looked down it for you. It’s a well. — C.', 'Mind the wet plank. I’ve just wetted it. — C.', 'I’ve bought the last one. I don’t know what it is. — C.'];
+/** The Quiet One: what there is to notice, if you sit where you are. x, z and how near */
+export const SITS: { id: string; x: number; z: number; r: number; t: string }[] = [
+  { id: 'fountain', x: 0, z: 0, r: 4.5, t: 'The fountain’s got a rhythm. It’s nearly a tune. It’s been nearly a tune for four hundred years.' },
+  { id: 'steps', x: 0, z: 14, r: 4.5, t: 'You woke up just here. The stone’s warm where you’re sitting. It was warm before you sat.' },
+  { id: 'light', x: 0, z: -12, r: 5, t: 'She’s walking about, up there. Four steps and a turn. She does it when she’s happy as well.' },
+  { id: 'well', x: -28, z: 3, r: 5, t: 'Something a long way down breathes out. A bit later, so do you.' },
+  { id: 'gate', x: 12, z: 4, r: 4, t: 'You can’t hear the war from here. You can hear somebody hoovering.' },
+  { id: 'stair', x: 10, z: -8, r: 4, t: 'A feather comes down the Sky Stair, one step at a time, like somebody’s aunt.' },
+  { id: 'market', x: 46, z: 17, r: 7, t: 'Two people are arguing over a turnip. They’ve both got one. That isn’t what it’s about.' },
+  { id: 'pier', x: -18, z: 14, r: 5, t: 'The grey ships are all pointing the same way. One of them’s asleep. You can tell.' },
+  { id: 'lane', x: -33, z: -6, r: 6, t: 'Someone’s left a window open, and a kettle on, and is singing to neither.' },
+  { id: 'wick', x: -2, z: -28, r: 6, t: 'The Wick Hall smells of string. You didn’t know string had a smell. It’s a good one.' },
+];
+export const SIT_ANY = ['It’s raining on everything about the same amount.', 'A crab goes past with a very small suitcase. Neither of you says anything.', 'Somebody says good evening to you. You say it back. That’s all it was.', 'Nothing happens. It goes on happening for a while.', 'You’ve got a stone in your boot. You leave it. It’s come all this way.', 'You count the lamps. You get a different number. You don’t mind.'];
 const wren: Speaker = 'wren';
 
 /** Eight ways for each way it can stand between you. [what she says, and what she does or says after it] */
@@ -85,7 +102,7 @@ export const FACETS: Record<string, Scene> = {
     { s: 'narr', t: 'It’s quiet for about as long as a breath.' },
     { s: wren, t: (c) => pickKnow(c.s).say[1] },
     { s: wren, t: (c) => lastTime(c.s), cond: (c) => c.s.loops >= 2 },
-  ], fx: { aff: { wren: 2 }, event: 'recognised' }, next: 'facet_table' },
+  ], fx: { aff: { wren: 2 }, event: 'recognised' } },
   facet_table: { id: 'facet_table', who: 'wren', lines: [
     { s: wren, t: 'I got the long table out. I don’t know what came over me. It takes four people to lift, and there was only me.' },
     { s: wren, t: 'I think I wanted everybody at it. Just the once. All the ones who say they can’t.' },
@@ -166,6 +183,62 @@ export const FACETS: Record<string, Scene> = {
     { s: 'narr', t: 'The Lighthouse has been warming itself at you all evening. It’s ready for every one of its lamps.' },
     { s: wren, t: 'Whenever you like. It doesn’t have to be tonight. But it could.' },
   ], fx: { quests: { q_supper: 'done' }, aff: { wren: 4, cassius: 4, painter: 3, brine: 3, pip: 3, gallow: 3, gardener: 3 }, tideMarks: 3 } },
+  // The Rival's Loop
+  facet_rival: { id: 'facet_rival', who: 'wren', lines: [
+    { s: wren, t: 'Cass has been in already. Cass has been everywhere already. I got a list.' },
+    { s: wren, t: 'The Steps, done. The Gate, done. It says “supper (won)”. We haven’t had supper.' },
+    { s: 'narr', t: 'There’s a card on the window sill. It’s got your name on it, and under that, “second”.' },
+    { s: wren, t: 'You’ll not do it by running. I’ve seen the both of you run.' },
+  ], fx: { quests: { q_rival: 'active' } } },
+  rival_wren: { id: 'rival_wren', who: 'wren', lines: [
+    { s: wren, t: (c) => ['Cass came by to tell me you’d be by.', 'First, were you? Cass came in here and stood by the stove and didn’t say one word.', 'Twice! I’ve put the kettle on. For Cass, mostly.'][Math.min(2, c.s.refraction.told.filter((x) => x.startsWith('first:')).length)] },
+    { s: wren, t: 'If you can see the red scarf, you can be where it is. That’s how it works, this time. I only read you the sheet.' },
+  ] },
+  rival_end: { id: 'rival_end', who: 'cassius', lines: [
+    { s: 'cassius', t: 'That’s three.' }, { s: 'narr', t: 'Cass looks along the street to where you were. It’s not much of a view.' },
+    { s: 'cassius', t: 'So that’s what it’s like from there. You can see everybody’s backs.' },
+    { s: 'cassius', t: 'I’ve been first at all of it since I was nine. There’s never anybody there when you get there. Did you know that?' },
+  ], choices: [
+    { t: '“I’ll be there.”', to: 'rival_there', fx: { traits: { warmth: 2 }, aff: { cassius: 8 } } },
+    { t: '“Race you back.”', to: 'rival_race', fx: { traits: { mirth: 2 }, aff: { cassius: 6 } } },
+    { t: 'Give Cass back the card.', to: 'rival_card', fx: { traits: { courage: 1 }, aff: { cassius: 4 } } },
+  ] },
+  rival_there: { id: 'rival_there', lines: [{ s: 'cassius', t: 'You’ll be late.' }, { s: 'you', t: 'Yes.' }, { s: 'cassius', t: '…Fine. I’ll bring a book.' }], fx: { event: 'aimDone', quests: { q_rival: 'done' }, tideMarks: 3 } },
+  rival_race: { id: 'rival_race', lines: [{ s: 'cassius', t: 'On three.' }, { s: 'narr', t: 'Cass goes on two. So do you. You get there together, and it’s very awkward for everybody.' }], fx: { event: 'aimDone', quests: { q_rival: 'done' }, tideMarks: 3 } },
+  rival_card: { id: 'rival_card', lines: [{ s: 'narr', t: 'It still says “second”. Cass borrows your pencil, thinks about it, and puts an S on the end.' }, { s: 'cassius', t: 'Seconds. You can have seconds. Of supper. I’m not doing another card.' }], fx: { event: 'aimDone', quests: { q_rival: 'done' }, tideMarks: 3 } },
+  // The Long Night
+  facet_night: { id: 'facet_night', who: 'wren', lines: [
+    { s: wren, t: 'It hasn’t got light. It’s ten in the morning and it hasn’t got light. I’ve rung the bell at it twice.' },
+    { s: wren, t: 'I’ve one flame, down here by the door. I daren’t send it up. There’s a wind on the gallery that’s looking for it.' },
+    { s: wren, t: 'There’s five cold lamps about the town. Take it round. It’ll last if you’re quiet with it.' },
+    { s: wren, t: 'When it blows, stand still and put your back to it. That’s the whole job. That’s all the job ever was.' },
+  ], fx: { quests: { q_night: 'active' } } },
+  night_wren: { id: 'night_wren', who: 'wren', lines: [
+    { s: wren, t: (c) => ['It’s by the door. It likes to be asked, but it’ll come.', 'One! I saw it from here. I didn’t clap. I nearly did.', 'Two. People have started coming out to look at them.', 'Three. Somebody’s frying something. That’s what people do, when they can see.', 'Four. One more, and I can turn my own lamp down and go to bed.', 'All five.'][Math.min(5, c.s.refraction.told.filter((x) => x.startsWith('lamp:')).length)] },
+  ] },
+  night_end: { id: 'night_end', lines: [
+    { s: 'narr', t: 'Five lamps. You can see from each one to the next, now, if you stand on something.' },
+    { s: 'narr', t: 'Doors open. Nobody says anything about it. They bring out chairs.' },
+    { s: wren, t: 'I came to say well done, and I’ve come out without a light. Isn’t that awful? I just walked.' },
+    { s: wren, t: 'It’s still not morning. I don’t think it’s going to be. It’s all right, though, isn’t it? Like this.' },
+  ], choices: [
+    { t: 'Give her the flame to take home.', to: 'night_give', fx: { traits: { warmth: 2 }, aff: { wren: 7 } } },
+    { t: 'Walk back with her in the dark.', to: 'night_dark', fx: { traits: { courage: 2 }, aff: { wren: 7 } } },
+  ] },
+  night_give: { id: 'night_give', lines: [{ s: 'narr', t: 'She carries it with her hand round it, the way you’d carry an egg. She stops at every lamp to say hello.' }], fx: { event: 'aimDone', quests: { q_night: 'done' }, tideMarks: 3 } },
+  night_dark: { id: 'night_dark', lines: [{ s: 'narr', t: 'You leave it on the wall for whoever wants it. It’s forty steps to her door. She counts them. You both make it forty-one.' }], fx: { event: 'aimDone', quests: { q_night: 'done' }, tideMarks: 3 } },
+  // The Quiet One
+  facet_quiet: { id: 'facet_quiet', who: 'wren', lines: [
+    { s: wren, t: 'Nothing’s wrong.' }, { s: 'narr', t: 'She says it again, to see.' }, { s: wren, t: 'I’ve been all round. The lamps are what they are. Everybody’s in. I can’t find a single thing for you to do.' },
+    { s: wren, t: 'You could sit down.' },
+  ] },
+  quiet_wren: { id: 'quiet_wren', who: 'wren', lines: [{ s: wren, t: (c) => ['No, still nothing. It’s lovely. It’s making me itch.', 'You’ve been sitting on something wet. It suits you.', 'I sat down as well, after you’d gone. I’d never noticed that wall.', 'Mortimer’s asleep in the scales. She’s charging for him by weight.', 'You look as if somebody’s put you back where you go.'][Math.min(4, c.s.refraction.told.filter((x) => x.startsWith('sit:')).length)] }] },
+  quiet_end: { id: 'quiet_end', lines: [
+    { s: 'narr', t: 'At some point somebody’s sat down next to you. You don’t look round. It’d spoil it.' },
+    { s: 'narr', t: 'The lamps were by Wren Vane. The potatoes were by Wren Vane.' }, { s: 'narr', t: 'The weights and measures were by Mortimer. The war was by mistake.' },
+    { s: 'narr', t: 'The rain was itself. So was the Gardener, asleep.' }, { s: 'narr', t: (c) => `The Diver was ${c.s.odyssey.name || 'you'}.` },
+    { s: 'narr', t: 'Then it’s just the street again, and it’s still your turn, and there’s still nothing you have to do with it.' },
+  ], fx: { event: 'aimDone', traits: { wonder: 2, guard: -2 }, aff: { wren: 5 }, tideMarks: 3 } },
   facet_lamp: { id: 'facet_lamp', who: 'wren', lines: [{ s: wren, t: 'It’s got enough. It doesn’t mind where from, this time. Stand back a bit. You always stand too near.' }], fx: { event: 'kindle' } },
   facet_after: { id: 'facet_after', who: 'wren', lines: [
     { s: wren, t: 'I thought that would feel like the first time. It felt like the time you know the words to.', cond: (c) => c.lit < 12 },

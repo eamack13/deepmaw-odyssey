@@ -573,6 +573,7 @@ export class Plaza {
   puff(x: number, y: number, z: number, n: number) {
     for (let i = 0; i < n; i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: K.softTex('glow'), color: 0xb8b0c8, transparent: true, opacity: 0.5, depthWrite: false })); s.scale.setScalar(0.3); s.position.set(x, y + 0.08, z); const a = (i / n) * Math.PI * 2; this.scene.add(s); this.dust.push({ s, v: new THREE.Vector3(Math.cos(a) * 1.6, 0.4, Math.sin(a) * 1.6), t: 0.6 }); }
   }
+  /** a night that hasn't got light yet; and whether the Diver is sitting down */ nightK = 1; sitting = false;
   private bellSwing = 0;
   ringBell() { this.bellSwing = 1; }
   hidePickup(id: string) { const p = this.pickups.find((q) => q.id === id); if (p) p.obj.visible = false; }
@@ -593,7 +594,7 @@ export class Plaza {
     const ba = this.lh.beam.rotation.y, bd = 9 + Math.abs(Math.sin(t * 0.21)) * 6;
     this.beamPool.position.set(Math.cos(ba) * bd, GROUND_Y + 0.04, -19.5 + Math.abs(Math.sin(ba)) * bd); this.beamPool.scale.setScalar(4.5);
     (this.beamPool.material as THREE.MeshBasicMaterial).opacity = 0.18 * steady * (0.5 + Math.min(1, o.lit / 4) * 0.5);
-    this.hemi.intensity = 0.95 + o.flash * 2.5; this.moon.intensity = 0.6 + o.flash * 1.6;
+    this.hemi.intensity = 0.95 * this.nightK + o.flash * 2.5; this.moon.intensity = 0.6 * this.nightK + o.flash * 1.6;
     this.signs.forEach((sg, i) => { const sw = sg.userData.swing as THREE.Object3D; sw.rotation.x = Math.sin(t * 1.3 + i) * 0.12 + Math.sin(t * 3.1 + i) * 0.03; });
     this.flames.forEach((f, i) => { const k = 0.75 + 0.25 * Math.sin(t * 11 + i * 2.3) * Math.sin(t * 7.3 + i); f.scale.set(0.22 * k, 0.36 * k, 1); (f.material as THREE.SpriteMaterial).opacity = 0.7 + 0.3 * k; });
     this.swayT.value = t;
@@ -624,7 +625,7 @@ export class Plaza {
     dv.group.position.set(o.px, o.py + this.feetOf(dv.group), o.pz); dv.group.rotation.y = o.heading;
     const sp = Math.hypot(o.px - this.lastP.x, o.pz - this.lastP.z) / Math.max(1e-3, dt); this.lastP.set(o.px, o.py, o.pz);
     this.speed += (Math.min(8, sp) - this.speed) * Math.min(1, dt * 8);
-    if (this.diverModel?.ready) { const g = this.diverModel.group; g.position.set(o.px, o.py, o.pz); g.rotation.y = o.heading; this.diverModel.update(dt, { moving: o.moving && !o.air, speed: o.moving ? Math.max(this.speed, 1.2) : 0, air: o.air, talking: o.camMode === 'talk' }); }
+    if (this.diverModel?.ready) { const g = this.diverModel.group; g.position.set(o.px, o.py, o.pz); g.rotation.y = o.heading; this.diverModel.update(dt, { moving: o.moving && !o.air, speed: o.moving ? Math.max(this.speed, 1.2) : 0, air: o.air, talking: o.camMode === 'talk', sitting: this.sitting }); }
     const sw = o.moving && !o.air ? Math.sin(o.walk) * 0.6 : 0;
     dv.parts.legL.rotation.x = o.air ? -0.5 : sw; dv.parts.legR.rotation.x = o.air ? 0.3 : -sw; dv.parts.armL.rotation.x = o.air ? -1.1 : -sw * 0.7; dv.parts.armR.rotation.x = o.air ? -1.1 : sw * 0.7;
     dv.parts.body.position.y = o.moving && !o.air ? Math.abs(Math.cos(o.walk)) * 0.05 : Math.sin(t * 1.6) * 0.01;
