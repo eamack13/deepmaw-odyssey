@@ -83,12 +83,10 @@ module.exports.run = async (g) => {
   const sh2 = await B('const s = b.shells.find((x) => x.owner === u); return s ? { vy: s.vel.y } : null;');
   if (sh2) assert(sh2.vy < sh.vy - 2, 'shells drop under gravity: ' + JSON.stringify([sh, sh2]));
   // armour: a glancing hit ricochets, a square hit penetrates
-  const arm = await B(`const e = b.units.find((x) => x.team === 1 && x.alive); const c = e.body.chassis, q = c.quaternion; const right = q.vmult(new (c.position.constructor)(1, 0, 0)), fwd = q.vmult(new (c.position.constructor)(0, 0, 1));
-    const P = b.unitPos(e), n = new P.constructor(right.x, right.y, right.z), hp0 = e.hp;
-    const glance = { pos: P.clone(), vel: new P.constructor(fwd.x, fwd.y, fwd.z).multiplyScalar(400).add(n.clone().multiplyScalar(-40)), team: 0, dmg: 400, pen: 270, splash: 0, owner: u, life: 5, kind: 'ap', bounced: 0 };
-    const r1 = b.hitTank(e, glance, P.clone(), n.clone()); const hp1 = e.hp;
-    const square = { pos: P.clone(), vel: n.clone().multiplyScalar(-400), team: 0, dmg: 400, pen: 270, splash: 0, owner: u, life: 5, kind: 'ap', bounced: 0 };
-    b.hitTank(e, square, P.clone(), n.clone()); return { r1, glanceDmg: hp0 - hp1, squareDmg: hp1 - e.hp };`);
+  const arm = await B(`const e = b.units.find((x) => x.team === 1 && x.alive && x.kind !== 'puffer'), p = b.stance(e), V = p.pos.constructor, at = (x, y, z) => new V(x, y, z).applyQuaternion(p.q), sp = e.st.spec, hp0 = e.hp;
+    const shell = (d) => ({ pos: new V(), vel: d.multiplyScalar(400), team: 0, dmg: 200, pen: 270, cal: 60, splash: 0, owner: u, life: 5, kind: 'ap', bounced: 0 }), side = at(sp.wid / 2, sp.hgt * 0.9, 0).add(p.pos);
+    const r1 = b.hitTank(e, shell(at(-0.2, 0, -1).normalize()), side.clone()); const hp1 = e.hp;
+    b.hitTank(e, shell(at(-1, 0, 0)), side.clone()); return { kind: e.kind, r1, glanceDmg: hp0 - hp1, squareDmg: hp1 - e.hp };`);
   assert(arm.r1 === 'bounce' && arm.glanceDmg === 0 && arm.squareDmg > 100, 'angled armour: ricochet vs penetration: ' + JSON.stringify(arm));
   // the scope: zoom, a range finder
   await g.page.keyboard.press('ShiftLeft'); await g.advance(1.2);

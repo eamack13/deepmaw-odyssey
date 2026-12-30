@@ -5,7 +5,7 @@ import { generate, heightAt } from '../../src/realms/irontide/war/terrain';
 import { Nav } from '../../src/realms/irontide/war/ai/nav';
 import { drive, newDrive, type Other } from '../../src/realms/irontide/war/ai/driver';
 import { clear, noticeTime, through, whereNow } from '../../src/realms/irontide/war/ai/senses';
-import { errorAt, newGun, track, weakSpot } from '../../src/realms/irontide/war/ai/gunner';
+import { errorAt, newGun, track } from '../../src/realms/irontide/war/ai/gunner';
 
 describe('senses', () => {
   it('a moving tank at 200 m takes about 0.4 s to notice, a still one in bushes at 700 m about 3 s, and firing gives it away', () => { expect(noticeTime(200, 8, 0, false)).toBeCloseTo(0.4, 1); expect(noticeTime(700, 0, 1, false)).toBeGreaterThan(2.6); expect(noticeTime(700, 0, 1, false)).toBeLessThan(3.6); expect(noticeTime(700, 0, 1, true)).toBe(0); });
@@ -15,7 +15,6 @@ describe('senses', () => {
 });
 describe('the gunner', () => {
   const hull = { len: 8, wid: 3.6, hgt: 2.4 };
-  it('aims at the plate its shell goes through, and at the tracks when nothing gives', () => { const front = weakSpot(hull, [240, 60, 40, 20], 115, new THREE.Vector3(0.3, 0, 1)); expect(front.pierce).toBe(false); const side = weakSpot(hull, [240, 60, 40, 20], 115, new THREE.Vector3(1, 0, 0.2)); expect(side.pierce).toBe(true); expect(side.at.x).toBeGreaterThan(1); const none = weakSpot(hull, [240, 180, 160, 60], 95, new THREE.Vector3(1, 0, 0.3)); expect(none.pierce).toBe(false); expect(none.tracks).toBe(true); });
   it('its error drifts and never jumps, shrinks as shells land, and comes back when the target swerves', () => {
     const g = newGun(); let last: number | null = null; track(g, 1, { x: 0, z: 0 }, 0.016, 3.6, 1, () => 0.3); for (let i = 0; i < 600; i++) { track(g, 1, { x: 0, z: 0 }, 1 / 60, 3.6, 1, () => 0.3); const e = errorAt(g, 400).across; if (last !== null) expect(Math.abs(e - last)).toBeLessThan(0.05); last = e; }
     const before = g.err; g.land = 0.1; for (let i = 0; i < 12; i++) track(g, 1, { x: 0, z: 0 }, 1 / 60, 3.6, 1, () => 0.3); expect(g.err).toBeLessThan(before); const low = g.err; track(g, 1, { x: 9, z: 0 }, 1 / 60, 3.6, 1, () => 0.3); expect(g.err).toBeGreaterThan(low);

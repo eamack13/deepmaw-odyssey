@@ -2,6 +2,7 @@
 // sloped plates, cast shapes and fittings, with track links that really run round the wheels. One material does the paint:
 // camouflage, chipped edges, rust, dust on top and mud below, all from the tank's own space, so nothing stretches.
 // Six draw calls a tank: hull, turret, gun mount, barrel, wheels, links. No insignia anywhere (docs/core-canon.md).
+import { faces, type Armour, type Form, type Module, type ModuleId, type PartId, type Space } from './armour';
 import * as THREE from 'three';
 import { mergeGeometries, toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
@@ -21,6 +22,8 @@ const PAINT: Record<TankKind, [number, number, number]> = {
 };
 
 export interface TankModel {
+  /** the drawn armour, for armour.ts to cut its plates from, and what is inside */
+  armour: Armour;
   group: THREE.Group; hull: THREE.Group; turret: THREE.Group; gun: THREE.Group; barrel: THREE.Object3D; muzzle: THREE.Object3D;
   /** the bottom of its tracks, in its own space */
   low: number;
@@ -169,16 +172,18 @@ const SPEC: Record<TankKind, Spec> = { // track width and height, road wheels a 
 };
 const linkGeo = new Map<string, THREE.BufferGeometry>(); let wheelGeo: Record<string, THREE.BufferGeometry> = {};
 
+const ARMOUR: Record<string, Armour> = {};
 export function makeTank(kind: TankKind, cargo = false): TankModel {
   const [len, wid, hh] = SIZE[kind], sp = SPEC[kind], [pc, camo, amt] = PAINT[kind], P = PNT(pc), PL = PNT(pc, 1.18), PD = PNT(pc, 0.8), mat = tankMaterial(camo, amt);
   const l = len / 2, { tw, th } = sp, tx = wid / 2 - tw / 2, heavy = kind === 'maus' || kind === 'gallow', cl = heavy ? 0.5 : 0.4;
+  const forms: Form[] = [], keep = (id: PartId, space: Space, g: THREE.BufferGeometry, m?: THREE.Matrix4, dx = 0, dy = 0, dz = 0) => { const q = (g.index ? g.toNonIndexed() : g.clone()); if (m) q.applyMatrix4(m); q.translate(dx, dy, dz); forms.push({ id, space, pos: q.getAttribute('position').array }); return g; };
   const H = new Shop(); const bolt = (x: number, y: number, z: number, r = 0.035) => H.add(new THREE.OctahedronGeometry(r, 0), PL, M4(x, y, z));
 
   // --- hull: a tub between the tracks, and an upper body over them with a sloped glacis
   const deck = hh, gl = sp.glacis;
-  H.add(slab([[-l + 0.45, cl], [l - 1.05, cl], [l - 0.18, th * 0.72], [l - 0.32, th + 0.05], [-l + 0.12, th + 0.05], [-l + 0.05, th * 0.7]], wid - 2 * tw - 0.04), PD);
+  H.add(keep('belly', 'hull', slab([[-l + 0.45, cl], [l - 1.05, cl], [l - 0.18, th * 0.72], [l - 0.32, th + 0.05], [-l + 0.12, th + 0.05], [-l + 0.05, th * 0.7]], wid - 2 * tw - 0.04)), PD);
   const up = heavy ? wid - 0.16 : wid - 0.12;
-  H.add(slab([[-l + 0.16, th + 0.06], [l - 0.3, th + 0.06], [l - gl, deck], [-l + 0.42, deck], [-l + 0.12, deck - 0.22]], up, 0.06), P);
+  H.add(keep('hull', 'hull', slab([[-l + 0.16, th + 0.06], [l - 0.3, th + 0.06], [l - gl, deck], [-l + 0.42, deck], [-l + 0.12, deck - 0.22]], up, 0.06)), P);
   // interlocking plates and the weld where the glacis meets the nose
   H.add(rod([[-up / 2 + 0.1, th + 0.07, l - 0.31], [0, th + 0.07, l - 0.3], [up / 2 - 0.1, th + 0.07, l - 0.31]], 0.022, 6), RUST);
   const gA = Math.atan2(deck - th, gl - 0.3), onGl = (t: number, off = 0): [number, number] => [l - 0.3 - (gl - 0.3) * t + Math.sin(gA) * off, th + 0.06 + (deck - th - 0.06) * t + Math.cos(gA) * off]; // (z, y) t up the glacis
@@ -232,6 +237,7 @@ export function makeTank(kind: TankKind, cargo = false): TankModel {
   for (const s of [-1, 1]) { H.add(cyl(end * 0.62, end * 0.5, 0.3, 12), PD, M4(s * (wid / 2 - tw - 0.02), front[1], front[0], 0, 0, Math.PI / 2)); for (const w of road) H.add(rbox(0.12, 0.16, 0.5, 0.03), DARK, M4(s * (wid / 2 - tw - 0.02), w[1] + 0.12, w[0] - 0.18, 0.5)); if (sp.skirt < 0.3) for (const z of [-l * 0.42, 0, l * 0.4]) H.add(cyl(0.11, 0.11, tw * 0.7, 10), STEEL, M4(s * tx, th - 0.2, z, 0, 0, Math.PI / 2)); }
 
   // the dark between the wheels: it closes the gap behind them, throws the running gear's shadow, and stands in for it far off
+  for (const s of [-1, 1]) { const R: V2[] = []; for (let i = 0; i < 30; i++) { const [z, y, dz, dy] = loop.at((i / 30) * loop.len); R.push([z + dy * 0.05, y - dz * 0.05]); } keep(s > 0 ? 'left track' : 'right track', 'hull', slab(R, tw + 0.04, 0.001), M4(s * (tx + (sp.skirt > 0 ? 0.03 : 0)), 0, 0)); }
   const back = new Shop(), ring: V2[] = []; for (let i = 0; i < 26; i++) { const [z, y] = loop.at((i / 26) * loop.len); ring.push([z * 0.985, y + (y > th * 0.5 ? -0.05 : 0.05)]); }
   for (const s of [-1, 1]) back.add(slab(ring, tw * 0.3, 0.02), DARK, M4(s * (tx - tw * 0.24), 0, 0));
   // --- turret
@@ -248,17 +254,17 @@ export function makeTank(kind: TankKind, cargo = false): TankModel {
     for (const e of [-1, 1]) { const end2 = new THREE.CircleGeometry(w / 2, 14, 0, Math.PI); end2.scale(1, 0.8, 1); H.add(end2, { ...CLOTH, k: 0.75 }, M4(0, deck + 0.45, -len * 0.1 + e * L / 2, 0, e > 0 ? 0 : Math.PI)); }
   } else if (sp.turret === 'slab') { // the Maus: a great cast-fronted box of a turret, 200-odd millimetres all round
     const foot: V2[] = [[-a, -b], [-a, b * 0.62], [-a * 0.8, b * 0.93], [-a * 0.4, b * 1.04], [a * 0.4, b * 1.04], [a * 0.8, b * 0.93], [a, b * 0.62], [a, -b]], top: V2[] = [[-a * 0.82, -b * 0.8], [-a * 0.82, b * 0.52], [-a * 0.68, b * 0.72], [-a * 0.36, b * 0.8], [a * 0.36, b * 0.8], [a * 0.68, b * 0.72], [a * 0.82, b * 0.52], [a * 0.82, -b * 0.8]];
-    T.add(welded(foot, top, 0.06, ht, 0.1), P); T.add(cyl(a * 0.97, a * 0.97, 0.1, 28), DARK, at(0, 0.03, -b * 0.05));
+    T.add(keep('turret', 'turret', welded(foot, top, 0.06, ht, 0.1)), P); T.add(cyl(a * 0.97, a * 0.97, 0.1, 28), DARK, at(0, 0.03, -b * 0.05));
     cupola(-a * 0.42, -b * 0.28, ht); T.add(cyl(0.3, 0.3, 0.07, 14), PL, at(a * 0.42, ht + 0.03, -b * 0.28)); T.add(rbox(0.3, 0.16, 0.2, 0.04), PD, at(a * 0.4, ht + 0.07, b * 0.36)); T.add(lathe([[0.24, 0], [0.22, 0.1], [0.12, 0.16], [0, 0.17]], 14), PL, at(0, ht, b * 0.1)); // the fan's armoured cap
     T.add(new THREE.SphereGeometry(0.2, 12, 8), PL, at(-a * 0.45, ht * 0.72, b * 0.8)); // rangefinder blister
     for (const s of [-1, 1]) { for (const z of [-0.62, 0.42]) T.add(new THREE.TorusGeometry(0.1, 0.03, 5, 10), STEEL, at(s * a * 0.86, ht * 0.9, b * z, 0, Math.PI / 2)); for (let i = 0; i < 4; i++) T.add(rbox(0.09, 0.62, 0.28, 0.02), RUST, at(s * a * 0.985, ht * 0.42, -b * 0.62 + i * 0.36, 0, 0, s * 0.13)); rail(s, -b * 0.0, b * 0.5, a * 0.93, ht * 0.66); T.add(cyl(0.13, 0.13, 0.05, 12), PD, at(s * a * 0.95, ht * 0.55, b * 0.2, 0, 0, Math.PI / 2 - s * 0.12)); }
     T.add(rbox(twid * 0.8, 0.5, 0.42, 0.04), PD, at(0, ht * 0.36, -b - 0.12)); for (let i = 0; i < 3; i++) T.add(rbox(0.2, 0.42, 0.34, 0.05), i === 1 ? CLOTH : PNT(0x5a6248), at(-0.6 + i * 0.6, ht * 0.62, -b - 0.12)); antenna(a * 0.6, -b * 0.66, ht, 2.6); gy = ht * 0.42; gz = b * 0.98;
   } else if (sp.turret === 'cast') {
-    T.add(cast(a, b, ht, 2.35, 0.16), P); T.add(cyl(a * 0.92, a * 0.92, 0.1, 22), DARK, at(0, 0.0, 0)); roof = ht * 0.96; cupola(-a * 0.36, -b * 0.18, roof - 0.04, kind === 'minnow' ? 0.27 : 0.32); T.add(cyl(0.24, 0.24, 0.05, 12), PL, at(a * 0.36, roof - 0.0, -b * 0.2)); T.add(lathe([[0.14, 0], [0.12, 0.08], [0, 0.1]], 10), PL, at(0.05, roof, b * 0.2));
+    T.add(keep('turret', 'turret', cast(a, b, ht, 2.35, 0.16)), P); T.add(cyl(a * 0.92, a * 0.92, 0.1, 22), DARK, at(0, 0.0, 0)); roof = ht * 0.96; cupola(-a * 0.36, -b * 0.18, roof - 0.04, kind === 'minnow' ? 0.27 : 0.32); T.add(cyl(0.24, 0.24, 0.05, 12), PL, at(a * 0.36, roof - 0.0, -b * 0.2)); T.add(lathe([[0.14, 0], [0.12, 0.08], [0, 0.1]], 10), PL, at(0.05, roof, b * 0.2));
     for (const s of [-1, 1]) rail(s, -b * 0.45, b * 0.3, a * 0.9, ht * 0.55); T.add(rbox(twid * 0.62, 0.34, 0.36, 0.04), PD, at(0, ht * 0.4, -b - 0.08)); T.add(cyl(0.12, 0.12, twid * 0.55, 8), CLOTH, at(0, ht * 0.4 + 0.27, -b - 0.08, 0, 0, Math.PI / 2)); antenna(-a * 0.55, -b * 0.55, ht * 0.7, 1.9); gy = ht * 0.44; gz = b * 0.95;
   } else if (sp.turret === 'weld') {
     const n = kind === 'gallow' ? 0.5 : 0.62, foot: V2[] = [[-a * 0.86, -b], [-a, -b * 0.3], [-a * 0.92, b * 0.45], [-a * n, b], [a * n, b], [a * 0.92, b * 0.45], [a, -b * 0.3], [a * 0.86, -b]], top = foot.map(([x, z]) => [x * 0.74, z * 0.78 - b * 0.06] as V2);
-    T.add(welded(foot, top, 0.05, ht, 0.06), P); T.add(cyl(a * 0.88, a * 0.88, 0.1, 22), DARK, at(0, 0.02, 0)); cupola(-a * 0.34, -b * 0.25, ht); T.add(cyl(0.27, 0.27, 0.06, 12), PL, at(a * 0.34, ht + 0.03, -b * 0.25)); T.add(lathe([[0.17, 0], [0.15, 0.09], [0, 0.12]], 10), PL, at(0, ht, b * 0.25));
+    T.add(keep('turret', 'turret', welded(foot, top, 0.05, ht, 0.06)), P); T.add(cyl(a * 0.88, a * 0.88, 0.1, 22), DARK, at(0, 0.02, 0)); cupola(-a * 0.34, -b * 0.25, ht); T.add(cyl(0.27, 0.27, 0.06, 12), PL, at(a * 0.34, ht + 0.03, -b * 0.25)); T.add(lathe([[0.17, 0], [0.15, 0.09], [0, 0.12]], 10), PL, at(0, ht, b * 0.25));
     for (const s of [-1, 1]) { rail(s, -b * 0.55, b * 0.1, a * 0.9, ht * 0.55); for (let i = 0; i < 3; i++) T.add(rbox(0.07, 0.4, 0.24, 0.02), RUST, at(s * a * 0.93, ht * 0.4, b * 0.0 + i * 0.27 - 0.1, 0, s * 0.1, s * 0.24)); }
     T.add(rbox(twid * 0.72, 0.42, 0.5, 0.04), PD, at(0, ht * 0.42, -b - 0.18)); antenna(a * 0.5, -b * 0.6, ht, 2.3);
     if (kind === 'squid') for (const s of [-1, 1]) for (let i = 0; i < 3; i++) T.add(cyl(0.06, 0.06, 0.36, 8), STEEL, at(s * a * 0.94, ht * 0.78, b * 0.2 + i * 0.17, 0.75, 0, -s * 0.3)); // smoke dischargers
@@ -266,14 +272,16 @@ export function makeTank(kind: TankKind, cargo = false): TankModel {
       for (let i = 0; i < 4; i++) T.add(lathe([[0, 0], [0.1, 0.01], [0.12, 0.1], [0.07, 0.17], [0, 0.18]], 10), STEEL, at(-0.5 + i * 0.33, ht * 0.66, -b - 0.18)); }
     gy = ht * 0.46; gz = b * 0.95;
   } else if (isCase) { // the Eel: no turret, a long wedge that grows out of the hull
-    H.add(slab([[tz - b, deck - 0.05], [tz + b, deck - 0.05], [tz + b - 1.35, deck + ht], [tz - b + 0.5, deck + ht]], twid, 0.07), P);
+    H.add(keep('turret', 'hull', slab([[tz - b, deck - 0.05], [tz + b, deck - 0.05], [tz + b - 1.35, deck + ht], [tz - b + 0.5, deck + ht]], twid, 0.07)), P);
     cupola(-0.6, -0.4, ht, 0.3); T.add(cyl(0.26, 0.26, 0.05, 12), PL, at(0.6, ht + 0.02, -0.4)); T.add(rbox(0.3, 0.14, 0.22, 0.03), PD, at(-0.55, ht + 0.05, 0.16)); antenna(0.95, -1.0, ht, 2.4); for (const s of [-1, 1]) rail(s, -0.9, 0.2, twid / 2, ht * 0.6);
     H.add(cyl(0.2, 0.2, twid * 0.8, 10), CLOTH, M4(0, deck + 0.2, tz - b - 0.1, 0, 0, Math.PI / 2)); gy = ht * 0.4; gz = b - 0.72;
   } else if (sp.turret === 'open') { // the Octopus: an open fighting compartment round a great howitzer
     for (const s of [-1, 1]) { T.add(slab([[-b, 0], [b * 0.9, 0], [b * 0.62, ht], [-b * 0.8, ht * 0.86]], 0.08, 0.02), P, at(s * a, 0, 0, 0, 0, s * 0.08)); T.add(rbox(0.12, 0.05, tl * 0.72, 0.02), PL, at(s * (a - 0.12), ht * 0.95, -b * 0.08)); for (let i = 0; i < 3; i++) T.add(cyl(0.1, 0.1, 0.5, 8), i ? WOOD : STEEL, at(s * (a - 0.28), 0.3, -b * 0.6 + i * 0.26)); }
+    keep('turret', 'turret', welded([[-a, -b], [-a, b * 0.95], [a, b * 0.95], [a, -b]], [[-a * 0.96, -b * 0.9], [-a * 0.96, b * 0.66], [a * 0.96, b * 0.66], [a * 0.96, -b * 0.9]], 0.02, ht * 0.95));
     T.add(rbox(twid * 0.96, ht * 0.62, 0.08, 0.02), PD, at(0, ht * 0.31, -b)); T.add(rbox(twid * 0.96, 0.07, tl * 0.94, 0.02), DARK, at(0, 0.03, 0)); for (const s of [-1, 1]) T.add(slab([[b * 0.86, 0.05], [b * 0.98, 0.05], [b * 0.7, ht], [b * 0.58, ht]], twid * 0.33, 0.02), P, at(s * twid * 0.32, 0, 0)); T.add(rbox(0.5, 0.1, 0.4, 0.03), CLOTH, at(-0.6, 0.42, -b * 0.4)); antenna(a - 0.1, -b * 0.8, ht * 0.7, 2.0); gy = ht * 0.56; gz = b * 0.4;
   } else { // the Pufferfish: an open flak tub
     const n = 8, foot: V2[] = [], top: V2[] = []; for (let i = 0; i < n; i++) { const q = -((i + 0.5) / n) * 6.283; foot.push([Math.sin(q) * a, Math.cos(q) * b]); top.push([Math.sin(q) * a * 1.12, Math.cos(q) * b * 1.1]); }
+    keep('turret', 'turret', welded(foot, top, 0.05, ht));
     foot.forEach((f, i) => { if (i === 0 || i === n - 1) { /* the front plates stand lower, for the guns */ } const f2 = foot[(i + 1) % n], t1 = top[i], t2 = top[(i + 1) % n], h = i === n - 1 ? ht * 0.45 : ht, L = (p: V2, q: V2, k: number, y: number, inn = 1) => new THREE.Vector3((p[0] + (q[0] - p[0]) * k) * inn, y, (p[1] + (q[1] - p[1]) * k) * inn), k = h / ht;
       T.add(loft([[L(f, t1, 0, 0.05), L(f2, t2, 0, 0.05), L(f2, t2, 0, 0.05, 0.95), L(f, t1, 0, 0.05, 0.95)], [L(f, t1, k, h), L(f2, t2, k, h), L(f2, t2, k, h, 0.95), L(f, t1, k, h, 0.95)]]), i % 2 ? P : PNT(pc, 0.92)); });
     T.add(cyl(a * 0.94, a * 0.94, 0.08, 20), DARK, at(0, 0.05, 0)); T.add(rbox(0.4, 0.12, 0.4, 0.03), CLOTH, at(0, 0.42, -b * 0.35)); T.add(rbox(0.34, 0.5, 0.08, 0.03), CLOTH, at(0, 0.7, -b * 0.56)); for (const s of [-1, 1]) T.add(rbox(0.26, 0.34, 0.5, 0.03), PNT(0x5a6248), at(s * a * 0.62, 0.28, -b * 0.3)); antenna(a * 0.8, -b * 0.6, ht * 0.8, 1.8); gy = ht * 0.78; gz = b * 0.2;
@@ -281,13 +289,15 @@ export function makeTank(kind: TankKind, cargo = false): TankModel {
 
   // --- gun: a mount that elevates and a barrel that recoils
   const G = new Shop(0, ty + gy, tz + gz), BR = new Shop(0, ty + gy, tz + gz), c = sp.cal, L = sp.gunL, R = M4(0, 0, 0, Math.PI / 2);
+  const shield = (g: THREE.BufferGeometry, m?: THREE.Matrix4) => keep('shield', 'gun', g, m);
+  if (cargo) keep('turret', 'turret', box(wid * 0.86 + 0.06, 1.5, len * 0.62), M4(0, 0.7, -len * 0.1 - tz));
   if (!cargo) {
-    if (sp.turret === 'slab') { G.add(lathe([[0, -0.3], [0.62, -0.3], [0.66, 0.05], [0.5, 0.42], [0.32, 0.62], [0.27, 0.62]], 20), P, new THREE.Matrix4().makeScale(1.55, 0.86, 1).multiply(R)); BR.add(lathe([[0.12, 0], [0.115, 1.9], [0.085, 2.5], [0.08, 3.4], [0.075, 3.42], [0.05, 3.42], [0.05, 3.1], [0, 3.1]], 12), STEEL, M4(0.52, -0.02, 0.3, Math.PI / 2)); } // the smaller gun beside the great one
-    else if (isCase) G.add(lathe([[0, -0.4], [0.52, -0.4], [0.5, 0], [0.36, 0.34], [0.2, 0.62]], 18), PL, new THREE.Matrix4().makeScale(1.25, 0.95, 1).multiply(R));
-    else if (sp.turret === 'open') { G.add(rbox(0.62, 0.6, 1.3, 0.06), PD, M4(0, 0, -0.35)); for (const s of [-1, 1]) G.add(cyl(0.09, 0.09, 1.9, 10), STEEL, M4(s * 0.17, 0.4, 0.5, Math.PI / 2)); G.add(rbox(1.2, 0.72, 0.07, 0.02), P, M4(0, 0.1, 0.7, -0.25)); }
+    if (sp.turret === 'slab') { G.add(shield(lathe([[0, -0.3], [0.62, -0.3], [0.66, 0.05], [0.5, 0.42], [0.32, 0.62], [0.27, 0.62]], 20), new THREE.Matrix4().makeScale(1.55, 0.86, 1).multiply(R)), P, new THREE.Matrix4().makeScale(1.55, 0.86, 1).multiply(R)); BR.add(lathe([[0.12, 0], [0.115, 1.9], [0.085, 2.5], [0.08, 3.4], [0.075, 3.42], [0.05, 3.42], [0.05, 3.1], [0, 3.1]], 12), STEEL, M4(0.52, -0.02, 0.3, Math.PI / 2)); } // the smaller gun beside the great one
+    else if (isCase) G.add(shield(lathe([[0, -0.4], [0.52, -0.4], [0.5, 0], [0.36, 0.34], [0.2, 0.62]], 18), new THREE.Matrix4().makeScale(1.25, 0.95, 1).multiply(R)), PL, new THREE.Matrix4().makeScale(1.25, 0.95, 1).multiply(R));
+    else if (sp.turret === 'open') { G.add(rbox(0.62, 0.6, 1.3, 0.06), PD, M4(0, 0, -0.35)); for (const s of [-1, 1]) G.add(cyl(0.09, 0.09, 1.9, 10), STEEL, M4(s * 0.17, 0.4, 0.5, Math.PI / 2)); G.add(shield(rbox(1.2, 0.72, 0.07, 0.02), M4(0, 0.1, 0.7, -0.25)), P, M4(0, 0.1, 0.7, -0.25)); }
     else if (sp.turret === 'flak') G.add(rbox(1.0, 0.34, 0.9, 0.05), PD, M4(0, -0.05, -0.1));
-    else if (sp.turret === 'cast') G.add(rbox(twid * 0.42, ht * 0.5, 0.42, 0.14), PL, M4(0, 0, 0.1));
-    else { G.add(slab([[-0.2, -ht * 0.3], [0.2, -ht * 0.26], [0.32, 0.06], [0.1, ht * 0.32], [-0.2, ht * 0.34]], twid * 0.5, 0.05), PL); G.add(lathe([[c * 2.6, 0], [c * 2.4, 0.4], [c * 1.7, 0.56]], 14), PL, M4(0, 0, 0.24, Math.PI / 2)); }
+    else if (sp.turret === 'cast') G.add(shield(rbox(twid * 0.42, ht * 0.5, 0.42, 0.14), M4(0, 0, 0.1)), PL, M4(0, 0, 0.1));
+    else { G.add(shield(slab([[-0.2, -ht * 0.3], [0.2, -ht * 0.26], [0.32, 0.06], [0.1, ht * 0.32], [-0.2, ht * 0.34]], twid * 0.5, 0.05)), PL); G.add(lathe([[c * 2.6, 0], [c * 2.4, 0.4], [c * 1.7, 0.56]], 14), PL, M4(0, 0, 0.24, Math.PI / 2)); }
     if (sp.turret !== 'flak' && sp.turret !== 'open') G.add(cyl(0.025, 0.025, 0.4, 6), DARK, M4(-twid * 0.16, 0.05, 0.45, Math.PI / 2));
     if (sp.turret === 'flak') for (const x of [-0.42, -0.24, 0.24, 0.42]) { const y = Math.abs(x) > 0.3 ? 0.1 : -0.08; BR.add(lathe([[c * 1.8, -0.2], [c * 1.8, 0.7], [c, 0.75], [c * 0.85, L - 0.25], [c * 1.0, L - 0.22], [c * 2, L], [c * 1.5, L], [c * 0.6, L - 0.2], [0, L - 0.2]], 8), STEEL, M4(x, y, 0, Math.PI / 2)); }
     else {
@@ -313,5 +323,10 @@ export function makeTank(kind: TankKind, cargo = false): TankModel {
   };
   roll();
   let low = 9, casts = true; for (let i = 0; i < 60; i++) low = Math.min(low, loop.at((i / 60) * loop.len)[1]);
-  return { low: low - 0.03, far: (d) => { const cast = d < 240; if (cast !== casts) { casts = cast; group.traverse((o) => { if ((o as THREE.InstancedMesh).isMesh && !(o as THREE.InstancedMesh).isInstancedMesh) o.castShadow = cast; }); } links.visible = d < 60; wheels.visible = d < 140; belts.scale.x = d < 60 ? 1 : 1.06; }, group, hull, turret, gun, barrel, muzzle, run, roll, burn: (v) => { mat.userData.u.uBurn.value = v; }, dispose: () => { own.forEach((g) => g.dispose()); mat.dispose(); links.dispose(); wheels.dispose(); } };
+  // what is inside, laid out as in the real thing: driver in the bows, crew and breech in the turret, engine and fuel behind
+  const mod = (id: ModuleId, space: Space, x: number, y: number, z: number, hx: number, hy: number, hz: number): Module => ({ id, space, c: new THREE.Vector3(x, y, z), h: new THREE.Vector3(hx, hy, hz) }), my = (cl + deck) / 2, hy = (deck - cl) / 2;
+  const modules = [mod('driver', 'hull', -up * 0.22, my, l - gl - 0.35, 0.3, hy * 0.7, 0.35), mod('engine', 'hull', 0, my, -l + (heavy ? 1.5 : 1.05), up * 0.27, hy * 0.7, heavy ? 1.0 : 0.65), mod('ammo', 'hull', up * 0.3, th * 0.95, tz - b * 0.2, 0.2, 0.24, heavy ? 0.7 : 0.45), mod('fuel', 'hull', -up * 0.32, th * 0.95, -l + (heavy ? 2.9 : 1.95), 0.18, 0.24, 0.35)];
+  if (!cargo) modules.push(mod('ring', 'turret', 0, -0.02, 0, a * 0.8, 0.07, b * 0.7), mod('breech', 'turret', 0, gy, gz - 0.75, 0.2, 0.2, 0.5), mod('gunner', 'turret', -a * 0.45, ht * 0.4, b * 0.05, 0.24, ht * 0.32, 0.26), mod('loader', 'turret', a * 0.45, ht * 0.4, -b * 0.25, 0.24, ht * 0.32, 0.26));
+  const key = kind + (cargo ? '+' : ''), armour = (ARMOUR[key] ??= { parts: forms.map((f) => ({ id: f.id, space: f.space, faces: faces(f.id, f.pos) })), forms, modules, frame: { turret: new THREE.Vector3(0, ty, tz), gun: new THREE.Vector3(0, gy, gz), cal: sp.cal * 1000 } });
+  return { armour, low: low - 0.03, far: (d) => { const cast = d < 240; if (cast !== casts) { casts = cast; group.traverse((o) => { if ((o as THREE.InstancedMesh).isMesh && !(o as THREE.InstancedMesh).isInstancedMesh) o.castShadow = cast; }); } links.visible = d < 60; wheels.visible = d < 140; belts.scale.x = d < 60 ? 1 : 1.06; }, group, hull, turret, gun, barrel, muzzle, run, roll, burn: (v) => { mat.userData.u.uBurn.value = v; }, dispose: () => { own.forEach((g) => g.dispose()); mat.dispose(); links.dispose(); wheels.dispose(); } };
 }

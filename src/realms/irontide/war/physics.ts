@@ -43,6 +43,8 @@ export class Physics {
   remove(b: CANNON.Body) { this.world.removeBody(b); }
   step(dt: number) { this.world.step(1 / 60, dt, 4); }
   /** the first thing a segment hits (terrain, statics, tanks) */
+  /** the same, but only what never moves by itself: ground, houses, rocks, props (tanks have armour.ts) */
+  solid(from: { x: number; y: number; z: number }, to: { x: number; y: number; z: number }) { const r = new CANNON.RaycastResult(); this.world.raycastClosest(new CANNON.Vec3(from.x, from.y, from.z), new CANNON.Vec3(to.x, to.y, to.z), { skipBackfaces: true, collisionFilterMask: ~(RAIL | 2) }, r); return r; }
   ray(from: CANNON.Vec3, to: CANNON.Vec3, skip?: CANNON.Body) {
     const r = new CANNON.RaycastResult();
     this.world.raycastClosest(from, to, { skipBackfaces: true, collisionFilterMask: ~RAIL }, r);

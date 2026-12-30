@@ -68,14 +68,17 @@ export function fallTo(pos: THREE.Vector3, vel: THREE.Vector3, drag: number, gro
   return null;
 }
 
-export type Plate = 0 | 1 | 2 | 3;
-export const PLATES = ['front', 'side', 'rear', 'top'] as const;
-/** which plate a surface normal belongs to, in the hull's own space (z forward) */
-export function plateOf(n: { x: number; y: number; z: number }): Plate { const x = Math.abs(n.x), y = Math.abs(n.y), z = Math.abs(n.z); return y > x && y > z ? 3 : z >= x ? (n.z > 0 ? 0 : 2) : 1; }
-/** steeper than this (from square on) and a shell skates off whatever it hits */
-export const SKATE = 1.22;
-/** what a shell of `pen` millimetres does to a plate `armor` thick struck `ang` radians off square: the plate counts for more the more it leans */
-export function strike(armor: number, ang: number, pen: number, burst = false): { eff: number; what: 'pierce' | 'maybe' | 'stop' | 'bounce' } {
-  const eff = armor / Math.max(0.05, Math.cos(ang)); if (ang > SKATE && !burst) return { eff, what: 'bounce' };
-  return { eff, what: pen >= eff * 1.12 ? 'pierce' : pen >= eff * 0.9 ? 'maybe' : 'stop' };
+/** steeper than this (from square on) and an armour-piercing shell skates off, unless it is far wider than the plate is thick */
+export const SKATE = (70 * Math.PI) / 180;
+/** a shell as armour sees it: how much steel it goes through at the muzzle (mm), how wide it is (mm) */
+export interface Round { pen: number; cal: number; kind: ProjKind }
+export interface Result { what: 'penetrated' | 'stopped' | 'bounced' | 'broke'; /** why, in four words or fewer */ why: string; /** the plate's worth at this lean, and the shell's at this distance */ eff: number; pen: number; left: number; /** so close a thing that a metre either way could change it */ near: boolean }
+/** what a shell can still go through after `dist` metres: solid shot tires, a burst does not */
+export const penAt = (r: Round, dist: number) => r.pen * (r.kind === 'he' || r.kind === 'bomb' ? 1 : Math.max(0.6, 1 - dist * 0.00022));
+/** What one shell does to one plate. The only place it is decided. `ang` is radians away from square on. */
+export function shotResult(shell: Round, mm: number, ang: number, dist: number): Result {
+  const pen = penAt(shell, dist), burst = shell.kind === 'he' || shell.kind === 'bomb', wide = shell.cal > mm * 3;
+  const turned = burst ? ang : Math.max(0, ang - (5 * Math.PI) / 180), eff = mm / Math.max(0.05, Math.cos(turned)), near = pen > eff * 0.92 && pen < eff * 1.1;
+  if (!burst && !wide && ang > SKATE) return { what: 'bounced', why: 'Too steep', eff, pen, left: 0, near: false };
+  return pen >= eff ? { what: 'penetrated', why: 'Went through', eff, pen, left: pen - eff, near } : { what: 'stopped', why: 'Plate too thick', eff, pen, left: 0, near };
 }

@@ -1,11 +1,12 @@
 // One crew's head, thought through a step at a time: look, choose who to fight, choose where to be, drive there, lay the
 // gun and fire. It joins the driver, the senses and the gunner to the battle and holds no drawing.
+import { weakSpot } from '../armour';
 import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
 import { HALF, heightAt, distToPolyline } from '../terrain';
 import type { Battle3D, Prop, Unit } from '../battle';
 import { drive, newDrive, type Drive, type Other } from './driver';
-import { newGun, weakSpot, errorAt, track, type Gun } from './gunner';
+import { newGun, errorAt, track, type Gun } from './gunner';
 import { newContact, noticeTime, whereNow, clear, REMEMBER, type Contact, type Wall } from './senses';
 
 export interface Mind {
@@ -57,13 +58,12 @@ export function felt(b: Battle3D, u: Unit, by: Unit) {
   const p = b.unitPos(u); b.nav.underFire(u.team, p.x, p.z); if (u.player || by.team === u.team) return; let c = u.ai.mem.get(by.id); if (c?.vis || (c && b.t - c.t < 2)) return; if (!c) u.ai.mem.set(by.id, (c = newContact()));
   const q = b.unitPos(by), k = q.distanceTo(p) * 0.12; c.pos.set(q.x + (b.rnd() - 0.5) * 2 * k, q.y, q.z + (b.rnd() - 0.5) * 2 * k); c.vel.set(0, 0, 0); c.t = b.t; c.guess = true; c.note = Math.max(c.note, 0.6); u.ai.think = Math.min(u.ai.think, 0.25);
 }
-const hullDir = (b: Battle3D, e: Unit, from: THREE.Vector3) => from.clone().sub(b.unitPos(e)).applyQuaternion(b.hullQuat(e).invert());
 /** who is worth shooting at: what this gun can hurt, what is hurt already, what is looking at us; not simply the nearest */
 function pick(b: Battle3D, u: Unit, me: THREE.Vector3): { e: Unit; d: number; vis: boolean; pos: THREE.Vector3; pierce: boolean } | null {
   const far = u.st.role === 'artillery', reach = far ? 1600 : 900; let best: ReturnType<typeof pick> = null, bv = -Infinity;
   for (const e of b.units) {
     if (!e.alive || e.team === u.team || e.parked || e.quarter) continue; const k = believes(b, u, e); if (!k) continue; const d = k.pos.distanceTo(me); if (d > reach || (far && d < 60)) continue;
-    const w = weakSpot(e.st.spec, e.st.armor, u.st.pen, hullDir(b, e, me)), aims = k.vis && e.st.role !== 'flak' && b.gunDir(e).dot(me.clone().sub(k.pos).normalize()) > 0.985;
+    const w = weakSpot(e.model.armour, e.st.armor, b.stance(e), me, b.roundOf(u)), aims = k.vis && e.st.role !== 'flak' && b.gunDir(e).dot(me.clone().sub(k.pos).normalize()) > 0.985;
     const v = -d / 9 + (k.vis ? 50 : 0) + (w.pierce ? 35 : 0) + (1 - e.hp / e.maxHp) * 25 + (aims ? 18 : 0) + (e.truck ? 22 : 0) + (u.ai.target === e ? 14 : 0); if (v > bv) { bv = v; best = { e, d, vis: k.vis, pos: k.pos, pierce: w.pierce }; }
   }
   return best;
@@ -133,8 +133,8 @@ function gunner(b: Battle3D, u: Unit, me: THREE.Vector3, tgt: Unit | null, know:
   const mark = A.mark?.alive ? A.mark : null, useMark = mark && (!tgt || !know?.vis || (p2(mark) && know.pos.distanceTo(me) > 150)) ? mark : null; let at: THREE.Vector3, v: { x: number; y: number; z: number }, wide: number;
   if (useMark) { at = useMark.pos.clone(); at.y += useMark.kind === 'lantern' ? 2 : 0.3; v = useMark.car ? useMark.body.velocity : { x: 0, y: 0, z: 0 }; wide = 1.6; track(g, -7, v, dt, 1.6, 0.5, () => b.rnd()); }
   else if (tgt && know) {
-    const w = weakSpot(tgt.st.spec, tgt.st.armor, u.st.pen, hullDir(b, tgt, me)), c = tgt.body.chassis.velocity; wide = tgt.st.spec.wid * 0.45; A.canPierce = w.pierce; if (A.high) w.at.y = tgt.st.spec.hgt * 0.5;
-    at = know.vis ? w.at.applyQuaternion(b.hullQuat(tgt)).add(know.pos) : know.pos.clone().setY(know.pos.y + 0.6); v = know.vis ? { x: c.x, y: Math.abs(c.y) < 6 ? c.y * 0.8 : 0, z: c.z } : { x: 0, y: 0, z: 0 };
+    const w = weakSpot(tgt.model.armour, tgt.st.armor, b.stance(tgt), me, b.roundOf(u)), c = tgt.body.chassis.velocity; wide = tgt.st.spec.wid * 0.45; A.canPierce = w.pierce; if (A.high) w.at.y = Math.max(w.at.y, b.unitPos(tgt).y + tgt.st.spec.hgt * 0.5);
+    at = know.vis ? w.at.sub(b.unitPos(tgt)).add(know.pos) : know.pos.clone().setY(know.pos.y + 0.6); v = know.vis ? { x: c.x, y: Math.abs(c.y) < 6 ? c.y * 0.8 : 0, z: c.z } : { x: 0, y: 0, z: 0 };
     track(g, tgt.id, v, dt, (tgt.player ? 4.2 : 3.6) * (hard ? 0.8 : 1), hard ? 1.1 : 1.7, () => b.rnd()); // (the first shell at you lands close, not on you)
   } else { A.masked = 0; A.high = false; return; }
   const d = at.distanceTo(me), lead = b.leadPos(u, at, v, lob ? 0.7 : 1), e = errorAt(g, d), nx = (at.z - me.z) / (d || 1), nz = -(at.x - me.x) / (d || 1); lead.x += nx * e.across; lead.z += nz * e.across; lead.y += lob ? 0 : e.up;

@@ -1,7 +1,7 @@
 // Shells land where the guns think they will, and the crosshair and the armour tell the same story.
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { PROJ, alongPath, fallTo, gunAngles, heightAtRange, intercept, layOn, plateOf, solveCharge, solveElevation, stepBallistic, strike, toward } from '../../src/realms/irontide/war/ballistics';
+import { PROJ, alongPath, fallTo, gunAngles, heightAtRange, intercept, layOn, solveCharge, solveElevation, stepBallistic, toward } from '../../src/realms/irontide/war/ballistics';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z); let seed = 5; const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 /** fly the real step and say how near it came to a point */
@@ -29,12 +29,5 @@ describe('the guns', () => {
   it('a bomb falls on its marker, and the gun mark lies on the shell’s own path', () => {
     const p = V(0, 900, 0), v = V(80, -10, 30), m = fallTo(p, v, 0.01, () => 0)!, q = p.clone(), w = v.clone(); while (q.y > 0) stepBallistic(q, w, 0.01); expect(Math.hypot(q.x - m.x, q.z - m.z)).toBeLessThan(1);
     const dir = toward(3, 4, 0.02), at = alongPath(V(0, 50, 0), dir, 430, 0.01, 700); expect(at.distanceTo(V(0, 50, 0))).toBeCloseTo(700, 0); expect(nearest(V(0, 50, 0), dir.clone().multiplyScalar(430), 0.01, at)).toBeLessThan(0.01);
-  });
-});
-describe('armour', () => {
-  it('knows its plates', () => { expect(plateOf({ x: 0, y: 0, z: 1 })).toBe(0); expect(plateOf({ x: -1, y: 0, z: 0.2 })).toBe(1); expect(plateOf({ x: 0.1, y: 0, z: -1 })).toBe(2); expect(plateOf({ x: 0, y: 1, z: 0 })).toBe(3); });
-  it('square on it goes in; leaned over it stops; steeper still it skates, unless it is a bursting shell', () => {
-    expect(strike(180, 0, 270).what).toBe('pierce'); expect(strike(180, 0.95, 270).what).toBe('stop'); expect(strike(20, 1.3, 270).what).toBe('bounce'); expect(strike(20, 1.3, 270, true).what).not.toBe('bounce');
-    let last = 0; for (let a = 0; a < 1.2; a += 0.1) { const e = strike(100, a, 1).eff; expect(e).toBeGreaterThan(last); last = e; }
   });
 });

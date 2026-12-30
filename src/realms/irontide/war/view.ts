@@ -16,7 +16,6 @@ import { groundHit, heightAt, N, HALF, SIZE } from './terrain';
 import { Battle3D, type BattleInput, type Unit } from './battle';
 import { leafClear } from './trees';
 import { PilotAssist, pointFly } from './plane';
-import { PLATES } from './ballistics';
 import { CREW, type Skill } from '../../../systems/irontide';
 import { CHARS } from '../../../story/characters';
 
@@ -38,7 +37,7 @@ export class BattleView3D {
   /** the arm the camera hangs on: it pulls in at once when something is in the way, and eases out again */
   private arm = 17; private fov = 58; private kick = 0;
   /** what the crosshair is on: the tank, and what a shell from here would do to it */
-  read: { u: Unit; plate: number; eff: number; ang: number; what: 'pierce' | 'maybe' | 'stop' | 'bounce' } | null = null; private snap: Unit | null = null;
+  read: { u: Unit; plate: string; eff: number; ang: number; why: string; what: 'penetrated' | 'maybe' | 'stopped' | 'bounced' | 'tracks' } | null = null; private snap: Unit | null = null;
   /** how the light becomes a picture */
   picture: Picture;
   /** the range's measuring tools, only on the range */
@@ -148,7 +147,7 @@ export class BattleView3D {
     let best = 34; for (const u of b.units) if (u.alive && u.team === 1 && u.spotted && !u.quarter) { const p = b.unitPos(u); if (p.distanceTo(this.camera.position) > 900) continue; const q = this.project(p), d = Math.hypot(q.x - V.w / 2, q.y - V.h / 2); if (q.vis && d < best && !b.inked(this.camera.position, p)) { best = d; this.snap = u; } }
     if (!this.snap) return this.aim; const p = b.unitPos(this.snap); p.y += 0.5; const v = this.snap.body.chassis.velocity; return b.player.st.lob ? p : b.leadPos(b.player, p, { x: v.x, y: 0, z: v.z });
   }
-  repair() { const u = this.b.player; if (u.repairCd > 0 || !u.alive) return; u.repairCd = 30; u.tracks = u.jam = u.engine = u.breech = 0; u.hp = Math.min(u.maxHp, u.hp + 300); this.b.event('info', this.b.unitPos(u), 'Bilge pump: repaired', true); }
+  repair() { const u = this.b.player; if (u.repairCd > 0 || !u.alive) return; u.repairCd = 30; u.tracks = u.jam = u.engine = u.breech = u.fire = u.loader = u.gunner = u.driver = 0; u.hp = Math.min(u.maxHp, u.hp + 300); this.b.event('info', this.b.unitPos(u), 'Bilge pump: repaired', true); }
 
   // ---------------------------------------------------------------- camera and render
   /** for photographs: put the camera here instead (tests and docs/shots only) */
@@ -197,15 +196,15 @@ const eye = b.sightEye(u); this.mag += (ZOOMS[this.zoom] - this.mag) * (1 - Math
       if (this.shake > 0) { this.shakeT += dt * 26; const a = b.scope || this.calm ? 0 : Math.min(1, this.shake) ** 2 * 0.045 * this.shakeAmt, t = this.shakeT; cam.rotateX(Math.sin(t) * Math.sin(t * 0.37 + 1) * a); cam.rotateY(Math.sin(t * 0.83 + 2) * Math.sin(t * 0.29) * a); cam.rotateZ(Math.sin(t * 0.61 + 4) * a * 0.7); this.shake = Math.max(0, this.shake - dt * 1.6); }
       // the aim point: whatever is under the crosshair (or far away along the ray, above the horizon)
       const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(cam.quaternion), from = cam.position.clone().addScaledVector(fwd, b.scope ? 4 : this.dist * 0.6), to = cam.position.clone().addScaledVector(fwd, 3000);
-      const hit = b.P.ray(new CANNON.Vec3(from.x, from.y, from.z), new CANNON.Vec3(to.x, to.y, to.z), u.body.chassis);
-      if (hit.hasHit) { this.aim = new THREE.Vector3(hit.hitPointWorld.x, hit.hitPointWorld.y, hit.hitPointWorld.z); this.range = this.aim.distanceTo(cam.position); }
+      const hit = b.lookAt(from, to.clone().sub(from).normalize(), from.distanceTo(to), u);
+      if (hit) { this.aim = hit.at.clone(); this.range = this.aim.distanceTo(cam.position); }
       // the physics ray can slip past open ground at a shallow angle: walk the ray over the terrain itself as well
-      const soil = groundHit(b.T, cam.position, fwd, b.scope ? 1 : this.dist * 0.6, hit.hasHit ? this.range - 0.5 : 2800);
+      const soil = groundHit(b.T, cam.position, fwd, b.scope ? 1 : this.dist * 0.6, hit ? this.range - 0.5 : 2800);
       if (soil) { this.aim = soil; this.range = soil.distanceTo(cam.position); }
-      else if (!hit.hasHit) { this.aim = to; this.range = 0; }
+      else if (!hit) { this.aim = to; this.range = 0; }
       // what a shell would do where the crosshair rests
-      this.read = null; const on = hit.hasHit && !soil && hit.body ? b.unitOf(hit.body) : undefined;
-      if (on && on.alive && on.team === 1 && !on.quarter && u.alive) { const d = this.aim!.clone().sub(b.muzzlePos(u)).normalize(), he = b.ammo === 'he', J = b.judge(on, d, new THREE.Vector3(hit.hitNormalWorld.x, hit.hitNormalWorld.y, hit.hitNormalWorld.z), b.now.charge ? 999 : (he ? u.st.pen * 0.3 : u.st.pen) * (b.now.steady > 0 ? 1.33 : 1), he); this.read = { u: on, plate: J.plate, eff: J.eff, ang: J.ang, what: b.now.charge ? 'pierce' : J.what }; }
+      this.read = null; const on = hit && !soil ? hit.u : null;
+      if (on && on.alive && on.team === 1 && !on.quarter && u.alive) { const J = b.judge(u, on, this.aim!); if (J) this.read = { u: on, plate: J.plate, eff: J.res.eff, ang: J.ang, why: J.res.why, what: J.res.what === 'broke' ? 'tracks' : J.res.near ? 'maybe' : J.res.what }; }
     }
     if (this.free) { b.player.model.group.visible = true; cam.up.set(0, 1, 0); cam.position.set(...this.free.at); cam.fov = this.free.fov ?? 58; cam.updateProjectionMatrix(); cam.lookAt(...this.free.to); }
     this.missileBeep(dt); b.eye.copy(cam.position); b.fx.draw(cam.position);
@@ -297,7 +296,7 @@ const eye = b.sightEye(u); this.mag += (ZOOMS[this.zoom] - this.mag) * (1 - Math
     txt(`${b.play.name.toUpperCase()}${b.plane ? ' (dug in, safe)' : ''}`, 104, V.h - 108, 12, '#e8dcc0', 'left', 800); txt(b.heroic ? 'one life' : `lives ${Math.max(0, b.lives)}`, 346, V.h - 108, 11.5, '#e8dcc0', 'right', 700);
     ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(104, V.h - 96, 242, 10); ctx.fillStyle = u.hp / u.maxHp > 0.35 ? '#9fe8a0' : '#ff6a5a'; ctx.fillRect(104, V.h - 96, 242 * Math.max(0, u.hp / u.maxHp), 10); txt(String(Math.max(0, Math.round(u.hp))), 342, V.h - 90, 9, '#10140e', 'right', 800);
     const rl = u.reload / u.st.reload; txt(`${b.ammo === 'ap' ? 'AP' : 'HE'}  ·  ${Math.round(b.ammo === 'ap' ? u.st.pen : u.st.pen * 0.3)} mm`, 104, V.h - 70, 12, '#e8dcc0', 'left', 700); ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(196, V.h - 75, 150, 8); ctx.fillStyle = rl > 0 ? '#ffb070' : '#9fe8a0'; ctx.fillRect(196, V.h - 75, 150 * Math.max(0, Math.min(1, 1 - rl)), 8);
-    const bad = [u.tracks > 0 ? `tracks ${Math.ceil(u.tracks)} s` : '', u.jam > 0 ? `turret ${Math.ceil(u.jam)} s` : '', u.engine > 0 ? `engine ${Math.ceil(u.engine)} s` : '', u.breech > 0 ? `breech ${Math.ceil(u.breech)} s` : ''].filter(Boolean);
+    const bad = [u.tracks > 0 ? `tracks ${Math.ceil(u.tracks)} s` : '', u.jam > 0 ? `turret ${Math.ceil(u.jam)} s` : '', u.engine > 0 ? `engine ${Math.ceil(u.engine)} s` : '', u.breech > 0 ? `gun ${Math.ceil(u.breech)} s` : '', u.fire > 0 ? `FIRE ${Math.ceil(u.fire)} s (R)` : '', u.loader > 0 ? 'loader stunned' : '', u.gunner > 0 ? 'gunner stunned' : '', u.driver > 0 ? 'driver stunned' : ''].filter(Boolean);
     txt(bad.length ? bad.join('  ·  ') : rl > 0 ? `reloading ${u.reload.toFixed(1)} s` : 'ready', 104, V.h - 48, 12, bad.length ? '#ff8a6a' : rl > 0 ? '#ffb070' : '#9fe8a0', 'left', 800);
     const N = b.now, on = [N.brace > 0 ? `braced ${Math.ceil(N.brace)}` : '', N.puff > 0 ? `inflated ${Math.ceil(N.puff)}` : '', N.boost > 0 ? `steam ${Math.ceil(N.boost)}` : '', N.steady > 0 ? `steady ${Math.ceil(N.steady)}` : '', N.rack > 0 ? `rack ${N.rack}` : '', N.charge ? 'charged shell' : ''].filter(Boolean).join('  ·  '); txt(on || 'Esc: pause and controls', 104, V.h - 28, on ? 12 : 10.5, on ? '#9ff8e8' : 'rgba(232,220,192,0.45)', 'left', on ? 800 : 500);
     if (!u.alive && b.lives > 0) txt(`Bailing water… back in ${Math.ceil(b.respawnT)}`, V.w / 2, V.h / 2 + 60, 24, '#ffd8a0', 'center', 800);
@@ -362,8 +361,8 @@ const eye = b.sightEye(u); this.mag += (ZOOMS[this.zoom] - this.mag) * (1 - Math
   }
   /** the plate under the crosshair: what it is worth at this lean, and what the shell in the breech would make of it */
   private verdict(x: number, y: number) {
-    const R = this.read; if (!R) return; const [w, col] = { pierce: ['GOES THROUGH', '#9fe8a0'], maybe: ['MIGHT', '#ffd870'], stop: ['TOO THICK', '#ff8a6a'], bounce: ['SKATES OFF', '#fff0a0'] }[R.what];
-    this.D.ui.txt(w, x, y, 14, col, 'center', FONT, 800); this.D.ui.txt(`${PLATES[R.plate]}  ${R.eff > 900 ? '900+' : Math.round(R.eff)} mm at ${Math.round(R.ang * 57.3)}°`, x, y + 16, 11, 'rgba(255,248,230,0.85)', 'center', FONT, 700);
+    const R = this.read; if (!R) return; const [w, col] = { penetrated: ['GOES THROUGH', '#9fe8a0'], maybe: ['MIGHT', '#ffd870'], stopped: ['TOO THICK', '#ff8a6a'], bounced: ['TOO STEEP', '#fff0a0'], tracks: ['BREAKS THE TRACK', '#ffd870'] }[R.what];
+    this.D.ui.txt(w, x, y, 14, col, 'center', FONT, 800); this.D.ui.txt(`${R.plate}  ${R.eff > 900 ? '900+' : Math.round(R.eff)} mm at ${Math.round(R.ang * 57.3)}°`, x, y + 16, 11, 'rgba(255,248,230,0.85)', 'center', FONT, 700);
   }
   /** your tank from above, turning with the view; each part goes red while it is broken */
   private silhouette(x: number, y: number) {
