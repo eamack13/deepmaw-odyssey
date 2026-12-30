@@ -70,7 +70,7 @@ export class FlightScene3D {
   private popped: { x: number; y: number; t: number; lure: boolean }[] = [];
   constructor(readonly Z: ZoneDef, rampH: number, goals: number[], readonly quality: Quality) {
     const S = this.scene, L = (this.L = ZONE_LOOKS[Z.i]), night = L.night > 0.5;
-    this.sky = makeSky(L); this.sea = new Sea(L, quality); this.section = new SeaSection(this.sea.u, L.moss); this.sea.u.uCut.value = 0; S.add(this.sky.mesh, this.sea.mesh, this.section.mesh); this.clouds = new Clouds(L, skyPuffs(L, Z.i * 977 + 3)); S.add(this.clouds.mesh);
+    this.sky = makeSky(L); this.sea = new Sea(L, quality); this.section = new SeaSection(this.sea.u, L.moss, quality === 'low'); this.sea.u.uCut.value = 0; S.add(this.sky.mesh, this.sea.mesh, this.section.mesh); this.clouds = new Clouds(L, skyPuffs(L, Z.i * 977 + 3)); S.add(this.clouds.mesh);
     S.fog = hazeFog(L); this.lights = skyLights(S, L); this.env = skyEnvironment(S, L, night ? 0.9 : 0.55);
     S.add(homeIsland(L, rampH - 3)); this.ramp(rampH); void this.dress(rampH - 3);
     this.pieces = landmarks(Z.idea, L, quality === 'low'); for (const p of this.pieces) S.add(p.o);
@@ -237,7 +237,7 @@ export class FlightScene3D {
     // --- the craft: close to a constant size on screen, tipped toward you so you see its wings, leaning into the stick
     const key = `${o.tier}:${o.morph}:${JSON.stringify(o.up)}`; if (key !== this.craftKey) { if (this.craft) this.hold.remove(this.craft.g); this.craft = buildCraft(o.tier, o.morph, { up: o.up }); this.hold.add(this.craft.g); this.craftKey = key; this.trails.clear(); }
     const cr = this.craft!, s = o.craftPx / o.ppm, h = this.hold; h.visible = o.flying; h.scale.setScalar(s); h.position.set(o.x, o.y + s * 0.05, 0); scarfT.value = o.t;
-    this.roll = Math.max(0, this.roll - dt * 10); h.rotation.set(0.42 + Math.sin(o.t * 1.7) * 0.06, -0.18, o.pitch); cr.g.rotation.x = this.roll + o.stick * -0.16 + Math.sin(o.t * 38) * 0.07 * (o.reduced ? 0.3 : 1) * o.warn; animateCraft(cr, o.t, dt);
+    this.roll = Math.max(0, this.roll - dt * 10); h.rotation.set(0.24 + Math.sin(o.t * 1.7) * 0.05, -0.1, o.pitch); cr.g.rotation.x = this.roll + o.stick * -0.16 + Math.sin(o.t * 38) * 0.07 * (o.reduced ? 0.3 : 1) * o.warn; animateCraft(cr, o.t, dt);
     cr.flame.visible = o.burning; if (o.burning) cr.flame.scale.setScalar(0.9 + Math.random() * 0.3); cr.charges.forEach((q, i) => (q.visible = i < o.boosts)); h.updateMatrixWorld(true);
     if (night) { this.lamp.position.set(o.x + 7, o.y + 9, 18); this.lamp.intensity = 900 + 1700 * Math.exp(-(((o.x - this.beamX) / 60) ** 2)); this.lights.key.intensity = L.light.keyI; }
     const v = Math.hypot(o.vx, o.vy), fly = o.phase === 'fly', unit = 6 / o.ppm; if (o.flying && fly) this.trails.push(cr.g.localToWorld(cr.tips[0].clone()), cr.g.localToWorld(cr.tips[1].clone()), Math.min(1, Math.max(0.12, (v - 12) / 26) + Math.abs(o.stick) * 0.35)); else if (!o.flying) this.trails.clear(); this.trails.update(s * 0.02);

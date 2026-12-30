@@ -480,6 +480,7 @@ export function skywardRealm(game: Game): Realm {
       applyEffects(s, { lore: ['SKY-1'] });
       checkStory();
     },
+    get holdToasts() { return mode === 'flight'; }, // a card and rings are up there: news waits until you are down
     update(dt) {
       t += dt; arriveT += dt;
       if (dlg) { dlg.tick(dt); flush(); }

@@ -158,7 +158,7 @@ export class Sea {
 
 // ---------------------------------------------------------------- clouds
 /** cells of the baked atlas (tools/assets/bake_clouds.cjs): four heaps, two towers, two wisps */
-const HEAPS = [0, 1, 2, 3], TOWERS = [4, 5], WISPS = [6, 7];
+const HEAPS = [0, 1, 2, 3], TOWERS = [5], WISPS = [6, 7];
 let atlas: THREE.Texture | null = null;
 const cloudAtlas = () => { if (!atlas) { atlas = new THREE.TextureLoader().load(cloudsT); atlas.colorSpace = THREE.NoColorSpace; atlas.anisotropy = 4; atlas.generateMipmaps = true; atlas.minFilter = THREE.LinearMipmapLinearFilter; } return atlas; };
 export interface Puff { x: number; y: number; z: number; w: number; cell: number; flip: boolean; a: number; /** 0: a real place in the world; 1: hung in the sky at a height above the horizon */ far: number; dark?: number }
