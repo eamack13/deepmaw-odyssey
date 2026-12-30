@@ -23,6 +23,8 @@ export class BattleView3D {
   yaw = 0; pitch = 0.22; dist = 17; /** which of the sight's four steps, and how far the glass has got */ zoom = 0; private mag = ZOOMS[0]; private wheel = 0; private wheelAt = 0;
   /** the range the middle of the sight is set for */
   sight = BATTLE_SIGHT; private locked = false;
+  /** the range finder: seconds left of a measurement, and the number it is holding */
+  finder = { t: 0, held: 0 }; private recoil = 0; private wasReload = 0;
   look = { yaw: 0, pitch: 0 }; // free look while flying
   aim: THREE.Vector3 | null = null; range = 0;
   throttle = 0.85; private assist = new PilotAssist(); private beepT = 0;
@@ -56,8 +58,10 @@ export class BattleView3D {
   private get slow() { return this.b.scope ? 1 / this.mag : 1; }
   /** into the sight or out of it, still on the point you were aiming at */
   private peep() {
-    const b = this.b, u = b.player, at = this.aim; b.scope = !b.scope; this.mag = ZOOMS[this.zoom]; if (!b.scope || !at || !u.alive) return;
-    const d = at.clone().sub(b.sightEye(u)).normalize(); this.yaw = Math.atan2(-d.x, -d.z); this.pitch = Math.max(-0.6, Math.min(1.25, -Math.asin(d.y)));
+    const b = this.b, u = b.player, at = this.aim; b.scope = !b.scope; this.mag = ZOOMS[this.zoom]; this.sight = BATTLE_SIGHT; this.finder = { t: 0, held: 0 }; this.recoil = 0; if (!at || !u.alive) return;
+    const turn = (from: THREE.Vector3, along: THREE.Vector3) => { const d = at.clone().sub(from).normalize(); let y = Math.atan2(-d.x, -d.z) - Math.atan2(-along.x, -along.z); y -= Math.round(y / 6.283185) * 6.283185; this.yaw += y; this.pitch = Math.max(-0.6, Math.min(1.25, this.pitch - Math.asin(d.y) + Math.asin(along.y))); };
+    if (b.scope) { turn(b.sightEye(u), this.lookDir()); return; }
+    for (let i = 0; i < 12; i++) { const c = this.chase(); turn(c.at, c.to.sub(c.at).normalize()); } this.camPos.copy(this.chase().at);
   }
   private rotate(dy: number, dp: number) {
     const k = this.slow;
@@ -91,10 +95,11 @@ export class BattleView3D {
     if (K['ArrowUp']) this.pitch = Math.max(-0.6, this.pitch - 0.9 * dt * k); if (K['ArrowDown']) this.pitch = Math.min(1.25, this.pitch + 0.9 * dt * k);
     out.throttle = (K['KeyW'] ? 1 : 0) - (K['KeyS'] ? 1 : 0); out.steer = (K['KeyD'] ? 1 : 0) - (K['KeyA'] ? 1 : 0);
     if (P['ShiftLeft'] || P['ShiftRight']) this.peep(); if (P['KeyZ'] && b.scope) this.zoom = (this.zoom + 1) % ZOOMS.length;
+    if (this.finder.t > 0 && (this.finder.t -= dt) <= 0) { this.finder.held = Math.round(this.range); if (!this.finder.held) this.sight = BATTLE_SIGHT; else this.D.audio.tone(1200, 0.05, 'square', 0.03, 1); }
     if (P['Digit1']) b.ammo = 'ap'; if (P['Digit2']) b.ammo = 'he';
     if (P['KeyM']) b.layMine(b.player);
     if (P['KeyF']) b.popFlare(this.aim);
-    if (P['KeyE']) this.trick('special'); CREW.forEach((c) => { if (P['Digit' + c.key]) this.trick(c.id); });
+    if (P['KeyE']) { if (b.scope) this.measure(); else this.trick('special'); } CREW.forEach((c) => { if (P['Digit' + c.key]) this.trick(c.id); });
     if (P['KeyR']) this.repair();
     if (P['KeyQ'] && b.takeOff()) { this.look = { yaw: 0, pitch: 0 }; this.throttle = 0.85; this.assist = new PilotAssist(); }
     out.aim = this.laid(); out.fire = !!P['Space'] || (b.play.reload < 0.5 && (!!K['Space'] || (I.mdown && I.my < this.D.V.h - 140 && !this.drag?.moved)));
@@ -113,6 +118,13 @@ export class BattleView3D {
   trick(id: Skill | 'special') { if (!this.b.trick(id, this.aim) && (id === 'special' || this.b.crew[id])) this.D.audio.tone(170, 0.08, 'square', 0.03, 0.8); }
   /** which way the camera looks */
   private lookDir() { return new THREE.Vector3(-Math.sin(this.yaw) * Math.cos(this.pitch), -Math.sin(this.pitch), -Math.cos(this.yaw) * Math.cos(this.pitch)); }
+  /** the chase camera's place and what it looks at, for the way it points now */
+  private chase() { const c = this.b.drawnPos(this.b.player), t = new THREE.Vector3(c.x, c.y + 2.4, c.z), d = this.lookDir(); return { at: t.clone().addScaledVector(d, -this.arm), to: t.addScaledVector(d, 20).add(new THREE.Vector3(0, 2, 0)) }; }
+  /** E in the sight: measure (0.6 s), and once it holds a number, set the sight to it. Aimed at nothing, it goes back to the battle sight */
+  private measure() {
+    const F = this.finder; if (F.t > 0) return; if (F.held > 0 && F.held !== this.sight) { this.sight = F.held; this.D.audio.tone(900, 0.04, 'square', 0.03, 1.2); return; }
+    F.held = 0; F.t = 0.6; this.D.audio.tone(620, 0.05, 'square', 0.02, 1);
+  }
   /** what the gun is laid on: in the sight, the middle of the glass at the range it is set for; outside it, whatever the crosshair is on */
   private laid() { const b = this.b, u = b.player; return b.scope && u.alive && !u.st.lob ? sightPoint(b.sightEye(u), this.lookDir(), this.sight) : this.assisted(); }
   /** the light hand on the gun: near a tank the crosshair almost covers, it aims for the middle of it, and ahead of it if it moves */
@@ -129,6 +141,7 @@ export class BattleView3D {
     if (this.camera.aspect !== aspect) { this.camera.aspect = aspect; this.camera.updateProjectionMatrix(); }
     const cam = this.camera;
     if (b.plane) {
+      b.player.model.group.visible = true;
       // follow the plane as it is drawn (between two physics steps), so the picture never judders
       const pg = b.plane.model.group, up = new THREE.Vector3(0, 1, 0).applyQuaternion(pg.quaternion);
       const q = pg.quaternion.clone().multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(this.look.pitch, this.look.yaw, 0, 'YXZ')));
@@ -140,13 +153,15 @@ export class BattleView3D {
       this.lens(dt, 64 + (this.calm ? 0 : 10 * Math.max(0, Math.min(1, (b.plane.a.speed - 70) / 90))));
     } else {
       cam.up.set(0, 1, 0);
-      const u = b.player, c = b.drawnPos(u), tgt = new THREE.Vector3(c.x, c.y + 2.4, c.z);
+      const u = b.player; u.model.group.visible = !(b.scope && u.alive); // the sight looks past her own barrel
+      if (u.reload > this.wasReload + 0.3 && b.scope) this.recoil = 1; this.wasReload = u.reload;
+      const c = b.drawnPos(u), tgt = new THREE.Vector3(c.x, c.y + 2.4, c.z);
       const dir = new THREE.Vector3(Math.sin(this.yaw) * Math.cos(this.pitch), Math.sin(this.pitch), Math.cos(this.yaw) * Math.cos(this.pitch)); // from target to camera
       if (b.scope && u.alive) {
         // the gunner's sight: from the turret, looking where the camera looks
         // the sight sits just above the gun mantlet, clear of the turret roof
 const eye = b.sightEye(u); this.mag += (ZOOMS[this.zoom] - this.mag) * (1 - Math.exp(-dt / 0.04));
-        cam.position.copy(eye); cam.fov = sightFov(this.mag); cam.updateProjectionMatrix(); cam.lookAt(eye.clone().sub(dir));
+        cam.position.copy(eye); cam.fov = sightFov(this.mag); cam.updateProjectionMatrix(); this.recoil = Math.max(0, this.recoil - dt / 0.35); cam.lookAt(eye.clone().sub(dir)); if (!this.calm) cam.rotateX(0.0105 * this.recoil * this.recoil);
         this.camPos.copy(eye);
       } else {
         // never through houses or rocks, never inside a tree's crown: the arm shortens at once, and lengthens slowly
@@ -209,6 +224,7 @@ const eye = b.sightEye(u); this.mag += (ZOOMS[this.zoom] - this.mag) * (1 - Math
     const txt = (s: string, x: number, y: number, size: number, col: string, align: CanvasTextAlign = 'left', w = 700) => D.ui.txt(s, x, y, size, col, align, FONT, w);
     const panel = (x: number, y: number, w: number, h: number) => { ctx.fillStyle = 'rgba(14,12,9,0.62)'; D.ui.rr(x, y, w, h, 8); ctx.fill(); ctx.strokeStyle = 'rgba(216,208,192,0.18)'; ctx.lineWidth = 1; ctx.stroke(); };
     // everything drawn straight onto the world gets a dark edge, so it reads against bright cloud as well as dark hills
+    const sighting = b.scope && !b.plane && u.alive; // in the sight only the glass, the range, the shell and her health are drawn
     if (!b.scope || b.plane) { ctx.shadowColor = 'rgba(0,0,0,0.9)'; ctx.shadowBlur = 5; }
     // markers over units: nearest first; a label that would sit on another is left out, so a column reads as a column
     const used: [number, number, number, number][] = [], room = (x: number, y: number, w: number, h: number) => { if (used.some((q) => x < q[0] + q[2] && q[0] < x + w && y < q[1] + q[3] && q[1] < y + h)) return false; used.push([x, y, w, h]); return true; };
@@ -227,7 +243,7 @@ const eye = b.sightEye(u); this.mag += (ZOOMS[this.zoom] - this.mag) * (1 - Math
     for (const q of b.props) { if (!q.alive || (q.car && (!q.car.on || q.car.kind === 'freight' && q.pos.distanceTo(cam) > 500)) || (q.kind === 'dump' && !b.objectives.some((o) => o.prop === q && o.kind === 'site'))) continue; const d = q.pos.distanceTo(cam), pr = this.project(q.pos.clone().setY(q.pos.y + (q.kind === 'lantern' ? 15 : 4))); if (!pr.vis || d > 1500 || !room(pr.x - 27, pr.y - 26, 54, 24)) continue; const w = 44, col = q.team === 0 ? '#ffe08a' : '#ff6a4a'; ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(pr.x - w / 2, pr.y - 10, w, 4); ctx.fillStyle = col; ctx.fillRect(pr.x - w / 2, pr.y - 10, w * q.hp / q.maxHp, 4); txt(`${Math.round(d)} m`, pr.x, pr.y - 17, 10, 'rgba(255,240,220,0.8)', 'center', 600); }
     // objectives: a ring with a letter over each; the nearest one still to do is pointed at from the edge of the screen when it is out of view
     let next: { x: number; y: number; d: number } | null = null; const goals = b.objectives.filter((o) => o.kind !== 'ace' || o.owner === 0 || o.cap > 0);
-    for (const o of goals) {
+    if (!sighting) for (const o of goals) {
       const pr = this.project(o.pos.clone().setY(b.groundY(o.pos.x, o.pos.z) + 14)), d = o.pos.distanceTo(cam), mine = o.kind === 'bridge' || o.kind === 'destination' || (o.prop?.team === 0), todo = mine || o.owner !== 0;
       const inside = pr.vis && pr.x > 20 && pr.x < V.w - 20 && pr.y > 80 && pr.y < V.h - 130; if (todo && o.kind !== 'ace' && (!next || d < next.d)) { const v = o.pos.clone().applyMatrix4(this.camera.matrixWorldInverse); next = inside ? { x: 0, y: 0, d } : { x: v.x || 1, y: v.z < 0 ? -v.y : Math.abs(v.y) + Math.abs(v.z) * 0.3, d }; }
       if (!pr.vis || o.kind === 'ace') continue; const col = o.owner === 0 ? '#7fd8ff' : o.owner === 1 ? '#ff6a4a' : '#e8e0d0', L = o.kind === 'search' ? '?' : o.name.length < 3 ? o.name : (o.name.match(/\d+$/) ?? [o.name.replace(/^The /, '')[0]])[0]; ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(pr.x, pr.y, 13, 0, Math.PI * 2); ctx.stroke(); txt(L, pr.x, pr.y + 1, 12, col, 'center', 800); if (room(pr.x - 24, pr.y + 16, 48, 12)) txt(`${Math.round(d)} m`, pr.x, pr.y + 23, 10, 'rgba(255,240,220,0.75)', 'center', 600);
@@ -241,10 +257,11 @@ const eye = b.sightEye(u); this.mag += (ZOOMS[this.zoom] - this.mag) * (1 - Math
     if (b.plane) this.planeHud(); else if (b.scope && u.alive) this.scopeHud(); else this.tankCrosshair();
     this.hurtHud(); this.missileHud(); ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0;
     // top: the mission and what it asks
-    const st = b.script.status(b), rings = b.objectives.filter((o) => o.kind === 'point'); ctx.font = `600 12.5px ${FONT}`; const pw = Math.max(320, ctx.measureText(st).width + rings.length * 30 + 50); panel(V.w / 2 - pw / 2, 10, pw, 62);
+    if (!sighting) { const st = b.script.status(b), rings = b.objectives.filter((o) => o.kind === 'point'); ctx.font = `600 12.5px ${FONT}`; const pw = Math.max(320, ctx.measureText(st).width + rings.length * 30 + 50); panel(V.w / 2 - pw / 2, 10, pw, 62);
     txt(b.def.name.toUpperCase() + (b.heroic ? '  ·  HEROIC' : ''), V.w / 2, 28, 15, b.heroic ? '#ffc070' : '#e8dcc0', 'center', 800);
     txt(st, V.w / 2 - rings.length * 15, 53, 12.5, '#e8dcc0', 'center', 600);
     rings.forEach((o, i) => { const x = V.w / 2 + pw / 2 - rings.length * 28 - 4 + i * 28, col = o.owner === 0 ? '#7fd8ff' : o.owner === 1 ? '#ff6a4a' : '#d8d0c0'; ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, 53, 10, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = '#f4ecd8'; ctx.lineWidth = 2.5; if (Math.abs(o.cap) < 1) { ctx.beginPath(); ctx.arc(x, 53, 11.5, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.abs(o.cap)); ctx.stroke(); } txt(o.name, x, 54, 11, '#141210', 'center', 800); });
+    }
     // the radio
     const say = b.radio[0]; if (say && !(b.scope && !b.plane)) { const C = CHARS[say.who as keyof typeof CHARS], n = C ? C.name : say.who, col = C ? C.color : ({ Squint: '#bfe08a', Pocket: '#ff9ac0', Dab: '#e0c080', Morse: '#8ad0e0' } as Record<string, string>)[say.who] ?? '#c8c8d8'; ctx.font = `600 15px ${FONT}`; const long = ctx.measureText(say.text).width, w = Math.min(640, V.w - 40, long + 44), lines = Math.ceil(long / (w - 40)), h = 30 + lines * 21, x = V.w / 2 - w / 2, y = V.h - 158 - h, a = Math.min(1, say.t * 5); ctx.globalAlpha = a; ctx.fillStyle = 'rgba(14,12,9,0.72)'; D.ui.rr(x, y, w, h, 8); ctx.fill(); ctx.fillStyle = col; ctx.fillRect(x, y + 6, 3, h - 12); txt(n, x + 18, y + 16, 12, col, 'left', 800); D.ui.wrap(say.text, x + 18, y + 38, w - 34, 15, '#f0e8d4', 1.4, 'left', 600); ctx.globalAlpha = 1; }
     // bottom left: the tank, drawn from above, broken parts in red
@@ -256,12 +273,13 @@ const eye = b.sightEye(u); this.mag += (ZOOMS[this.zoom] - this.mag) * (1 - Math
     txt(bad.length ? bad.join('  ·  ') : rl > 0 ? `reloading ${u.reload.toFixed(1)} s` : 'ready', 104, V.h - 48, 12, bad.length ? '#ff8a6a' : rl > 0 ? '#ffb070' : '#9fe8a0', 'left', 800);
     const N = b.now, on = [N.brace > 0 ? `braced ${Math.ceil(N.brace)}` : '', N.puff > 0 ? `inflated ${Math.ceil(N.puff)}` : '', N.boost > 0 ? `steam ${Math.ceil(N.boost)}` : '', N.steady > 0 ? `steady ${Math.ceil(N.steady)}` : '', N.rack > 0 ? `rack ${N.rack}` : '', N.charge ? 'charged shell' : ''].filter(Boolean).join('  ·  '); txt(on || 'Esc: pause and controls', 104, V.h - 28, on ? 12 : 10.5, on ? '#9ff8e8' : 'rgba(232,220,192,0.45)', 'left', on ? 800 : 500);
     if (!u.alive && b.lives > 0) txt(`Bailing water… back in ${Math.ceil(b.respawnT)}`, V.w / 2, V.h / 2 + 60, 24, '#ffd8a0', 'center', 800);
+    if (sighting) return;
     // bottom right: buttons for everything (trackpad-friendly)
     const btns: [string, string, boolean, () => void][] = b.plane ? [
       ['Guns', 'Space', true, () => b.planeGuns(b.plane!.a)], ['Bomb', `B · ${b.plane.a.bombs}`, b.plane.a.bombs > 0, () => b.planeBomb(b.plane!.a)], ['Missile', `R · ${b.plane.a.missiles}`, b.plane.a.missiles > 0, () => b.planeMissile(b.plane!.a, b.lockTarget())],
       ['Flares', `F · ${b.plane.a.flares}`, b.plane.a.flares > 0, () => b.planeFlares(b.plane!.a)], ['Back', 'Q', true, () => b.land('back')],
     ] : [
-      ['Scope', 'Shift', true, () => { b.scope = !b.scope; }], ['Ammo', b.ammo === 'ap' ? '1 AP' : '2 HE', true, () => { b.ammo = b.ammo === 'ap' ? 'he' : 'ap'; }], ['Mine', `M · ${u.mines}`, u.mines > 0, () => b.layMine(u)],
+      ['Scope', 'Shift', true, () => this.peep()], ['Ammo', b.ammo === 'ap' ? '1 AP' : '2 HE', true, () => { b.ammo = b.ammo === 'ap' ? 'he' : 'ap'; }], ['Mine', `M · ${u.mines}`, u.mines > 0, () => b.layMine(u)],
       [b.def.kind === 'night' ? 'Starshell' : 'Flares', `F · ${u.flares}`, u.flares > 0 && u.flareCd <= 0, () => { b.popFlare(this.aim); }], ['Repair', u.repairCd > 0 ? `${Math.ceil(u.repairCd)} s` : 'R', u.repairCd <= 0, () => this.repair()],
       ['Plane', b.planeCd > 0 ? `${Math.ceil(b.planeCd)} s` : 'Q', b.planeCd <= 0 && u.alive, () => { if (b.takeOff()) { this.look = { yaw: 0, pitch: 0 }; this.throttle = 0.85; this.assist = new PilotAssist(); } }],
     ];
@@ -310,7 +328,7 @@ const eye = b.sightEye(u); this.mag += (ZOOMS[this.zoom] - this.mag) * (1 - Math
   private tankCrosshair() {
     const D = this.D, ctx = D.ctx, V = D.V, b = this.b, u = b.player, cx = V.w / 2, cy = V.h / 2;
     ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(cx - 14, cy); ctx.lineTo(cx - 5, cy); ctx.moveTo(cx + 5, cy); ctx.lineTo(cx + 14, cy); ctx.moveTo(cx, cy + 5); ctx.lineTo(cx, cy + 14); ctx.stroke();
-    if (u.alive) this.gunMark(b.gunMark(u, this.aim ? this.aim.distanceTo(b.muzzlePos(u)) : 800), cy - 34);
+    if (u.alive) this.gunMark(b.gunMark(u, this.aim ? this.aim.distanceTo(b.muzzlePos(u)) : 800), cy - 74);
     if (this.range > 0) D.ui.txt(`${Math.round(this.range)} m`, cx + 24, cy + 22, 11, 'rgba(255,255,255,0.7)', 'left', FONT, 600);
     this.verdict(cx, cy + 46);
   }
@@ -326,19 +344,29 @@ const eye = b.sightEye(u); this.mag += (ZOOMS[this.zoom] - this.mag) * (1 - Math
     ctx.fillStyle = u.engine > 0 ? bad : '#6e785f'; ctx.fillRect(-w + 6, l - 15, w * 2 - 12, 10); ctx.rotate(-u.yaw); ctx.fillStyle = u.breech > 0 ? bad : '#c8d0b0'; ctx.fillRect(-1.8, -l - 8, 3.6, l + 6); ctx.fillStyle = u.jam > 0 ? bad : '#b8c2a0'; ctx.beginPath(); ctx.arc(0, 0, 9.5, 0, 6.3); ctx.fill(); ctx.restore();
   }
   private scopeHud() {
-    const D = this.D, ctx = D.ctx, V = D.V, b = this.b, u = b.player, cx = V.w / 2, cy = V.h / 2, r = Math.min(V.w, V.h) * 0.46;
-    ctx.save(); ctx.fillStyle = 'rgba(6,6,6,0.92)'; ctx.beginPath(); ctx.rect(0, 0, V.w, V.h); ctx.arc(cx, cy, r, 0, Math.PI * 2, true); ctx.fill('evenodd'); ctx.restore();
-    const g = ctx.createRadialGradient(cx, cy, r * 0.8, cx, cy, r); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.65)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
+    const D = this.D, ctx = D.ctx, V = D.V, b = this.b, u = b.player, cx = V.w / 2, cy = V.h / 2, r = Math.min(V.w, V.h) * 0.47, F = this.finder;
+    // the tube: black round the glass, a soft shadow ring that slides a little as the eye moves with the gun
+    ctx.save(); ctx.fillStyle = '#060605'; ctx.beginPath(); ctx.rect(0, 0, V.w, V.h); ctx.arc(cx, cy, r, 0, Math.PI * 2, true); ctx.fill('evenodd'); ctx.restore();
+    const sway = this.calm ? 0 : 1, ox = sway * (Math.sin(b.t * 0.9) * 2 + this.recoil * 5), oy = sway * (Math.cos(b.t * 1.3) * 2 + this.recoil * 16);
+    const g = ctx.createRadialGradient(cx + ox, cy + oy, r * 0.84, cx, cy, r); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.7, 'rgba(4,5,3,0.28)'); g.addColorStop(1, 'rgba(0,0,0,0.85)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(30,28,20,0.16)'; for (let i = 0; i < 16; i++) { const a = i * 2.4, q = r * (0.35 + 0.6 * ((i * 0.618) % 1)); ctx.beginPath(); ctx.arc(cx + Math.cos(a) * q, cy + Math.sin(a) * q, 0.8 + (i % 3) * 0.7, 0, 7); ctx.fill(); } // dust on the glass
     ctx.strokeStyle = 'rgba(12,12,12,1)'; ctx.lineWidth = 1.6; ctx.shadowColor = 'rgba(255,250,225,0.75)'; ctx.shadowBlur = 3; // a pale edge: black marks still read over dark hills
     ctx.beginPath(); ctx.moveTo(cx - r, cy); ctx.lineTo(cx - 30, cy); ctx.moveTo(cx + 30, cy); ctx.lineTo(cx + r, cy); ctx.moveTo(cx, cy - r); ctx.lineTo(cx, cy - 30); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(cx - 10, cy); ctx.lineTo(cx, cy - 8); ctx.lineTo(cx + 10, cy); ctx.stroke();
-    // gravity-drop marks: put the mark for a target's range on the target and fire
-    const v = b.shellSpeed(u); this.verdict(cx, cy + 58);
-    const eye = b.sightEye(u), look = this.lookDir(); if (!u.st.lob) for (const m of dropMarks(eye, look, b.muzzlePos(u), v, b.shellDrag(u), this.sight, this.camera.fov, V.h, r - 10)) { const w = 8 + m.r / 100, y = cy + m.y; ctx.beginPath(); ctx.moveTo(cx - w, y); ctx.lineTo(cx + w, y); ctx.stroke(); D.ui.txt(String(m.r / 100), cx + w + 6, y + 1, 11, 'rgba(20,20,20,0.95)', 'left', FONT, 700); }
-    this.gunMark(u.st.lob ? b.gunMark(u, this.aim?.distanceTo(b.muzzlePos(u)) ?? 800) : b.gunMark(u, this.sight, eye), cy - 44);
-    D.ui.txt(this.range > 0 ? `RANGE ${Math.round(this.range)} m` : 'RANGE —', cx, cy + r * 0.72, 15, '#e8f0d8', 'center', FONT, 800);
-    D.ui.txt(`×${ZOOMS[this.zoom]}   ·   marks in hundreds of metres   ·   scroll or Z to zoom`, cx, cy + r * 0.72 + 20, 11, 'rgba(232,240,216,0.7)', 'center', FONT, 600);
-    const rl = u.reload; D.ui.txt(rl > 0 ? `reloading ${u.reload.toFixed(1)}` : 'READY', cx - r * 0.5, cy + r * 0.5, 14, rl > 0 ? '#ffb070' : '#9fe8a0', 'center', FONT, 800);
+    ctx.beginPath(); ctx.moveTo(cx - 10, cy + 9); ctx.lineTo(cx, cy); ctx.lineTo(cx + 10, cy + 9); ctx.stroke();
+    // drop marks: put the mark for a target's range on the target and fire. The one for the measured range lights up
+    const v = b.shellSpeed(u), eye = b.sightEye(u), look = this.lookDir(), mz = b.muzzlePos(u), at = (M?: number[]) => dropMarks(eye, look, mz, v, b.shellDrag(u), this.sight, this.camera.fov, V.h, r - 10, M ? 0 : 14, M);
+    if (!u.st.lob) {
+      for (const m of at()) { const w = 8 + m.r / 100, y = cy + m.y; if (m.y > 0 && m.y < 24) continue; ctx.beginPath(); ctx.moveTo(cx - w, y); ctx.lineTo(cx + w, y); ctx.stroke(); D.ui.txt(String(m.r / 100), cx + w + 6, y + 1, 11, 'rgba(20,20,20,0.95)', 'left', FONT, 700); }
+      if (F.held > 0 && F.held !== this.sight) for (const m of at([F.held])) { ctx.save(); ctx.strokeStyle = '#ffd24a'; ctx.shadowColor = '#000'; ctx.lineWidth = 2.5; const y = cy + m.y; ctx.beginPath(); ctx.moveTo(cx - 22, y); ctx.lineTo(cx - 5, y); ctx.moveTo(cx + 5, y); ctx.lineTo(cx + 22, y); ctx.stroke(); D.ui.txt(`${m.r}`, cx - 28, y + 1, 12, '#ffd24a', 'right', FONT, 800); ctx.restore(); }
+    }
+    this.gunMark(u.st.lob ? b.gunMark(u, this.aim?.distanceTo(mz) ?? 800) : b.gunMark(u, this.sight, eye), cy - r * 0.62); this.verdict(cx, cy + r * 0.46);
+    ctx.shadowColor = 'rgba(0,0,0,0.9)'; ctx.shadowBlur = 4;
+    const close = b.P.ray(new CANNON.Vec3(mz.x, mz.y, mz.z), new CANNON.Vec3(mz.x + look.x * 14, mz.y + look.y * 14, mz.z + look.z * 14), u.body.chassis); if (close.hasHit && this.range > 25) D.ui.txt('BLOCKED', cx, cy - 80, 14, '#ff8a6a', 'center', FONT, 800);
+    D.ui.txt(F.t > 0 ? 'MEASURING' : F.held > 0 ? `${F.held} m` : 'RANGE —', cx, cy + r * 0.7, 16, F.held > 0 ? '#ffd24a' : '#e8f0d8', 'center', FONT, 800);
+    D.ui.txt(this.sight !== BATTLE_SIGHT ? `SIGHT ${this.sight} m` : F.held > 0 ? 'E: set the sight to it' : 'E: measure the range', cx, cy + r * 0.7 + 20, 12, 'rgba(232,240,216,0.85)', 'center', FONT, 700);
+    D.ui.txt(`×${ZOOMS[this.zoom]}  ·  Z`, cx, cy + r * 0.7 + 38, 11, 'rgba(232,240,216,0.7)', 'center', FONT, 600);
+    const rl = u.reload; D.ui.txt(rl > 0 ? u.reload.toFixed(1) : 'READY', cx - r * 0.62, cy + r * 0.36, 14, rl > 0 ? '#ffb070' : '#9fe8a0', 'center', FONT, 800); D.ui.txt(b.ammo === 'ap' ? 'AP' : 'HE', cx + r * 0.62, cy + r * 0.36, 14, '#e8f0d8', 'center', FONT, 800);
+    ctx.shadowColor = 'transparent';
   }
   private planeHud() {
     const D = this.D, ctx = D.ctx, V = D.V, b = this.b, a = b.plane!.a, cx = V.w / 2, cy = V.h / 2;

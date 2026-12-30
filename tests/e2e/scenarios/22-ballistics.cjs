@@ -39,6 +39,16 @@ module.exports.run = async (g) => {
     C.position.copy(home[0]); C.quaternion.copy(home[1]); b.sync(); b.scope = false; return { n: out.length, middle: Math.max(...out.map((o) => o[0])), drift: Math.max(...out.map((o) => o[1])) };
   });
   console.log('    the sight', JSON.stringify(sight));
+  // ---- going into the sight and out of it keeps the point aimed at, to the pixel
+  const peep = await g.eval(() => {
+    const { battle: b, view: v } = window.__odyssey.current.debug, H = window.__odyssey.deep.V.h, out = []; const px = (at) => { const p = v.project(at); return Math.hypot(p.x - window.__odyssey.deep.V.w / 2, p.y - H / 2); };
+    for (const yaw of [0.3, 4]) { v.yaw = yaw; v.pitch = 0.12; for (let i = 0; i < 9; i++) v.render(1); const at = v.aim.clone(); v.peep(); v.render(1 / 60); out.push(px(at)); const at2 = v.aim.clone(); v.peep(); v.render(1 / 60); v.render(1 / 60); out.push(px(at2)); }
+    return out.map((x) => +x.toFixed(2));
+  });
+  console.log('    in and out of the sight', JSON.stringify(peep));
+  // ---- E measures, holds, and sets the sight; the middle then hits at that range
+  const find = await g.eval(() => { const { view: v, battle: b } = window.__odyssey.current.debug; b.scope = true; v.pitch = 0.03; v.render(1 / 60); v.measure(); return v.range; }); await g.advance(0.8);
+  const held = await g.eval(() => { const v = window.__odyssey.current.debug.view, h = v.finder.held; v.measure(); const s = v.sight; v.peep(); return { h, s }; }); console.log('    range finder', JSON.stringify([find, held]));
   // ---- bug 6: the bomb marker, from low to high, level and diving
   const bomb = await g.eval(() => {
     const b = window.__odyssey.current.debug.battle; b.planeCd = 0; b.takeOff(); const a = b.plane.a, V = a.pos.constructor, out = [], ex = b.explode; b.shells.length = 0;
@@ -53,7 +63,7 @@ module.exports.run = async (g) => {
   const lead = await g.eval(() => {
     const b = window.__odyssey.current.debug.battle, a = b.plane.a, V = a.pos.constructor, out = []; if (!b.leadOn) return 'no leadOn';
     for (const d of [200, 400, 600, 800, 1000]) for (const mine of [0, 90]) {
-      a.pos.set(0, 1500, -400); a.vel.set(0, 0, mine); const t = { pos: new V(-60, 1500, -400 + d), vel: new V(110, 5, 0) }, L = b.leadOn(a, t); const s = { pos: a.pos.clone(), vel: a.vel.clone().addScaledVector(L.clone().sub(a.pos).normalize(), 820), team: 1, dmg: 0, pen: 0, splash: 0, owner: a, life: 6, kind: 'bullet', bounced: 0 }; b.shells.push(s);
+      a.pos.set(0, 1500, -400); a.vel.set(0, 0, mine); const t = { pos: new V(-60, 1500, -400 + d), vel: new V(110, 5, 0) }, L = b.leadOn(a, t); const s = { pos: a.pos.clone(), vel: a.vel.clone().addScaledVector(L.clone().sub(a.pos).normalize(), 820), team: 0, dmg: 0, pen: 0, splash: 0, owner: a, life: 6, kind: 'bullet', bounced: 0 }; b.shells.push(s);
       let miss = 1e9; for (let k = 0; k < 300; k++) { const p = s.pos.clone(), q = t.pos.clone(); b.stepShells(1 / 60); t.pos.addScaledVector(t.vel, 1 / 60); for (let f = 0; f <= 1; f += 0.02) miss = Math.min(miss, p.clone().lerp(s.pos, f).distanceTo(q.clone().lerp(t.pos, f))); } b.shells.length = 0; out.push({ d, mine, miss: +miss.toFixed(2) });
     }
     return out;
@@ -61,6 +71,8 @@ module.exports.run = async (g) => {
   console.log('    lead circle', JSON.stringify(lead));
   assert(gun.n > 60 && gun.worst < 0.5, 'a settled gun hits its aim point on any slope: ' + JSON.stringify(gun));
   assert(sight.n > 20 && sight.middle < 0.1 && sight.drift < 0.5, 'the sight and the gun agree on a leaning hull: ' + JSON.stringify(sight));
+  assert(peep.every((x) => x < 1), 'in and out of the sight without a jump: ' + peep);
+  assert(held.h > 0 && held.s === held.h, 'the range finder holds a range and sets the sight to it');
   assert(bomb.every((x) => x.miss < 1), 'bombs fall on the bomb marker: ' + JSON.stringify(bomb));
   assert(Array.isArray(lead) && lead.every((x) => x.miss < 0.6), 'bullets meet a plane at the lead circle: ' + JSON.stringify(lead));
   assert(g.errors.length === 0, 'no errors: ' + g.errors.join('|'));

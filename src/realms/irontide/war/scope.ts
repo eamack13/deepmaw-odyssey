@@ -20,13 +20,13 @@ export const sightPoint = (eye: THREE.Vector3, look: THREE.Vector3, sight = BATT
  * Where each range mark sits below (or above) the middle of the glass, in pixels; put it on a target that far away. It flies
  * the shell of a gun laid on the middle and looks back at it from the eye, so the sight's height over the gun is in it too.
  */
-export function dropMarks(eye: THREE.Vector3, look: THREE.Vector3, muzzle: THREE.Vector3, v: number, drag: number, sight: number, fov: number, viewH: number, maxY: number, gap = 14) {
+export function dropMarks(eye: THREE.Vector3, look: THREE.Vector3, muzzle: THREE.Vector3, v: number, drag: number, sight: number, fov: number, viewH: number, maxY: number, gap = 14, marks = MARKS) {
   const out: { r: number; y: number }[] = [], dir = layOn(muzzle, sightPoint(eye, look, sight), v, drag); if (!dir) return out;
   const px = viewH / 2 / Math.tan((fov * Math.PI) / 360), right = new THREE.Vector3(0, 1, 0).cross(look).normalize(), up = look.clone().cross(right).normalize();
   const p = muzzle.clone(), w = dir.multiplyScalar(v), q = p.clone(), d = p.clone(); let k = 0;
-  for (let i = 0; i < 1600 && k < MARKS.length; i++) {
-    q.copy(p); stepBallistic(p, w, drag); const a = q.distanceTo(eye), b = p.distanceTo(eye); if (b < MARKS[k]) continue;
-    d.copy(q).lerp(p, (MARKS[k] - a) / Math.max(1e-6, b - a)).sub(eye); const y = (-d.dot(up) / d.dot(look)) * px, r = MARKS[k++]; if (y > maxY) break;
+  for (let i = 0; i < 1600 && k < marks.length; i++) {
+    q.copy(p); stepBallistic(p, w, drag); const a = q.distanceTo(eye), b = p.distanceTo(eye); if (b < marks[k]) continue;
+    d.copy(q).lerp(p, (marks[k] - a) / Math.max(1e-6, b - a)).sub(eye); const y = (-d.dot(up) / d.dot(look)) * px, r = marks[k++]; if (y > maxY) break;
     if (Math.abs(y) < gap || y < -maxY || (out.length && y - out[out.length - 1].y < gap)) continue; out.push({ r, y });
   }
   return out;
