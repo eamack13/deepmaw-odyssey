@@ -35,8 +35,9 @@ Reference while working on any area: [polish-notes.md](polish-notes.md) (the own
 **The rest of the worlds (in this order: decision 187)**
 - [x] The Rush: street, four booths (duel, puffer, sitting, Tin Maus), hats, Gallow's crate, its door in the Market (e2e 31; `docs/shots/rush-*.jpg`)
 - [x] Chapter VI, The Deep Roots: the Long Sleep, the Painter's terms, Lamp VI (e2e 32)
-- [~] The Grey Armada (`docs/worlds/armada.md`): rules, bots and tests done; ships, sea and sky drawn; next: deck, controls, screens, chapters IX and X, sounds, e2e
-- [ ] The Undertow: Chapter VIII, Return to the Deep (Lamp VIII opens the Armada Pier); the wreck of the First Bell to dive to
+- [x] The Grey Armada (`docs/worlds/armada.md`): seven missions and a patrol, the deck to walk on, the plane, chapters IX and X, its pier in the harbour (e2e 33; `docs/shots/armada-*.jpg`)
+- [x] The Undertow (`docs/worlds/undertow.md`): 49 rooms, three tools, four keepers, the wreck of the First Bell, Chapter VIII, its drain in Lantern Court (e2e 34; `docs/shots/undertow-*.jpg`)
+- [x] Return to the Deep: six dark dives, one changed trick per keeper, a daily dive (e2e 35; `docs/shots/dark-*.jpg`)
 - [ ] The Small World
 - [ ] The Refraction
 - [ ] Romance, lore and the last chapters
