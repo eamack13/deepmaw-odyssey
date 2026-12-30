@@ -10,7 +10,7 @@ import { buildNest, loadNest } from '../skyward/nestModels';
 import { canvasTex } from './diverModel';
 
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
-export const STAIR = { x: -4.1, z: -14.1 }, TABLE = { x: -8.6, z: 7.6 };
+export const STAIR = { x: -4.1, z: -14.1 }, TABLE = { x: -8.4, z: 7.1 };
 const SEVEN = ['#e8604a', '#f0924a', '#f4cf6a', '#8ac87a', '#5ab8c8', '#6a86d8', '#a878d0'];
 
 /** an iron door with seven panes over it, on the Lighthouse's foot */

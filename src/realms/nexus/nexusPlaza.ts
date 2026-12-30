@@ -306,7 +306,7 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
       else if (from === 'armada') { B().place(-19.6, 14.9); P.heading = Math.PI / 2; cam.yaw = -Math.PI / 2; }
       else if (from === 'smallworld') { B().place(-13.6, -29.6); P.heading = 0; cam.yaw = Math.PI; }
       else if (from === 'refraction' && !s.loops) { B().place(-4.1, -12.4); P.heading = 0; cam.yaw = Math.PI; }
-      else if (from === 'refraction') { const fresh = s.refraction.recognised !== s.loops; B().place(fresh ? 0 : -4.1, fresh ? 14.2 : -12.4); P.heading = fresh ? Math.PI : 0; cam.yaw = fresh ? 0 : Math.PI; P3().wren.group.position.set(fresh ? 1.7 : -2.8, GROUND_Y, fresh ? 11.2 : -11.8); }
+      else if (from === 'refraction') { const fresh = s.refraction.recognised !== s.loops; B().place(fresh ? 0.4 : -4.1, fresh ? 11.9 : -12.4); P.heading = fresh ? Math.PI : 0; cam.yaw = fresh ? 0 : Math.PI; P3().wren.group.position.set(fresh ? 1.9 : -2.8, GROUND_Y, fresh ? 8.8 : -11.8); }
       else if (from === 'undertow') { B().place(-35.4, -2.2); P.heading = Math.PI / 2; cam.yaw = -Math.PI / 2; }
       else if (from === 'rush') { B().place(51.2, 13.5); P.heading = -Math.PI / 2; cam.yaw = Math.PI / 2; }
       else { B().place(0, 6); P.heading = Math.PI; cam.yaw = 0; }
