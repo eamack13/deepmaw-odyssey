@@ -21,7 +21,7 @@ Reference while working on any area: [polish-notes.md](polish-notes.md) (the own
 - [x] Cass redesigned on the Quaternius base body: dark coat with silver-blue hem, wine scarf, her polished helmet, short dark hair (`docs/shots/people-*.png`)
 
 **Feedback #6 (owner’s order: Iron Tide, then the hub, then the rest; `docs/feedback.md`)**
-- [ ] Iron Tide finished and merged
+- [x] Iron Tide finished and merged (ten missions, crew, garage, Mercy; its combat rebuild is the next list below)
 - [ ] Hub: nobody can fall through or sink into the floor (find the cause; test every walkable spot)
 - [ ] Hub: nothing overlaps or z-fights; every prop sits properly
 - [ ] Hub: characters never T-pose, during or after a conversation
@@ -31,6 +31,35 @@ Reference while working on any area: [polish-notes.md](polish-notes.md) (the own
 - [ ] Hub: a Kafkaesque city (offices, doors, forms, waiting, scale), in its look, its people and its writing
 - [ ] Hub: water, light, materials, atmosphere and camera from the polish notes
 - [ ] Later: Learn to Fly back to realistic 2D, using the 3D models flattened
+
+**Iron Tide combat (the owner’s instructions: [iron-tide-combat.md](iron-tide-combat.md)). Next after the hub; built in the order of its section 14**
+- [ ] Section 2 + bugs 1, 2, 6, 7, 12: one `war/ballistics.ts` that every shell, bullet, bomb, mark and enemy calls; gun right on slopes; gun mark in the scope; honest bomb marker and lead circle; scope ×3/×5/×7/×10
+- [ ] Section 13: The Range (targets, ramps, enemy tanks with armour view, moving targets, circling planes, bomb circles, predicted against real path, sliders that copy their values)
+- [ ] Section 12.1: picture pipeline (half-float, 4× multisampling, one final pass; ACES against AgX; grade, exposure, bloom)
+- [ ] Section 12.2: grounding (three snapped shadow cascades, contact shapes, ambient occlusion, baked darkness, cloud shadows)
+- [ ] Section 12.3: trees and plants (speckling, leaf clusters, light through leaves, species, far versions, forest edges, blast sway)
+- [ ] Section 11.1: AI driving (cost grid, A*, danger cost, spacing, stuck ladder); before and after numbers recorded
+- [ ] Section 11.2: AI seeing, hearing and remembering, with no cheating
+- [ ] Section 11.4: AI gunnery (target value, drifting aim error, line of fire)
+- [ ] Section 6 + bug 3: player driving (coasting, braking, ground types, slopes, ramming, wheels on the drawn ground)
+- [ ] Section 5 + bugs 8, 9: armour plates, one `shotResult()`, internal parts, honest blast, hit camera
+- [ ] Section 3: drop, shell visuals, near-miss crack, impacts by surface, the aiming circle
+- [ ] Section 4: the scope (two marks, drop marks, range finder and sight setting, will-it-go-through mark, clear glass)
+- [ ] Section 11.3: AI choosing positions (cover, hull-down, peek and shoot, angling, falling back)
+- [ ] Section 11.5: AI teamwork (commander, base of fire, flankers, reserve, attack limits, radio lines)
+- [ ] Section 11.6: a personality for each enemy, allies on the same brain, fighters that use height
+- [ ] Sections 11.7 and 11.8: fair difficulty, F4 view of their minds, 20-seed battle test of every target
+- [ ] Section 12.4: ground, road, grass, mud, rock, river bank, fields
+- [ ] Section 12.5: the Maus and the other tanks (separate materials, detail, wear, loose parts, tracks)
+- [ ] Section 12.6: effects (muzzle blast, pressure wave, lit smoke, explosions in four beats, impacts)
+- [ ] Section 12.8: camera and a clear screen
+- [ ] Section 10: weight, sound layers, late sound, a look, sound and word for every result
+- [ ] Section 7 + bugs 4, 5: the real wing, the helper, point-to-fly, buffet and stall, the camera, launching and landing
+- [ ] Section 8 + bug 10: plane guns, bombs, energy-limited missiles, flak that walks
+- [ ] Section 12.7: air and sky (haze layers, real clouds, visible speed, a mood per mission)
+- [ ] Section 9 + bug 11: deaths with a cause (tanks, the Maus, planes that fall and crash)
+- [ ] Section 12.9: quality levels, draws under 250 in all nine shots, F3 overlay, no per-frame garbage
+- [ ] Section 14: every listed test, the new-player play-through, an outside reviewer, and the plain-English summary
 
 **Feedback #5 (from chat; `docs/feedback.md`)**
 - [ ] Skyward flying: replace the assets made in code with real models and textures (sky, clouds, landmarks, craft, bosses)
