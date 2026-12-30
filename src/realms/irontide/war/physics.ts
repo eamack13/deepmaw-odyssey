@@ -7,6 +7,8 @@ import { N, CELL, HALF, normalAt, type Terrain } from './terrain';
 
 export const GRAVITY = G;
 
+/** bridge railings hold a tank on the bridge, but a shell goes through them as if they were not there */
+const RAIL = 4;
 export class Physics {
   world = new CANNON.World({ gravity: new CANNON.Vec3(0, -GRAVITY, 0) });
   ground: CANNON.Body;
@@ -28,7 +30,7 @@ export class Physics {
   }
   /** a static box: houses, walls, rocks, bridge decks */
   box(x: number, y: number, z: number, w: number, h: number, d: number, rotY = 0, tag = 'static') {
-    const b = new CANNON.Body({ mass: 0, collisionFilterGroup: 1 });
+    const b = new CANNON.Body({ mass: 0, collisionFilterGroup: tag === 'rail' ? RAIL : 1 });
     b.addShape(new CANNON.Box(new CANNON.Vec3(w / 2, h / 2, d / 2)));
     b.position.set(x, y, z); b.quaternion.setFromEuler(0, rotY, 0);
     (b as CANNON.Body & { tag?: string }).tag = tag;
@@ -39,12 +41,12 @@ export class Physics {
   /** the first thing a segment hits (terrain, statics, tanks) */
   ray(from: CANNON.Vec3, to: CANNON.Vec3, skip?: CANNON.Body) {
     const r = new CANNON.RaycastResult();
-    this.world.raycastClosest(from, to, { skipBackfaces: true, collisionFilterMask: -1 }, r);
+    this.world.raycastClosest(from, to, { skipBackfaces: true, collisionFilterMask: ~RAIL }, r);
     if (r.hasHit && skip && r.body === skip) {
       // step past our own body
       const dir = to.vsub(from); dir.normalize();
       const f2 = r.hitPointWorld.vadd(dir.scale(0.05)); const r2 = new CANNON.RaycastResult();
-      this.world.raycastClosest(f2, to, { skipBackfaces: true }, r2); return r2;
+      this.world.raycastClosest(f2, to, { skipBackfaces: true, collisionFilterMask: ~RAIL }, r2); return r2;
     }
     return r;
   }

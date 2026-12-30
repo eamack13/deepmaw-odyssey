@@ -83,7 +83,7 @@ function decide(b: Battle3D, u: Unit, me: THREE.Vector3) {
   if (u.truck) { const dest = b.objectives[0]; goal = own(u.arrived ? dest.pos : b.roadAt(Math.max(0, b.roadProgress(me) - 0.025))); }
   else if (A.asideT > 0 && A.aside) { goal = own(A.aside); state = 'shift'; }
   else if (A.hold && !(u.kind === 'octopus' && A.move)) { raw = A.hold; const p = place(b, u, raw); goal = Math.hypot(p.x - me.x, p.z - me.z) > 14 ? p : null; state = goal ? 'take position' : 'hold'; if (T?.vis && A.masked > 1.5 && !far) { goal = T.pos.clone(); state = 'clear the crest'; } if (goal && state !== 'hold' && T?.vis && T.pierce && bd < 250 && A.masked < 1) { goal = null; state = 'fight'; } }
-  else if (u.st.role === 'sniper' && T?.vis && T.pierce && bd < 750 && !A.move) state = 'snipe';
+  else if (u.st.role === 'sniper' && T?.vis && T.pierce && bd < 750 && !A.move && A.masked < 1.5) state = 'snipe';
   else {
     const g = b.script.goal?.(b, u); raw = g !== undefined ? g : A.move ?? (T ? T.pos : b.roadAt(u.team === 1 ? 0.6 : 0.3)); if (raw) goal = A.move === raw || u.ace ? raw.clone() : place(b, u, raw); if (!raw) state = 'wait';
     if (T && !far && !flak && !A.move && raw) {
@@ -125,7 +125,8 @@ export function crewStep(b: Battle3D, u: Unit, dt: number) {
 function lane(b: Battle3D, u: Unit, at: THREE.Vector3, e: Unit | null, prop: Prop | null): 'clear' | 'wall' | 'friend' {
   const mp = b.muzzlePos(u), d = at.clone().sub(mp), L = d.length() || 1; d.divideScalar(L);
   for (const o of b.units) if (o !== u && o.alive && o.team === u.team && o !== e) { const q = b.unitPos(o).sub(mp), on = q.dot(d); if (on > 0 && on < L + 25 && q.addScaledVector(d, -on).length() < 3 + o.st.spec.wid * 0.5) return 'friend'; }
-  if (u.st.lob) return 'clear'; const r = b.P.ray(new CANNON.Vec3(mp.x, mp.y, mp.z), new CANNON.Vec3(at.x, at.y, at.z), u.body.chassis); if (!r.hasHit) return 'clear'; const h = b.unitOf(r.body!); return (e && h === e) || (prop && b.propOf(r.body!) === prop) || Math.hypot(r.hitPointWorld.x - at.x, r.hitPointWorld.z - at.z) < 3 ? 'clear' : h && h.team === u.team ? 'friend' : 'wall';
+  if (u.st.lob) return 'clear'; const t = L / b.shellSpeed(u), mid = new CANNON.Vec3((mp.x + at.x) / 2, (mp.y + at.y) / 2 + 1.2 * t * t, (mp.z + at.z) / 2); // (over the top of the shell's arc, not straight through the hill)
+  const r0 = b.P.ray(new CANNON.Vec3(mp.x, mp.y, mp.z), mid, u.body.chassis), r = r0.hasHit ? r0 : b.P.ray(mid, new CANNON.Vec3(at.x, at.y, at.z), u.body.chassis); if (!r.hasHit) return 'clear'; const h = b.unitOf(r.body!); return (e && h === e) || (prop && b.propOf(r.body!) === prop) || Math.hypot(r.hitPointWorld.x - at.x, r.hitPointWorld.z - at.z) < 3 ? 'clear' : h && h.team === u.team ? 'friend' : 'wall';
 }
 function gunner(b: Battle3D, u: Unit, me: THREE.Vector3, tgt: Unit | null, know: ReturnType<typeof believes>, dt: number) {
   const A = u.ai, g = A.gun, hard = b.heroic && u.team === 1, lob = !!u.st.lob; A.clearT -= dt;
@@ -133,13 +134,13 @@ function gunner(b: Battle3D, u: Unit, me: THREE.Vector3, tgt: Unit | null, know:
   if (useMark) { at = useMark.pos.clone(); at.y += useMark.kind === 'lantern' ? 2 : 0.3; v = useMark.car ? useMark.body.velocity : { x: 0, y: 0, z: 0 }; wide = 1.6; track(g, -7, v, dt, 1.6, 0.5, () => b.rnd()); }
   else if (tgt && know) {
     const w = weakSpot(tgt.st.spec, tgt.st.armor, u.st.pen, hullDir(b, tgt, me)), c = tgt.body.chassis.velocity; wide = tgt.st.spec.wid * 0.45; A.canPierce = w.pierce; if (A.high) w.at.y = tgt.st.spec.hgt * 0.5;
-    at = know.vis ? w.at.applyQuaternion(b.hullQuat(tgt)).add(know.pos) : know.pos.clone().setY(know.pos.y + 0.6); v = know.vis ? { x: c.x, y: 0, z: c.z } : { x: 0, y: 0, z: 0 };
+    at = know.vis ? w.at.applyQuaternion(b.hullQuat(tgt)).add(know.pos) : know.pos.clone().setY(know.pos.y + 0.6); v = know.vis ? { x: c.x, y: Math.abs(c.y) < 6 ? c.y * 0.8 : 0, z: c.z } : { x: 0, y: 0, z: 0 };
     track(g, tgt.id, v, dt, (tgt.player ? 3.4 : 2.5) * (hard ? 0.8 : 1), hard ? 0.35 : 0.55, () => b.rnd()); // (the first shell at you lands close, not on you)
   } else { A.masked = 0; A.high = false; return; }
   const d = at.distanceTo(me), lead = b.leadPos(u, at, v, lob ? 0.7 : 1), e = errorAt(g, d), nx = (at.z - me.z) / (d || 1), nz = -(at.x - me.x) / (d || 1); lead.x += nx * e.across; lead.z += nz * e.across; lead.y += lob ? 0 : e.up;
   const off = b.aimAt(u, lead, dt), need = Math.max(0.003, Math.min(0.03, (wide * 0.6) / Math.max(30, d))); g.settle = off < need ? g.settle + dt : 0;
   if (off < 0.06 && A.clearT <= 0) { A.clearT = 0.35; const l = lane(b, u, at, tgt, useMark); if (l === 'clear') A.masked = 0; else { A.masked += 0.35; if (l === 'wall') A.high = !A.high; if (l === 'friend' && A.asideT <= 0) { const s = b.rnd() < 0.5 ? 1 : -1, [x, z] = b.nav.openNear(me.x + nx * s * 15, me.z + nz * s * 15); A.aside = new THREE.Vector3(x, heightAt(b.T, x, z), z); A.asideT = 5; A.think = 0; } } }
-  if (d > 620 && u.st.role !== 'sniper' && !lob) return; // too far for a gun like this: close in first
+  if (d > 760 && u.st.role !== 'sniper' && !lob) return; // too far for a gun like this: close in first
   if (u.reload > 0 || g.settle < (hard ? 0.25 : 0.4) || A.masked > 0 || u.stop) return;
   if (!useMark && !know!.vis && !lob) { if (know!.age > 3 || d > 450 || b.t - A.guessed < 12) return; A.guessed = b.t; } // one shell into the place it vanished from, now and then
   if (!useMark && !A.canPierce && !lob && A.state === 'flank' && d > 60 && u.st.pen < 130 && b.t - A.guessed < 9) return; // no plinking while it works round
