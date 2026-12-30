@@ -466,7 +466,7 @@ export class Battle3D {
     for (let i = this.missiles.length; i < this.missileMeshes.length; i++) this.missileMeshes[i].visible = false;
   }
   /** where a tank is drawn this frame (its hull centre): cameras follow this, not the raw physics */
-  drawnPos(u: Unit) { return u.model.group.position.clone().setY(u.model.group.position.y + u.st.spec.hgt * 0.5 + 0.55); }
+  drawnPos(u: Unit) { return u.model.group.position.clone().addScaledVector(tmp.set(0, 1, 0).applyQuaternion(u.model.group.quaternion), rideOf(u)); }
 
   /** the enemy missile closest to hitting you (in the air or in the Maus), if any is really coming */
   incoming(): { pos: THREE.Vector3; dist: number; eta: number } | null {
@@ -563,8 +563,7 @@ export class Battle3D {
     for (const u of this.units) {
       u.model.turret.rotation.y = u.yaw; u.model.gun.rotation.x = -u.pitch;
       const c = u.body.chassis; u.model.group.position.set(c.position.x, c.position.y, c.position.z); u.model.group.quaternion.set(c.quaternion.x, c.quaternion.y, c.quaternion.z, c.quaternion.w);
-      u.model.group.position.y -= u.st.spec.hgt * 0.5 + 0.55;
-      
+      u.model.group.position.addScaledVector(tmp.set(0, 1, 0).applyQuaternion(u.model.group.quaternion), -rideOf(u)); // down the hull's own height, so the tracks meet the ground on any slope
     }
     for (const p of this.planes) { p.model.group.position.copy(p.a.pos); p.model.group.quaternion.copy(p.a.q); p.model.prop.rotation.z += 1.2; p.model.group.visible = p.a.alive; }
     if (this.plane) { this.plane.model.group.position.copy(this.plane.a.pos); this.plane.model.group.quaternion.copy(this.plane.a.q); this.plane.model.prop.rotation.z += 0.9 + this.plane.a.throttle; }
@@ -796,6 +795,8 @@ export class Battle3D {
 
 const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3(), ZERO = new THREE.Vector3();
 /** the lantern is worth shooting at even with tanks about */
+/** from a hull's middle to the bottom of its tracks: axles 0.2 above the belly, springs settled at 0.53, wheels of 0.45, a little sunk in */
+const rideOf = (u: Unit) => u.st.spec.hgt / 2 - 0.2 + 0.53 + 0.45 + u.model.low;
 const fly = (a: Aircraft, o: { x: number; z: number; r: number; alt: number; v: number }, t: number, y: number) => { const w = (t * o.v) / o.r, s = Math.sin(w), c = Math.cos(w); a.pos.set(o.x + s * o.r, y + o.alt, o.z + c * o.r); a.vel.set(c * o.v, 0, -s * o.v); a.q.setFromEuler(new THREE.Euler(0, Math.atan2(c, -s), Math.atan((o.v * o.v) / (o.r * 9.82)), 'YXZ')); };
 const p2 = (p: Prop) => p.kind === 'lantern', CHAR = new THREE.MeshStandardMaterial({ color: 0x1b1714, roughness: 1 });
 function segDist(a: THREE.Vector3, b: THREE.Vector3, p: THREE.Vector3) { const ab = b.clone().sub(a), t = Math.max(0, Math.min(1, p.clone().sub(a).dot(ab) / (ab.lengthSq() || 1))); return a.clone().addScaledVector(ab, t).distanceTo(p); }

@@ -149,7 +149,7 @@ void blade(){
   float y = f.x + f.y < 1.0 ? a.x + f.x * (b.x - a.x) + f.y * (d.x - a.x) : e.x + (1.0 - f.x) * (d.x - e.x) + (1.0 - f.y) * (b.x - e.x);
   gLand = mix(mix(a, b, f.x), mix(d, e, f.x), f.y); float rnd = hsh(tuft * 7.31), t = aA.z;
   float dist = distance(tuft, uEye.xz), lush = 0.55 + 0.75 * vn(tuft / 9.0);
-  vec3 plot = texture2D(tRoad, tuft / ${SIZE.toFixed(1)} + 0.5).xyz; gLand.w *= 1.0 - smoothstep(0.12, 0.5, plot.x); gLand.w *= 1.0 - plot.z * 0.93; gLand.w = max(gLand.w, plot.y);
+  vec4 plot = texture2D(tRoad, tuft / ${SIZE.toFixed(1)} + 0.5); gLand.w *= 1.0 - smoothstep(0.12, 0.5, plot.x); gLand.w *= 1.0 - plot.z * 0.93; gLand.w = max(gLand.w, plot.y);
   float grow = smoothstep(rnd * 0.8, rnd * 0.8 + 0.2, gLand.w) * (1.0 - smoothstep(uFar * 0.6, uFar, dist + rnd * uFar * 0.18));
   vec2 muv = (tuft - uC) / ${SPAN.toFixed(1)} + 0.5; vec4 mk = texture2D(tMark, muv); if (muv.x < 0.0 || muv.y < 0.0 || muv.x > 1.0 || muv.y > 1.0) mk.x = 0.0;
   float h = 0.46 * aB.y * mix(lush, 1.75, plot.y) * grow; vec2 dir = vec2(sin(aB.x), cos(aB.x)), root = tuft + dir * aB.w * (1.0 + t);
@@ -164,6 +164,7 @@ void blade(){
   vec3 base = fieldTint(tuft); float dry = smoothstep(0.62, 0.9, rnd * 0.5 + vn(tuft / 5.0) * 0.5);
   vCol = mix(vec3(0.17, 0.19, 0.045), vec3(0.40, 0.32, 0.13), dry * 0.7) * base * 1.35 * mix(0.5, 1.3, t) * (0.85 + 0.3 * rnd) * (1.0 + sway * 0.35 * t);
   vCol = mix(vCol, vec3(0.52, 0.36, 0.11) * mix(0.35, 1.25, t) * (0.85 + 0.3 * rnd), plot.y); vCol = mix(vCol, vec3(0.16, 0.12, 0.06), mk.x * 0.55);
+  vCol *= mix(vec3(1.0), vec3(0.62, 0.65, 0.66), plot.w);
   float fl = hsh(tuft * 3.7 + 5.0); if (plot.y < 0.2 && fl > 0.985 && t > 0.9 && mk.x < 0.3 && dist < 40.0) vCol = fl > 0.995 ? vec3(0.75, 0.10, 0.05) : fl > 0.99 ? vec3(0.85, 0.80, 0.68) : vec3(0.80, 0.55, 0.08); // wildflowers
 }`).replace('#include <beginnormal_vertex>', 'blade(); vec3 objectNormal = gNor;').replace('#include <begin_vertex>', 'vec3 transformed = gPos;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vCol;').replace('#include <color_fragment>', 'diffuseColor.rgb = vCol;')

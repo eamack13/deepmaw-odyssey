@@ -21,7 +21,7 @@ export interface Mood {
   sight: number;
 }
 export type MoodId = 'day' | 'morning' | 'noon' | 'overcast' | 'dusk' | 'mist' | 'night' | 'evening' | 'storm' | 'last';
-const DAY: Mood = { sky: dayU, skySun: 0.498, gain: 1, sun: [450, 620, -640], sunC: 0xffeccc, sunI: 3, glare: 1, hemi: [0xc4d4e4, 0x5a4a30, 0.45], env: 0.75, haze: 0xb4bdc2, fog: 0.00075, rain: 0, wet: 0, lamps: 0, sight: 900 };
+const DAY: Mood = { sky: dayU, skySun: 0.498, gain: 1, sun: [450, 620, -640], sunC: 0xffe2b8, sunI: 3.5, glare: 1, hemi: [0xa8c4e8, 0x4a4234, 0.5], env: 0.72, haze: 0xb4bdc2, fog: 0.00075, rain: 0, wet: 0, lamps: 0, sight: 900 };
 export const MOODS: Record<MoodId, Mood> = {
   day: DAY,
   morning: { ...DAY, sky: dawnU, skySun: 0.4995, gain: 1.15, sun: [820, 330, -420], sunC: 0xffd9a6, sunI: 3.1, hemi: [0xb8cce0, 0x5a4a34, 0.5], env: 0.85, haze: 0xc2bfb6, fog: 0.00085 },
