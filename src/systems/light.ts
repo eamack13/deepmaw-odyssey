@@ -16,7 +16,7 @@ export const LAMPS: LampDef[] = [
   { n: 3, world: 'skyward', need: 20, chapter: 'III. Wings or Fins', opens: 'The Iron Gate' },
   { n: 4, world: 'grotto', need: 8, chapter: 'IV. While You Slept', opens: 'The Forge' },
   { n: 5, world: 'irontide', need: 8, chapter: 'V. Iron Tide', opens: 'The Rush' },
-  { n: 6, world: 'grotto', need: 20, chapter: 'VI. The Deep Roots', opens: 'The Undertow' },
+  { n: 6, world: 'grotto', need: 14, chapter: 'VI. The Deep Roots', opens: 'The Undertow' },
   { n: 7, world: 'irontide', need: 20, chapter: 'VII. Mercy', opens: 'The Post Office' },
   { n: 8, world: 'deep', need: 30, chapter: 'VIII. Return to the Deep', opens: 'The Armada Pier' },
   { n: 9, world: 'armada', need: 8, chapter: 'IX. The Grey Armada', opens: 'The Observatory' },

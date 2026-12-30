@@ -33,7 +33,7 @@ import { ROMAN } from './draw';
 /** true: worlds after Skyward are locked doors, whatever the lamps say. Off since the worlds behind them were finished (decision 184) */
 export const FIRST_RELEASE = false;
 type Panel = null | 'lamp' | 'studio' | 'archive' | 'menu' | 'mystery' | 'account' | 'wardrobe' | 'collections' | 'market';
-const QUEST_SPOT: Record<string, string> = { q_wren: 'wren', q_painter: 'studio', q_lamp: 'wren', q_sky: 'skystair', q_fly: 'skystair', q_defend: 'skystair', q_race: 'skystair', q_lamp2: 'wren', q_lamp3: 'wren', q_well: 'well', q_lamp4: 'wren', q_mercy: 'irongate', q_lamp7: 'wren', q_iron: 'irongate', q_lamp5: 'wren' };
+const QUEST_SPOT: Record<string, string> = { q_wren: 'wren', q_painter: 'studio', q_lamp: 'wren', q_sky: 'skystair', q_fly: 'skystair', q_defend: 'skystair', q_race: 'skystair', q_lamp2: 'wren', q_lamp3: 'wren', q_well: 'well', q_lamp4: 'wren', q_mercy: 'irongate', q_lamp6: 'wren', q_roots: 'well', q_terms: 'studio', q_lamp7: 'wren', q_iron: 'irongate', q_lamp5: 'wren' };
 const AFTER_LAMP = ['', 'wren_after_lamp', 'wren_after_lamp2', 'wren_after_lamp3', 'wren_after_lamp4', 'wren_after_lamp5'];
 const BRASS = '#c9a24a', PARCH = '#f1e6d0', CANDLE = '#ffb35a';
 
@@ -197,6 +197,7 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
       case 'tidegate': if (!f.sawTideGate) { startScene('tidegate_first'); afterDlg.push('__dive'); } else dive(); return;
       case 'lighthouse': if (!f.metWren) { startScene('wren_meet'); return; } panel = 'lamp'; return;
       case 'studio':
+        if (f.metPainter && f.rootsDream && !f.painterAsked) { startScene('painter_terms'); return; }
         if (f.metPainter) { panel = 'studio'; D.audio.musicSet(ODYSSEY_MOODS.studio); return; }
         if (q.q_painter === 'active') { startScene('painter_meet'); return; }
         startScene('studio_locked'); return;

@@ -7,6 +7,7 @@ import type { Realm, RealmResult } from '../../engine/realm';
 import type { GameState } from '../../state/gamestate';
 import { CHARS, relName } from '../../story/characters';
 import { CHAPTER4, DREAMS } from '../../story/chapter4';
+import { CHAPTER6, rootsScene } from '../../story/chapter6';
 import { DialogueRunner, applyEffects, resolve, questName } from '../../story/dialogue';
 import { typeText } from '../nexus/ui';
 import { LAMPS } from '../../systems/light';
@@ -37,7 +38,7 @@ export function grottoRealm(game: Game): Realm {
 
   const say = (text: string, col = '#9ff8e8') => D.ui.showToast(text, col);
   const g = () => s.grotto;
-  function startScene(id: string) { dlg = new DialogueRunner(s, CHAPTER4, id); reported = 0; }
+  function startScene(id: string) { dlg = new DialogueRunner(s, { ...CHAPTER4, ...CHAPTER6 }, id); reported = 0; }
   function flush() { if (!dlg) return; const m = dlg.report.messages; for (; reported < m.length; reported++) say(m[reported].text, m[reported].col); }
 
   // layout
@@ -187,10 +188,11 @@ export function grottoRealm(game: Game): Realm {
     flush();
     const id = dlg?.scene.id;
     dlg = null; game.markDirty(); game.save();
+    if (id === 'roots_wake' || id === 'roots_who') { const r = rootsScene(s); if (r) queue.push(r); } // you had slept already
     if (id === 'gardener_sleep' && pendingSleep) {
       pendingSleep = false;
       const m = longSleep(g());
-      if (m) { say(`You sleep. The moss remembers. +${m} moss`, '#a8e8a0'); D.audio.SFX.evolve?.(); s.portrait.history.push('#7ad08a'); }
+      if (m) { say(`You sleep. The moss remembers. +${m} moss`, '#a8e8a0'); D.audio.SFX.evolve?.(); s.portrait.history.push('#7ad08a'); const r = rootsScene(s); if (r) queue.push(r); }
     }
   }
 
@@ -207,6 +209,7 @@ export function grottoRealm(game: Game): Realm {
       formSeen = formOf(g());
       if (data && data.slept) slept = data.slept as SleptSummary;
       if (!g().arrived) { g().arrived = true; g().lastTick = Date.now(); queue.push('grotto_arrive'); }
+      else { const r = rootsScene(s); if (r && !queue.includes(r)) queue.push(r); }
       s.odyssey.chapter = Math.max(s.odyssey.chapter, 4);
     },
     update(dt) {
