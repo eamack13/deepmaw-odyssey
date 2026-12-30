@@ -67,15 +67,30 @@ function fxFed(e, dt) { e.t += dt; e.flash = 0; e.hitR = e.r; e.inflate = damp(e
 const fxDone = e => e.dead || !!(G.fx && (e.mate || e.fed));
 
 // ---- the two verbs: Recall puts you back where you were, as you were; Whistle fetches whoever likes you best
+const FX_VERB = { recall: 'Recall', whistle: 'Whistle', swap: 'Swap', taunt: 'Taunt', carry: 'Carry flame', hush: 'Hush', sit: 'Sit' };
 function fxVerb() {
   const F = G.fx, v = env.hooks.verb(), p = PL; if (!v || F.verbCd > 0 || p.dead || p.grabbed || G.bossIntro) return; 
   if (v === 'recall') { const q = F.track[0]; if (!q || F.track.length < 8) return; F.verbCd = 30; for (let i = 0; i < 26; i++) part(p.x + rand(-16, 16), p.y + rand(-16, 16), (q.x - p.x) * rand(0.6, 1.6), (q.y - p.y) * rand(0.6, 1.6), 0.6, rand(2, 4), 'dot', '#ffd890'); p.x = p.px = q.x; p.y = p.py = q.y; p.vx = p.vy = 0; p.hp = Math.max(p.hp, q.hp); p.inv = Math.max(p.inv, 1.2); F.track = []; G.rings.push({ x: q.x, y: q.y, r: 90, max: 8, t: 0.6, col: '#ffd890', w: 4 }); SFX.sonar(); floater(p.x, p.y - 40, 'as it was', '#ffd890', 16); }
   if (v === 'whistle') { F.verbCd = 40; const who = env.hooks.bestFriend(); tone(880, 0.18, 'sine', 0.1, 1.3); tone(1320, 0.3, 'sine', 0.1, 0.8, 0.2); F.friend = { x: G.cam.x - 60, y: p.y - 40, t: 9, bit: 0, who, vx: 1 }; floater(p.x, p.y - 44, who + '!', '#ffd890', 16); }
+  const near = (r, all) => G.enemies.filter(e => !fxDone(e) && !(e.spawnT > 0) && (all || (!EDEF[e.type].edible && !e.anchored && !EDEF[e.type].armored)) && hyp(e.x - p.x, e.y - p.y) < r);
+  if (v === 'swap') { // change places with what you see: it's as surprised as you are
+    const e = near(460).filter(q => Math.abs(q.x - G.cam.x - V.w / 2) < V.w / 2).sort((a, b) => hyp(a.x - p.x, a.y - p.y) - hyp(b.x - p.x, b.y - p.y))[0]; if (!e || F.lock && !G.boss && !LV.ambushes.some(A => A.state === 'active')) { floater(p.x, p.y - 40, 'nobody to be', '#d8cbb4', 14); F.verbCd = 1; return; }
+    const x = p.x, y = p.y; p.x = p.px = e.x; p.y = p.py = e.y; e.x = e.px = x; e.y = e.py = y; e.vx = e.vy = 0; e.hold = 2.6; p.inv = Math.max(p.inv, 1.1); F.verbCd = 9; F.track = []; for (const q of [p, e]) { G.rings.push({ x: q.x, y: q.y, r: 70, max: 8, t: 0.5, col: '#ffd890', w: 4 }); burst(q.x, q.y, 10, '#ffd890', 170, 0.5, 3); } tone(220, 0.35, 'sine', 0.1, 2); tone(660, 0.35, 'sine', 0.07, 0.5); }
+  if (v === 'taunt') { F.verbCd = 16; tone(392, 0.12, 'square', 0.05, 1); tone(311, 0.3, 'square', 0.05, 1, 0.14); const L = near(640, true); for (const e of L) { e.hold = 2.4; e.fv = Math.sign(p.x - e.x) || 1; floater(e.x, e.y - e.r - 10, '!', '#ffb0a0', 18); } floater(p.x, p.y - 44, L.length ? 'Oi!' : 'Oi…', '#ffd890', 18); }
+  if (v === 'hush') { F.verbCd = 24; for (const e of near(330, true)) e.hold = 4.5; G.projs.forEach(q => { if (hyp(q.x - p.x, q.y - p.y) < 330) q.life = 0; }); G.rings.push({ x: p.x, y: p.y, r: 330, max: 20, t: 1.1, col: '#c8d8ff', w: 5 }); noise(0.9, 0.1, 220, 0.7, 'lowpass'); floater(p.x, p.y - 44, 'shh', '#c8d8ff', 16); }
+  if (v === 'carry') { F.verbCd = 34; F.light = 12; noise(0.4, 0.08, 1800, 0.7, 'highpass'); tone(392, 0.8, 'triangle', 0.07, 1); floater(p.x, p.y - 44, 'a light', '#ffd890', 16); }
+  if (v === 'sit') { F.sit = 0.01; F.sitX = p.x; F.sitY = p.y; F.verbCd = 1; }
 }
+/** quite still: it's looking at you, or it's been told to hush, or it's just been somewhere else */
+function fxHeld(e, dt) { e.hold -= dt; e.t += dt * 0.4; e.vx = damp(e.vx, 0, 7, dt); if (!e.walker) e.vy = damp(e.vy, 0, 7, dt); e.bitT = Math.max(e.bitT || 0, 0.2); }
+/** things that live in the dark don't care for a flame */
+function fxShy(e, dt) { if (fxDone(e) || e.anchored || EDEF[e.type].edible) return; const dx = e.x - PL.x, dy = e.y - PL.y, d = hyp(dx, dy); if (d < 190 && d > 1) { const k = (1 - d / 190) * 230 * dt; e.x += dx / d * k; if (!e.walker) e.y += dy / d * k; } }
+/** sit still, anywhere, and it does you good */
+function fxSit(dt) { const F = G.fx; if (!(F.sit > 0)) return; if (hyp(PL.x - F.sitX, PL.y - F.sitY) > 46 || PL.dead) { F.sit = 0; return; } PL.vx = damp(PL.vx, 0, 5, dt); PL.vy = damp(PL.vy, 0, 5, dt); F.sit += dt; if (F.sit > 3) { F.sit = 0; F.verbCd = 26; if (PL.hp < PL.maxHp) healPlayer(2); floater(PL.x, PL.y - 44, 'that’s better', '#ffd890', 15); tone(587, 1.4, 'sine', 0.06, 1); } }
 function fxTick(dt) {
   const F = G.fx; if (!F) return; F.t += dt; F.verbCd = Math.max(0, F.verbCd - dt); for (const c of F.clouds) { c.t -= dt; c.r += dt * 6; } F.clouds = F.clouds.filter(c => c.t > 0);
   const lock = !!G.boss || LV.ambushes.some(A => A.state === 'active') || LV.chases.some(C => C.state === 'on'); if (lock !== F.lock) { F.lock = lock; F.track = []; } // never back through a shut gate
-  if (hit('verb')) fxVerb(); F.tk = (F.tk || 0) - dt; if (F.tk <= 0 && !PL.dead) { F.tk = 0.25; F.track.push({ x: PL.x, y: PL.y, hp: PL.hp }); if (F.track.length > 32) F.track.shift(); }
+  if (hit('verb')) fxVerb(); F.light = Math.max(0, (F.light || 0) - dt); fxSit(dt); F.tk = (F.tk || 0) - dt; if (F.tk <= 0 && !PL.dead) { F.tk = 0.25; F.track.push({ x: PL.x, y: PL.y, hp: PL.hp }); if (F.track.length > 32) F.track.shift(); }
   if (F.full > 0) { F.rest = (F.rest || 0) + dt; if (F.rest > 5) { F.rest = 0; F.full--; } }
   let hx = PL.x - (Math.sign(PL.fv) || 1) * (PL.S.size + 14), hy = PL.y; for (const c of F.carry) { c.t += dt; c.x = damp(c.x, hx, 9, dt); c.y = damp(c.y, hy + Math.sin(c.t * 3) * 5, 9, dt); hx = c.x - (Math.sign(PL.fv) || 1) * 20; hy = c.y; }
   if (fxOn('d-tides')) { const T = fxTide(); if (T.warn > 0 && !F.rung) { F.rung = true; [0, 0.9, 1.8].forEach(d => tone(330, 1.4, 'sine', 0.1, 1, d)); } if (T.dir !== F.dir) { F.dir = T.dir; F.rung = false; banner('THE SEA TURNS OVER', T.dir > 0 ? 'down is down' : 'down is up', '#bfe8ff', 2.2); addShake(6); SFX.rumble(); } if (Math.random() < 0.3) part(PL.x + rand(-500, 500), PL.y + rand(-260, 260), 0, T.dir * 120, 1.4, rand(1.5, 3), 'dot', 'rgba(200,235,255,0.5)'); }
@@ -91,6 +106,9 @@ function fxFront(a) {
   for (const c of F.clouds) { ctx.globalAlpha = 0.28 * Math.min(1, c.t); ctx.fillStyle = '#241640'; ctx.beginPath(); ctx.arc(c.x, c.y, c.r * 0.8, 0, TAU); ctx.fill(); } ctx.globalAlpha = 1;
   for (const e of G.enemies) if (!e.dead && (e.mate || e.fed) && Math.abs(e.x - PL.x) < 1100) { const y = e.y - e.r - 15 + Math.sin(G.t * 3 + e.seed) * 2; drawHeart(e.x, y, 5.5, 1); }
   const f = F.friend; if (f) { ctx.save(); ctx.translate(f.x, f.y); ctx.scale(f.vx < 0 ? -1 : 1, 1); drawHero(20, { form: 1, phase: G.t * 14, speed01: 1, bite: f.bit > 0.2 ? 1 : 0, up: SAVE.up, ab: {}, flash: 0 }); ctx.restore(); glow(f.x, f.y, 60, '#ffd890', 0.5); }
+  if (F.light > 0) { const k = Math.min(1, F.light) * (0.9 + 0.1 * Math.sin(G.t * 11)), x = PL.x + (Math.sign(PL.fv) || 1) * (PL.S.size * 0.9 + 12), y = PL.y - PL.S.size * 0.55; glow(x, y, 150 * k, '#ffb060', 0.5); glow(x, y, 26 * k, '#fff0c0', 0.95); }
+  if (F.sit > 0) { const R = PL.S.size + 26; ctx.lineCap = 'round'; ctx.lineWidth = 4; ctx.strokeStyle = '#ffd890'; ctx.beginPath(); ctx.arc(PL.x, PL.y, R, -Math.PI / 2, -Math.PI / 2 + TAU * Math.min(1, F.sit / 3)); ctx.stroke(); }
+  for (const e of G.enemies) if (!e.dead && e.hold > 0) { ctx.globalAlpha = Math.min(1, e.hold); ctx.fillStyle = '#ffe9b8'; for (let i = 0; i < 3; i++) { const a = G.t * 2.4 + i * 2.09; ctx.beginPath(); ctx.arc(e.x + Math.cos(a) * (e.r + 4), e.y - e.r - 6 + Math.sin(a) * 5, 2.4, 0, TAU); ctx.fill(); } ctx.globalAlpha = 1; }
 }
 /** along the bottom: what the sea's doing, what you're carrying, and the new thing you can do */
 function fxHud() {
@@ -98,6 +116,6 @@ function fxHud() {
   // clear rock: eyes at the edge of the picture, for whoever is out there and can see you just as well
   if (fxOn('d-glass')) for (const e of G.enemies) { if (fxDone(e) || EDEF[e.type].edible) continue; const sx = e.x - G.cam.x, off = sx < 0 ? -sx : sx - V.w; if (off < 0 || off > 800) continue; const left = (sx < 0) !== fxOn('d-mirror'), ex = left ? 26 : V.w - 26, ey = clamp(e.y - G.cam.y, 120, V.h - 70), k = 1 - off / 800, sq = Math.sin(G.t * 1.7 + e.seed * 3) > 0.96 ? 0.15 : 1; ctx.globalAlpha = 0.35 + 0.6 * k; for (const d of [-6, 6]) { ctx.fillStyle = '#fff6d8'; ctx.beginPath(); ctx.ellipse(ex + d, ey, 4 + k * 1.6, (4 + k * 1.6) * sq, 0, 0, TAU); ctx.fill(); ctx.fillStyle = '#1a1420'; ctx.beginPath(); ctx.ellipse(ex + d + (left ? 1.6 : -1.6), ey, 2, 2 * sq, 0, 0, TAU); ctx.fill(); } ctx.globalAlpha = 1; }
   let x = V.w - 20; const y = V.h - 30, chip = (s, col, k = 1) => { const w = s.length * 7.4 + 26; x -= w; ctx.globalAlpha = k; rr(x, y - 14, w, 28, 14); ctx.fillStyle = 'rgba(6,16,30,0.62)'; ctx.fill(); txt(s, x + w / 2, y + 1, 13, col, 'center', FONT_U, 600); ctx.globalAlpha = 1; x -= 8; };
-  if (v) chip((v === 'recall' ? 'R  Recall' : 'R  Whistle') + (F.verbCd > 0 ? `  ${Math.ceil(F.verbCd)}s` : ''), '#ffd890', F.verbCd > 0 ? 0.55 : 1);
+  if (v) chip('R  ' + (FX_VERB[v] || v) + (F.verbCd > 0 ? `  ${Math.ceil(F.verbCd)}s` : ''), '#ffd890', F.verbCd > 0 ? 0.55 : 1);
   if (fxOn('d-gifts')) chip(`Carrying ${F.carry.length} of ${CARRY}`, '#ffe2a8'); if (F.full) chip(['', 'A little full', 'Full', 'Very full', 'Very full', 'Too full', 'Too full', 'A ball', 'A ball'][F.full], '#ffe2a8'); if (fxOn('d-tides')) { const T = fxTide(); chip(T.warn > 0 ? 'The bell…' : T.dir > 0 ? 'Pulling down' : 'Pulling up', '#bfe8ff'); } if (fxHidden()) chip('Hidden', '#c8b8ff');
 }

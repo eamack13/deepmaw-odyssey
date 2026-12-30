@@ -3,6 +3,7 @@
 // press and hold. Boosters: B or the BOOST button. Every zone adds a new idea (see ZONES in systems/skyward).
 import type { DeepAPI } from '../deep/types';
 import type { GameState } from '../../state/gamestate';
+import { VERBS } from '../../refraction/frames';
 import { ZONES, FAR_MULT, planeStats, launchPlane, stepPlane, boostPlane, waterContact, craftTier, morphStage, autopilotPitch, angleOfAttack, type Plane, type PlaneStats, type FlightEnv, type RunStats } from '../../systems/skyward';
 import { mulberry32, hashString } from '../../engine/rng';
 import { totalRelics } from '../../systems/light';
@@ -171,6 +172,7 @@ export class FlightRun {
       if (boostPlane(p, this.st)) { D.audio.SFX.dash(); this.pop('BOOST!', '#ff9ab0', true); this.fx('boost'); this.camKick = 1; this.style += 2; }
       else if (this.st.boosts === 0) this.pop('no boosters yet', '#e0d4ec');
     }
+    this.useVerb(dt);
     I.clicks.length = 0;
     // --- physics in small steps
     let steps = Math.ceil(dt * TS * 120);
@@ -236,7 +238,19 @@ export class FlightRun {
     for (const s of this.storms) if (p.x > s.x0 && p.x < s.x1) { env.windX += s.wind; env.heavy += s.heavy; }
     if (this.ride > 0) this.ride -= h;
     if (this.flockRide > 0) { this.flockRide -= h; env.windX += 13; env.lift += 5; }
+    if (this.helped > 0) { const v = this.verb; if (v === 'taunt') env.windX += 16; else if (v === 'carry') env.lift += 9; else if (v === 'hush') { env.windX = Math.max(0, env.windX); env.heavy = 0; env.lift += 4; } else if (v === 'sit') env.lift += 6; else if (v === 'whistle') { env.windX += 10; env.lift += 5; } }
     return env;
+  }
+  /** what the crystal gave you works up here too, once a flight (R) */
+  get verb() { const s = this.s; return s.loops > 0 && s.refraction.plan ? s.refraction.plan.verb : ''; }
+  verbUsed = false; helped = 0; private was: { y: number; v: number }[] = []; private wasT = 0;
+  private useVerb(dt: number) {
+    const v = this.verb, p = this.p, D = this.D; this.helped = Math.max(0, this.helped - dt); if (!v || !p.alive) return; if ((this.wasT -= dt) <= 0) { this.wasT = 0.25; this.was.push({ y: p.y, v: Math.hypot(p.vx, p.vy) }); if (this.was.length > 32) this.was.shift(); }
+    if (this.verbUsed || p.t < 1 || !(D.Input.pressed['KeyR'] || D.clickIn(24, D.V.h - 140, 170, 46))) return; const say = (t: string) => this.pop(t, '#ffd890', true);
+    if (v === 'recall') { const q = this.was[0]; if (this.was.length < 12) return; const k = Math.max(q.v, Math.hypot(p.vx, p.vy)); p.y = Math.max(p.y, q.y); p.vx = k * 0.98; p.vy = k * 0.2; p.pitch = this.target = 0.2; say('AS IT WAS'); }
+    else if (v === 'swap') { const f = this.flocks.filter((o) => o.x + o.vx * p.t > p.x + 20).sort((a, b) => a.x + a.vx * p.t - b.x - b.vx * p.t)[0]; const to = f ? { x: Math.min(p.x + 160, f.x + f.vx * p.t), y: f.y } : { x: p.x + 80, y: p.y + 12 }; p.x = to.x; p.y = Math.max(p.y, to.y); say(f ? 'YOU’RE THE BIRD NOW' : 'YOU’RE THAT CLOUD NOW'); }
+    else { this.helped = v === 'taunt' || v === 'whistle' ? 4 : 6; say(({ whistle: 'SOMEBODY’S PUSHING', taunt: 'EVEN THE WIND TURNS ROUND', carry: 'WARM AIR', hush: 'SHH', sit: 'SIT BACK' } as Record<string, string>)[v] ?? 'OH!'); }
+    this.verbUsed = true; D.audio.tone(523, 0.5, 'triangle', 0.07, 260, 0); this.fx('boost');
   }
   private flockRide = 0; private riding: Flock | null = null;
 
@@ -344,6 +358,7 @@ export class FlightRun {
       label(D, 'BOOST', x + 80, y + 22, 19, '#ffffff'); for (let i = 0; i < this.st.boosts; i++) { const q = x + 80 + (i - (this.st.boosts - 1) / 2) * 20; ctx.fillStyle = i < p.boosts ? '#fff2b0' : 'rgba(60,40,70,0.45)'; ctx.beginPath(); ctx.arc(q, y + 45, 6, 0, TAU); ctx.fill(); }
       label(D, 'B', x - 16, y + 34, 15, '#ffffff', 'center', 0.8);
     }
+    if (this.verb && fly) { const x = 24, y = V.h - 140, on = !this.verbUsed; ctx.fillStyle = on ? 'rgba(255,216,144,0.92)' : 'rgba(40,26,58,0.35)'; D.ui.rr(x, y, 170, 46, 23); ctx.fill(); if (on) D.ui.txt(`R   ${VERBS[this.verb]?.name ?? this.verb}`, x + 85, y + 24, 17, '#3a2416', 'center', undefined, 700); else label(D, this.helped > 0 ? `${Math.ceil(this.helped)}` : 'once a flight', x + 85, y + 24, 14, '#ffffff', 'center', 0.8); }
     if (this.style > 0) label(D, `style ${Math.floor(this.style)}`, V.w - 28, 40, 20, '#ffffff', 'right');
     if (this.pearls > 0) { D.ui.drawPearl(V.w - 36, 70, 8, false); label(D, `${this.pearls}`, V.w - 52, 70, 18, '#ffffff', 'right'); }
     if (this.phase === 'ready') {

@@ -23,6 +23,7 @@ import { drawDialogue } from '../../story/dialogueView';
 import { MARKET, JAR_LINES } from '../../story/market';
 import { CHARS, relName } from '../../story/characters';
 import { levelOf } from '../../systems/account';
+import { Aims } from './aims';
 import { canKindle, doorsLit, nextLamp, pooled, worldLight, LAMPS } from '../../systems/light';
 import { asked, guests, pickKnow, toAsk } from '../../story/facets';
 import { TABLE } from './after';
@@ -115,6 +116,7 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
     ctx.globalAlpha = a; ctx.font = `italic 500 17px ${FONT_G}`; ctx.fillStyle = CHARS[bark.id as CharId]?.color ?? PARCH; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
     ctx.fillText(shown, p.x - w / 2 + 14, p.y); ctx.globalAlpha = 1;
   }
+  const aims = new Aims({ D, save: () => s, body: B, plaza: () => P3(), scene: startScene, say: (a, c) => say(a, c ?? '#ffd890'), turn: (d) => { cam.yaw += d; cam.pitch += (0.16 - cam.pitch) * Math.min(1, d * 14); }, carried: () => { P.target = null; P.pending = null; P3().snapCamera(); }, dirty: () => game.markDirty() });
   let drawnAt = 0; // when the city was last drawn: its motion follows real time, whatever the screen's refresh rate
   let t = 0, dlg: DialogueRunner | null = null, reported = 0, panel: Panel = null, afterDlg: string[] = [];
   let cine: { kind: 'wake' | 'kindle'; t: number } | null = null, card: { title: string; sub: string; t: number; dur: number } | null = null;
@@ -182,7 +184,7 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
   }
   function endDialogue() {
     P3().ledgerOpen = s.odyssey.lampsLit >= 11; P3().stairOpen = lantern(); flush(); const ev = [...dlg!.report.events, ...afterDlg]; if (ev.includes('openMarket')) panel = 'market'; dlg = null; afterDlg = []; showPortrait = 0; game.markDirty(); game.save();
-    for (const e of ev) { if (e === 'recognised') { const r = s.refraction; r.greeted.push(pickKnow(s).key); r.recognised = s.loops; startScene('facet_table'); } if (e === 'stallDay') s.odyssey.flags.stallDay = s.odyssey.session; if (e.startsWith('ask:')) { const g = e.slice(4); if (!asked(s, g)) s.refraction.told.push(g); if (!toAsk(s).length) { s.odyssey.quests.q_supper_sit = 'active'; say('That’s all of them. Go and sit down', '#ffcf8a'); } } if (e === 'supped') { s.refraction.aim = true; s.odyssey.quests.q_supper_sit = 'done'; P3().seat(false, []); P3().table?.clear(); P3().snapCamera(); D.audio.musicSet(ODYSSEY_MOODS.nexusLit); game.save(true); } if (e === 'kindle') startKindle(); if (e === '__dive') dive(); if (e === '__sky') climb(); if (e === 'sign') { sign = 0; D.Input.pressed = {}; D.Input.keys['Space'] = false; } if (e === '__small') toSmall(); if (e === '__well') descend(); if (e === '__iron') toIron(); if (e === '__drain') toUnder(); if (e === '__appeals') { B().place(30.4, -18.7); P.heading = Math.PI / 2; cam.yaw = -Math.PI / 2; } }
+    for (const e of ev) { if (e === 'recognised') { const r = s.refraction; r.greeted.push(pickKnow(s).key); r.recognised = s.loops; const F = s.refraction.plan?.frame; startScene(F === 'rival' || F === 'night' || F === 'quiet' ? 'facet_' + F : 'facet_table'); aims.enter(); } if (e === 'aimDone') { s.refraction.aim = true; aims.over(); D.audio.SFX.victory(); say('The lamps will take light from that', '#fff1c8'); game.save(true); } if (e === 'stallDay') s.odyssey.flags.stallDay = s.odyssey.session; if (e.startsWith('ask:')) { const g = e.slice(4); if (!asked(s, g)) s.refraction.told.push(g); if (!toAsk(s).length) { s.odyssey.quests.q_supper_sit = 'active'; say('That’s all of them. Go and sit down', '#ffcf8a'); } } if (e === 'supped') { s.refraction.aim = true; s.odyssey.quests.q_supper_sit = 'done'; P3().seat(false, []); P3().table?.clear(); P3().snapCamera(); D.audio.musicSet(ODYSSEY_MOODS.nexusLit); game.save(true); } if (e === 'kindle') startKindle(); if (e === '__dive') dive(); if (e === '__sky') climb(); if (e === 'sign') { sign = 0; D.Input.pressed = {}; D.Input.keys['Space'] = false; } if (e === '__small') toSmall(); if (e === '__well') descend(); if (e === '__iron') toIron(); if (e === '__drain') toUnder(); if (e === '__appeals') { B().place(30.4, -18.7); P.heading = Math.PI / 2; cam.yaw = -Math.PI / 2; } }
   }
 
   // ---------------- story routing (same rules as the 2D Nexus had) ----------------
@@ -193,7 +195,7 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
     if (id === 'painter') return 'painter_idle';
     if (id === 'brine') return f.metBrine && f.lettingGo && !f.brineName && !s.armada.names.includes('brine') ? 'brine_name' : f.metBrine ? 'brine_idle' : 'brine_meet';
     if (!f.metWren) return 'wren_meet';
-    if (s.loops > 0) return s.refraction.recognised !== s.loops ? 'recognise' : canKindle(s) ? 'facet_lamp' : tableOut() && !s.refraction.aim ? 'sup_wren' : 'facet_idle';
+    if (s.loops > 0) return s.refraction.recognised !== s.loops ? 'recognise' : canKindle(s) ? 'facet_lamp' : aims.frame && aims.frame !== 'return' ? aims.frame + '_wren' : tableOut() && !s.refraction.aim ? 'sup_wren' : 'facet_idle';
     if (q.q_lamp === 'active') return canKindle(s) ? 'wren_lamp' : 'wren_lamp_short';
     if (f.underDone && !f.mapReturned) return 'wren_map';
     for (let n = 1; n < 13; n++) if (L === n && canKindle(s) && (n !== 11 || f.ledgerSigned) && SCENES['wren_lamp' + (n + 1)]) return 'wren_lamp' + (n + 1);
@@ -315,11 +317,11 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
       else if (from === 'undertow') { B().place(-35.4, -2.2); P.heading = Math.PI / 2; cam.yaw = -Math.PI / 2; }
       else if (from === 'rush') { B().place(51.2, 13.5); P.heading = -Math.PI / 2; cam.yaw = Math.PI / 2; }
       else { B().place(0, 6); P.heading = Math.PI; cam.yaw = 0; }
-      cam.pitch = 0.42;
+      aims.enter(); cam.pitch = 0.42;
       P.target = null; P.pending = null;
       D.audio.musicSet(s.odyssey.lampsLit >= 1 ? ODYSSEY_MOODS.nexusLit : ODYSSEY_MOODS.nexus);
       if (!s.odyssey.flags.arrived) { cine = { kind: 'wake', t: 0 }; B().place(0.6, 13.4); P.heading = Math.PI; cam.yaw = 0; }
-      else if (from === null) card = { title: `Welcome back, ${s.odyssey.name || 'Diver'}`, sub: `session ${String(s.odyssey.session).padStart(4, '0')}`, t: 0, dur: 3.2 };
+      else if (from === null) card = { title: s.refraction.ending ? 'Diver.' : `Welcome back, ${s.odyssey.name || 'Diver'}`, sub: `session ${String(s.odyssey.session).padStart(4, '0')}`, t: 0, dur: 3.2 };
       if (s.odyssey.lampsLit >= 1 && canKindle(s) && !s.loops && (s.odyssey.lampsLit !== 11 || s.odyssey.flags.ledgerSigned)) say(`Lamp ${ROMAN[s.odyssey.lampsLit + 1]} can be kindled. Find Wren at the Lighthouse.`, '#fff1c8');
     },
     update(dt) {
@@ -358,6 +360,7 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
       const K = D.Input.keys as Record<string, boolean>;
       const steering = cam.keys(dt, K);
       D.Input.wheel = 0;
+      if (aims.sitStep(dt, !!(K['KeyW'] || K['KeyA'] || K['KeyS'] || K['KeyD'] || D.Input.pressed['Space'] || D.Input.pressed['KeyR'] || P.target))) { D.Input.pressed['KeyR'] = false; P.moving = false; return; }
       const f = (K['KeyW'] ? 1 : 0) - (K['KeyS'] ? 1 : 0), r = (K['KeyD'] ? 1 : 0) - (K['KeyA'] ? 1 : 0);
       let mx = 0, mz = 0;
       if (f || r) { [mx, mz] = cam.moveDir(f, r); P.target = null; P.pending = null; }
@@ -378,6 +381,7 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
       // Returned Keys: walk (or jump) into one to take it
       for (const k of P3().pickups) if (k.obj.visible && Math.hypot(k.pos.x - P.x, k.pos.z - P.z) < 0.85 && Math.abs(k.pos.y - P.y) < 1.4) collectKey(k.id);
       if (P.pending) { const sp = P3().spots.find((x) => x.id === P.pending); if (sp && Math.hypot(sp.pos.x - P.x, sp.pos.z - P.z) < sp.r + 0.4) { const id = P.pending; P.pending = null; P.target = null; interact(id); } }
+      aims.step(dt); if (dlg) return;
       // the opening mystery takes shape once two clues are in hand
       if (t > 2.5 && !s.odyssey.quests.q_late && s.odyssey.flags.arrived && cluesFound(s).length >= 2) { s.odyssey.quests.q_late = 'active'; say('A question is forming. (Menu → The Mystery)', '#ffe28a'); game.markDirty(); }
       // Cass is waiting at the top of the Salt Steps
@@ -395,9 +399,10 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
       if (panel === 'lamp') camMode = 'lamp'; else if (panel === 'wardrobe') camMode = 'wardrobe';
       if (cine?.kind === 'kindle') { look = new THREE.Vector3(0, 28, -19.5); camMode = 'kindle'; }
       if (dlg) { const who = dlg.scene.who ?? (dlg.line && dlg.line.s); const sp = who && pz.spots.find((x) => x.id === who); if (sp) { look = who === 'brine' ? new THREE.Vector3(48.1, 1.62 + GROUND_Y, 20.35) : new THREE.Vector3((sp.pos.x + P.x) / 2, 1.5, (sp.pos.z + P.z) / 2); camMode = 'talk'; } if (pz.supper) { look = null; camMode = 'supper'; } }
-      const npcs = { wren: true, cassius: !f.chapter1Done || true, painter: !!f.metPainter };
+      const npcs = { wren: true, cassius: aims.cassHere, painter: !!f.metPainter };
       // waking: the Diver lies on the Salt Steps, then stands
       const since = Math.max(0, Math.min(0.1, t - drawnAt)); drawnAt = t;
+      aims.render(since, t); pz.nightK = aims.night ? 0.5 : 1; pz.sitting = aims.sitting;
       pz.render({ camMode, talkWho: dlg ? (dlg.scene.who ?? (dlg.line && dlg.line.s)) ?? undefined : undefined, t, dt: since, lit: litShown, grey: on(s, 'z-onecolour'), doors: doorsLit(s), px: P.x, py: P.y, pz: P.z, heading: P.heading, walk: P.walk, moving: P.moving, air: !P.grounded, look, camHigh, cam: cam.position(P.x, P.y, P.z), camLook: cam.lookAt(P.x, P.y, P.z), flash: sky.flash * flashOf(game), noteRead: !!f.readNoteD, readNotes: readNotes(), npcs });
       if (cine?.kind === 'wake') { const k = Math.max(0, Math.min(1, (cine.t - 6.2) / 1.4)); pz.diver.group.rotation.x = -(1 - D.util.easeOut(k)) * 1.45; pz.diver.group.position.y = P.y + (1 - k) * 0.25; } else pz.diver.group.rotation.x = 0;
       // the 2D canvas is a transparent layer for labels, HUD, dialogue and panels
@@ -407,7 +412,7 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
       const hot = !dlg && !panel && !cine ? nearest() : null;
       if (hot) label(hot);
       if (!cine) drawBark();
-      if (!cine) hud();
+      if (!cine && !aims.sitting) hud(); aims.draw(!!dlg || !!panel || !!cine, FONT_G);
       if (showPortrait > 0 && dlg) { const h = Math.min(V.h - 250, 420), w = h * (440 / 560); ctx.globalAlpha = Math.min(1, showPortrait * 1.5); D.ui.glow(V.w / 2, 40 + h / 2, h * 0.8, '#ffc890', 0.3); ctx.drawImage(portraitCanvas(s), V.w / 2 - w / 2, 40, w, h); ctx.globalAlpha = 1; }
       if (card) titleCard(D, card.title, card.sub, card.t / card.dur);
       if (cine) { D.ui.txt('click to skip', V.w - 20, V.h - 18, 12, 'rgba(255,241,200,0.45)', 'right', FONT_G, 500); if (cine.kind === 'wake' && D.Input.clicks.length) { cine.t = 8.3; card = null; D.Input.clicks.length = 0; } return; }
@@ -417,7 +422,7 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
     },
     exit(): RealmResult {
       room?.dispose(); room = null;
-      dlg = null; panel = null; cine = null; P3().show(false);
+      dlg = null; panel = null; cine = null; aims.exit(); P3().show(false);
       D.cv.removeEventListener('pointerdown', onDown); removeEventListener('pointermove', onMove); removeEventListener('pointerup', onUp); D.cv.removeEventListener('wheel', onWheel);
       return {};
     },
@@ -487,10 +492,10 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
     let y = 92;
     for (const q of Object.entries(s.odyssey.quests).filter(([, v]) => v === 'active').map(([k]) => k).slice(0, 3)) {
       const spotId = q === 'q_late' ? (canAskWren(s) ? 'wren' : '') : QUEST_SPOT[q];
-      const sp = spotId ? P3().spots.find((x) => x.id === spotId) : null;
+      const goal = q === 'q_rival' || q === 'q_night' ? aims.goal() : null, sp = goal ? (goal.to ? { pos: goal.to } : null) : spotId ? P3().spots.find((x) => x.id === spotId) : null;
       let arrow = '';
       if (sp) { const p = P3().project(sp.pos); arrow = !p.vis ? '↓' : p.x < V.w * 0.3 ? '←' : p.x > V.w * 0.7 ? '→' : '↑'; }
-      D.ui.txt(`${questName(q)}  ${arrow}`, V.w - 24, y, 15, '#ffe28a', 'right', FONT_G, 700); y += 24;
+      D.ui.txt(`${goal?.text ?? questName(q)}  ${arrow}`, V.w - 24, y, 15, '#ffe28a', 'right', FONT_G, 700); y += 24;
     }
     if (D.ui.button(V.w - 64, 14, 46, 40, '☰', { size: 18 })) panel = 'menu';
     // Returned Keys found, under the name plate
@@ -643,7 +648,7 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
   }
 
   realm.debug = {
-    get sign() { return sign; }, set sign(v: number) { sign = v; dlg = null; }, get room() { return room; }, enterRoom,
+    aims, get pz() { return P3(); }, get sign() { return sign; }, set sign(v: number) { sign = v; dlg = null; }, get room() { return room; }, enterRoom,
     /** is the floor you see the floor you stand on, everywhere? (floorAudit.ts) */
     audit() { const z = P3(), o = z.diver?.group ? [z.diver.group] : [], d = (z.diverModel as { group?: THREE.Object3D } | undefined)?.group; return auditFloors(z.renderer, z.scene, z.world, walkable(z.world, 0, 6), [...o, ...(d ? [d] : []), ...z.people.map((q) => q.model.group), ...z.people.map((q) => q.fig().group)]); },
     get P() { return P; }, get dlg() { return dlg; }, get panel() { return panel; }, set panel(p: Panel) { panel = p; }, get cine() { return cine; },

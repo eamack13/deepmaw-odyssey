@@ -140,7 +140,7 @@ export function mergeInto(group: THREE.Object3D, skip: Set<THREE.Object3D>) {
 
 // ---------------------------------------------------------------- the model
 type ClipName = 'Idle_Loop' | 'Walk_Loop' | 'Jog_Fwd_Loop' | 'Jump_Start' | 'Jump_Loop' | 'Jump_Land' | 'Interact' | 'Idle_Talking_Loop' | 'Swim_Fwd_Loop';
-export interface DiverState { moving: boolean; speed: number; air: boolean; talking?: boolean }
+export interface DiverState { moving: boolean; speed: number; air: boolean; talking?: boolean; sitting?: boolean }
 
 export class DiverModel {
   readonly group = new THREE.Group();
@@ -317,6 +317,14 @@ export class DiverModel {
     this.ready = true;
   }
 
+  private sitK = 0;
+  /** sitting on the ground, knees up: each limb is turned about the Diver's own left-right axis, on top of whatever the clip did */
+  private sit(k: number) {
+    this.group.updateMatrixWorld(true); const right = new THREE.Vector3(1, 0, 0).transformDirection(this.group.matrixWorld), q = new THREE.Quaternion(), w = new THREE.Quaternion(), p = new THREE.Quaternion();
+    for (const [n, a] of [['thigh_l', -2.12], ['thigh_r', -2.0], ['calf_l', 1.9], ['calf_r', 1.8], ['foot_l', 0.2], ['foot_r', 0.2], ['spine_01', 0.12], ['upperarm_l', -0.75], ['upperarm_r', -0.75], ['lowerarm_l', -0.35], ['lowerarm_r', -0.35]] as [string, number][]) {
+      const b = this.root.getObjectByName(n); if (!b?.parent) continue; b.updateWorldMatrix(true, false); b.getWorldQuaternion(w); b.parent.getWorldQuaternion(p); q.setFromAxisAngle(right, a * k); b.quaternion.copy(p.invert().multiply(q).multiply(w)); b.updateMatrixWorld(true);
+    }
+  }
   private plumage!: THREE.InstancedMesh;
   private posture: { b: THREE.Object3D; rest: THREE.Quaternion; raw: THREE.Quaternion; idle: number; run: number }[] = []; private stride = 0;
   private play(n: ClipName, fade = 0.22, speed = 1) {
@@ -367,6 +375,7 @@ export class DiverModel {
     this.mixer.update(dt);
     this.stride += ((st.moving && !st.air ? 1 : 0) - this.stride) * Math.min(1, dt * 8);
     for (const p of this.posture) { p.raw.copy(p.b.quaternion); p.b.quaternion.slerp(p.rest, st.air ? p.idle * 0.5 : p.idle + (p.run - p.idle) * this.stride); }
+    this.sitK += ((st.sitting ? 1 : 0) - this.sitK) * Math.min(1, dt * 5); if (this.sitK > 0.01) this.sit(this.sitK);
     // the helmet sits on the corselet, but stays nearly level as the spine bends (a real helmet doesn't nod much)
     { const chest = this.helm.parent!; this.group.updateMatrixWorld(true);
       const cq = new THREE.Quaternion(); chest.getWorldQuaternion(cq); const gq = new THREE.Quaternion(); this.group.getWorldQuaternion(gq);

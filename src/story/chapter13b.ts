@@ -1,8 +1,11 @@
 // Chapter XIII, the other two days that are over: Kelpford Fair, and the Launch Field (docs/worlds/refraction.md, 7).
-import type { Scene, Speaker } from './dialogue';
+import type { GameState } from '../state/gamestate';
+import type { Ctx, Scene, Speaker } from './dialogue';
 
 const keeper: Speaker = 'keeper';
 
+/** your own words, oldest first: the last six you left */
+export const words = (s: GameState) => s.refraction.notes.slice(-6);
 export const CHAPTER13B: Record<string, Scene> = {
   // ---------------------------------------------------------------- Era 3: Kelpford, before the war
   fair_arrive: { id: 'fair_arrive', lines: [
@@ -173,4 +176,15 @@ export const CHAPTER13B: Record<string, Scene> = {
     { s: 'narr', t: 'You sit. The tide goes out a little way and comes back. When you look round, it’s asleep, and it’s leaning.' },
   ], fx: { flags: { heronSat: true }, traits: { warmth: 1 } } },
   did_heron2: { id: 'did_heron2', lines: [{ s: 'narr', t: 'It’s kept your place.' }] },
+  // the end that isn't one (docs/worlds/refraction.md, 10): never the same twice, because you wrote it
+  helmet: { id: 'helmet', lines: [
+    { s: 'narr', t: 'There’s a helmet on the landing, under the window with no picture in it. It’s brass, and it’s old, and it’s your size.' },
+    { s: 'narr', t: 'Somebody’s written round the inside of the rim, very small, in pencil. It goes round more than once.' },
+    ...[0, 1, 2, 3, 4, 5].map((i) => ({ s: 'echo' as const, t: (c: Ctx) => words(c.s)[i], cond: (c: Ctx) => !!words(c.s)[i] })),
+    { s: 'narr', t: 'Whoever it was, they pressed too hard, and they rubbed one word out.', cond: (c) => words(c.s).length > 0 },
+    { s: 'narr', t: 'It’s been rubbed out. All of it, all the way round, carefully, by somebody who had all day.', cond: (c) => !words(c.s).length },
+    { s: 'echo', t: 'You made it. Good.' },
+  ], choices: [{ t: 'Put it down.', to: 'helmet_down', fx: { traits: { guard: -2, warmth: 1 } } }, { t: 'Put it on.', to: 'helmet_on', fx: { traits: { courage: 2, wonder: 1 } } }] },
+  helmet_down: { id: 'helmet_down', lines: [{ s: 'narr', t: 'You put it back where it was. Then you turn it round a bit, so that it’s got the view.' }], fx: { event: 'credits', flags: { helmetDown: true } } },
+  helmet_on: { id: 'helmet_on', lines: [{ s: 'narr', t: 'It fits. It smells of you. Through this one the window isn’t empty: it’s got the street in it, and it’s got the lamps on.' }], fx: { event: 'credits' } },
 };

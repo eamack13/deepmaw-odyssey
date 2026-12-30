@@ -234,7 +234,7 @@ function renderPlay(a) {
   // darkness and the things that glow through it
   let dark = LV.st.dark; if (G.boss && LV.st.id === 'midnight') dark = 0.97; if (fxOn('d-glass')) dark *= 0.3;
   if (dark > 0.02) {
-    const L = [{ x: PL.x, y: PL.y, r: PL.S.light }];
+    const L = [{ x: PL.x, y: PL.y, r: PL.S.light + (G.fx && G.fx.light > 0 ? 260 * Math.min(1, G.fx.light) : 0) }];
     if (SAVE.form >= 3 || SAVE.ab.glow) { const [lx, ly] = lureWorld(PL); L.push({ x: lx, y: ly, r: 110 }); }
     for (const e of G.enemies) { const d = EDEF[e.type]; if (!e.dead && d.light) L.push({ x: e.type === 'angler' ? e.x + e.fv * e.r * 1.6 : e.x, y: e.type === 'angler' ? e.y - e.r * 0.9 : e.y, r: d.light, a: 0.8 }); }
     for (const r of LV.relics) if (!r.taken && r.kind !== 'hidden') L.push({ x: r.x, y: r.y, r: 70, a: 0.7 });

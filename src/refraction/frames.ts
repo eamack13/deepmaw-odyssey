@@ -26,16 +26,16 @@ export interface FrameDef { name: string; aim: string; how: string; verbs: strin
 export const FRAMES: Record<string, FrameDef> = {
   return: { name: 'The Return', aim: 'Get everyone to one table, for one supper.', how: 'The same streets, a little off. Everybody half remembers you.', verbs: ['recall', 'whistle'], missing: ['marketnoise', 'street'], worlds: ['deep', 'nexus', 'grotto', 'skyward', 'irontide'], ready: true },
   thaw: { name: 'The Thaw', aim: 'The Deep is frozen. Bring one summer.', how: 'On foot, under the ice.', verbs: ['melt', 'skate'], missing: ['seacolour'], worlds: ['deep', 'skyward'], atmos: { weather: 'snow' }, ready: false },
-  night: { name: 'The Long Night', aim: 'Keep one flame moving, from world to world.', how: 'No lamps are lit. You carry the light.', verbs: ['carry', 'hush'], missing: ['moon'], worlds: ['deep', 'nexus', 'skyward', 'smallworld'], atmos: { hour: 'long night' }, ready: false },
+  night: { name: 'The Long Night', aim: 'Keep one flame moving, all round the town.', how: 'No lamps are lit. You carry the light.', verbs: ['carry', 'hush'], missing: ['moon'], worlds: ['deep', 'nexus', 'skyward', 'smallworld'], atmos: { hour: 'long night' }, ready: true },
   truce: { name: 'The Truce', aim: 'End the war without winning it.', how: 'They talk first. Fighting is the failure.', verbs: ['parley', 'lend'], missing: ['gallowanger'], worlds: ['irontide', 'armada'], ready: false },
   flood: { name: 'The Flood Goes Out', aim: 'The water has gone. See what it left.', how: 'Cellars, streets below, ships on their sides.', verbs: ['dig', 'rope'], missing: ['tide'], worlds: ['nexus', 'deep'], ready: false },
   trial: { name: 'The Trial', aim: 'Someone took the bell. Everyone says it was you.', how: 'Find witnesses. One of them is lying.', verbs: ['question', 'pocket'], missing: ['goodname'], worlds: ['nexus', 'armada'], ready: false },
-  rival: { name: 'The Rival’s Loop', aim: 'Cass is one step ahead of you, this time.', how: 'A race. She leaves you her leftovers.', verbs: ['swap', 'taunt'], missing: ['trophy'], worlds: ['deep', 'skyward', 'nexus'], ready: false },
+  rival: { name: 'The Rival’s Loop', aim: 'Cass is one step ahead of you, this time.', how: 'A race. She leaves you her leftovers.', verbs: ['swap', 'taunt'], missing: ['trophy'], worlds: ['deep', 'skyward', 'nexus'], ready: true },
   small: { name: 'The Small Hours', aim: 'Everyone is asleep. Wake five of them.', how: 'In by their dreams, from the Grotto.', verbs: ['dream', 'tuck'], missing: ['noise'], worlds: ['grotto', 'nexus'], atmos: { hour: 'long night' }, ready: false },
   gallery: { name: 'The Gallery', aim: 'Your portrait is finished. Spoil it.', how: 'Change yourself, in five places.', verbs: ['smudge', 'pose'], missing: ['reflection'], worlds: ['nexus', 'grotto'], ready: false },
   wedding: { name: 'The Wedding', aim: 'Pip and Bramble, again, for the first time.', how: 'Errands, songs, the longest table. Nobody fights.', verbs: ['dance', 'bake'], missing: ['remember'], worlds: ['skyward', 'nexus', 'smallworld'], ready: false },
   other: { name: 'The Other Keeper', aim: 'Wren left. You keep the light.', how: 'The worlds come to you.', verbs: ['trim', 'signal'], missing: ['answers'], worlds: ['nexus', 'armada'], ready: false },
-  quiet: { name: 'The Quiet One', aim: 'Nothing is wrong.', how: 'No one will tell you what to do.', verbs: ['sit'], missing: ['enemy'], worlds: ['nexus', 'grotto', 'smallworld'], atmos: { weather: 'still' }, ready: false },
+  quiet: { name: 'The Quiet One', aim: 'Nothing is wrong.', how: 'No one will tell you what to do.', verbs: ['sit'], missing: ['enemy'], worlds: ['nexus', 'grotto', 'smallworld'], atmos: { weather: 'still' }, ready: true },
 };
 export const FRAME_IDS = Object.keys(FRAMES);
 
