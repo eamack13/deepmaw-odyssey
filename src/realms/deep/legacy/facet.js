@@ -7,8 +7,9 @@ const FX_WALK_ALLY = ['crab', 'isopod'], FX_NOT_ALLY = ['eel', 'urchin', 'minnow
 const fxOn = id => !!G.fx && G.fx.on.includes(id);
 /** called by startStage before the swimmer is made */
 function fxStart() {
-  const on = env.hooks.rules(); G.fx = null; if (!on.length && !env.hooks.verb()) return;
+  const on = env.hooks.rules(); G.fx = null; const odd = !G.run.bossOnly && !G.night && !!env.hooks.odd && env.hooks.odd(); if (!on.length && !env.hooks.verb() && !odd) return;
   G.fx = { on, clouds: [], full: 0, carry: [], t: 0, ally: null, track: [], verbCd: 0, friend: null, rung: false, dir: 1, said: {} };
+  if (odd) { LV.enemies = []; G.enemies = LV.enemies; for (const A of LV.ambushes) A.state = 'done'; for (const C of LV.chases) C.state = 'done'; const x = Math.round(LV.arena.x0 * 0.55); G.fx.chair = { x, y: LV.floorAt(x) }; }
   if (on.includes('d-hunger')) G.fx.full = 2;
   if (on.includes('d-glass')) { const p = LV.st.pal; LV.st = Object.assign({}, LV.st, { pal: Object.assign({}, p, { rock: rgba(p.rock, 0.3), rockDark: rgba(p.rockDark, 0.42) }) }); }
   if (on.includes('d-allies')) { const f = LV.enemies.filter(e => !FX_NOT_ALLY.includes(e.type) && !EDEF[e.type].armored).sort((a, b) => a.x - b.x)[0]; if (f) { G.fx.ally = f.type; for (const e of LV.enemies) fxJoin(e); } }
@@ -100,7 +101,14 @@ function fxTick(dt) {
     if (Math.random() < 0.5) part(f.x - 10, f.y, -60, rand(-20, 20), 0.5, 2.5, 'dot', '#ffd890'); if (f.t <= 0) F.friend = null; }
 }
 /** before the creatures: ink to hide in, rock you can see through */
-function fxBehind() { if (!G.fx) return; for (const c of G.fx.clouds) { const k = Math.min(1, c.t) * Math.min(1, (5.5 - c.t) * 5); ctx.globalAlpha = 0.5 * k; for (let i = 0; i < 5; i++) { const a = i * 1.26 + c.s, r = c.r * (0.62 + 0.1 * Math.sin(G.fx.t + i)); ctx.fillStyle = i % 2 ? '#1c1230' : '#2a1a48'; ctx.beginPath(); ctx.arc(c.x + Math.cos(a) * c.r * 0.38, c.y + Math.sin(a) * c.r * 0.34, r, 0, TAU); ctx.fill(); } } ctx.globalAlpha = 1; }
+/** nobody down here today; somebody's left a chair */
+function fxChair(c) {
+  ctx.save(); ctx.translate(c.x, c.y + 3); glow(0, -60, 210, '#ffe6b0', 0.22); const leg = (x, y, w, h, a, col) => { ctx.save(); ctx.translate(x, y); ctx.rotate(a); ctx.fillStyle = col; ctx.beginPath(); ctx.roundRect(-w / 2, -h, w, h, 2.5); ctx.fill(); ctx.restore(); };
+  leg(-17, -2, 6, 46, 0.03, '#4a2f1c'); leg(20, -2, 6, 46, -0.03, '#4a2f1c'); leg(-25, 2, 7, 50, 0.04, '#6e4628'); leg(27, 2, 7, 50, -0.04, '#6e4628'); leg(-27, -44, 7, 66, -0.09, '#7a5030'); leg(1, -20, 50, 4, 0, '#5a3a22');
+  ctx.fillStyle = '#8a5a34'; ctx.beginPath(); ctx.moveTo(-31, -46); ctx.lineTo(31, -46); ctx.lineTo(24, -57); ctx.lineTo(-24, -57); ctx.closePath(); ctx.fill(); ctx.fillStyle = '#6e4628'; ctx.fillRect(-31, -46, 62, 6); ctx.fillStyle = '#b06a4a'; ctx.beginPath(); ctx.ellipse(1, -53, 21, 5, 0, 0, TAU); ctx.fill();
+  leg(-12, -56, 5, 56, -0.08, '#6e4628'); leg(3, -57, 5, 54, -0.08, '#6e4628'); ctx.save(); ctx.translate(-14, -103); ctx.rotate(-0.09); ctx.fillStyle = '#8a5a34'; ctx.beginPath(); ctx.roundRect(-20, -9, 46, 13, 5); ctx.fill(); ctx.restore(); ctx.restore();
+}
+function fxBehind() { if (!G.fx) return; if (G.fx.chair) { fxChair(G.fx.chair); if (Math.abs(PL.x - G.fx.chair.x) < 260) env.hooks.odd(true); } for (const c of G.fx.clouds) { const k = Math.min(1, c.t) * Math.min(1, (5.5 - c.t) * 5); ctx.globalAlpha = 0.5 * k; for (let i = 0; i < 5; i++) { const a = i * 1.26 + c.s, r = c.r * (0.62 + 0.1 * Math.sin(G.fx.t + i)); ctx.fillStyle = i % 2 ? '#1c1230' : '#2a1a48'; ctx.beginPath(); ctx.arc(c.x + Math.cos(a) * c.r * 0.38, c.y + Math.sin(a) * c.r * 0.34, r, 0, TAU); ctx.fill(); } } ctx.globalAlpha = 1; }
 function fxFront(a) {
   const F = G.fx; if (!F) return; for (const c of F.carry) { ctx.save(); ctx.translate(c.x, c.y); ctx.scale(Math.sign(PL.fv) || 1, 1); ART[c.type]({ type: c.type, r: EDEF[c.type].r, t: c.t, seed: 1, flash: 0, vx: 0, vy: 0, vis: 1 }); ctx.restore(); }
   for (const c of F.clouds) { ctx.globalAlpha = 0.28 * Math.min(1, c.t); ctx.fillStyle = '#241640'; ctx.beginPath(); ctx.arc(c.x, c.y, c.r * 0.8, 0, TAU); ctx.fill(); } ctx.globalAlpha = 1;

@@ -1,6 +1,9 @@
 // The later Facets are different games (docs/worlds/refraction.md, 8.3): the rules of the Long Night and the Quiet One, and the words of all four.
 import { describe, expect, it } from 'vitest';
 import { COLD, FIRSTS, GUST, HANDS, ROUND, SITS_NEED, burn, gustAt, newSeat } from '../../src/realms/nexus/aims';
+import { LONG, decode, echoAt, echoFor, encode, keepEcho } from '../../src/refraction/echo';
+import { GOSSIP, slipsFor } from '../../src/refraction/gossip';
+import { BENDS } from '../../src/refraction/bends';
 import { CASS_LEFT, FACETS, SITS, SIT_ANY } from '../../src/story/facets';
 import { FRAMES, FRAME_IDS, VERBS } from '../../src/refraction/frames';
 import { planFacets } from '../../src/refraction/generator';
@@ -37,4 +40,10 @@ describe('the end that isn’t one', () => {
     s.refraction.ending = true; expect(mayEnd(s)).toBe(false); s = newFacet(s, planFacets(s)[0], 4); expect(s.refraction.ending).toBe(true); expect(creditRows(s).some((r) => r.t === 'Ada')).toBe(true); expect(creditsLong(creditRows(s), 800)).toBeLessThan(110);
     const t = freshState(1, 7); t.loops = 4; t.refraction.eras = { festival: 'heron', coral: 'song', fair: 'win' }; expect(mayEnd(t)).toBe(false);
   });
+});
+describe('echoes, gossip and slips', () => {
+  it('a minute goes into the save small, and comes out the same', () => { const p = Array.from({ length: LONG }, (_, i) => [Math.sin(i / 20) * 30, i * 0.8 - 40] as [number, number]), d = encode(p, 0.05), q = decode(d, 0.05); expect(d.length).toBeLessThan(4096); expect(q.length).toBe(LONG); q.forEach(([x, y], i) => { expect(Math.abs(x - p[i][0])).toBeLessThan(0.03); expect(Math.abs(y - p[i][1])).toBeLessThan(0.03); }); expect(echoAt(q, 10)!.vy).toBeCloseTo(4, 0); expect(echoAt(q, 61)).toBeNull(); });
+  it('only plays back a Facet that’s over, and keeps eight', () => { const s = freshState(1, 7), p = Array.from({ length: 100 }, (_, i) => [i, 0] as [number, number]); keepEcho(s, 'nexus', p, 0.05); expect(echoFor(s, 'nexus', 0.05)).toBeNull(); s.loops = 1; expect(echoFor(s, 'nexus', 0.05)!.n).toBe(1); for (let i = 0; i < 12; i++) { s.loops = i; keepEcho(s, 'skyward', p, 1); } expect(s.refraction.echoes.length).toBe(8); });
+  it('every bend is talked about by somebody', () => { for (const b of BENDS) { expect(GOSSIP[b.id], b.id).toBeTruthy(); expect(GOSSIP[b.id][1].length).toBeLessThanOrEqual(140); } });
+  it('no slip’s middle comes back for five Facets', () => { for (const c of [1, 99, 12345]) for (let n = 0; n < 5; n++) { const a = slipsFor(c, 5 + n).map((q) => q.mid); expect(new Set(a).size).toBe(4); for (let k = 0; k < n; k++) for (const m of slipsFor(c, 5 + k)) expect(a).not.toContain(m.mid); } });
 });

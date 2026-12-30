@@ -42,7 +42,7 @@ export interface DeepEnv {
     swimPerk(pearls: number): number;
     /** dark dives (night.js): whether they are open, what day it is, and one more done */
     /** what the Refraction changes (facet.js): the rules in force, the borrowed ability, and who likes you best */
-    rules(): string[]; kept(k: string): boolean; verb(): string; bestFriend(): string; tideAt(t: number): { dir: number; warn: number }; giftFor(pearls: number): number;
+    rules(): string[]; kept(k: string): boolean; verb(): string; bestFriend(): string; tideAt(t: number): { dir: number; warn: number }; giftFor(pearls: number): number; /** a dive with nobody in it, and one chair (once in a save) */ odd(seen?: boolean): boolean;
     nightOpen(): boolean; today(): number; onNight(stage: string, clean: boolean): void;
   };
 }

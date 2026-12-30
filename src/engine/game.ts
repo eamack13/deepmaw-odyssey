@@ -55,7 +55,7 @@ export class Game {
         sessionNumber: () => game.state.odyssey.session,
         feel: () => game.feel(),
         kept: (k: string) => !!game.state.odyssey.flags[k],
-        rules: () => game.state.refraction.plan?.muts ?? [], verb: () => game.state.refraction.plan?.verb ?? '', tideAt, giftFor,
+        rules: () => game.state.refraction.plan?.muts ?? [], verb: () => game.state.refraction.plan?.verb ?? '', tideAt, giftFor, odd: (seen) => { const r = game.state.refraction; if (r.plan?.anomaly !== 'chair' || r.anomalies.includes('chair')) return false; if (seen) { r.anomalies.push('chair'); game.markDirty(); } return true; },
         bestFriend: () => { const r = game.state.rel, by = (Object.keys(r) as CharId[]).filter((c) => r[c].met).sort((a, b) => r[b].aff - r[a].aff); return by[0] ? by[0][0].toUpperCase() + by[0].slice(1) : 'Anybody'; },
         nightOpen: () => game.state.odyssey.revealed && game.state.odyssey.lampsLit >= 7,
         today: () => { const d = new Date(); return Math.floor((d.getTime() - d.getTimezoneOffset() * 60000) / 86400000); },

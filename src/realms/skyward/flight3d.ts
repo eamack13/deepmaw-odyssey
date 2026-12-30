@@ -181,6 +181,13 @@ export class FlightScene3D {
 
   /** Cass, standing on a midnight-blue glider like it is nothing */
   private rivalG: THREE.Group | null = null; private rivalP: PersonModel | null = null; private rivalT = new Trails(40, 0xbfc8ff);
+  private echoG: THREE.Object3D | null = null; private echoM: THREE.MeshBasicMaterial | null = null;
+  /** you, on another flight: pale gold, a little further off, and never in the way */
+  echo(e: { x: number; y: number; vx: number; vy: number } | null, s: number, a: number) {
+    if (!e || a <= 0) { if (this.echoG) this.echoG.visible = false; return; }
+    if (!this.echoG) { const m = this.echoM = new THREE.MeshBasicMaterial({ color: '#ffdf9a', transparent: true, opacity: 0.4, depthWrite: false, blending: THREE.AdditiveBlending }); this.echoG = buildCraft(1, -1, { up: { wings: 3, body: 3, glider: 2 } }).g; this.echoG.traverse((o) => { const q = o as THREE.Mesh; if (q.isMesh) { q.material = m; q.castShadow = false; } }); this.scene.add(this.echoG); }
+    this.echoG.visible = true; this.echoM!.opacity = 0.42 * a; this.echoG.scale.setScalar(s); this.echoG.position.set(e.x, e.y, -5); this.echoG.rotation.set(0.2, 0, Math.max(-0.9, Math.min(0.9, Math.atan2(e.vy, Math.max(4, e.vx)) * 0.8)));
+  }
   rival(x: number, y: number, s: number, t: number, dt: number) {
     if (!this.rivalG) {
       this.rivalG = buildCraft(2, -1, { dye: [0x2f3f78, 0xe8ecff], up: { wings: 6, body: 6, glider: 4 } }).g; const c = new PersonModel({ ...LOOKS.cass, helmetUnderArm: false }, 'cass'); this.rivalP = c;
