@@ -3,6 +3,7 @@
 // From the Nest: FLY (launch-and-glide over the old sea), the HANGAR (upgrades; the metamorphosis),
 // DEFEND THE NESTS (tower defense), and the stair home to the Nexus.
 import { loadSky } from './skyModels';
+import { loadNest } from './nestModels';
 import { craftPortrait } from './craftPortrait';
 import { NestScene3D } from './nest3d';
 import { clear2D, showGL } from '../../engine/gl';
@@ -22,8 +23,8 @@ import {
   skyLight, recordRun, recordDefense, planeStats, totalUpLevels, MAX_UP_LEVELS, type UpId, type DefMode,
   recommendUpgrade,
 } from '../../systems/skyward';
-import { ENEMIES, ENEMY_ORDER, MAPS, TOWERS, TOWER_ORDER, type EnemyId } from './defenseData';
-import { nestPortrait } from './nestPortrait';
+import { ENEMIES, ENEMY_ORDER, parseWave, MAPS, TOWERS, TOWER_ORDER, type EnemyId } from './defenseData';
+import { nestPortrait, nestShadow } from './nestPortrait';
 import { FlightRun } from './flight';
 import { DefenseView, seenKey } from './defenseView';
 import { botTurn } from './defenseSim';
@@ -287,7 +288,7 @@ export function skywardRealm(game: Game): Realm {
     // quests
     const active = Object.entries(s.odyssey.quests).filter(([, v]) => v === 'active').map(([k]) => k);
     let y = 34;
-    for (const q of active.slice(0, 3)) { D.ui.txt(questName(q), V.w - 24, y, 14, '#d8584a', 'right', D.util.FONT_U, 800); y += 22; }
+    for (const q of active.slice(0, 3)) { D.ctx.font = `800 14px ${D.util.FONT_U}`; const qw = D.ctx.measureText(questName(q)).width; D.ctx.fillStyle = 'rgba(255,250,240,0.94)'; D.ui.rr(V.w - 42 - qw, y - 14, qw + 28, 28, 14); D.ctx.fill(); D.ui.txt(questName(q), V.w - 28, y + 1, 14, '#b8402e', 'right', D.util.FONT_U, 800); y += 34; }
     if (dlg || panel) return;
     // the four big buttons
     const bw = Math.min(200, (V.w - 100) / 4), bx = V.w / 2 - bw * 2 - 24, by = V.h - 92;
@@ -376,15 +377,17 @@ export function skywardRealm(game: Game): Realm {
     if (!taught) D.ui.glow(x + w - 372, y + 45, 100, '#ffb060', 0.35 + 0.15 * Math.sin(t * 4));
     if (puffButton(D, x + w - 456, y + 20, 168, 50, 'Practice beach', { col: taught ? '#fff1c8' : '#ffb36a', size: 15, sub: taught ? 'again, with Bramble' : 'start here' })) startDefense(-1, 'normal');
     if (puffButton(D, x + w - 278, y + 20, 124, 50, 'Creatures', { col: '#cfe8f0', size: 14, sub: `${met} of ${ENEMY_ORDER.length}` })) { panel = 'creatures'; D.Input.clicks.length = 0; return; }
+    let later: (() => void) | null = null;
     MAPS.forEach((m, i) => {
       const cx = x + 34 + (i % 2) * (cw + 16), cy = y + 100 + Math.floor(i / 2) * (ch + 14), open = mapScouted(sk, i);
       D.ui.rr(cx, cy, cw, ch, 18); D.ctx.fillStyle = open ? m.ground : '#e8e0e4'; D.ctx.fill(); D.ctx.strokeStyle = 'rgba(120,100,120,0.4)'; D.ctx.lineWidth = 2; D.ctx.stroke();
       // a little map preview
       if (open) {
-        D.ctx.save(); D.ctx.translate(cx + cw - 170, cy + 16); D.ctx.scale(0.15, 0.15);
-        D.ctx.fillStyle = m.water; D.ctx.fillRect(0, 0, 200, 640); D.ctx.strokeStyle = '#c8a878'; D.ctx.lineWidth = 40; D.ctx.lineJoin = 'round';
-        for (const p of m.paths) { D.ctx.beginPath(); p.forEach(([px, py], k) => (k ? D.ctx.lineTo(px, py) : D.ctx.moveTo(px, py))); D.ctx.stroke(); }
-        D.ctx.fillStyle = '#a07a40'; D.ctx.beginPath(); D.ctx.arc(m.nest[0], m.nest[1], 40, 0, Math.PI * 2); D.ctx.fill();
+        const c = D.ctx, mw = 168, mh = 108; c.save(); c.translate(cx + cw - mw - 16, cy + 16); D.ui.rr(0, 0, mw, mh, 12); c.fillStyle = 'rgba(90,60,40,0.25)'; c.save(); c.translate(0, 3); c.fill(); c.restore(); c.clip(); c.scale(mw / 1000, mw / 1000);
+        const sea = c.createLinearGradient(0, 0, 130, 0); sea.addColorStop(0, m.water); sea.addColorStop(1, '#ffffff'); c.fillStyle = m.ground; c.fillRect(0, 0, 1000, 660); c.fillStyle = 'rgba(120,170,80,0.55)'; c.beginPath(); c.ellipse(m.nest[0] + 60, m.nest[1], 260, 330, 0, 0, 7); c.fill(); c.fillStyle = sea; c.fillRect(0, 0, 110, 660);
+        c.lineJoin = c.lineCap = 'round'; for (const [lw, col] of [[62, 'rgba(120,80,40,0.35)'], [46, '#c8a070']] as [number, string][]) { c.lineWidth = lw; c.strokeStyle = col; for (const p of m.paths) { c.beginPath(); p.forEach(([px, py], k) => (k ? c.lineTo(px, py) : c.moveTo(px, py))); c.stroke(); } }
+        c.fillStyle = '#8a8494'; for (const [px, py] of m.spots) { c.beginPath(); c.ellipse(px, py, 24, 16, 0, 0, 7); c.fill(); }
+        c.fillStyle = '#7a5228'; c.beginPath(); c.arc(m.nest[0], m.nest[1], 52, 0, 7); c.fill(); c.fillStyle = '#fffaf0'; for (let k = 0; k < 5; k++) { c.beginPath(); c.ellipse(m.nest[0] + Math.cos(k * 1.26) * 20, m.nest[1] + Math.sin(k * 1.26) * 18, 13, 16, 0, 0, 7); c.fill(); }
         D.ctx.restore();
       }
       D.ui.txt(m.name, cx + 18, cy + 28, 18, '#3a2a4a', 'left', D.util.FONT_U, 800);
@@ -393,12 +396,17 @@ export function skywardRealm(game: Game): Realm {
       const stars = sk.td.stars[i] || 0;
       for (let k = 0; k < 3; k++) { D.ctx.fillStyle = k < stars ? '#ffcf4a' : 'rgba(200,190,190,0.6)'; star(cx + 30 + k * 30, cy + 82, 11); }
       D.ui.txt(`${sk.td.heroic[i] ? '◆ Heroic' : ''}  ${sk.td.iron[i] ? '◆ Iron' : ''}`, cx + 120, cy + 82, 12, '#c9a24a', 'left', D.util.FONT_U, 800);
+      // who comes here: the ones you have met, and the outlines of those you have not
+      const who = ENEMY_ORDER.filter((id) => m.waves.some((q) => parseWave(q).some((g) => g.type === id))), room = (cw - 40) / Math.max(7, who.length), ps = Math.min(56, room + 6, ch - 188); let tip: EnemyId | null = null;
+      if (ps > 24) who.forEach((id, k) => { const met = !!s.odyssey.flags[seenKey(id)], q = ps * (ENEMIES[id].boss ? 1.25 : 1), px = cx + 20 + room * (k + 0.5), py = cy + 126 + (ch - 188) / 2, pic = met ? nestPortrait(ENEMIES[id].model) : nestShadow(ENEMIES[id].model); if (pic) { D.ctx.globalAlpha = met ? 1 : 0.55; D.ctx.drawImage(pic, px - q / 2, py - q / 2, q, q); D.ctx.globalAlpha = 1; } if (met && D.hover(px - room / 2, py - q / 2, room, q)) tip = id; });
+      if (tip) { const e = ENEMIES[tip as EnemyId]; later = () => { D.ctx.font = `700 13px ${D.util.FONT_U}`; const line = `${e.name}. ${e.tip}`, lw = D.ctx.measureText(line).width + 28, lx = Math.min(x + w - lw - 10, cx + 16); D.ui.rr(lx, cy + 98, lw, 28, 14); D.ctx.fillStyle = '#3a2a4a'; D.ctx.fill(); D.ui.txt(line, lx + 14, cy + 113, 13, '#fff4e0', 'left', D.util.FONT_U, 700); }; }
       const by = cy + ch - 58;
       if (puffButton(D, cx + 16, by, 120, 46, 'Defend', { col: '#b8e8a0', size: 16 })) startDefense(i, 'normal');
       const ho = heroicOpen(sk, i);
       if (puffButton(D, cx + 146, by, 110, 46, 'Heroic', { col: ho ? '#ffb0a0' : '#e8e0e4', disabled: !ho, size: 14, sub: '5 eggs, tougher' })) startDefense(i, 'heroic');
       if (puffButton(D, cx + 266, by, 110, 46, 'Iron', { col: ho ? '#c8c8d8' : '#e8e0e4', disabled: !ho, size: 14, sub: '5 towers, 1 wave' })) startDefense(i, 'iron');
     });
+    (later as (() => void) | null)?.();
   }
   /** everyone who has come up the beach so far: who they are and what stops them */
   function creaturesPanel() {
@@ -407,7 +415,7 @@ export function skywardRealm(game: Game): Realm {
     ENEMY_ORDER.forEach((id, i) => {
       const e = ENEMIES[id], met = !!s.odyssey.flags[seenKey(id)], cx = x + 34 + (i % n) * (cw + 10), cy = y + 96 + Math.floor(i / n) * ch, hh = ch - 10, over = met && D.hover(cx, cy, cw, hh);
       D.ui.rr(cx, cy, cw, hh, 14); D.ctx.fillStyle = met ? (over ? '#ffffff' : e.boss ? '#ffe8dc' : '#f4f8f0') : 'rgba(220,214,222,0.6)'; D.ctx.fill();
-      const p = nestPortrait(e.model); if (p) { D.ctx.save(); if (!met) { D.ctx.globalAlpha = 0.5; D.ctx.filter = 'brightness(0)'; } D.ctx.drawImage(p, cx + 6, cy + hh / 2 - Math.min(74, hh) / 2, Math.min(74, hh), Math.min(74, hh)); D.ctx.restore(); }
+      const p = met ? nestPortrait(e.model) : nestShadow(e.model); if (p) D.ctx.drawImage(p, cx + 6, cy + hh / 2 - Math.min(74, hh) / 2, Math.min(74, hh), Math.min(74, hh));
       const tx = cx + Math.min(74, hh) + 12; D.ui.txt(met ? e.name : '…', tx, cy + hh / 2 - 12, 13.5, '#3a2a4a', 'left', D.util.FONT_U, 800);
       if (met) D.ui.wrap(over ? e.tip : e.trait || 'nothing special', tx, cy + hh / 2 + 6, cw - Math.min(74, hh) - 18, 11, over ? '#3a6a4a' : '#8a5a4a', 1.2, 'left', 600);
       if (over) tip = id;
@@ -491,7 +499,7 @@ export function skywardRealm(game: Game): Realm {
   const realm: Realm & { debug: unknown } = {
     id: 'skyward', dim: '2d', world: 'skyward',
     enter(state, from) {
-      void loadSky('penguin'); void loadSky('fish'); // ready before the first launch
+      void loadNest('pilot'); void loadSky('fish'); // ready before the first launch
       s = state; t = 0; mode = 'nest'; panel = null; dlg = null; flight?.dispose(); flight = null; defense?.dispose(); defense = null; results = null; queue.length = 0;
       document.title = 'Deepmaw: Odyssey — Skyward';
       arriveT = from === 'nexus2d' || from === 'nexus3d' ? 0 : 99;
@@ -501,7 +509,7 @@ export function skywardRealm(game: Game): Realm {
       applyEffects(s, { lore: ['SKY-1'] });
       checkStory();
     },
-    get holdToasts() { return mode === 'flight' || mode === 'defense'; }, // a card and rings are up there: news waits until you are down
+    get holdToasts() { return mode === 'flight' || mode === 'defense' || panel !== null; }, // a card and rings are up there: news waits until you are down
     update(dt) {
       t += dt; arriveT += dt;
       if (dlg) { dlg.tick(dt); flush(); }

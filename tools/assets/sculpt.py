@@ -131,11 +131,11 @@ class Part:
 class Eyes:
     """A pair of eyes: exact little spheres rather than clay, so the pupils stay crisp. `lid` closes the top by `shut`
     (0..1), slanted by `cross` degrees (positive: cross, negative: worried)."""
-    def __init__(self, name, at, r, gap, look=(0, 0, 1), white='#ffffff', lid=None, shut=0.3, cross=14, pupil=0.52, iris=None, one=0):
+    def __init__(self, name, at, r, gap, look=(0, 0, 1), white='#ffffff', lid=None, shut=0.3, cross=14, pupil=0.52, iris=None, one=0, fine=1):
         self.name, self.mat, self.at, out = name, 'gloss', V(*at), []; l = V(*look); l = l / np.linalg.norm(l); side = np.cross(V(0, 1, 0), l); side = side / np.linalg.norm(side); up = np.cross(l, side)
         def cap(c, r, ax, ang, col, seg=14, rings=4, inner=0.0):
             """the part of a sphere within `ang` degrees of an axis"""
-            ax = ax / np.linalg.norm(ax); u = np.cross(ax, V(0.31, 0.9, 0.17)); u = u / np.linalg.norm(u); w = np.cross(ax, u); n = []
+            seg, rings = int(seg * fine), int(rings * fine); ax = ax / np.linalg.norm(ax); u = np.cross(ax, V(0.31, 0.9, 0.17)); u = u / np.linalg.norm(u); w = np.cross(ax, u); n = []
             for i in range(rings + 1):
                 t = np.radians(inner + (ang - inner) * i / rings)
                 for j in range(seg): a = j / seg * 6.2832; n.append(ax * np.cos(t) + (u * np.cos(a) + w * np.sin(a)) * np.sin(t))

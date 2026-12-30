@@ -2,6 +2,7 @@
 // rule 3). Nose along +x, wings along z, about 1 unit long; the pilot rides on top.
 import * as THREE from 'three';
 import { makeRig, tealTint, type Rig } from './skyModels';
+import { Folk, makeFolk } from './nestFolk';
 import type { UpId } from '../../systems/skyward';
 import { TEX } from './rock';
 
@@ -132,10 +133,8 @@ export function buildCraft(tier: number, morph: number, o: CraftOpts = {}): Craf
 
   // the pilot: the little fish from the Deep, and once the feathers come in, a penguin leaning into the wind
   const pilot = new THREE.Group(), fish = morph < 3; pilot.position.set(fish ? 0.02 : -0.06, tier === 0 ? 0.045 : tier === 3 ? 0.1 : tier === 4 ? 0.07 : 0.1, 0); g.add(pilot); g.userData.pilot = pilot;
-  if (morph >= 0) void (fish ? makeRig('fish', 0.4, 'length', tealTint) : makeRig('penguin', 0.44)).then((q) => {
-    q.play(fish ? 'swim' : 'idle', 1.4); g.userData.rig = q; q.group.rotation.y = Math.PI / 2; const lean = new THREE.Group(); lean.rotation.z = fish ? 0 : -0.62; lean.add(q.group); pilot.add(lean);
-    if (!fish) { // flying goggles, pushed up to the brow: the rig is 1.0735 tall and its eyes sit at 0.76
-      const k = new THREE.Group(), lens = mat(0x9fe0f0, { roughness: 0.08, metalness: 0.2 }); for (const x of [-1, 1]) k.add(at(new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.02, 8, 20), brass()), x * 0.085, 0.86, 0.17, -0.55, x * 0.3), at(new THREE.Mesh(new THREE.CircleGeometry(0.07, 18), lens), x * 0.085, 0.86, 0.172, -0.55, x * 0.3)); k.add(at(new THREE.Mesh(new THREE.TorusGeometry(0.205, 0.022, 6, 26), mat(0x5a3a26)), 0, 0.83, 0, Math.PI / 2 - 0.2)); k.scale.setScalar(1.0735); (q.body.getObjectByName('body') ?? q.group).add(k); }
+  if (morph >= 0) void (fish ? makeRig('fish', 0.4, 'length', tealTint) : makeFolk('pilot', 0.5)).then((q) => {
+    q.play(fish ? 'swim' : 'idle', 1.4); if (q instanceof Folk) q.wind = 1; g.userData.rig = q; q.group.rotation.y = Math.PI / 2; const lean = new THREE.Group(); lean.rotation.z = fish ? 0 : -0.62; lean.add(q.group); pilot.add(lean);
   }).catch((e) => console.warn(String(e)));
   if (morph >= 0) pilot.add(at(ribbon(0.42, 0.055, 0xe0483a), fish ? 0.03 : 0.1, fish ? 0.12 : 0.24, 0));
   g.traverse((q) => { const mm = q as THREE.Mesh; if (mm.isMesh) mm.castShadow = false; });
@@ -143,6 +142,6 @@ export function buildCraft(tier: number, morph: number, o: CraftOpts = {}): Craf
 }
 /** per-frame life that belongs to the craft itself: the Moth's breathing wings, the pilot's animation, bows on the tail */
 export function animateCraft(c: Craft, t: number, dt: number) {
-  (c.g.userData.rig as Rig | undefined)?.update(dt); for (const w of c.wings) if (w.userData.flap) w.rotation.x = -w.userData.flap * (0.1 + Math.sin(t * 5) * 0.16);
+  (c.g.userData.rig as Rig | Folk | undefined)?.update(dt); for (const w of c.wings) if (w.userData.flap) w.rotation.x = -w.userData.flap * (0.1 + Math.sin(t * 5) * 0.16);
   for (const q of c.g.children) if (q.userData.bow) { const k = q.userData.bow as number; q.position.y = 0.08 + (Math.sin(t * 13 - k * 16) * k * 0.16 - k * 0.08) * 0.8; q.position.z = Math.cos(t * 9 - k * 12) * k * 0.16; }
 }

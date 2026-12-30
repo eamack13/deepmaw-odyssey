@@ -11,7 +11,8 @@ import { animateCraft, buildCraft, scarfT, type Craft, type Ups } from './craft'
 import { hazeFog, lighthouse, beamCone, skyEnvironment } from './flight3d';
 import { boulder, fbm3, grass, groundMat, placed, merged, rockMat, stack, woodMat } from './rock';
 import { NEST_LOOK as L } from './zoneLooks';
-import { greyTint, makeProp, makeRig, tealTint, type Rig } from './skyModels';
+import { makeProp, makeRig, tealTint, type Rig } from './skyModels';
+import { Folk, makeFolk } from './nestFolk';
 
 const FOV = 38, EYE = 2.6, SEA = -14, TAN = Math.tan(THREE.MathUtils.degToRad(FOV / 2));
 const mat = (c: number, o: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.85, ...o });
@@ -21,11 +22,13 @@ let board = 0; const timber = (w: number, h: number, d: number, m: THREE.Materia
 const mesh = (g: THREE.BufferGeometry, m: THREE.Material) => { const o = new THREE.Mesh(g, m); o.castShadow = o.receiveShadow = true; return o; };
 
 export interface NestFrame { Vw: number; Vh: number; t: number; dt: number; tier: number; up: Ups; morph: number; goals: boolean[]; spots: { id: string; x: number; y: number }[]; speaker: string | null; talking: boolean; hover: string | null; quality: 'low' | 'medium' | 'high' }
-interface Actor { rig: Rig; yaw: number; bow: number }
+interface Actor { rig: Rig | Folk; yaw: number; bow: number }
 
+/** who wears which sculpted body */
+const MODEL: Record<string, string> = { pip: 'pip', bramble: 'bramble', fennimore: 'fennimore', hero: 'you', grey: 'grey' };
 export class NestScene3D {
   readonly scene = new THREE.Scene(); private cam = new THREE.PerspectiveCamera(FOV, 1.6, 0.1, 60000);
-  private world = new THREE.Group(); private layout = ''; private actors = new Map<string, Actor>(); private crowd: Rig[] = [];
+  private world = new THREE.Group(); private layout = ''; private actors = new Map<string, Actor>(); private crowd: (Rig | Folk)[] = [];
   private sky = makeSky(L); private sea: Sea; private clouds = new Clouds(L, skyPuffs({ ...L, cloud: { ...L.cloud, mid: 0 } }, 7)); private stair: Clouds | null = null; private env: THREE.WebGLRenderTarget; private beam: THREE.Mesh; private sun: THREE.DirectionalLight;
   private prop: THREE.Object3D | null = null; private craft: Craft | null = null; private craftKey = ''; private craftAt = new THREE.Vector3(); private buoys: THREE.Group[] = [];
   private close = 0; private focus = new THREE.Vector3(0, 1, -10); private heroFish: boolean | null = null; private token = 0;
@@ -115,27 +118,10 @@ export class NestScene3D {
     g.updateMatrixWorld(true); this.craftAt.copy(new THREE.Vector3(-1.15, y(0.18) + 0.24, 0)); this.world.add(g); g.scale.setScalar(0.82); g.name = 'ramp';
   }
 
-  /** the wardrobe, fitted to the penguin rig (1 tall; radius 0.34 at the belly, 0.30 at the neck, 0.21 at the crown; the
-   *  beak juts out at 0.6 and the eyes sit at 0.76) */
-  private dress(id: string): THREE.Group {
-    const g = new THREE.Group(), wool = (c: number) => mat(c, { roughness: 1 });
-    const scarf = (c: number, stripe: number, side: number) => { g.add(at(mesh(new THREE.TorusGeometry(0.3, 0.052, 10, 28), wool(c)), 0, 0.49, 0, Math.PI / 2 + 0.08)); const t = new THREE.Group(); t.add(at(mesh(new THREE.BoxGeometry(0.11, 0.26, 0.035), wool(c)), 0, -0.13, 0)); for (const y of [-0.1, -0.2]) t.add(at(mesh(new THREE.BoxGeometry(0.113, 0.03, 0.039), wool(stripe)), 0, y, 0)); g.add(at(t, side * 0.13, 0.47, 0.32, -0.06, 0, side * 0.1)); };
-    if (id === 'pip') { scarf(0xd8483a, 0xfff0e0, 1);
-      const gold = mat(0xd8a540, { metalness: 0.7, roughness: 0.3 }); for (const x of [-1, 1]) g.add(at(mesh(new THREE.TorusGeometry(0.075, 0.012, 8, 24), gold), x * 0.088, 0.765, 0.246, -0.12, x * 0.28)); g.add(at(mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.05, 6), gold), 0, 0.775, 0.26, 0, 0, Math.PI / 2));
-      const wood = mat(0x7a4e2a); g.add(at(mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.52, 8), wood), -0.5, 0.26, 0.14), at(mesh(new THREE.TorusGeometry(0.055, 0.018, 8, 14, Math.PI), wood), -0.445, 0.52, 0.14)); }
-    else if (id === 'bramble') { // a crocheted shawl, pinned with a flower, and a crown of flowers
-      const pr = [[0.285, 0.55], [0.335, 0.5], [0.375, 0.42], [0.41, 0.33], [0.4, 0.32]].map(([x, y]) => new THREE.Vector2(x, y)); g.add(mesh(new THREE.LatheGeometry(pr, 28), mat(0x9a78c8, { roughness: 1, side: THREE.DoubleSide })));
-      for (let i = 0; i < 26; i++) { const a = (i / 26) * 6.283; g.add(at(mesh(new THREE.SphereGeometry(0.02, 6, 5), wool(0xe4d4f4)), Math.cos(a) * 0.412, 0.315, Math.sin(a) * 0.412)); }
-      const cs = [0xff9ac0, 0xffe27a, 0xffffff, 0xff7a9a, 0xbfe0ff]; const flower = (x: number, y: number, z: number, k: number, q: number) => { const f = new THREE.Group(); for (let i = 0; i < 5; i++) { const a = i * 1.2566, m = mesh(new THREE.SphereGeometry(0.026, 8, 6), mat(cs[k % 5])); m.scale.set(1, 1, 0.45); f.add(at(m, Math.cos(a) * 0.032, Math.sin(a) * 0.032, 0)); } f.add(at(mesh(new THREE.SphereGeometry(0.02, 8, 6), mat(0xffc23a)), 0, 0, 0.012)); f.scale.setScalar(q); f.position.set(x, y, z); f.lookAt(x * 3, y + 0.25, z * 3); g.add(f); };
-      g.add(at(mesh(new THREE.TorusGeometry(0.2, 0.022, 8, 26), mat(0x5a9a4a)), 0, 0.905, 0, Math.PI / 2)); for (let i = 0; i < 12; i++) { const a = (i / 12) * 6.283; flower(Math.cos(a) * 0.222, 0.915, Math.sin(a) * 0.222, i, 1.25); } flower(0.06, 0.47, 0.37, 0, 1.4); }
-    else if (id === 'fennimore') { const w = mat(0xffffff); g.add(at(mesh(new THREE.CylinderGeometry(0.2, 0.19, 0.13, 22), w), 0, 0.96, 0)); for (let i = 0; i < 7; i++) { const a = i * 0.8976; g.add(at(mesh(new THREE.SphereGeometry(0.12, 14, 10), w), Math.cos(a) * 0.125, 1.09, Math.sin(a) * 0.125)); } g.add(at(mesh(new THREE.SphereGeometry(0.16, 14, 10), w), 0, 1.14, 0), at(mesh(new THREE.TorusGeometry(0.3, 0.045, 10, 28), wool(0x4aa8e8)), 0, 0.49, 0, Math.PI / 2 + 0.08)); }
-    else if (id === 'hero') scarf(0x2fa89a, 0xbff0e4, -1);
-    return g;
-  }
   private actor(id: string, size: number, fish = false) {
-    if (this.actors.has(id)) return; const hold = { rig: null as unknown as Rig, yaw: 0, bow: 0 }; this.actors.set(id, hold);
-    // clothes hang on the body bone (the rig is 1.0735 tall), so they sway with it
-    void (fish ? makeRig('fish', 0.85, 'length', tealTint) : makeRig('penguin', size, 'height', id === 'grey' ? greyTint : undefined)).then((r) => { if (this.actors.get(id) !== hold) return; if (!fish) { const w = this.dress(id); w.scale.setScalar(1.0735); (r.body.getObjectByName('body') ?? r.group).add(w); } hold.rig = r; this.scene.add(r.group); }).catch((e) => console.warn(String(e)));
+    if (this.actors.has(id)) return; const hold = { rig: null as unknown as Rig | Folk, yaw: 0, bow: 0 }; this.actors.set(id, hold);
+    // sculpted, dressed and moved by hand (nestFolk.ts); before the feathers you are still the little fish
+    void (fish ? makeRig('fish', 0.85, 'length', tealTint) : makeFolk(MODEL[id] ?? 'nestA', size)).then((r) => { if (this.actors.get(id) !== hold) return; hold.rig = r; this.scene.add(r.group); }).catch((e) => console.warn(String(e)));
   }
 
   render(o: NestFrame) {
@@ -145,8 +131,8 @@ export class NestScene3D {
     // the people
     const place = (id: string, sx: number, sy: number, size: number, yaw: number, fish = false) => {
       this.actor(id, size, fish); const a = this.actors.get(id)!; if (!a.rig) return; const p = this.ground(sx, sy), g = a.rig.group; g.visible = true; g.position.copy(p); const talk = o.speaker === id && o.talking;
-      const want = o.speaker ? 0.12 : yaw; a.yaw += (want - a.yaw) * Math.min(1, o.dt * 5); g.rotation.y = a.yaw; a.rig.play(fish ? 'swim' : 'idle', talk ? 2.2 : 1); a.rig.update(o.dt);
-      a.bow += ((talk ? Math.sin(o.t * 11) * 0.06 : 0) - a.bow) * Math.min(1, o.dt * 12); g.rotation.x = a.bow; if (fish) g.position.y = 0.32 + Math.sin(o.t * 2) * 0.05; if (id === 'hero') { this.puddle.visible = fish; this.puddle.position.set(p.x, 0.02, p.z); } const h = o.hover === id && !o.speaker ? 1.06 : 1; g.scale.setScalar(g.scale.x + (h - g.scale.x) * Math.min(1, o.dt * 12));
+      const want = o.speaker ? 0.12 : yaw; a.yaw += (want - a.yaw) * Math.min(1, o.dt * 5); g.rotation.y = a.yaw; a.rig.play(fish ? 'swim' : 'idle', talk ? 2.2 : 1); if (a.rig instanceof Folk) a.rig.talk += ((talk ? 1 : 0) - a.rig.talk) * Math.min(1, o.dt * 10); a.rig.update(o.dt);
+      a.bow += ((talk && fish ? Math.sin(o.t * 11) * 0.06 : 0) - a.bow) * Math.min(1, o.dt * 12); g.rotation.x = a.bow; if (fish) g.position.y = 0.32 + Math.sin(o.t * 2) * 0.05; if (id === 'hero') { this.puddle.visible = fish; this.puddle.position.set(p.x, 0.02, p.z); } const h = o.hover === id && !o.speaker ? 1.06 : 1; g.scale.setScalar(g.scale.x + (h - g.scale.x) * Math.min(1, o.dt * 12));
     };
     const seen = new Set(['hero']);
     for (const s of o.spots) { seen.add(s.id); place(s.id, s.x, s.id === 'fennimore' ? s.y - 22 : s.y, s.id === 'pip' ? 1.02 : s.id === 'grey' ? 0.95 : s.id === 'fennimore' ? 1.3 : 0.98, s.id === 'bramble' ? -0.35 : s.id === 'pip' ? 0.35 : s.id === 'grey' ? 0 : -0.15); }
@@ -154,8 +140,8 @@ export class NestScene3D {
     const fish = o.morph < 3; if (this.heroFish !== fish) { const old = this.actors.get('hero'); if (old?.rig) this.scene.remove(old.rig.group); this.actors.delete('hero'); this.heroFish = fish; }
     place('hero', o.Vw * 0.42, gy + 40, 0.92, 0.45, fish);
     // the colony, swaying in unison (a little too long)
-    if (!this.crowd.length && !this.actors.has('crowd')) { this.actors.set('crowd', { rig: null as unknown as Rig, yaw: 0, bow: 0 }); void Promise.all([0, 1, 2, 3, 4].map(() => makeRig('penguin', 0.8))).then((q) => { q.forEach((r) => this.scene.add(r.group)); this.crowd = q; }); }
-    this.crowd.forEach((r, i) => { r.group.position.copy(this.ground(o.Vw * 0.345 + i * 36, gy - 44 - (i % 2) * 9)); r.group.rotation.set(0, 0.1, Math.sin(o.t * 2.5) * 0.09); r.play('idle'); });
+    if (!this.crowd.length && !this.actors.has('crowd')) { this.actors.set('crowd', { rig: null as unknown as Rig | Folk, yaw: 0, bow: 0 }); void Promise.all(['nestA', 'nestB', 'nestC', 'nestA', 'chick'].map((n) => makeFolk(n, n === 'chick' ? 0.5 : 0.78))).then((q) => { q.forEach((r) => this.scene.add(r.group)); this.crowd = q; }); }
+    this.crowd.forEach((r, i) => { r.group.position.copy(this.ground(o.Vw * 0.345 + i * 36, gy - 44 - (i % 2) * 9)); r.group.rotation.set(0, 0.1, Math.sin(o.t * 2.5) * 0.06); r.update(o.dt); });
     // the craft waiting on the ramp
     const ck = `${o.tier}:${JSON.stringify(o.up)}`; if (ck !== this.craftKey) { this.craftKey = ck; this.craft?.g.parent?.remove(this.craft.g); const q = (this.craft = buildCraft(o.tier, -1, { up: o.up })).g; q.scale.setScalar(1.7); q.position.copy(this.craftAt); q.rotation.set(0.42, -0.12, -0.42); q.traverse((m) => { m.castShadow = true; }); this.world.getObjectByName('ramp')?.add(q); }
     if (this.craft) animateCraft(this.craft, o.t, o.dt);

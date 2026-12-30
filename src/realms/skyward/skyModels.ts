@@ -2,6 +2,7 @@
 // y = 0, `size` units tall (or long), with its walk/idle/swim clips ready to play.
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { palm } from './palms';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 
 const URLS = import.meta.glob('../../assets/models/sky/*.glb', { query: '?url', import: 'default', eager: true }) as Record<string, string>;
@@ -60,15 +61,13 @@ export async function makeRig(name: string, size: number, by: 'height' | 'length
 
 /** A still prop as one merged-looking clone, `size` units in its largest dimension, standing on the ground. */
 export async function makeProp(name: string, size: number): Promise<THREE.Group> {
+  if (name.startsWith('palm')) return palm(name, size);
   const g = await loadSky(name), o = g.scene.clone(true), grp = new THREE.Group();
   const b = new THREE.Box3().setFromObject(o), d = b.getSize(new THREE.Vector3()), s = size / Math.max(d.x, d.y, d.z), c = b.getCenter(new THREE.Vector3());
   o.scale.multiplyScalar(s); o.position.set(-c.x * s, -b.min.y * s, -c.z * s);
   grp.add(o); return grp;
 }
 
-/** the grey ones: a penguin's shape, no markings, no face */
-const GREY = new THREE.MeshStandardMaterial({ color: 0x8c8c96, roughness: 0.9 });
-export const greyTint: Tint = () => GREY;
 /** the hero before the feathers: the little fish from the Deep, in teal */
 const tealCache = new Map<string, THREE.MeshStandardMaterial>();
 export const tealTint: Tint = (m) => {

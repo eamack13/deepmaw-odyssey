@@ -541,6 +541,94 @@ def crown():
     p = Part('base', 'metal', tris=520); p.add(ring((0, 2, 0), 8, 1.8), GOLD); [p.add(limb((np.cos(i * 1.2566) * 8, 2, np.sin(i * 1.2566) * 8), (np.cos(i * 1.2566) * 10.5, 11.5, np.sin(i * 1.2566) * 10.5), 2, 0.5), GOLD, 0.6) for i in range(5)]
     g = Part('base', 'glow', tris=200); [g.add(ball((np.cos(i * 1.2566) * 10.6, 12.4, np.sin(i * 1.2566) * 10.6), 1.7), '#ff5a6a') for i in range(5)]; return [p, g]
 
+# ---- the people of the Nestward Coast, seen close: finer, dressed, and with a lower beak that talks
+def knit(R, y, r, n=30): return bump(ring((0, y, 0.5), R, r), lambda p: 0.42 * np.abs(np.sin(np.arctan2(p[:, 2], p[:, 0]) * n / 2 + (p[:, 1] - y) * 1.1)) + 0.1 * np.sin(p[:, 1] * 5))
+def bloom(part, c, n, col, r=3.0, mid='#ffd24a'):
+    """a five-petalled flower facing along n"""
+    n = V(*n); n = n / np.linalg.norm(n); u = np.cross(n, V(0.1, 1, 0.05)); u = u / np.linalg.norm(u); w = np.cross(n, u); c = V(*c)
+    for i in range(5): a = i * 1.2566; q = c + (u * np.cos(a) + w * np.sin(a)) * r * 0.78; part.add(ball(q, r * 0.56), col, 0.25)
+    part.add(ball(c + n * r * 0.34, r * 0.46), mid, 0.15)
+def person(back, belly, beak, wide=1.0, tall=1.0, cheeks='#ff9aa0', eye=(0, 0.25, 1), brow=None, lid=None, shut=0.0, crest=True, fine=2.0):
+    hy = 35 * tall; W = wide; down = speck(grad(back, back, 0, 1), 0.07, 0.9); feather = lambda p: 0.16 * noise(1.1)(p) + 0.1 * np.sin(p[:, 1] * 1.9 + np.sin(p[:, 0] * 0.8) * 2)
+    b = Part('body', 'matte', (0, 4, 0), 4200); b.add(bump(egg((0, 16 * tall, 0), (13.4 * W, 15.8 * tall, 12.4 * W)), feather), down); b.add(bump(egg((0, 11 * tall, 1.5), (14 * W, 10.5 * tall, 12.6 * W)), feather), down, 5)
+    b.paint(egg((0, 14.5 * tall, 10 * W), (10.4 * W, 14 * tall, 9.4 * W)), belly, 0.9); b.add(limb((0, 5, -10 * W), (0, 2.6, -18 * W), 4.6, 1.0), back, 2.4)
+    h = Part('head', 'matte', (0, hy - 8, 0), 4200); h.add(bump(egg((0, hy, 1), (12.2, 11.2, 11.6)), feather), down); h.add(egg((0, hy - 8, 0.5), (9.6 * W, 6, 9 * W)), down, 5)
+    for s in (-1, 1): h.paint(ball((s * 4.9, hy + 0.8, 10), 6.6), belly, 0.7); h.paint(ball((s * 8.6, hy - 4.2, 9), 2.6), cheeks, 1.1)
+    if crest:
+        for x, y, z in ((0, 17, 3), (-2.6, 14.6, 1), (2.6, 15.2, 0)): h.add(tube([(x * 0.4, hy + 9.4, 1), (x, hy + y - 2, -1.5), (x * 1.3, hy + y, z)], [2.0, 1.5, 0.5]), back, 1.2)
+    k = Part('head', 'gloss', (0, hy - 8, 0), 1100); k.add(meet(limb((0, hy - 1.2, 9.5), (0, hy - 2.7, 19.5), 4.3, 0.9), half((0, -1, 0), -(hy - 3.0))), beak, 0.4)
+    j = Part('head/jaw', 'gloss', (0, hy - 3.4, 9), 700); j.add(meet(limb((0, hy - 2.0, 9), (0, hy - 3.0, 17), 3.8, 0.9), half((0, 1, 0), hy - 3.3)), beak, 0.3); j.paint(half((0, -1, 0), -(hy - 3.9)), '#8a2a3a', 0.3)
+    out = [b, h, k, j, eyes('head/eyes', (0, hy + 2.6, 9.9), 3.9, 5.0, eye, pupil=0.62, iris='#7a4a2a', fine=fine, lid=lid, shut=shut, cross=6)]
+    if brow:
+        for s in (-1, 1): h.add(tube([(s * 2.2, hy + 7.6, 11.2), (s * 5.4, hy + 9.0, 10.6), (s * 9.6, hy + 7.2, 8.6)], [1.5, 1.7, 0.7]), brow, 0.5)
+    for s, n in ((-1, 'flipL'), (1, 'flipR')):
+        X = 11.6 * W; q = Part(n, 'matte', (s * X, 25 * tall, 0), 1100); q.add(bump(meet(tube([(s * X, 25 * tall, 0), (s * (X + 6), 16 * tall, 1), (s * (X + 7.4), 7 * tall, 3)], [4.8, 5.4, 2.0]), lambda p, s=s, X=X: np.abs((np.abs(p[:, 0]) - X - 3.4) * 0.9 + (p[:, 1] - 16 * tall) * 0.40 / tall) - 1.9), feather), down)
+        q.paint(lambda p, s=s: (np.abs(p[:, 0]) - (X + 3.6) + (p[:, 1] - 16 * tall) * 0.45) , belly, 0.5); out.append(q)
+    for s, n in ((-1, 'footL'), (1, 'footR')):
+        q = Part(n, 'gloss', (s * 6 * W, 4, 0), 900); [q.add(limb((s * 6 * W, 2.4, -1), (s * 6 * W + t * 4.2, 1.5, 11 - abs(t)), 2.8, 1.8), beak, 2.2) for t in (-1, 0, 1)]; [q.add(ball((s * 6 * W + t * 4.4, 1.4, 12.4 - abs(t)), 1.0), '#6a3a20', 0.4) for t in (-1, 0, 1)]; out.append(q)
+    return out, hy
+def over(W, tall, out, thick=0.55):
+    """cloth lying on a person's front: a skin this far off the body"""
+    a, b = egg((0, 16 * tall, 0), (13.4 * W, 15.8 * tall, 12.4 * W)), egg((0, 11 * tall, 1.5), (14 * W, 10.5 * tall, 12.6 * W))
+    def f(p): d, e = a(p), b(p); h = np.clip(0.5 + 0.5 * (d - e) / 5, 0, 1); return np.abs(d + (e - d) * h - 5 * h * (1 - h) - out) - thick
+    return f
+def lite(parts, k):
+    for p in parts:
+        if not hasattr(p, 'raw'): p.tris = int(p.tris * k)
+    return parts
+def scarfed(hy, R, col, stripe, side=1, end=15, z=9.6):
+    f = lambda p: np.where((np.sin(np.arctan2(p[:, 2], p[:, 0]) * 6) > 0.62)[:, None], hexc(stripe), hexc(col)); w = Part('body', 'matte', (0, 4, 0), 3000); w.add(knit(R, hy - 9.6, 3.6), f); w.add(knit(R * 0.95, hy - 12.8, 2.9, 26), f, 0.5)
+    y = hy - 12; g = lambda p: np.where((np.abs((p[:, 1] - y + end * 0.62)) < 1.3)[:, None] | (np.abs((p[:, 1] - y + end * 0.86)) < 1.0)[:, None], hexc(stripe), hexc(col)); t = Part('scarf', 'matte', (side * 4.5, y, z + 2), 1700)
+    t.add(bump(box((side * 5.4, y - end / 2, z + 3.6), (3.6, end / 2, 0.9), 0.9), lambda p: 0.3 * np.abs(np.sin(p[:, 0] * 2.2)) * np.abs(np.sin(p[:, 1] * 1.6))), g); t.add(ball((side * 4.6, y + 1, z + 2.6), 3.5), col, 1)
+    for i in range(6): x = side * 5.4 - 3.1 + i * 1.24; t.add(limb((x, y - end + 0.4, z + 3.6), (x + 0.2, y - end - 2.4, z + 3.8), 0.55, 0.4), stripe, 0.2)
+    return [w, t]
+@model
+def pip():
+    """a builder of wings: counts everything, mends everything, has a pencil somewhere"""
+    out, hy = person('#33507f', '#fff6e2', '#f28a34', 1.0, 1.0, brow='#e8eef8'); out += scarfed(hy, 11.2, '#d8483a', '#fff0dc', 1, 13, 12.4)
+    s = Part('head', 'metal', (0, hy - 8, 0), 1500); [s.add(turn(ring((x * 5.1, hy + 2.4, 13.4), 4.7, 0.62, 2), y=x * 14, about=(x * 5.1, hy + 2.4, 13.4)), GOLD, 0.1) for x in (-1, 1)]; s.add(tube([(-1, hy + 3, 14.6), (0, hy + 3.8, 14.8), (1, hy + 3, 14.6)], [0.5, 0.5, 0.5]), GOLD, 0.2); [s.add(limb((x * 9.4, hy + 3.2, 11.6), (x * 12, hy + 3.4, 2), 0.45, 0.45), GOLD, 0.2) for x in (-1, 1)]; out.append(s)
+    a = Part('body', 'matte', (0, 4, 0), 2600); a.add(meet(over(1, 1, 1.0, 0.7), half((0, 0, -1), -3.5), box((0, 11, 12), (9.5, 9.5, 12), 2)), speck('#a86a3a', 0.12, 0.7)); a.paint(lambda p: np.abs(box((0, 11, 12), (8.6, 8.6, 40), 2)(p)) - 0.22, '#f0d0a0', 0.15)
+    a.add(meet(over(1, 1, 2.0, 0.7), half((0, 0, -1), -6), box((0, 8.6, 14), (5.6, 3.8, 10), 1)), speck('#8a5228', 0.12, 0.7), 0.3); out.append(a)
+    t = Part('body', 'matte', (0, 4, 0), 700); t.add(limb((-2.6, 8, 16.6), (-3.4, 16.5, 16.8), 0.9, 0.9), '#f0b83a', 0.1); t.add(limb((-3.4, 16.5, 16.8), (-3.6, 18.6, 17), 0.9, 0.15), '#e8d0a8', 0.1); t.add(box((2.4, 12.4, 16.8), (0.5, 4.0, 0.5), 0.3), '#c8ccd8', 0.1); t.add(box((2.4, 16.6, 16.9), (1.7, 0.9, 0.6), 0.3), '#c8ccd8', 0.2); out.append(t); return out
+@model
+def bramble():
+    """she has lost some of the words and none of the warmth"""
+    out, hy = person('#4a5f92', '#fff8ea', '#f59a48', 1.05, 0.96, cheeks='#ff86a0', lid='#4a5f92', shut=0.12); sh = Part('body', 'matte', (0, 4, 0), 7600, 0.36)
+    cone = lambda p: np.abs(np.hypot(p[:, 0] / 1.08, p[:, 2]) - np.interp(p[:, 1], [11, 14, 20, 26, 30], [18.6, 18.0, 16.0, 12.0, 9.0]) - 0.35 * np.sin(np.arctan2(p[:, 2], p[:, 0]) * 14)) * 0.8 - 0.8
+    hem = lambda p: 13.4 + 1.5 * np.cos(np.arctan2(p[:, 2], p[:, 0]) * 14); sh.add(bump(meet(cone, lambda p: hem(p) - p[:, 1], lambda p: p[:, 1] - 28.4), lambda p: 0.26 * np.sin(p[:, 1] * 2.4) * np.sin(np.arctan2(p[:, 2], p[:, 0]) * 28)), lambda p: np.where((np.abs(p[:, 1] - hem(p) - 1.2) < 0.7)[:, None] | (np.abs(p[:, 1] - 20.5) < 0.6)[:, None], hexc('#f0e4ff'), hexc('#9a78d0')), 0.4); sh.add(knit(9.6, 27.6, 2.2, 26), '#f0e4ff', 0.6)
+    pearls = Part('body', 'gloss', (0, 4, 0), 2200)
+    for i in range(14): a = (i + 0.5) / 14 * 6.2832; r = 18.2; pearls.add(ball((np.cos(a) * r * 1.08, 11.4, np.sin(a) * r), 1.2), '#fdf4ff', 0.1)
+    pin = Part('body', 'matte', (0, 4, 0), 900); bloom(pin, (5.5, 23.4, 14.2), (0.3, 0.35, 1), '#ff8ab0', 3.4); cr = Part('head', 'matte', (0, hy - 8, 0), 6500); cr.add(turn(bump(ring((0, hy + 8.2, 0), 8.9, 1.3), lambda p: 0.4 * np.sin(np.arctan2(p[:, 2], p[:, 0]) * 11 + p[:, 1] * 2)), x=-6, about=(0, hy + 8, 0)), '#4f9a4a')
+    cs = ['#ff8ab4', '#fff4c0', '#ffffff', '#ff6f8e', '#b4d8ff', '#ffb870', '#d8a8ff']
+    for i in range(11): a = i / 11 * 6.2832 + 0.3; bloom(cr, (np.cos(a) * 9.8, hy + 8.7 + (i % 2) * 0.9 - np.sin(a) * 0.9, np.sin(a) * 9.8), (np.cos(a), 0.55, np.sin(a)), cs[i % 7], 2.9 + (i % 3) * 0.3, '#ffcf3a')
+    for i in range(11): a = i / 11 * 6.2832 + 0.58; cr.add(egg((np.cos(a) * 10.6, hy + 7.4, np.sin(a) * 10.6), (1.5, 0.7, 1.5)), '#6ab858', 0.3)
+    return out + [sh, pearls, pin, cr]
+@model
+def fennimore():
+    """the fish restaurant. It is not what you think; he has said so many times"""
+    out, hy = person('#2f4468', '#fff4e0', '#e8842e', 1.14, 1.02, brow='#1c2a44', lid='#2f4468', shut=0.34, crest=False); a = Part('body', 'matte', (0, 4, 0), 3000)
+    a.add(meet(over(1.14, 1.02, 1.0, 0.7), half((0, 0, -1), -4), box((0, 11.5, 12), (11, 11, 14), 2)), '#fffaf2'); a.paint(lambda p: np.abs(np.mod(p[:, 0] + 1.6, 3.2) - 1.6) - 0.32, '#c8d8f0', 0.2); a.paint(egg((-5, 9, 17), (2.4, 1.6, 9)), '#e08a5a', 0.5); a.add(knit(11.6, hy - 10.4, 2.6, 8), '#3f9ee0', 0.4); a.add(meet(limb((0, hy - 11, 12), (0, hy - 19, 15), 5, 0.8), lambda p: np.abs(p[:, 2] - 13.4 + (p[:, 1] - hy + 12) * 0.25) - 1.0), '#3f9ee0', 0.8)
+    c = Part('head', 'matte', (0, hy - 8, 0), 3200); c.add(drum((0, hy + 13, 0), 8.6, 4.6, 0.8, 9.2), '#ffffff'); c.add(bump(ring((0, hy + 18.6, 0), 7.4, 5.0), lambda p: 0.9 * np.sin(np.arctan2(p[:, 2], p[:, 0]) * 7)), '#ffffff', 1.4); c.add(egg((0, hy + 21, 0), (9, 5.6, 9)), '#fbf8f4', 2); m = Part('head', 'matte', (0, hy - 8, 0), 900)
+    for s in (-1, 1): m.add(tube([(s * 0.8, hy - 5.4, 13.6), (s * 5, hy - 6.6, 12.8), (s * 9.4, hy - 4.4, 10.6), (s * 11.2, hy - 1.6, 10.4)], [1.8, 1.9, 1.2, 0.5]), '#1c2a44', 0.5)
+    return out + [a, c, m]
+@model
+def you():
+    out, hy = person('#2f63a8', '#fff8e8', '#ff8a3a', 0.95, 0.98); return out + scarfed(hy, 10.7, '#18b8a0', '#c8fff0', -1, 13)
+@model
+def pilot():
+    """you, dressed for falling: goggles pushed up"""
+    out, hy = person('#2f63a8', '#fff8e8', '#ff8a3a', 0.95, 0.98, fine=1.2); w = Part('body', 'matte', (0, 4, 0), 1600); w.add(knit(10.6, hy - 9.6, 3.6), '#e0483a'); g = Part('head', 'matte', (0, hy - 8, 0), 800); g.add(turn(ring((0, hy + 6.4, 0.5), 11.4, 1.0, 1, 1.0), x=-10, about=(0, hy + 6, 0)), '#6a4228'); m = Part('head', 'metal', (0, hy - 8, 0), 900); l = Part('head', 'gloss', (0, hy - 8, 0), 300)
+    for x in (-1, 1): c = (x * 5.0, hy + 8.6, 9.8); m.add(turn(ring(c, 4.2, 1.1, 2), x=-38, y=x * 14, about=c), GOLD, 0.2); l.add(turn(egg(c, (3.9, 3.9, 0.9)), x=-38, y=x * 14, about=c), '#8ae0f4', 0.2)
+    return lite(out + [w, g, m, l], 0.45)
+def colonist(back, scarf, stripe, wide, tall, side):
+    out, hy = person(back, '#fff8ea', '#f59a48', wide, tall, crest=False, fine=1.2); return lite(out + scarfed(hy, 11.2 * wide, scarf, stripe, side, 12, 9.6 * wide), 0.42)
+@model
+def nestA(): return colonist('#4a6a9c', '#e8604a', '#fff0dc', 1.0, 1.0, 1)
+@model
+def nestB(): return colonist('#3e5682', '#f0b83a', '#fff8e0', 1.08, 0.94, -1)
+@model
+def nestC(): return colonist('#5876a8', '#58b878', '#eafff0', 0.94, 1.05, 1)
+
 # ------------------------------------------------------------------ build
 def one(n):
     t = time.time(); tri, size = write(os.path.join(OUT, n + '.glb'), M[n]()); return n, tri, size, time.time() - t

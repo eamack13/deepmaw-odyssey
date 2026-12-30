@@ -4,6 +4,9 @@ import type { GameState } from '../state/gamestate';
 import { METRICS, type Notice } from './account';
 import { CLUES, cluesFound } from './mystery';
 
+/** "1 launch", "10 launches": every count reads as a person would say it */
+const ONE: Record<string, string> = { 'times you came back': 'time you came back', launches: 'launch', 'bosses beaten': 'boss beaten', 'buoys and far marks reached': 'buoy or far mark reached', 'victories and aces': 'victory', 'hours here': 'hour here', 'golden pearls caught': 'golden pearl caught' };
+export const counted = (n: number, what: string) => `${n.toLocaleString('en-GB')} ${n === 1 ? ONE[what] ?? what.replace(/^([a-z]+?)s\b/, '$1') : what}`;
 export interface Ladder { id: string; name: string; group: string; what: string; rungs: number[]; get: (s: GameState) => number }
 const M = (id: string) => METRICS[id].get;
 export const GROUPS = ['The Deep', 'Skyward', 'Iron Tide', 'The Grotto', 'The Nexus'];
@@ -45,6 +48,6 @@ export const earned = (s: GameState) => LADDERS.reduce((a, l) => a + (s.collecti
 /** hand out every rung reached since the last look */
 export function collect(s: GameState): Notice[] {
   const out: Notice[] = [];
-  for (const l of LADDERS) { const v = l.get(s); let n = s.collections[l.id] || 0; const from = n; while (n < l.rungs.length && v >= l.rungs[n]) { s.account.xp += rungXp(n); n++; } if (n > from) { s.collections[l.id] = n; out.push({ kind: 'task', text: `${l.name} ${ROMAN_R[n - 1]}: ${l.rungs[n - 1].toLocaleString('en-GB')} ${l.what}` }); } }
+  for (const l of LADDERS) { const v = l.get(s); let n = s.collections[l.id] || 0; const from = n; while (n < l.rungs.length && v >= l.rungs[n]) { s.account.xp += rungXp(n); n++; } if (n > from) { s.collections[l.id] = n; out.push({ kind: 'task', text: `${l.name} ${ROMAN_R[n - 1]}: ${counted(l.rungs[n - 1], l.what)}` }); } }
   return out;
 }

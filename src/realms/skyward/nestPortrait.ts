@@ -25,3 +25,10 @@ export function nestPortrait(name: string): HTMLCanvasElement | null {
   for (let y = 0; y < N; y++) for (let x = 0, i = (N - 1 - y) * N * 4, j = y * N * 4; x < N; x++, i += 4, j += 4) { const al = p.buf[i + 3], q = al ? 255 / al : 0; for (let k2 = 0; k2 < 3; k2++) d[j + k2] = LUT[Math.min(255, Math.round(p.buf[i + k2] * q))]; d[j + 3] = al; }
   cv.getContext('2d')!.putImageData(img, 0, 0); cache.set(name, cv); return cv;
 }
+
+const dark = new Map<string, HTMLCanvasElement>();
+/** only its outline: something you have not met yet */
+export function nestShadow(name: string): HTMLCanvasElement | null {
+  const had = dark.get(name); if (had) return had; const p = nestPortrait(name); if (!p) return null;
+  const c = document.createElement('canvas'); c.width = p.width; c.height = p.height; const x = c.getContext('2d')!; x.drawImage(p, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = '#8a7c92'; x.fillRect(0, 0, c.width, c.height); dark.set(name, c); return c;
+}
