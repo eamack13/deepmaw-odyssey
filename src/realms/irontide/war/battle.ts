@@ -59,7 +59,7 @@ const MAX_HIT = 0.35;
 export interface Shell { pos: THREE.Vector3; vel: THREE.Vector3; team: 0 | 1; dmg: number; pen: number; splash: number; owner: Unit | Aircraft | null; life: number; kind: 'ap' | 'he' | 'bullet' | 'bomb' | 'flak'; bounced: number; /** it has been heard going by */ passed?: boolean; /** its width, mm, and how far it has flown */ cal?: number; far?: number }
 export interface Mine { pos: THREE.Vector3; team: 0 | 1; obj: THREE.Mesh; armed: number }
 export interface Flare { pos: THREE.Vector3; vel: THREE.Vector3; team: 0 | 1; life: number }
-export interface Ev { kind: 'hit' | 'ricochet' | 'nopen' | 'kill' | 'module' | 'cap' | 'info' | 'mine' | 'flare' | 'planedown'; pos: THREE.Vector3; text: string; t: number; mine?: boolean }
+export interface Ev { kind: 'hit' | 'ricochet' | 'nopen' | 'kill' | 'module' | 'cap' | 'info' | 'mine' | 'flare' | 'planedown' | 'shout'; pos: THREE.Vector3; text: string; t: number; mine?: boolean }
 export interface Objective { name: string; pos: THREE.Vector3; r: number; owner: number; cap: number; kind: 'point' | 'battery' | 'site' | 'bridge' | 'destination' | 'search' | 'ace'; unit?: Unit; prop?: Prop }
 
 export { MISSIONS, type MissionDef } from './missions';
@@ -173,6 +173,9 @@ export class Battle3D {
   // ---------------------------------------------------------------- what is known, and what is said
   say(who: string, text: string) { this.radio.push({ who, text, t: 0 }); if (this.radio.length > 5) this.radio.splice(1, 1); }
   /** the crew remarks on something, if nobody has spoken for a while */
+  private shoutT = [0, 0];
+  /** a crew calls out, over its own tank: only near enough to hear, only one you can see, and not all at once */
+  shout(u: Unit, text: string) { if (!this.player || this.t < this.shoutT[u.team] || (u.team === 1 && !u.spotted) || this.unitPos(u).distanceTo(this.unitPos(this.player)) > 420) return; this.shoutT[u.team] = this.t + 7; this.event('shout', this.unitPos(u), text, true); }
   bark(k: keyof typeof BARKS) { if (this.barkCd > 0 || this.radio.length) return; this.barkCd = 9; const [w, t] = BARKS[k][Math.floor(Math.random() * BARKS[k].length)]; this.say(w, t); }
   /** where the player is looking from: the plane, or the tank */
   scoutPos() { return this.plane ? this.plane.a.pos : this.unitPos(this.player); }
@@ -427,7 +430,7 @@ export class Battle3D {
   private burn(u: Unit, dt: number) { u.fire = Math.max(0, u.fire - dt); if (Math.random() < dt * 14) this.fx.fire(this.unitPos(u).add(new THREE.Vector3(-u.body.forward().x * u.st.spec.len * 0.3, 1.2, -u.body.forward().z * u.st.spec.len * 0.3))); if (Math.random() < dt * 8) this.fx.smoke(this.unitPos(u).add(new THREE.Vector3(0, 2, 0)), true, 1); this.damage(u, u.maxHp * (u.player ? 0.012 : 0.03) * dt, u.fireBy); }
   /** one thing inside is broken: it slows or stops something for a few seconds, burns, or (an enemy's ammunition) ends it */
   private wreckPart(u: Unit, m: ModuleId, S: Shot, by: Shell['owner'], last: number, tell: (t: string, k: keyof typeof BARKS) => void) {
-    if (m === 'ammo' && !u.player && !u.name && u.floor <= 0 && u.st.role !== 'boss' && !u.quarter) { tell('Ammunition hit!', 'kill'); this.fx.explosion(this.unitPos(u).add(new THREE.Vector3(0, 1, 0)), 3, true); this.damage(u, u.hp, by); return; }
+    if (m === 'ammo' && !u.player && !u.truck && !u.name && u.floor <= 0 && u.st.role !== 'boss' && !u.quarter) { tell('Ammunition hit!', 'kill'); this.fx.explosion(this.unitPos(u).add(new THREE.Vector3(0, 1, 0)), 3, true); this.damage(u, u.hp, by); return; }
     if (m === 'ammo' || m === 'fuel' || (m === 'engine' && S.res.left > 90)) { u.fire = Math.max(u.fire, last); u.fireBy = by; tell(m === 'engine' ? 'Engine on fire' : m === 'fuel' ? 'Fuel burning' : 'Ammunition burning', 'engine'); }
     if (m === 'engine') { u.engine = Math.max(u.engine, last); if (S.res.left <= 90) tell('Engine hit', 'engine'); }
     if (m === 'ring') { u.jam = Math.max(u.jam, last); tell('Turret jammed', 'jam'); } if (m === 'breech') { u.breech = Math.max(u.breech, last); tell('Gun out of action', 'breech'); }
@@ -451,6 +454,7 @@ export class Battle3D {
     if (!u.alive || u.parked) return;
     if (u.quarter) { if (by !== this.player && by !== this.plane?.a) return; dmg = u.hp; } // a crew under a white flag is safe from everyone but you
     if (by && 'ai' in by && dmg > 30) felt(this, u, by);
+    if (u.truck) dmg = Math.min(dmg, u.maxHp * MAX_HIT); // what you are guarding is never gone in one shot either
     if (u.player) { dmg = Math.min(dmg, u.maxHp * MAX_HIT); if (this.now.brace > 0) dmg *= 0.4; if (u.hp > u.maxHp * 0.4 && u.hp - dmg < u.maxHp * 0.4) this.bark('hurt'); }
     if (u.player && from && !this.plane) this.struck(from, 0.12 + dmg / (u.maxHp * 0.25));
     u.hp = Math.max(u.hp - dmg, u.floor);

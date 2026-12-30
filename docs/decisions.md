@@ -414,3 +414,5 @@ for 3 s and measures kit triangles (20,604 today, 15,000 required), and prints w
 152. **Bridges gather a tank in** (2026-12-30): a hull about to catch a corner on an end post slides to the middle and straightens, for every tank.
 153. **The aiming circle is the only chance in a shot** (2026-12-30), for the enemy as well: they wait for the gun to steady before firing. Below 5 pixels
     the circle is not drawn, since it would hide the mark. At the sight the gun's own cloud is left out and drawn thin on the glass.
+154. **A supply carrier never dies to one shell** (2026-12-30): two of four were lost in a blink to shells from over 300 m, which the player could do nothing
+    about. A hit takes at most 35%, its cargo burns instead of blowing up, and a carrier shot at while it waits pulls back for nine seconds.

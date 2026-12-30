@@ -28,5 +28,9 @@ exports.run = async (g) => {
   assert(h.n > 100 && !h.miss.length, 'the aim help lays the gun on the tank itself, from every side ' + JSON.stringify(h).slice(0, 200));
   const t = await g.eval(() => { const b = window.__odyssey.current.debug.battle, me = b.player, u = b.units.find((x) => x.team === 1 && x.alive && !x.hulk), p = b.stance(u), V = p.pos.constructor, hit = (pen, dmg) => { me.hp = me.maxHp; const q = b.stance(me); b.hitTank(me, { pos: new V(), vel: new V(-400, 0, 0).applyQuaternion(q.q), team: 1, dmg, pen, cal: 160, splash: 0, owner: null, life: 4, kind: 'ap', bounced: 0 }, q.pos.clone().add(new V(2, 1.8, 0).applyQuaternion(q.q))); return (me.maxHp - me.hp) / me.maxHp; };
     const boom = (x, y) => { u.hp = u.maxHp; b.explode(new V(x, y, 0).applyQuaternion(p.q).add(p.pos), { dmg: 600, splash: 16, kind: 'bomb', owner: null }); return u.maxHp - u.hp; }; return { big: hit(990, 99999), near: boom(3, 0.8), far: boom(9, 0.8), off: boom(19, 0.8), alive: u.alive }; });
-  assert(t.big > 0.2 && t.big <= 0.3501, 'no single hit takes more than 35% of the Maus ' + JSON.stringify(t)); assert(t.near > t.far * 1.8 && t.far > 0 && t.off === 0, 'a burst fades with distance from the hull ' + JSON.stringify(t)); return r;
+  assert(t.big > 0.2 && t.big <= 0.3501, 'no single hit takes more than 35% of the Maus ' + JSON.stringify(t)); assert(t.near > t.far * 1.8 && t.far > 0 && t.off === 0, 'a burst fades with distance from the hull ' + JSON.stringify(t));
+  // a carrier you are guarding is never gone in one shot
+  const car = await g.eval(() => { const b = window.__odyssey.current.debug.battle, u = b.spawn('minnow', 0, b.near(b.roadAt(0.9), 20), 0, { truck: true }); b.damage(u, 99999, null); return { alive: u.alive, left: u.hp / u.maxHp }; });
+  assert(car.alive && car.left > 0.6, `a carrier is never lost to one hit (${JSON.stringify(car)})`);
+  return r;
 };
