@@ -15,6 +15,7 @@ import { showGL, clear2D } from '../../engine/gl';
 import { MERCY, battleOpen, ironLight, recordBattle, tidyIron, type Pay } from '../../systems/irontide';
 import { Battle3D } from './war/battle';
 import { MISSIONS } from './war/missions';
+import { RANGE, RANGE_I } from './war/range';
 import { Campaign } from './campaign';
 import { BattleView3D } from './war/view';
 
@@ -37,13 +38,13 @@ export function irontideRealm(game: Game): Realm {
 
   function startBattle(i: number, hero = false) {
     bi = i; heroic = hero; quit = false; camp.close(); view?.dispose(); battle?.dispose();
-    battle = new Battle3D(MISSIONS[i], { up: s.iron.up, tank: s.iron.tank, crew: s.iron.crew, heroic: hero, assist: s.iron.opts.assist, fate: String(s.odyssey.flags.gallowFate ?? '') }, s.settings.quality, s.settings.reducedMotion);
+    battle = new Battle3D(i === RANGE_I ? RANGE : MISSIONS[i], { up: s.iron.up, tank: s.iron.tank, crew: s.iron.crew, heroic: hero, assist: s.iron.opts.assist, fate: String(s.odyssey.flags.gallowFate ?? '') }, s.settings.quality, s.settings.reducedMotion);
     view = new BattleView3D(D, battle, s.iron.opts); view.quality = s.settings.quality; view.calm = s.settings.reducedMotion; view.shakeAmt = shakeOf(game); paused = false;
     mode = 'battle'; showGL(true);
     D.audio.musicSet(ODYSSEY_MOODS.ironBattle);
   }
   function endBattle() {
-    const b = battle!;
+    const b = battle!; if (bi === RANGE_I) { mode = 'camp'; showGL(false); D.audio.musicSet(ODYSSEY_MOODS.iron); camp.open(); return; } // the range keeps no score
     const r = recordBattle(s, bi, b, heroic);
     result = { ...r, won: b.state === 'won', quit, kills: b.kills }; resT = t;
     if (bi === 0 && b.gallowDown && !s.odyssey.flags.gallowFate) queue.push('gallow_down');
@@ -77,15 +78,15 @@ export function irontideRealm(game: Game): Realm {
     if (D.hit('pause')) { paused = !paused; D.Input.pressed = {}; D.audio.SFX.click(); }
     if (paused) return;
     const input = bot ? b.botInput() : v.input(dt);
-    b.advance(Math.min(dt, 1 / 15), input);
+    const t0 = performance.now(); b.advance(Math.min(dt, 1 / 15), input); v.meter.phys = performance.now() - t0;
     if (b.state !== 'play') endBattle();
   }
   function battleHud(dt: number) {
     const v = view!;
-    v.render(paused ? 0 : dt); if (paused) { pausePanel(); return; } v.hud();
+    const t0 = performance.now(); v.render(paused ? 0 : dt); v.meter.draw = performance.now() - t0; if (paused) { pausePanel(); return; } v.hud();
   }
 
-  const KEYS: [string, string][] = [['W S, A D', 'drive and turn'], ['Move, drag or arrows', 'aim'], ['Click or Space', 'fire'], ['Shift', 'scope (scroll or Z to zoom)'], ['1, 2', 'armour piercing, high explosive'], ['E', 'your tank’s trick'], ['3 to 6', 'the crew’s tricks'], ['M, F, R', 'mine, flares, repair'], ['Q', 'the paper plane']];
+  const KEYS: [string, string][] = [['W S, A D', 'drive and turn'], ['Move, drag or arrows', 'aim'], ['Click or Space', 'fire'], ['Shift', 'scope (scroll or Z to zoom)'], ['1, 2', 'armour piercing, high explosive'], ['E', 'your tank’s trick'], ['3 to 6', 'the crew’s tricks'], ['M, F, R', 'mine, flares, repair'], ['Q', 'the paper plane'], ['F3', 'speed of the game, in numbers']];
   const AIR: [string, string][] = [['W S, A D or arrows', 'pitch and roll'], ['Space', 'guns'], ['B, R, F', 'bomb, missile, flares'], ['V', 'follow the pointer'], ['Q', 'back to the tank']];
   /** Esc stops the war: the controls, the two ways to aim, and the way out */
   function pausePanel() {

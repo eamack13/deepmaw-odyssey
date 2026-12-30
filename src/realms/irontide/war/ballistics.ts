@@ -5,10 +5,8 @@ import * as THREE from 'three';
 
 export const G = 9.82, H = 1 / 120;
 /** one row per kind of thing that flies; `speed` where every gun of that kind shares it */
-export const PROJ = {
-  ap: { drag: 0.01 }, he: { drag: 0.01 }, flak: { drag: 0.01 }, bullet: { drag: 0.25, speed: 820 }, bomb: { drag: 0.01 },
-} as const;
-export type ProjKind = keyof typeof PROJ;
+export type ProjKind = 'ap' | 'he' | 'flak' | 'bullet' | 'bomb';
+export const PROJ: Record<ProjKind, { drag: number }> & { bullet: { drag: number; speed: number } } = { ap: { drag: 0.01 }, he: { drag: 0.01 }, flak: { drag: 0.01 }, bullet: { drag: 0.25, speed: 820 }, bomb: { drag: 0.01 } };
 
 /** The only place a projectile moves. */
 export function stepBallistic(p: THREE.Vector3, v: THREE.Vector3, drag: number, h = H) { v.y -= G * h; v.multiplyScalar(1 - drag * h); p.addScaledVector(v, h); }

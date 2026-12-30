@@ -4,6 +4,7 @@
 // rendering and HUD live in view.ts.
 import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
+import { RANGE_SCRIPT, levelRange } from './range';
 import { generate, heightAt, normalAt, mulberry, distToPolyline, forestAt, HALF, type Terrain } from './terrain';
 import { Physics, TankBody, GRAVITY, type TankSpec } from './physics';
 import { BattleWorld } from './world3d';
@@ -40,12 +41,12 @@ export interface Unit {
   /** the gun has run into its own limit: the slope keeps it from going low (or high) enough */
   stop: 'low' | 'high' | null;
   /** it has struck its flag (nobody but you shoots at it); it is a hulk that neither drives nor fires; its hull cannot go below this */
-  quarter?: boolean; hulk?: boolean; floor: number;
+  quarter?: boolean; hulk?: boolean; floor: number; /** drives but never shoots (the range) */ tame?: boolean;
   player?: boolean; ai: { goal: THREE.Vector3 | null; stuck: number; reverse: number; target: Unit | null; mark: Prop | null; err: number; think: number; hold?: THREE.Vector3; mineT: number; lane: number; path: [number, number][]; to: THREE.Vector3 | null; move: THREE.Vector3 | null; shots: number };
   wreckT: number; parked?: boolean; mines: number; flares: number; flareCd: number; repairCd: number; inkCd: number; truck?: boolean; arrived?: boolean;
 }
 /** something on the field that is not a tank but can be shot at: a fuel dump, the lantern, a wagon */
-export interface Prop { name: string; kind: 'dump' | 'lantern' | 'car'; pos: THREE.Vector3; r: number; hp: number; maxHp: number; armor: number; team: 0 | 1; body: CANNON.Body; obj: THREE.Group; alive: boolean; burnT: number; lamp?: THREE.MeshStandardMaterial; car?: { kind: CarKind; turret: THREE.Group | null; cd: number; on: boolean } }
+export interface Prop { name: string; kind: 'dump' | 'lantern' | 'car' | 'board'; pos: THREE.Vector3; r: number; hp: number; maxHp: number; armor: number; team: 0 | 1; body: CANNON.Body; obj: THREE.Group; alive: boolean; burnT: number; lamp?: THREE.MeshStandardMaterial; car?: { kind: CarKind; turret: THREE.Group | null; cd: number; on: boolean } }
 export interface Shell { pos: THREE.Vector3; vel: THREE.Vector3; team: 0 | 1; dmg: number; pen: number; splash: number; owner: Unit | Aircraft | null; life: number; kind: 'ap' | 'he' | 'bullet' | 'bomb' | 'flak'; bounced: number }
 export interface Mine { pos: THREE.Vector3; team: 0 | 1; obj: THREE.Mesh; armed: number }
 export interface Flare { pos: THREE.Vector3; vel: THREE.Vector3; team: 0 | 1; life: number }
@@ -65,7 +66,7 @@ let nextId = 1;
 export class Battle3D {
   T: Terrain; P: Physics; W: BattleWorld; fx: Fx; scene: THREE.Scene;
   units: Unit[] = []; shells: Shell[] = []; mines: Mine[] = []; flares: Flare[] = []; missiles: Missile[] = [];
-  planes: { a: Aircraft; model: PlaneModel; respawn: number }[] = [];
+  planes: { a: Aircraft; model: PlaneModel; respawn: number; /** on the range: flies this circle, whatever happens */ ring?: { x: number; z: number; r: number; alt: number; v: number } }[] = [];
   objectives: Objective[] = [];
   events: Ev[] = [];
   /** blows the player has just taken: where from, how hard (0..1), how long ago */
@@ -96,9 +97,9 @@ export class Battle3D {
   /** the crew's tricks: seconds until each is ready again, and what is running now */
   cds: Record<string, number> = {}; now = { boost: 0, fast: 1.5, brace: 0, puff: 0, steady: 0, rack: 0, charge: false }; private falling: { at: THREE.Vector3; t: number }[] = [];
   constructor(def: MissionDef, L: Loadout, quality: 'low' | 'medium' | 'high', calm = false) {
-    this.def = def; this.script = SCRIPTS[def.kind]; this.play = tankDef(L.tank); this.heroic = L.heroic; this.crew = L.crew; this.up = L.up; this.assist = L.assist ?? true; this.fate = L.fate ?? '';
+    this.def = def; this.script = def.kind === 'range' ? RANGE_SCRIPT : SCRIPTS[def.kind]; this.play = tankDef(L.tank); this.heroic = L.heroic; this.crew = L.crew; this.up = L.up; this.assist = L.assist ?? true; this.fate = L.fate ?? '';
     this.R = mulberry(def.seed * 97 + 5 + (L.heroic ? 1 : 0));
-    this.T = generate(def.seed, def.rail); this.nav = new Nav(this.T);
+    this.T = generate(def.seed, def.rail); if (def.kind === 'range') levelRange(this.T); this.nav = new Nav(this.T);
     this.P = new Physics(this.T);
     this.W = new BattleWorld(this.T, this.P, quality, calm, MOODS[def.mood]);
     this.scene = this.W.scene;
@@ -139,6 +140,7 @@ export class Battle3D {
   }
   private setup() {
     const south = this.roadAt(0.97); this.player = this.spawn(this.play.id, 0, south, Math.PI, { player: true });
+    if (this.def.kind === 'range') { const st = this.player.st; st.spec = this.player.body.spec = { ...st.spec }; this.script.setup(this); this.sync(); return; }
     for (let i = 0; i < this.friends; i++) this.spawn('minnow', 0, this.near(south, 60), Math.PI);
     this.script.setup(this); this.sync();
     // the ground has been fought over before
@@ -262,7 +264,7 @@ export class Battle3D {
     // a little dispersion, less for the Maus
     const sp = u.player ? (N.steady > 0 ? 0 : 0.0015) : 0.004 + (u.ai.err * 0.01);
     dir.x += (this.R() - 0.5) * sp; dir.y += (this.R() - 0.5) * sp; dir.z += (this.R() - 0.5) * sp; dir.normalize();
-    this.shells.push({ pos: mp.clone(), vel: dir.clone().multiplyScalar(v), team: u.team, dmg: u.st.dmg * (he ? 0.75 : 1) * (charge ? 2 : 1), pen: charge ? 999 : (he ? u.st.pen * 0.3 : u.st.pen) * (u.player && N.steady > 0 ? 1.33 : 1), splash: he ? u.st.splash * 2.2 : u.st.splash, owner: u, life: u.st.lob ? 30 : 14, kind: u.kind === 'puffer' ? 'flak' : he ? 'he' : 'ap', bounced: 0 });
+    this.shells.push({ pos: mp.clone(), vel: dir.clone().multiplyScalar(v), team: u.team, dmg: u.st.dmg * (he ? 0.75 : 1) * (charge ? 2 : 1), pen: charge ? 999 : (he ? u.st.pen * 0.3 : u.st.pen) * (u.player && N.steady > 0 ? 1.33 : 1), splash: he ? u.st.splash * 2.2 : u.st.splash, owner: u, life: u.st.lob ? 30 : 14, kind: u.kind === 'puffer' ? 'flak' : he ? 'he' : 'ap', bounced: 0 }); this.onShot?.(this.shells[this.shells.length - 1]);
     const big = u.kind === 'maus' || u.kind === 'gallow' ? 1.6 : u.kind === 'puffer' ? 0.4 : 1;
     this.fx.muzzle(mp, dir, big); u.model.barrel.position.z = -Math.min(0.75, 0.25 + big * 0.2);
     // recoil: the hull rocks back
@@ -312,7 +314,7 @@ export class Battle3D {
   }
   planeBomb(a: Aircraft) {
     if (a.bombCd > 0 || a.bombs <= 0) return false; a.bombCd = 0.6; a.bombs--;
-    this.shells.push({ pos: a.pos.clone().add(new THREE.Vector3(0, -1.5, 0)), vel: a.vel.clone(), team: a.team, dmg: 900, pen: 120, splash: 16, owner: a, life: 60, kind: 'bomb', bounced: 0 });
+    this.shells.push({ pos: a.pos.clone().add(new THREE.Vector3(0, -1.5, 0)), vel: a.vel.clone(), team: a.team, dmg: 900, pen: 120, splash: 16, owner: a, life: 60, kind: 'bomb', bounced: 0 }); this.onShot?.(this.shells[this.shells.length - 1]);
     return true;
   }
   planeMissile(a: Aircraft, target: { pos: THREE.Vector3 } | null) {
@@ -335,6 +337,10 @@ export class Battle3D {
   }
   ccip(): THREE.Vector3 | null { const a = this.plane?.a; return a ? fallTo(a.pos.clone().add(new THREE.Vector3(0, -1.5, 0)), a.vel, PROJ.bomb.drag, (x, z) => heightAt(this.T, x, z)) : null; }
 
+  /** what shells are tested against, for the range's armour view: thick plates red, thin ones green */
+  armourShape(u: Unit) {
+    const { len, wid, hgt } = u.st.spec, a = u.st.armor, tint = (mm: number) => new THREE.MeshBasicMaterial({ color: new THREE.Color().setHSL(0.36 * (1 - Math.min(1, mm / 240)), 0.9, 0.5), transparent: true, opacity: 0.45, depthWrite: false, toneMapped: false }), side = tint(a[1]), g = new THREE.Group(), m = new THREE.Mesh(new THREE.BoxGeometry(wid, hgt, len), [side, side, tint(a[3]), tint(a[3]), tint(a[0]), tint(a[2])]); m.position.y = 0.2; g.add(m); return g;
+  }
   // ---------------------------------------------------------------- damage
   /** what a shell coming along `dir` would do to this tank at a surface facing `normal`: the crosshair shows it, hitTank does it */
   judge(u: Unit, dir: THREE.Vector3, normal: THREE.Vector3, pen: number, burst = false) {
@@ -435,7 +441,7 @@ export class Battle3D {
     this.acc = Math.min(this.acc + dt, STEP * 4);
     while (this.acc >= STEP - 1e-6) {
       this.sync(); this.remember();
-      this.step(STEP, { ...input, ...H }); H.fire = H.bomb = H.missile = false; this.acc = Math.max(0, this.acc - STEP);
+      this.step(STEP, { ...input, ...H }); this.after?.(STEP); H.fire = H.bomb = H.missile = false; this.acc = Math.max(0, this.acc - STEP);
     }
     this.pose(this.acc / STEP);
   }
@@ -494,6 +500,8 @@ export class Battle3D {
   planeFlares(a: Aircraft) { if (a.flares <= 0 || a.flareCd > 0) return false; a.flares--; a.flareCd = 1.5; this.launchFlares(a.team, a.pos, a.vel); return true; }
 
   // ---------------------------------------------------------------- the simulation step
+  /** the range watches each shot leave */
+  onShot?: (s: Shell) => void; after?: (dt: number) => void;
   sound?: (kind: string, at: THREE.Vector3, size: number) => void;
   step(dt: number, input: BattleInput) {
     if (this.state !== 'play') return;
@@ -621,7 +629,7 @@ export class Battle3D {
     // enemy (and friendly) fighters
     const myPlane = this.plane?.a ?? null;
     for (const p of this.planes) {
-      const a = p.a;
+      const a = p.a; if (p.ring) { if (a.alive) fly(a, p.ring, this.t, heightAt(this.T, p.ring.x, p.ring.z)); continue; }
       if (!a.alive) { if (p.respawn > 0) { p.respawn -= dt; if (p.respawn <= 0) { this.scene.remove(p.model.group); this.planes.splice(this.planes.indexOf(p), 1); this.spawnFighter(1); break; } } continue; }
       // targets: your plane if you're flying, else your tankettes (the Maus is dug in or under fire from above)
       let target: { pos: THREE.Vector3; vel: THREE.Vector3 } | null = null;
@@ -647,7 +655,7 @@ export class Battle3D {
       if (hit || m.life <= 0) this.missiles.splice(i, 1);
     }
     // AI flak: puffer flak tanks shoot at any plane in range
-    for (const u of this.units) if (u.alive && u.st.role === 'flak' && !u.player) {
+    for (const u of this.units) if (u.alive && u.st.role === 'flak' && !u.player && !u.tame) {
       const targets = [...(myPlane && u.team === 1 ? [myPlane] : []), ...this.planes.filter((p) => p.a.alive && p.a.team !== u.team).map((p) => p.a)];
       const tgt = targets.find((pa) => pa.pos.distanceTo(this.unitPos(u)) < 1600); if (!tgt) continue;
       const lp = this.leadPos(u, tgt.pos, tgt.vel);
@@ -696,7 +704,7 @@ export class Battle3D {
   /** how far this crew can make out that one: haze, dark, a starshell overhead, or a muzzle flash */
   private sees(u: Unit, e: Unit, me: THREE.Vector3, p: THREE.Vector3) { const d = p.distanceTo(me), S = this.W.mood.sight, far = e.shown > 0 || this.lit(p) ? 900 : Math.min(900, S * 1.15); return d < far && !this.inked(me, p) && this.los(u, e); }
   private ai(u: Unit, dt: number) {
-    const A = u.ai, me = this.unitPos(u); if (u.quarter || u.hulk) { u.body.drive(0, 0, dt); return; }
+    const A = u.ai, me = this.unitPos(u); if (u.tame) { A.target = null; A.mark = null; } if (u.quarter || u.hulk) { u.body.drive(0, 0, dt); return; }
     A.think -= dt;
     if (A.think <= 0) {
       A.think = 0.6 + this.R() * 0.4; const far = u.st.role === 'artillery';
@@ -714,7 +722,7 @@ export class Battle3D {
         const g = this.script.goal?.(this, u); A.goal = g !== undefined ? g : A.move ?? (A.target ? this.unitPos(A.target) : this.roadAt(u.team === 1 ? 0.6 : 0.3));
         if (A.goal && !A.move && ((A.target && bd < 250) || (A.mark && A.mark.pos.distanceTo(me) < 210)) && !far) A.goal = null; // close enough to fight: stand and shoot
       }
-      if (A.move && A.move.distanceTo(me) < 16) A.move = null;
+      if (A.move && !u.tame && A.move.distanceTo(me) < 16) A.move = null;
       // lay a mine on the road now and then (crab crews); squids ink when someone is looking at them
       A.mineT -= 0.8; if (A.mineT <= 0 && u.mines > 0 && this.roadProgress(me) > 0 && distToPolyline(me.x, me.z, this.T.road).d < 8) { A.mineT = 40 + this.R() * 40; this.layMine(u); }
       if (u.kind === 'squid' && u.inkCd <= 0 && best && bd < 420) { u.inkCd = u.ace ? 24 : this.def.kind === 'works' ? 26 : 50; const f = u.body.forward(); this.ink(me.clone().add(new THREE.Vector3(f.x * 6, 0, f.z * 6)), u.ace ? 20 : 15, this.heroic ? 15 : 11); }
@@ -742,7 +750,7 @@ export class Battle3D {
     if (u.kind === 'eel' && A.target && throttle === 0) { const f = u.body.forward(), p = this.unitPos(A.target); let d = Math.atan2(p.x - me.x, p.z - me.z) - Math.atan2(f.x, f.z); d -= Math.round(d / 6.2832) * 6.2832; if (Math.abs(d) > 0.12) steer = Math.max(-1, Math.min(1, -d * 2)); }
     u.body.drive(u.tracks > 0 ? 0 : throttle * (u.truck ? 0.75 : 1) * (u.engine > 0 ? 0.5 : 1), u.tracks > 0 ? 0 : steer, dt);
     // aim and shoot
-    if (u.st.role === 'flak') return;
+    if (u.st.role === 'flak' || u.tame) return;
     const tgt = A.target?.alive && !A.target.quarter && !A.target.parked ? A.target : null;
     if (tgt && !(A.mark && p2(A.mark) && this.unitPos(tgt).distanceTo(me) > 150)) {
       const tp = this.unitPos(tgt).add(new THREE.Vector3(0, 1.2, 0)), v = tgt.body.chassis.velocity, lead = this.leadPos(u, tp, { x: v.x, y: 0, z: v.z }, u.st.lob ? 0.7 : 1);
@@ -788,5 +796,6 @@ export class Battle3D {
 
 const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3(), ZERO = new THREE.Vector3();
 /** the lantern is worth shooting at even with tanks about */
+const fly = (a: Aircraft, o: { x: number; z: number; r: number; alt: number; v: number }, t: number, y: number) => { const w = (t * o.v) / o.r, s = Math.sin(w), c = Math.cos(w); a.pos.set(o.x + s * o.r, y + o.alt, o.z + c * o.r); a.vel.set(c * o.v, 0, -s * o.v); a.q.setFromEuler(new THREE.Euler(0, Math.atan2(c, -s), Math.atan((o.v * o.v) / (o.r * 9.82)), 'YXZ')); };
 const p2 = (p: Prop) => p.kind === 'lantern', CHAR = new THREE.MeshStandardMaterial({ color: 0x1b1714, roughness: 1 });
 function segDist(a: THREE.Vector3, b: THREE.Vector3, p: THREE.Vector3) { const ab = b.clone().sub(a), t = Math.max(0, Math.min(1, p.clone().sub(a).dot(ab) / (ab.lengthSq() || 1))); return a.clone().addScaledVector(ab, t).distanceTo(p); }

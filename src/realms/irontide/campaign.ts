@@ -8,6 +8,7 @@ import { questName } from '../../story/dialogue';
 import { CREW, FRONT, OPENS, TANKS, TREE, battleOpen, buyNode, ironLight, levelOf, node, nodeCost, nodeLocked, rankCost, tankDef, trainCrew } from '../../systems/irontide';
 import { drawMap, MAP_H, MAP_W } from './war/campmap';
 import { MISSIONS } from './war/missions';
+import { RANGE_I } from './war/range';
 import type { Garage } from './war/garage';
 import type { TankKind } from './war/tankModel';
 import { drawCrew } from './crewArt';
@@ -73,6 +74,7 @@ export class Campaign {
       if (!busy && D.clickIn(p.x - 46, p.y - 26, 92, 74)) { if (open) { if (this.sel !== i) { this.sel = i; this.heroic = false; D.audio.SFX.click(); } } else D.ui.showToast('The road there is not open yet.', '#ffd8a0'); }
     });
     if (!busy) for (const [key, d] of [['ArrowRight', 1], ['KeyD', 1], ['ArrowLeft', -1], ['KeyA', -1]] as const) if (P[key]) { for (let k = 1; k <= FRONT; k++) { const n = (this.sel + d * k + FRONT * k) % FRONT; if (battleOpen(s, n)) { this.sel = n; this.heroic = false; D.audio.SFX.click(); break; } } }
+    if (!busy && (D.ui.button(212, V.h - 58, 128, 42, 'The Range', { size: 13 }) || P['KeyR'])) { this.roll(RANGE_I, false); return; }
     // the orders: a typed sheet pinned over the map
     const m = MISSIONS[this.sel], w = 352, x = V.w - w - 24, y = 84, h = V.h - 104; this.sheet(x, y, w, h);
     D.ui.txt('ORDERS', x + 26, y + 34, 12, RUST, 'left', D.util.FONT_U, 800); D.ui.txt(m.name, x + 26, y + 62, 27, INK, 'left', D.util.FONT_T, 800); D.ui.txt(m.sub, x + 26, y + 88, 14, 'rgba(42,32,24,0.7)', 'left', D.util.FONT_U, 600);
@@ -86,7 +88,7 @@ export class Campaign {
     }
     D.ui.txt(`Taking ${T.name}, ${T.role}`, x + 26, by - 26, 13, 'rgba(42,32,24,0.85)', 'left', D.util.FONT_U, 700); ctx.fillStyle = '#4a3a28'; D.ui.rr(x + w - 98, by - 42, 74, 30, 15); ctx.fill(); if (!busy && D.ui.button(x + w - 98, by - 42, 74, 30, 'Change', { size: 12 })) this.go('garage');
     if (!busy && (D.ui.button(x + 24, by, w - 48, 50, 'Roll out', { primary: true, size: 18 }) || P['Enter'])) { this.roll(this.sel, this.heroic); return; }
-    const act = Object.entries(S.odyssey.quests).filter(([, v]) => v === 'active').map(([k]) => k).filter((k) => /iron|lamp5|lamp7|mercy/.test(k)); act.slice(0, 2).forEach((q, i) => D.ui.txt(questName(q), 224, V.h - 46 + i * 20, 13.5, '#ffd8a0', 'left', D.util.FONT_U, 700));
+    const act = Object.entries(S.odyssey.quests).filter(([, v]) => v === 'active').map(([k]) => k).filter((k) => /iron|lamp5|lamp7|mercy/.test(k)); act.slice(0, 2).forEach((q, i) => D.ui.txt(questName(q), 356, V.h - 46 + i * 20, 13.5, '#ffd8a0', 'left', D.util.FONT_U, 700));
   }
   private sheet(x: number, y: number, w: number, h: number) { const D = this.game.deep, ctx = D.ctx; ctx.save(); ctx.shadowColor = 'rgba(0,0,0,0.6)'; ctx.shadowBlur = 24; ctx.shadowOffsetY = 8; ctx.fillStyle = PAPER; D.ui.rr(x, y, w, h, 3); ctx.fill(); ctx.restore(); ctx.fillStyle = D.ui.grad(0, y, 0, y + h, [[0, 'rgba(255,246,214,0.45)'], [0.3, 'rgba(255,246,214,0)'], [1, 'rgba(110,70,30,0.2)']]); ctx.fillRect(x, y, w, h); ctx.strokeStyle = 'rgba(90,60,30,0.35)'; ctx.lineWidth = 1; ctx.strokeRect(x + 9.5, y + 9.5, w - 19, h - 19); for (const q of [x + 20, x + w - 20]) { ctx.fillStyle = '#6a5230'; ctx.beginPath(); ctx.arc(q, y + 8, 5, 0, 7); ctx.fill(); ctx.fillStyle = BRASS; ctx.beginPath(); ctx.arc(q - 1, y + 7, 3.4, 0, 7); ctx.fill(); } }
 
