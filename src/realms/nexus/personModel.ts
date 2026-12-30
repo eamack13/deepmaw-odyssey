@@ -29,6 +29,10 @@ export interface PersonSpec {
   helmetUnderArm?: boolean; lantern?: boolean; wideHat?: string;
   /** the Painter: a brush in hand, and a smear of paint where the face should be */
   brush?: boolean; smudge?: string;
+  /** Mother Brine: layered shawls, and Mortimer the crab on her shoulder */
+  shawls?: string[]; crab?: boolean;
+  /** breadth: 1 is the base body */
+  girth?: number;
   scale?: number;
 }
 
@@ -63,7 +67,7 @@ export class PersonModel {
   readonly loaded: Promise<void>;
   private mixer!: THREE.AnimationMixer;
   private idle!: THREE.AnimationAction; private talk!: THREE.AnimationAction; private talking = false;
-  private lanternFlame: THREE.Sprite | null = null;
+  private lanternFlame: THREE.Sprite | null = null; private claw: THREE.Group | null = null;
   private t = Math.random() * 10;
   constructor(readonly spec: PersonSpec, readonly id: string) { this.loaded = this.build(); }
 
@@ -182,6 +186,24 @@ export class PersonModel {
       const sm = new THREE.Mesh(new THREE.PlaneGeometry(0.13, 0.08), new THREE.MeshStandardMaterial({ map: canvasTex(64, 64, (g, R) => { g.clearRect(0, 0, 64, 64); for (let i = 0; i < 9; i++) { g.strokeStyle = `rgba(${200 + R() * 55},${70 + R() * 40},${130 + R() * 40},${0.6 + R() * 0.4})`; g.lineWidth = 5 + R() * 8; g.lineCap = 'round'; g.beginPath(); g.moveTo(4 + R() * 10, 10 + R() * 44); g.lineTo(50 + R() * 10, 12 + R() * 40); g.stroke(); } }, 3), transparent: true, alphaTest: 0.1, roughness: 0.4 }));
       attach(bone('Head'), sm, W(0, 1.675, 0.105, 0, 0, 0.15));
     }
+    if (sp.shawls) sp.shawls.forEach((c, i) => { // each shawl a loose cone over the last, longer and lower toward the outside, points falling front and back
+      const top = 0.1 + i * 0.012, h = 0.2 + i * 0.075, r = 0.235 + i * 0.022, geo = new THREE.CylinderGeometry(top, r, h, 36, 5, true), p = geo.getAttribute('position') as THREE.BufferAttribute;
+      for (let k = 0; k < p.count; k++) { const t = 0.5 - p.getY(k) / h, a = Math.atan2(p.getX(k), p.getZ(k)), fold = 1 + Math.sin(a * 11 + i * 2) * 0.035 * t; p.setXYZ(k, p.getX(k) * fold, p.getY(k) - t * t * Math.abs(Math.cos(a)) ** 3 * (0.08 + i * 0.03), p.getZ(k) * fold); }
+      geo.computeVertexNormals(); const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: wool, color: c, roughness: 0.95, side: THREE.DoubleSide })); m.scale.set(1, 1, 0.72);
+      const g2 = new THREE.Group(); g2.add(m); attach(bone('spine_03'), g2, W(0, 1.5 - h / 2 - i * 0.012, -0.012));
+    });
+    if (sp.crab) { // Mortimer: disapproves of everything
+      const cg = new THREE.Group(), shell = new THREE.MeshStandardMaterial({ color: 0xd8552e, roughness: 0.45, envMapIntensity: 1.4 }), dark = new THREE.MeshStandardMaterial({ color: 0x9a3218, roughness: 0.6 }), ball = new THREE.SphereGeometry(1, 16, 12);
+      const add = (mat: THREE.Material, x: number, y: number, z: number, sx: number, sy: number, sz: number, rz = 0, to: THREE.Object3D = cg) => { const m = new THREE.Mesh(ball, mat); m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.rotation.z = rz; to.add(m); return m; };
+      add(shell, 0, 0.045, 0, 0.062, 0.036, 0.046); add(dark, 0, 0.032, 0.006, 0.055, 0.024, 0.043);
+      for (const q of [-1, 1]) {
+        add(shell, q * 0.022, 0.092, 0.03, 0.006, 0.02, 0.006); add(new THREE.MeshStandardMaterial({ color: 0xf6f0e4, roughness: 0.2 }), q * 0.022, 0.114, 0.032, 0.013, 0.013, 0.013); add(new THREE.MeshStandardMaterial({ color: 0x14100e, roughness: 0.1 }), q * 0.021, 0.113, 0.042, 0.006, 0.007, 0.005);
+        add(dark, q * 0.022, 0.126, 0.034, 0.016, 0.004, 0.013, q * -0.45); // the brow
+        const claw = new THREE.Group(); claw.position.set(q * 0.07, 0.05, 0.035); cg.add(claw); add(dark, 0, -0.004, 0, 0.022, 0.009, 0.009, q * 0.5, claw); add(shell, q * 0.026, 0.02, 0.012, 0.018, 0.024, 0.013, q * -0.3, claw); add(shell, q * 0.012, 0.045, 0.014, 0.005, 0.016, 0.007, q * -0.35, claw); add(shell, q * 0.036, 0.045, 0.014, 0.007, 0.018, 0.008, q * 0.15, claw); if (q > 0) this.claw = claw;
+        for (let k = 0; k < 3; k++) { const l = add(dark, q * 0.066, 0.022, 0.015 - k * 0.022, 0.026, 0.006, 0.006, q * -0.6); l.rotation.y = q * (k - 1) * -0.4; }
+      }
+      cg.scale.setScalar(1.15); const w2 = new THREE.Group(); w2.add(cg); attach(bone('clavicle_l'), w2, W(0.155, 1.49, 0.0, 0, 0.35, -0.12));
+    }
     // a hit-box for clicks and the talk prompt
     const hit = new THREE.Mesh(new THREE.BoxGeometry(0.8, 1.9, 0.8), new THREE.MeshBasicMaterial({ visible: false })); hit.position.y = 0.95; Object.assign(hit.userData, { kind: 'npc', id: this.id }); this.group.add(hit);
     // animation: a slow idle, a livelier one while talking
@@ -189,7 +211,7 @@ export class PersonModel {
     const clip = (n: string) => sh.clips.find((c) => c.name === n)!;
     this.idle = this.mixer.clipAction(clip('Idle_Loop')); this.talk = this.mixer.clipAction(clip('Idle_Talking_Loop'));
     this.idle.play(); this.idle.time = Math.random() * 3; this.talk.setEffectiveWeight(0).play();
-    root.scale.setScalar(sp.scale ?? 1);
+    root.scale.setScalar(sp.scale ?? 1); root.scale.x *= sp.girth ?? 1; root.scale.z *= sp.girth ?? 1;
     this.group.add(root);
     this.ready = true;
   }
@@ -200,6 +222,7 @@ export class PersonModel {
     this.t += dt;
     if (talking !== this.talking) { this.talking = talking; const [a, b] = talking ? [this.idle, this.talk] : [this.talk, this.idle]; b.setEffectiveWeight(1); a.crossFadeTo(b, 0.35, false); }
     this.mixer.update(dt);
+    if (this.claw) { const k = (this.t % 7) / 1.1; this.claw.rotation.z = k < 1 ? Math.sin(k * Math.PI * 4) * 0.35 * (1 - k) : 0; } // Mortimer snips at the air now and then
     if (this.lanternFlame) { const k = 0.8 + 0.2 * Math.sin(this.t * 13) * Math.sin(this.t * 7); this.lanternFlame.scale.set(0.22 * k, 0.26 * k, 1); }
   }
 }
@@ -208,5 +231,7 @@ export class PersonModel {
 export const LOOKS: Record<string, PersonSpec> = {
   cass: { hair: 'simpleparted', hairColor: '#2a2630', coat: '#2a2e3a', coatTrim: '#9fb4ff', boots: '#18161c', skirt: { length: 0.44, flare: 0.07, open: 0.9 }, trousers: '#3a3c4c', belt: '#5a3a26', buttons: true, scarf: '#6a1f2e', helmetUnderArm: true, scale: 1.03 },
   painter: { hair: 'long', hairColor: '#0a0608', coat: '#2a1420', coatTrim: '#e86aa0', boots: '#120c10', skirt: { length: 0.98, flare: 0.3, color: '#241018' }, wideHat: '#141016', brush: true, smudge: '#e86aa0', scale: 1.08 },
+  brine: { hair: 'buns', hairColor: '#cfc8bc', coat: '#3a4a3a', coatTrim: '#8a6a3a', boots: '#241a16', skirt: { length: 0.92, flare: 0.26, color: '#2e3a34' }, shawls: ['#6a5a3a', '#4a5a6a', '#6a3a4a', '#3f5a44'], crab: true, scale: 0.93, girth: 1.14 },
+  mara: { hair: 'long', hairColor: '#4a6a68', coat: '#27484a', coatTrim: '#8ad0d8', boots: '#1a2224', skirt: { length: 0.98, flare: 0.24, color: '#1e3a3e' }, shawls: ['#3a6a6a', '#2c5254'], scale: 1.0 },
   wren: { hair: 'buns', hairColor: '#1c1418', coat: '#2a2234', coatTrim: '#ffb35a', boots: '#241a16', skirt: { length: 0.78, flare: 0.2, color: '#221c2a' }, cape: '#1a1624', lantern: true, scale: 0.96 },
 };

@@ -1,6 +1,7 @@
 // Iron Tide's campaign: which battles are open, what they pay, the Garage (tanks and modules bought with scrap), the
 // crew (skills bought with stripes, which only new victories give) and the Light. Plain data and rules, no drawing:
 // the battles themselves live in src/realms/irontide/war/.
+import { perk } from './account';
 import type { GameState } from '../state/gamestate';
 
 export type PlayTank = 'maus' | 'minnow' | 'crab' | 'squid' | 'eel' | 'octopus' | 'puffer' | 'gallow';
@@ -109,7 +110,7 @@ export function recordBattle(gs: GameState, i: number, b: Outcome, heroic = fals
   const s = gs.iron, won = b.state === 'won', before = ironLight(s), first = won && !s.won[i], ace = won && b.livesLost === 0 && !s.ace[i], hero = won && heroic && !s.heroic[i];
   s.battles++; if (won) s.won[i] = true; if (ace) s.ace[i] = true; if (hero) s.heroic[i] = true;
   s.best[i] = Math.max(s.best[i], b.kills);
-  const scrap = Math.round(((won ? 50 + 14 * i : 12) + b.kills * 4) * (heroic && won ? 1.6 : 1)), pearls = (first ? 60 + 20 * i : 0) + (hero ? 80 : 0), stripes = +first + +ace + +hero;
+  const scrap = Math.round(perk(gs, 'gunnery', (won ? 50 + 14 * i : 12) + b.kills * 4) * (heroic && won ? 1.6 : 1)), pearls = (first ? 60 + 20 * i : 0) + (hero ? 80 : 0), stripes = +first + +ace + +hero;
   gs.wallet.mats.scrap = (gs.wallet.mats.scrap || 0) + scrap; gs.deep.pearls += pearls; s.stripes += stripes;
   // what other worlds read: the front's Light, and how many battles have been won (the Grotto grows generators from it)
   gs.odyssey.flags.light_irontide = ironLight(s); gs.odyssey.flags.ironVictories = s.won.filter(Boolean).length;

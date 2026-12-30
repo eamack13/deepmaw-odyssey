@@ -26,4 +26,6 @@ export interface Realm {
   readonly ownsInputFrame?: boolean;
   /** True while the realm is taking typed text (global hotkeys like M for mute are suspended). */
   readonly capturesText?: boolean;
+  /** True while a large panel covers the middle of the screen (toasts move out of its way). */
+  readonly panelOpen?: boolean;
 }

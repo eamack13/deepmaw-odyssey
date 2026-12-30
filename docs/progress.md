@@ -61,9 +61,17 @@ Reference while working on any area: [polish-notes.md](polish-notes.md) (the own
 - [~] Slower, weightier planes ✓; smoothed input ✓; auto-level ✓; HUD ✓; still: the optional mouse-aim mode
 - [x] Missiles: lock warning, working flares, no one-shot deaths, hit feedback
 
+**Progression (prompt §2.16)**
+- [x] Account Level with a reward every level and titles, eight skills, three daily and two weekly challenges (`systems/account.ts`, menu → Your Account; e2e 18, shots `account-*.png`)
+- [x] Settings card: music, sound, shake and flash sliders, quality, calm motion
+- [x] Collections: 28 ladders, 144 rungs (`systems/collections.ts`)
+- [x] The Wardrobe (24 colours on your real Diver) and Trade Letters (`systems/wardrobe.ts`, e2e 19); docs/multiplayer.md
+- [x] Mother Brine and Mortimer at an open stall in the 3D Market, with her scenes and shop
+- [ ] Skill perks; a real Post Office building in the city (it opens from the menu at Lamp VII for now)
+
 **Research (overhaul §1, research-protocol.md)**
 - [x] Batch 1 (onboarding, game feel, three.js, hubs, story) and its summary
-- [~] Batch 1 changes: hints ✓, lights ✓, footsteps ✓, dialogue tests ✓, ambience ✓, honest doors ✓, barks ✓; still: shake slider
+- [~] Batch 1 changes: hints ✓, lights ✓, footsteps ✓, dialogue tests ✓, ambience ✓, honest doors ✓, barks ✓, shake slider ✓ (Deep, Nexus, crossings; Iron Tide with its next merge)
 - [x] Batch 2: Learn to Fly, tower defense, time loops, idle, and its summary (`docs/research/BATCH-2-SUMMARY.md`)
 - [~] Batch 2 changes: design rules for the Refraction and the Grotto written into design.md ✓; Learn to Fly changes 1–6 and TD changes 7–10 are the Skyward items above
 - [ ] Batch 3: tank combat, flight, naval, party games, retention

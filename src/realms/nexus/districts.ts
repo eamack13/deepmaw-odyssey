@@ -172,11 +172,12 @@ export async function market(c: DistrictCtx) {
   placeKit(c.scene, 'town', 'fountain-round-detail', 'nexus', 37, Y, 14.5, 0, 2.4);
   c.world.box(37, 14.5, 4.4, 4.4, 0, Y + 1.15);
   const pool = new THREE.Mesh(new THREE.RingGeometry(1.05, 2.05, 28), new THREE.MeshStandardMaterial({ color: 0x0c1a22, roughness: 0.05, metalness: 0.8 })); pool.rotation.x = -Math.PI / 2; pool.position.set(37, Y + 0.95, 14.5); c.scene.add(pool);
+  const STALL_TOP = 0.86;
   // stalls: along the house fronts (between the doors) and along the canal railing
   const stall = (pack: string, name: string, x: number, z: number, r: number, w: number, d: number, s = 1) => { parts.push({ pack, name, m: at(x, Y, z, r, s) }); c.world.box(x, z, w, d, 0, Y + 2.6); };
   stall('qp', 'Stall_Empty', 28, 19.6, Math.PI, 2, 1.1);
   stall('qp', 'Stall_Empty', 38, 19.6, Math.PI, 2, 1.1);
-  stall('qp', 'Stall_Empty', 48, 19.6, Math.PI, 2, 1.1); // Mother Brine's, shuttered
+  stall('qp', 'Stall_Empty', 48, 19.6, Math.PI, 2, 1.1); // Mother Brine's
   stall('qp', 'Stall_Cart_Empty', 29.5, 8.6, 0, 3.2, 1.2);
   stall('qp', 'Stall_Cart_Empty', 35.5, 8.6, 0, 3.2, 1.2);
   placeKit(c.scene, 'town', 'stall-red', 'nexus', 51.6, Y, 11.5, -Math.PI / 2, 2.1); c.world.box(51.6, 11.5, 2.2, 2.2, 0, Y + 2.6);
@@ -198,9 +199,8 @@ export async function market(c: DistrictCtx) {
   // festoon lights across the square, and one warm light at its heart
   for (const [ax, az, bx, bz] of [[27, 20.8, 30, 7.3], [36, 20.8, 38, 7.3], [46, 20.8, 47, 7.3], [24.4, 12, 53.6, 17]] as [number, number, number, number][]) festoon(c, new THREE.Vector3(ax, Y + 4.6, az), new THREE.Vector3(bx, Y + 3.6, bz), 14, 1.1);
   if (c.quality !== 'low') { const L = new THREE.PointLight(0xffb060, 16, 22, 1.6); L.position.set(37, Y + 4.5, 14); c.scene.add(L); }
-  // Mother Brine's stall: shuttered, a chalk line on the boards
-  const shutter = K.box(1.8, 1.05, 0.06, A.planks()); shutter.position.set(48, Y + 1.25, 19.05); c.scene.add(shutter);
-  c.spots.push({ id: 'brine', kind: 'lm', pos: new THREE.Vector3(48, Y, 18.2), r: 1.5, label: 'Mother Brine’s stall' });
+  // Mother Brine's stall is open: jars, bottles, a coin pile and a candle on the counter (she stands behind it: plaza.ts)
+  for (const [name, dx, dz, r] of [['Coin_Pile', -0.62, -0.1, 0], ['SmallBottles_1', -0.25, 0.12, 0.2], ['Potion_2', 0.12, 0.1, 0], ['Potion_4', 0.3, -0.12, 0.6], ['Mug', 0.52, 0.12, 0.4], ['CandleStick', 0.76, 0, 0]] as [string, number, number, number][]) parts.push({ pack: 'qp', name, m: at(48 + dx, Y + STALL_TOP, 19.6 + dz, r) });
   const g = await mergeKit(parts, 'nexus'); g.name = 'market'; c.scene.add(g);
 }
 

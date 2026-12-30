@@ -20,6 +20,17 @@ canvas{display:block;position:fixed;inset:0;width:100vw;height:100vh;touch-actio
 #overlay .row{display:flex;gap:10px;margin-top:12px;flex-wrap:wrap}
 #overlay button{font:inherit;font-weight:700;border:0;border-radius:10px;padding:10px 16px;cursor:pointer;background:rgba(120,200,240,0.22);color:#eaf7ff}
 #overlay button.primary{background:#ffc14a;color:#1a1206}
+#overlay .settings label,#overlay .settings .pick{display:flex;align-items:center;gap:10px;margin:0 0 12px;font-size:15px}
+#overlay .settings span{flex:0 0 120px}
+#overlay .settings input{flex:1;min-width:0;accent-color:#ffc14a;height:26px}
+#overlay .settings output{width:46px;text-align:right;font-family:"IBM Plex Mono",monospace;font-size:13px;opacity:.8}
+#overlay .settings .pick button{flex:1}
+#overlay .settings .pick button[aria-pressed=true]{background:#ffc14a;color:#1a1206}
+#overlay .post .pick{display:flex;align-items:center;gap:10px;margin:0 0 10px;font-size:15px}
+#overlay .post span{flex:0 0 110px}
+#overlay .post select,#overlay .post input{flex:1;min-width:0;font:inherit;padding:8px 10px;border-radius:9px;border:1px solid rgba(160,220,255,0.3);background:#04101c;color:#eaf7ff}
+#overlay .post textarea{height:84px;margin-top:14px}
+#overlay :focus-visible{outline:2px solid #ffe28a;outline-offset:2px}
 #overlay .msg{min-height:18px;font-size:13px;margin-top:8px;color:#ffd06a}
 </style>
 </head>

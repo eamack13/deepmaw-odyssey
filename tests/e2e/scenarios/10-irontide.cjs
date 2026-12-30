@@ -17,7 +17,6 @@ function seed() {
 }
 module.exports.options = { storage: { 'deepmaw.odyssey': JSON.stringify(seed()) } };
 
-const MOTION = [1030 / 800 * 1280 - 1280, 443 / 500 * 800]; // where the button sits in a 1280 × 800 window
 module.exports.run = async (g) => {
   const R = (expr) => g.eval(new Function('const r = window.__odyssey.current; const S = window.__odyssey.state; ' + (expr.includes(';') ? expr : 'return ' + expr + ';')));
   await g.eval(() => { window.__odyssey.renderEvery = 6; });
@@ -168,10 +167,8 @@ module.exports.run = async (g) => {
   await g.eval(() => { window.__odyssey.renderEvery = 6; });
   await R('r.debug.goHome()'); await g.advance(2.5);
   assert(await g.realm() === 'nexus3d', 'back through the Gate to the 3D city');
-  // the menu's Motion button: click it, and it stays
-  await g.advance(3.5); await R('r.debug.panel = "menu"'); await g.advance(0.3); await g.shot('m6-12-menu-motion');
-  const calm = await R('S.settings.reducedMotion'); await g.page.mouse.click(...MOTION); await g.advance(0.3);
-  assert(await R('S.settings.reducedMotion') === !calm, 'the Motion button switches reduced motion'); await g.page.mouse.click(...MOTION); await g.advance(0.3); await R('r.debug.panel = null');
+  // calm motion, from the settings card, reaches this world too
+  await g.advance(3.5); await g.eval(() => window.__odyssey.openSettings()); await g.page.click('[data-m="1"]'); assert(await R('S.settings.reducedMotion') === true, 'calm motion on'); await g.page.click('[data-m="0"]'); await g.page.click('#st-close');
   await R('r.debug.talk("wren")');
   assert(await R('r.debug.dlg && r.debug.dlg.scene.id') === 'wren_lamp5', 'Wren offers Lamp V');
   await runDialogue(g); await g.advance(8.5);

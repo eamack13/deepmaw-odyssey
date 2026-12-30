@@ -337,3 +337,33 @@ for 3 s and measures kit triangles (20,604 today, 15,000 required), and prints w
   off with reduced motion.
 - **Saves:** three backups, one every ten minutes. A damaged save loads the newest backup. Two failed saves in a row show a
   warning with a save code; if storage is full, the oldest backups give way to the save itself.
+
+## 126. The Account watches, the worlds never report
+- **How it counts:** `systems/account.ts` reads numbers already in the save about once a second and turns growth into
+  experience. No world needs to know it exists, and a world that starts over in a new Facet takes nothing away.
+- **Old saves:** what was already done is worth experience on first sight, but never finishes that day's challenges.
+- **Pace:** level 100 needs about 95,000 XP. After it the climb starts over as a new Tide; levels keep paying.
+- **Challenges:** three a day and two a week, dealt from the date and the Portrait's seed, only from worlds already reached.
+  Missing a day costs nothing and there are no streaks to lose.
+- **Before the Reveal** it says nothing, so the disguise holds.
+
+## 127. One settings card, real sliders
+- Music, sound effects, shake and flashes have separate sliders (page elements, so keyboard and trackpad both work).
+  Calm motion always means no shake and at most 30% flashes. The Deep, the Nexus and the crossings obey them now.
+- A toast never covers an open panel: while one is open, toasts wait their turn along the bottom edge.
+
+## 128. Cosmetics are the only thing that can be traded
+- **The Wardrobe:** 24 colours for the suit, the helmet and the fish. Most cost Tide Marks and can be traded; a few are earned
+  (levels, skills) and cannot. What you wear goes over what the Portrait paints; feathers, rust, moss and salt still show.
+- **Trade Letters** open with Lamp VII, as the lamp table says. A copy of something you own arrives as half its price.
+- **Collections:** 28 ladders, 144 rungs, each worth experience. A rung earned stays earned in every Facet.
+
+## 129. Mother Brine keeps her stall
+- The 3D city had left her stall shuttered, though Chapter I says you meet her. She now stands behind an open counter with
+  Mortimer on her shoulder, with her original scenes and her Market, and she calls out as you pass.
+
+## 130. Foundations for the last four worlds
+- The Rush, the Grey Armada, the Small World and the Refraction each have their own part of the save, a Light rule and a
+  registered realm, laid down before anyone builds them, so four builders never edit the same shared file.
+- New parts of the save need no version bump: `withDefaults` fills them, and a unit test loads an old save to prove it.
+- Nothing in the city leads to a world until it is built and tested.

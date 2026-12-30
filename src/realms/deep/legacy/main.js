@@ -44,6 +44,7 @@ function finishStage() {
   if (G.run.ambushes) rows.push({ k: `Ambushes survived ×${G.run.ambushes}`, v: G.run.ambushes * 15 });
   if (G.run.escapes) rows.push({ k: `Escapes ×${G.run.escapes}`, v: G.run.escapes * 25 });
   if (!PL.hitThisBoss) rows.push({ k: 'Flawless boss fight', v: 30 });
+  const extra = env.hooks.swimPerk(rows.reduce((a, r) => a + r.v, 0)); if (extra) rows.push({ k: 'Swimming skill', v: extra });
   const total = rows.reduce((a, r) => a + r.v, 0);
   SAVE.pearls += total; SAVE.stats.pearls += G.run.pearls;
   const rel = SAVE.relics[id] = prevRel.slice(); for (const i of G.run.relics) rel[i] = true;
@@ -198,7 +199,7 @@ function updateCam(dt) {
 
 // ---------------- rendering the dive ----------------
 function renderPlay(a) {
-  const cx = lerp(G.cam.px, G.cam.x, a), cy = lerp(G.cam.py, G.cam.y, a), sh = G.shake;
+  const cx = lerp(G.cam.px, G.cam.x, a), cy = lerp(G.cam.py, G.cam.y, a), sh = G.shake * env.hooks.feel().shake;
   const ox = sh ? (Math.sin(G.t * 91) + Math.sin(G.t * 57)) * sh * 0.5 : 0, oy = sh ? (Math.cos(G.t * 83) + Math.sin(G.t * 61)) * sh * 0.5 : 0;
   const camX = cx - ox, camY = cy - oy;
   setView(); drawBackground(LV, camX, camY, G.t);
@@ -257,7 +258,7 @@ function renderPlay(a) {
     for (const r of LV.relics) if (!r.taken && Math.abs(r.x - PL.x) < 900) { glow(r.x, r.y, 50, '#ffcf6a', 0.6 * k); drawRelic(r.x, r.y, 14, G.t); } }
   ctx.globalCompositeOperation = 'source-over'; ctx.restore();
   if (G.ink > 0) { ctx.fillStyle = `rgba(8,4,16,${Math.min(0.85, G.ink * 0.6)})`; for (let i = 0; i < 7; i++) { ctx.beginPath(); ctx.arc((i * 263) % V.w, (i * 151 + 80) % V.h, 160 + (i % 3) * 60, 0, TAU); ctx.fill(); } }
-  if (G.flash > 0) { ctx.globalAlpha = Math.min(1, G.flash) * 0.6; ctx.fillStyle = G.flashCol; ctx.fillRect(0, 0, V.w, V.h); ctx.globalAlpha = 1; }
+  if (G.flash > 0) { ctx.globalAlpha = Math.min(1, G.flash) * 0.6 * env.hooks.feel().flash; ctx.fillStyle = G.flashCol; ctx.fillRect(0, 0, V.w, V.h); ctx.globalAlpha = 1; }
   // low-health vignette
   if (PL.hp <= 2 && !PL.dead) { const g = ctx.createRadialGradient(V.w / 2, V.h / 2, V.h * 0.35, V.w / 2, V.h / 2, V.h * 0.9); g.addColorStop(0, 'rgba(120,0,20,0)'); g.addColorStop(1, `rgba(140,0,30,${0.3 + 0.15 * Math.sin(G.t * 6)})`); ctx.fillStyle = g; ctx.fillRect(0, 0, V.w, V.h); }
   if (G.bossIntro && G.boss) drawBossIntro(G.boss, G.bossIntro.t / G.bossIntro.dur);

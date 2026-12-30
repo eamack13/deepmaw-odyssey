@@ -368,9 +368,11 @@ export class DiverModel {
 
 import type { GameState } from '../../state/gamestate';
 import { portraitSpec, worldWeights } from '../../portrait/spec';
+import { worn } from '../../systems/wardrobe';
 /** the 3D suit's look, from the same numbers that paint the Portrait */
 export function diverLook(s: GameState): DiverLook {
   const p = portraitSpec(s), w = worldWeights(s);
-  return { suit: p.pal.suit, brass: p.pal.brass, fish: p.pal.fish, fishDark: p.pal.fishDark, belly: p.pal.belly,
+  const S = worn(s, 'suit')?.cols, M = worn(s, 'metal')?.cols, F = worn(s, 'fish')?.cols; // what you chose to wear, over what the Portrait paints
+  return { suit: S?.[0] ?? p.pal.suit, brass: M?.[0] ?? p.pal.brass, fish: F?.[0] ?? p.pal.fish, fishDark: F?.[1] ?? p.pal.fishDark, belly: F?.[2] ?? p.pal.belly,
     feathers: w.skyward, iron: w.irontide, moss: w.grotto, salt: Math.min(1, w.deep * 0.12 + w.armada) };
 }

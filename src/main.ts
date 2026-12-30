@@ -8,10 +8,16 @@ import { nexusPlazaRealm } from './realms/nexus/nexusPlaza';
 import { skywardRealm } from './realms/skyward/skyward';
 import { grottoRealm, pickDream, type SleptSummary } from './realms/grotto/grotto';
 import { irontideRealm } from './realms/irontide/irontide';
+import { rushRealm } from './realms/rush/rush';
+import { armadaRealm } from './realms/armada/armada';
+import { smallworldRealm } from './realms/smallworld/smallworld';
+import { refractionRealm } from './realms/refraction/refraction';
 import { tick as grottoTick, offlineEarnings, earn, checkAchievements, grottoLight } from './systems/grotto';
 import { LAMPS } from './systems/light';
 import { applyEffects } from './story/dialogue';
 import { worldLight } from './systems/light';
+import { collect } from './systems/collections';
+import { watch } from './systems/account';
 
 const canvas = document.getElementById('c') as HTMLCanvasElement;
 const game = new Game(canvas);
@@ -22,6 +28,10 @@ game.register(nexusPlazaRealm); // the Nexus is always 3D (owner's direction)
 game.register(skywardRealm);
 game.register(grottoRealm);
 game.register(irontideRealm);
+game.register(rushRealm);
+game.register(armadaRealm);
+game.register(smallworldRealm);
+game.register(refractionRealm);
 
 // The disguise breaks: the Leviathan's ending cracks into the login.
 game.on('reveal', () => game.travel('reveal'));
@@ -49,6 +59,15 @@ game.on('frame', (dt: number) => {
     const s = game.state, q = s.odyssey.quests;
     if (s.odyssey.lampsLit === 3 && grottoLight(G) >= LAMPS[3].need && !s.odyssey.flags.lamp4Told) { s.odyssey.flags.lamp4Told = true; q.q_lamp4 = 'active'; game.deep.ui.showToast('The Grotto’s light is enough for Lamp IV. Wren is waiting.', '#fff1c8'); }
   }
+});
+
+// The Account watches everything you do, in every world. Before the Reveal it stays quiet: the disguise holds.
+let accT = 0;
+game.on('frame', (dt: number) => {
+  accT += dt; if (accT < 1) return; accT = 0;
+  const got = collect(game.state), told = [...watch(game.state), ...got]; if (!game.state.odyssey.revealed) return;
+  const n = told.find((t) => t.kind === 'level') || told.find((t) => t.kind === 'task') || told[0]; // one at a time: the biggest news
+  if (n) game.deep.ui.showToast(n.text, n.kind === 'level' ? '#ffe28a' : '#9fe0c0');
 });
 
 // "Leaving the game sends you here": if you've been away, you wake in the Grotto to a "While you slept…" card.
