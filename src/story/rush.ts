@@ -86,3 +86,12 @@ export function rushScene(s: GameState, who: string): string {
 export const rushNews = (s: GameState, who: string) => !rushScene(s, who).startsWith('talk_');
 /** plays by itself when you walk in */
 export function rushArrival(s: GameState): string | null { const f = s.odyssey.flags; if (!f.rushOpen) return 'rush_open'; if (s.odyssey.lampsLit >= 9 && !f.wrenRush) return 'wren_rush'; return null; }
+
+/** what they say when they win, and when they come last, for each booth */
+export const QUIPS: Record<string, Record<string, [string, string]>> = {
+  cassius: { tinmaus: ['Twice. That was the second.', 'It’s a toy. I don’t practise with toys.'], duel: ['You strike like you’re late for something.', 'The sun was in my… it’s night. Fine.'], puffer: ['I just didn’t look at him.', 'He was looking at me. He has very kind eyes.'], sitting: ['Observation, Diver. It’s all I’ve ever done.', 'I was looking at the wrong thing.'] },
+  gallow: { tinmaus: ['THAT WAS A PINCH, BUCKET.', 'I WAS PUSHED BY WIND.'], duel: ['EN GARDE. THAT’S CRAB FOR SORRY.', 'THE LAMP IS A CIVILIAN. I DON’T TAKE ORDERS FROM IT.'], puffer: ['DISCIPLINE. THE FISH HAD NONE.', 'I HAVE CLAWS. IT IS A BALLOON. WHO PLANNED THIS?'], sitting: ['IT’S A MAP. IT’S ALWAYS A MAP.', 'THAT IS EXACTLY WHAT IT LOOKED LIKE FROM MY SIDE.'] },
+  pip: { tinmaus: ['Eleven degrees. I said eleven.', 'The table was not to specification.'], duel: ['Oh. Did I… do beg your pardon.', 'The plank was not to specification.'], puffer: ['It’s only geometry, if you don’t meet his eye.', 'I was calculating.'], sitting: ['It’s to scale.', 'I ran out of time at the grid.'] },
+  bramble: { tinmaus: ['Did I? Oh, Pip, look, I—', 'I was being the pie.'], duel: ['I was only pointing at something!', 'It’s warm in there, actually. The canal.'], puffer: ['He likes me. I told him a secret.', 'Poor thing. He held on as long as he could.'], sitting: ['I just did the colours it felt like.', 'It was lovely, though.'] },
+  painter: { sitting: ['I’m so sorry. I don’t know what came over me.', 'Magnificent. I’ve lost. I shall dine out on it.'] },
+};

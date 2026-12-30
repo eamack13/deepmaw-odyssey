@@ -48,6 +48,6 @@ export function pufferArena(F: Fair, s: PufferState): Arena<PufferState> {
       if (duck) { const x = q.duck.x, z = q.duck.z; duck.rotation.y = Math.atan2(x - duck.position.x, z - duck.position.z + 1e-6) * 0.02 + duck.rotation.y * 0.98 + dt * 0.12; duck.position.set(x, Math.sin(t * 1.3) * 0.05, z); duck.rotation.z = Math.sin(t * 1.1) * 0.03; } if (swirl) swirl.rotation.y -= dt * 1.4 * (Math.floor(Math.max(0, q.t) / 20) % 2 ? -1 : 1);
       crowd.update(t, dt); bulbs.update(t, F.h);
     },
-    shot: () => shot(0, 14.4, 14.6, 0, 0.1, 0.7, 40), cheer(k) { crowd.cheer(k); }, head: (i) => men[i].f.group.position.clone().setY(men[i].f.group.position.y + men[i].f.top + 0.5),
+    shot: () => shot(0, 13.2, 13.6, 0, 0.1, 0.5, 39), cheer(k) { crowd.cheer(k); }, head: (i) => men[i].f.group.position.clone().setY(men[i].f.group.position.y + men[i].f.top + 0.5),
   };
 }
