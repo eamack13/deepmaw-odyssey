@@ -164,13 +164,13 @@ export const SCRIPTS: Record<Exclude<MissionKind, 'range'>, Script> = {
       b.line = [...walk(b.T.rail, 2)]; const kinds: CarKind[] = ['engine', 'flak', 'gun', 'freight', 'freight', 'freight', 'freight', 'gun'];
       b.cars = kinds.map((k, i) => { const { group, turret } = makeCar(k), p = b.addProp({ name: k === 'engine' ? 'The engine' : k === 'freight' ? 'Freight' : k === 'gun' ? 'Gun wagon' : 'Flak wagon', kind: 'car', x: b.line[0][0], z: b.line[0][1], size: [2.8, 3.2, 10], hp: k === 'engine' ? (b.heroic ? 4600 : 3800) : k === 'freight' ? 1100 : 1900, armor: k === 'engine' ? 110 : k === 'freight' ? 25 : 90, team: 1, obj: group, rot: 0 }); p.car = { kind: k, turret, cd: 4 + i, on: true }; return p; });
       b.trainS = 95; b.trainV = 0; b.objectives.push({ name: 'The 6:15', pos: b.cars[0].pos, r: 12, owner: 1, cap: 1, kind: 'site', prop: b.cars[0] }); const e = b.line[b.line.length - 10]; b.objectives.push({ name: 'Tunnel', pos: V(e[0], e[1], b), r: 10, owner: 1, cap: 1, kind: 'destination' });
-      for (let i = 0; i < 5; i++) b.spawn(i % 3 === 1 ? 'squid' : 'crab', 1, b.near(b.roadAt(0.3 + i * 0.05), 70), 0); b.halts = b.heroic ? [] : [0.3, 0.55].map((k) => k * b.line.length * 2); b.need = b.heroic ? 0 : 1;
+      for (let i = 0; i < 5; i++) b.spawn(i % 3 === 1 ? 'squid' : 'crab', 1, b.near(b.roadAt(0.3 + i * 0.05), 70), 0); b.halts = b.heroic ? [] : [0.25, 0.45, 0.65].map((k) => k * b.line.length * 2); b.need = b.heroic ? 0 : 1;
       b.say('Morse', 'Hmmm-hm. The 6:15 is on time. It is never on time.');
     },
     step(b, dt) {
       stepTrain(b, dt); const left = b.cars.filter((c) => c.car!.on && c.car!.kind === 'freight').length, eng = b.cars[0];
       if (!eng.alive || left <= b.need) { if (eng.alive) b.event('info', eng.pos, 'Its freight is gone', true); b.end(true); } else if (b.trainS > b.line.length * 2 - 30) b.end(false);
-      b.waveT -= dt; if (b.waveT <= 0) { b.waveT = 50; if (foes(b).length < 7) wave(b, ['crab', pick(b, ['crab', 2], ['eel', 1])], b.roadAt(0.05)); b.reinforce(3); }
+      b.waveT -= dt; if (b.waveT <= 0) { b.waveT = b.heroic ? 50 : 70; if (foes(b).length < (b.heroic ? 7 : 5)) wave(b, ['crab', pick(b, ['crab', 2], ['eel', 1])], b.roadAt(0.05)); b.reinforce(3); }
     },
     goal(b, u) { return u.team === 1 ? b.cars[0].pos : undefined; },
     status(b) { const left = b.cars.filter((c) => c.car!.on && c.car!.kind === 'freight').length, v = b.trainV; return `engine ${Math.max(0, Math.round(b.cars[0].hp / b.cars[0].maxHp * 100))}%  ·  freight ${left}  ·  ${v < 0.5 ? (b.trainWait > 0 ? 'STOPPED ' + Math.ceil(b.trainWait) : 'standing') : `tunnel in ${clock((b.line.length * 2 - 30 - b.trainS) / 8)}`}`; },
@@ -249,7 +249,7 @@ function stepTrain(b: Battle3D, dt: number) {
   const eng = b.cars[0], L = b.line, at = (s: number) => { const f = Math.max(0, Math.min(L.length - 1.001, s / 2)), i = Math.floor(f), k = f - i, p = L[i], q = L[i + 1] ?? p; return [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k] as [number, number]; };
   // it slows for a halt, for a broken line, and for a tank standing on the rails
   let stop = false; if (b.trainWait > 0) { b.trainWait -= dt; stop = true; }
-  if (b.halts.length && b.trainS > b.halts[0]) { b.halts.shift(); b.trainWait = 22; b.event('info', eng.pos, 'The train has stopped for water', true); }
+  if (b.halts.length && b.trainS > b.halts[0]) { b.halts.shift(); b.trainWait = 26; b.event('info', eng.pos, 'The train has stopped for water', true); }
   for (const c of b.cuts) if (!c.done && c.s > b.trainS && c.s - b.trainS < 26) { c.done = true; b.trainWait = 26; b.event('info', eng.pos, 'The line is broken: they are mending it', true); b.say('Morse', 'Hmmm! They’ve stopped. Twenty seconds, maybe.'); }
   const v = stop || !eng.alive ? 0 : 5.4 + 3 * (eng.hp / eng.maxHp); b.trainV += Math.max(-2.2 * dt, Math.min(0.9 * dt, v - b.trainV)); b.trainS += b.trainV * dt;
   let loose = false; b.cars.forEach((c, i) => {

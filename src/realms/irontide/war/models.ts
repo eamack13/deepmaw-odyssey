@@ -31,7 +31,7 @@ function mergeChildren(g: THREE.Object3D, ...keep: THREE.Object3D[]) {
   for (const c of g.children) {
     const m = c as THREE.Mesh; if (!m.isMesh || keep.includes(c)) continue;
     c.updateMatrix(); const geo = m.geometry.clone().applyMatrix4(c.matrix);
-    for (const k of Object.keys(geo.attributes)) if (!['position', 'normal', 'uv'].includes(k)) geo.deleteAttribute(k);
+    for (const k of Object.keys(geo.attributes)) if (!['position', 'normal', 'uv'].includes(k) && !(k === 'color' && (m.material === paints || m.material === metals))) geo.deleteAttribute(k);
     const ng = geo.index ? geo.toNonIndexed() : geo;
     const mat = m.material as THREE.Material; if (!by.has(mat)) by.set(mat, []); by.get(mat)!.push(ng); drop.push(c);
   }
@@ -139,13 +139,15 @@ export function makeBridge(len: number, drop: number): THREE.Group {
 let plateM: THREE.MeshStandardMaterial | null = null;
 const plate = () => plateM ??= new THREE.MeshStandardMaterial({ map: tex(rustC, true), color: 0xc8c4b8, roughness: 0.8, metalness: 0.35 });
 const flat = new Map<string, THREE.MeshStandardMaterial>();
-const paint = (c: number, r = 0.85, m = 0.1) => { const k = `${c}|${r}|${m}`; let q = flat.get(k); if (!q) flat.set(k, q = new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m })); return q; };
+const paints = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0.03 }), metals = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.52, metalness: 0.6 }), flats = new Set<THREE.Material>();
+const paint = (c: number, r = 0.85, m = 0.1) => { const k = `${c}|${r}|${m}`; let q = flat.get(k); if (!q) flat.set(k, q = new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m })); flats.add(q); return q; };
 class Kit {
   readonly g = new THREE.Group();
   add(geo: THREE.BufferGeometry, m: THREE.Material, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) { const q = mesh(geo, m); q.position.set(x, y, z); q.rotation.set(rx, ry, rz); this.g.add(q); return this; }
   box(w: number, h: number, d: number, m: THREE.Material, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) { const q = bx(w, h, d, m, 2.4); q.position.set(x, y, z); q.rotation.set(rx, ry, rz); this.g.add(q); return this; }
   cyl(r0: number, r1: number, h: number, m: THREE.Material, x: number, y: number, z: number, rx = 0, rz = 0, n = 16) { return this.add(new THREE.CylinderGeometry(r1, r0, h, n), m, x, y, z, rx, 0, rz); }
-  done() { mergeChildren(this.g); return this.g; }
+  /** one drawing for all plain paint and one for all plain metal, the colour kept on the corners */
+  done() { for (const o of this.g.children) { const m = o as THREE.Mesh, p = m.material as THREE.MeshStandardMaterial; if (!m.isMesh || !flats.has(p)) continue; const n = m.geometry.getAttribute('position').count, c = new Float32Array(n * 3); for (let i = 0; i < n; i++) p.color.toArray(c, i * 3); m.geometry.setAttribute('color', new THREE.BufferAttribute(c, 3)); m.material = p.metalness > 0.35 ? metals : paints; } mergeChildren(this.g); return this.g; }
 }
 /** a fuel dump: two tanks on cradles, a pump, drums, netting over the lot */
 export function makeDump(): THREE.Group {
