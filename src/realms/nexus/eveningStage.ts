@@ -6,6 +6,11 @@ import { GROUND_Y } from './plaza';
 type P4 = [number, number, number, number]; // x, floor, z, heading
 export interface StageDef { me: P4; them: P4; sit: boolean; cam: [number, number, number]; look: [number, number, number]; drift: [number, number]; music: string; dry?: [number, number, number, number] }
 const G = GROUND_Y, TOP = G - 2.1 + 30.8;
+/** the Dark Hour (src/story/darkHour.ts): the top of the Steps looking out through the Tide Gate; and forty feet down, at a blue door */
+export const DARK: { steps: StageDef; door: StageDef } = {
+  steps: { me: [-2.15, G - 0.96, 16.6, 0.22], them: [2.1, G - 0.96, 16.55, -0.22], sit: false, cam: [0.15, G + 3.0, 10.2], look: [0, G - 2.2, 22.4], drift: [0.22, 0.1], music: 'studio' },
+  door: { me: [1.5, -12, 65.7, 0.45], them: [2.75, -12, 64.7, -0.65], sit: false, cam: [-2.5, -9.75, 61.2], look: [0.45, -10.95, 68], drift: [0.3, 0.08], music: 'studio' },
+};
 export const STAGES: Record<Stage, StageDef> = {
   // the top of the Salt Steps, looking in at the two of you with the town and the Lighthouse behind
   steps: { me: [-0.42, G, 11.5, 0.12], them: [0.42, G, 11.5, -0.14], sit: true, cam: [1.3, G + 1.15, 14.5], look: [0, G + 1.42, 11], drift: [0.5, 0.1], music: 'nexusLit' },

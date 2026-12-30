@@ -116,6 +116,8 @@ export const LORE: LoreEntry[] = [
     text: 'Borrower: “Bucket.” Lender: Sgt. Gallow. Period of loan: “Until the war is over” (crossed out) “Until you like” (crossed out) “Until supper.” Condition on leaving: shiny.' },
   { id: 'TIDE-1', title: 'Chalk on a Bridge', src: 'the parapet of the last bridge', where: 'after the battle at Mercy', cites: ['TAB-I-1', 'IRON-3'],
     text: 'The Tidebound do not print leaflets. They write where the rain will take it, so that you have to have been there. This one says there are doors under the harbour with lamps still burning behind them, and somebody’s supper going cold.' },
+  { id: 'TIDE-2', title: 'By Order', src: 'a sign on the Salt Steps, and what’s chalked under it', where: 'the minute the light went out', cites: ['TIDE-1', 'REF-2'],
+    text: 'NO LIGHT FROM 9 TO 9.01. MIND THE SEA. IT’S ONLY GOING HOME. Under it, in chalk, still wet: it asked for you by name. We told it that you’d be down. Under that, in capitals again: WE DID NOT SAY WHEN.' },
   { id: 'HYMN-6:1', title: 'Lamplighters’ Hymn, verse 7', src: 'carved on the sixth lamp', where: 'lighting the sixth lamp', cites: ['HYMN-5:1', 'DREAM-8'],
     text: 'The sixth looks down as well as out. / There’s nothing there. We looked. We swear. / The ones who went to have a look / have written home. They like it there.' },
   { id: 'DREAM-8', title: 'Dream: Rooms from Above', src: 'the Long Sleep', where: 'the bottom of the Long Sleep (the Grotto)', cites: ['GARDEN-1', 'DREAM-0'],

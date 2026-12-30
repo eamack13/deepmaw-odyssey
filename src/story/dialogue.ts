@@ -9,7 +9,7 @@ import { clampTrait } from '../state/gamestate';
 import { relLevel, REL_LEVELS, CHARS } from './characters';
 import { portraitSpec, describePortrait } from '../portrait/spec';
 
-export type Speaker = CharId | 'you' | 'narr' | 'sys';
+export type Speaker = CharId | 'you' | 'narr' | 'sys' | 'gran';
 export type Text = string | ((c: Ctx) => string);
 export interface Line { s: Speaker; t: Text; cond?: (c: Ctx) => boolean }
 export interface Effects {

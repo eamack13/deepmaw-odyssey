@@ -5,6 +5,7 @@
 // Axes: +x east, -z north (toward the Lighthouse), y up. Plaza surface at y = 0.6.
 import { RUSH_DOOR, RushDoor } from './rushDoor';
 import { awning } from '../rush/fair';
+import { DrownedStreet } from './drownedStreet';
 import { Drain } from './drain';
 import type { StageDef } from './eveningStage';
 import type { Who } from '../../story/evenings';
@@ -503,6 +504,16 @@ export class Plaza {
   /** everybody sits down, or goes home again */
   /** an evening with somebody (eveningStage.ts): they stand or sit where it says, and nowhere else */
   eve: { who: string; def: StageDef; cam: [number, number, number]; look: [number, number, number] } | null = null;
+  /** the Dark Hour: how far out the light is, how far out the sea is, and how long since it went */
+  dark = { out: false, away: false, k: 0, sea: 0, since: 0 }; street: DrownedStreet | null = null; private lampAt = new THREE.Vector3();
+  darkStart() { if (this.street) return; this.street = new DrownedStreet((k, c) => stoneMat(k as 'Brick', c)); this.scene.add(this.street.group); this.lampAt.copy(this.lh.light.position); }
+  /** once it's a minute every night: Mara, up to her ankles on the seventh step, waiting for nine */
+  private maraHere: PersonModel | null = null;
+  private maraWaits(dt: number, talking: boolean, px: number, pz: number) {
+    if (!this.maraHere) { if (!this.save?.odyssey.flags.darkKept) return; const m = this.maraHere = new PersonModel(LOOKS.mara, 'mara'); m.group.position.set(2.1, GROUND_Y - 6 * 0.16, 16.4); this.scene.add(m.group); this.spots.push({ id: 'mara', kind: 'npc', pos: m.group.position, r: 1.6, label: 'Mara Vey', obj: m.group }); m.loaded.then(() => { m.group.traverse((o) => { if ((o as THREE.Mesh).isMesh) Object.assign(o.userData, { kind: 'npc', id: 'mara' }); }); if (m.hitBox) this.pickables.push(m.hitBox); }).catch(() => { /* she's under */ }); }
+    const m = this.maraHere, d = Math.hypot(px - m.group.position.x, pz - m.group.position.z); m.group.visible = m.ready && !this.eve; const w = d < 6 ? Math.atan2(px - m.group.position.x, pz - m.group.position.z) : 0.15; m.group.rotation.y += Math.atan2(Math.sin(w - m.group.rotation.y), Math.cos(w - m.group.rotation.y)) * Math.min(1, dt * 3); if (m.group.visible) m.update(dt, talking);
+  }
+  darkEnd() { Object.assign(this.dark, { out: false, away: false, k: 0, sea: 0, since: 0 }); if (this.street) { this.street.group.visible = false; this.lh.light.position.copy(this.lampAt); } }
   evening(e: { who: Who; def: StageDef } | null) {
     const f = { wren: this.wren, cassius: this.cassius }, U = this.rainMat.uniforms.uRoof.value as THREE.Vector4[];
     this.crowd.hush = e ? { x: e.def.me[0], z: e.def.me[2], r: 15 } : null;
@@ -599,30 +610,32 @@ export class Plaza {
     const aspect = sizeGL(this.quality);
     if (this.camera.aspect !== aspect) { this.camera.aspect = aspect; this.camera.updateProjectionMatrix(); }
     const t = o.t, dt = o.dt;
-    this.setLamps(o.lit);
+    const dk = this.dark; if (this.street) { dk.k = Math.max(0, Math.min(1, dk.k + (dk.out ? dt * 1.6 : -dt * 0.9))); dk.sea = Math.max(0, Math.min(1, dk.sea + (dk.away ? dt / 9 : -dt / 5))); dk.since = dk.sea > 0.55 ? dk.since + dt : 0; } this.setLamps(dk.k > 0.5 ? 0 : o.lit);
     const doors = o.doors ?? o.lit; this.portalsOpen(doors, o.t); this.rushDoor?.update(o.t, dt, doors >= 5, this.renderer.domElement.height, this.calm); this.armadaPier?.update(o.t, doors >= 8, this.calm); this.observatory?.update(dt, o.t, doors >= 10, this.calm); this.ledgerDoor?.update(o.t, this.ledgerOpen, this.calm); this.stairDoor?.update(o.t, this.stairOpen, this.calm, !!this.save?.odyssey.flags.keeperHat); this.board?.update((this.save?.loops ?? 0) > 0, () => this.world.box(PAPER.x, PAPER.z, 1.6, 0.6, 0, GROUND_Y + 2.2)); if (this.foldPlate) this.foldPlate.group.visible = (this.save?.loops ?? 0) > 0; if (this.stall && this.save) { const on = !!this.save.odyssey.flags.gallowHome; this.stall.update(on, o.t, this.calm, o.talkWho === 'gallow'); if (on && !this.stallBox) { this.stallBox = true; this.world.box(STALL.x, STALL.z, 2.5, 2.5, 0, GROUND_Y + 2.2); } } if (this.did && this.save) { this.did.set(this.save.refraction.eras.festival ?? ''); this.did.update(o.t, this.calm); } if (this.table && this.save) { this.table.on = this.tableOut; this.table.update(dt, o.t, this.save, this.calm, o.talkWho); } if (this.drain) { this.drain.open = this.drainOpen; this.drain.update(dt, this.calm ? 0 : o.t); }
     const steady = o.lit >= 1 ? 1 : (Math.sin(t * 5.3) * Math.sin(t * 1.7 + 1) > -0.2 ? 1 : 0.2);
     this.lh.beam.rotation.y = t * (Math.PI * 2 / 12);
     ((this.lh.beam.children[0] as THREE.Mesh).material as THREE.MeshBasicMaterial).opacity = (0.16 + Math.min(1, o.lit / 6) * 0.24) * steady;
     this.lh.light.intensity = (90 + o.lit * 50) * steady;
     (this.lh.lantern.material as THREE.MeshStandardMaterial).emissiveIntensity = (0.45 + o.lit * 0.18) * steady;
-    const halo = this.lh.group.getObjectByName('halo') as THREE.Sprite; (halo.material as THREE.SpriteMaterial).opacity = (0.55 + Math.min(0.4, o.lit * 0.1)) * steady;
+    const lamp = 1 - dk.k; this.lh.beam.visible = lamp > 0.02; if (dk.k > 0) { ((this.lh.beam.children[0] as THREE.Mesh).material as THREE.MeshBasicMaterial).opacity *= lamp; this.lh.light.intensity *= lamp; (this.lh.lantern.material as THREE.MeshStandardMaterial).emissiveIntensity *= lamp; }
+    if (this.street) { if (dk.sea > 0 && dk.k > 0.5) this.street.update(dk.sea, dk.since, dt, o.talkWho ?? '', this.lh.light, this.lh.group.position.z); else { this.street.group.visible = dk.sea > 0; this.lh.light.position.copy(this.lampAt); } }
+    const halo = this.lh.group.getObjectByName('halo') as THREE.Sprite; (halo.material as THREE.SpriteMaterial).opacity = (0.55 + Math.min(0.4, o.lit * 0.1)) * steady * lamp;
     const vane = this.lh.group.getObjectByName('vane'); if (vane) vane.rotation.y = Math.sin(t * 0.3) * 0.8;
     const ba = this.lh.beam.rotation.y, bd = 9 + Math.abs(Math.sin(t * 0.21)) * 6;
     this.beamPool.position.set(Math.cos(ba) * bd, GROUND_Y + 0.04, -19.5 + Math.abs(Math.sin(ba)) * bd); this.beamPool.scale.setScalar(4.5);
-    (this.beamPool.material as THREE.MeshBasicMaterial).opacity = 0.18 * steady * (0.5 + Math.min(1, o.lit / 4) * 0.5);
+    (this.beamPool.material as THREE.MeshBasicMaterial).opacity = 0.18 * lamp * steady * (0.5 + Math.min(1, o.lit / 4) * 0.5);
     this.hemi.intensity = 0.95 * this.nightK + o.flash * 2.5; this.moon.intensity = 0.6 * this.nightK + o.flash * 1.6;
     this.signs.forEach((sg, i) => { const sw = sg.userData.swing as THREE.Object3D; sw.rotation.x = Math.sin(t * 1.3 + i) * 0.12 + Math.sin(t * 3.1 + i) * 0.03; });
     this.flames.forEach((f, i) => { const k = 0.75 + 0.25 * Math.sin(t * 11 + i * 2.3) * Math.sin(t * 7.3 + i); f.scale.set(0.22 * k, 0.36 * k, 1); (f.material as THREE.SpriteMaterial).opacity = 0.7 + 0.3 * k; });
     this.swayT.value = t;
     this.mist.forEach((m) => { const mp = (m.material as THREE.MeshBasicMaterial).map!; mp.offset.x += (m.userData.speed as number) * dt; });
-    const portal = this.gate.userData.portal as THREE.Mesh, ptex = (portal.material as THREE.MeshBasicMaterial).map!; ptex.center.set(0.5, 0.5); ptex.rotation = t * 0.2;
-    this.sea.mesh.position.y = -0.2 + Math.sin(t * 0.6) * 0.05; this.sea.update(t, o.flash); this.sky.update(t, o.flash, this.camPos);
+    const portal = this.gate.userData.portal as THREE.Mesh, ptex = (portal.material as THREE.MeshBasicMaterial).map!; ptex.center.set(0.5, 0.5); ptex.rotation = t * 0.2; portal.visible = dk.k < 0.5;
+    this.sea.mesh.position.y = -0.2 + Math.sin(t * 0.6) * 0.05 - THREE.MathUtils.smoothstep(dk.sea, 0, 1) * 13.4; this.sea.update(t, o.flash); this.sky.update(t, o.flash, this.camPos);
     const ng = this.scene.getObjectByName('note')!.getObjectByName('glow') as THREE.Sprite; ng.visible = !o.noteRead; (ng.material as THREE.SpriteMaterial).opacity = 0.35 + 0.25 * Math.sin(t * 3);
     for (const n of NOTES) { const g = this.scene.getObjectByName(n.id)?.getObjectByName('glow'); if (g) g.visible = !o.readNotes.has(n.id); }
     animateFountain(this.fountain, t);
     const bell = this.scene.getObjectByName('bell'); if (bell) { this.bellSwing = Math.max(0, this.bellSwing - dt * 0.25); bell.rotation.z = Math.sin(t * 5.5) * 0.5 * this.bellSwing + Math.sin(t * 0.7) * 0.02; }
-    for (const p of this.pickups) if (p.obj.visible) { for (const c of p.obj.children) c.visible = Math.hypot(p.pos.x - o.px, p.pos.z - o.pz) < 45; p.obj.rotation.y = t * 1.6; p.obj.position.y = p.pos.y + 0.9 + Math.sin(t * 2 + p.pos.x) * 0.08; }
+    for (const p of this.pickups) if (p.obj.visible) { for (const c of p.obj.children) c.visible = Math.hypot(p.pos.x - o.px, p.pos.z - o.pz) < 45 && !this.eve; p.obj.rotation.y = t * 1.6; p.obj.position.y = p.pos.y + 0.9 + Math.sin(t * 2 + p.pos.x) * 0.08; }
     const m4 = new THREE.Matrix4();
     this.rippleState.forEach((r, i) => {
       r.t += dt * 1.4;
@@ -636,6 +649,7 @@ export class Plaza {
     const lookAt = (f: K.Figure, base: number) => { const p = f.group.position; if (this.supper) { const id = f === this.wren ? 'wren' : f === this.cassius ? 'cassius' : f === this.painter ? 'painter' : 'brine'; f.group.rotation.y = LongTable.SEATS[id][2]; return; } const d = Math.hypot(me.x - p.x, me.z - p.z); const want = d < 7 ? Math.atan2(me.x - p.x, me.z - p.z) : base; f.group.rotation.y += (((want - f.group.rotation.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI) * Math.min(1, dt * 3); };
     for (const [f, base, i] of [[this.wren, 0.5, 0], [this.painter, -1.2, 1], [this.cassius, 0.4, 2], [this.brine, Math.PI, 3]] as [K.Figure, number, number][]) { f.parts.coat.scale.y = 1 + Math.sin(t * 1.4 + i) * 0.012; f.parts.head.rotation.z = Math.sin(t * 0.7 + i) * 0.05; f.parts.armL.rotation.x = Math.sin(t * 1.1 + i) * 0.05; lookAt(f, base); }
     this.wren.group.visible = o.npcs.wren; this.painter.group.visible = o.npcs.painter; this.cassius.group.visible = o.npcs.cassius;
+    this.maraWaits(dt, o.talkWho === 'mara', o.px, o.pz);
     for (const p of this.people) { const f = p.fig().group, g = p.model.group; if (!p.model.ready) continue; g.visible = f.visible && (o.camMode === 'talk' || o.camMode === 'supper' || this.eve?.who === p.id || this.inView(f.position, 1.6)); const ev = this.eve?.who === p.id ? this.eve.def : null; g.position.set(f.position.x, ev ? ev.them[1] - (ev.sit ? 0.52 : 0) : GROUND_Y - (this.supper ? 0.46 : 0), f.position.z); g.rotation.y = ev ? ev.them[3] : f.rotation.y; if (g.visible) p.model.update(dt, (o.camMode === 'talk' || o.camMode === 'supper' || !!this.eve) && o.talkWho === p.id); }
     if (this.wren.parts.lantern) { this.wren.parts.lantern.rotation.z = Math.sin(t * 1.6) * 0.12; const k = 0.8 + 0.2 * Math.sin(t * 13) * Math.sin(t * 7); this.wren.parts.flame!.scale.set(0.9 * k, 0.9 * k, 1); }
     const dv = this.diver;
