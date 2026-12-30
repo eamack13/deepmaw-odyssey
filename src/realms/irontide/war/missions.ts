@@ -129,11 +129,11 @@ export const SCRIPTS: Record<Exclude<MissionKind, 'range'>, Script> = {
         b.objectives.push({ name: `Dump ${i + 1}`, pos: q.pos.clone().add(new THREE.Vector3(Math.cos(a) * 55, 0, Math.sin(a) * 55)), r: 95, owner: 1, cap: 1, kind: 'search', prop: q });
         for (const k of ['squid', i % 2 ? 'crab' : 'eel'] as TankKind[]) { const u = b.spawn(k, 1, b.near(q.pos, 60), b.rnd() * 6); u.ai.hold = b.unitPos(u); } if (b.heroic) b.spawn('squid', 1, b.near(q.pos, 70), 0).ai.hold = q.pos.clone();
       });
-      b.clock = b.heroic ? 330 : 420; b.say('Morse', 'Hmmm. I can hear pumps. I can’t see my own fins.');
+      b.clock = b.heroic ? 420 : 660; // (driving to all four takes about five minutes) b.say('Morse', 'Hmmm. I can hear pumps. I can’t see my own fins.');
     },
     step(b, dt) {
       b.clock -= dt; b.tickOff(); for (const o of b.objectives) if (o.kind === 'search' && o.owner === 1 && b.scoutPos().distanceTo(o.prop!.pos) < (b.plane ? 260 : 150)) { o.kind = 'site'; o.pos = o.prop!.pos.clone(); o.r = 10; b.event('cap', o.pos, 'Fuel dump found', true); }
-      b.W.setFog(1 - 0.45 * Math.max(0, 1 - b.clock / 420)); if (b.objectives.every((o) => o.owner === 0)) b.end(true); if (b.clock <= 0) b.end(false);
+      b.W.setFog(1 - 0.45 * Math.max(0, 1 - b.clock / (b.heroic ? 420 : 660))); if (b.objectives.every((o) => o.owner === 0)) b.end(true); if (b.clock <= 0) b.end(false);
       b.waveT -= dt; if (b.waveT <= 0) { b.waveT = 60; if (foes(b).length < 8) wave(b, ['crab', 'crab'], b.roadAt(0.04)); b.reinforce(3); }
     },
     status: (b) => `${b.objectives.filter((o) => o.owner === 0).length} / 4 burned  ·  mist lifts in ${clock(b.clock)}`,
@@ -141,7 +141,7 @@ export const SCRIPTS: Record<Exclude<MissionKind, 'range'>, Script> = {
   // a lamp in the dark, and four attacks on it from different sides
   night: {
     setup(b) {
-      const v = b.T.villages[2], { group, lamp } = makeLantern(), p = b.addProp({ name: 'The lantern', kind: 'lantern', x: v.x - 6, z: v.z + 14, size: [4.5, 12, 4.5], hp: b.heroic ? 3600 : 7000, armor: 40, team: 0, obj: group, rot: 0 }); p.lamp = lamp; b.W.beacon(p.pos.clone().setY(p.pos.y + 13.3));
+      const v = b.T.villages[2], { group, lamp } = makeLantern(), p = b.addProp({ name: 'The lantern', kind: 'lantern', x: v.x - 6, z: v.z + 14, size: [4.5, 12, 4.5], hp: b.heroic ? 3600 : 9000, armor: 40, team: 0, obj: group, rot: 0 }); p.lamp = lamp; b.W.beacon(p.pos.clone().setY(p.pos.y + 13.3));
       b.objectives.push({ name: 'Lantern', pos: p.pos.clone(), r: 30, owner: 0, cap: 0, kind: 'site', prop: p }); b.need = b.heroic ? 6 : 4; b.waveT = 14; b.base = V(v.x + 34, v.z + 34, b); b.player.flares = 10;
       const q = b.player.body.chassis.position, s = V(v.x + 34, v.z + 34, b); q.set(s.x, s.y + 3, s.z); b.units.filter((u) => u.team === 0 && !u.player).forEach((u, i) => { const a = i * 2.1, w = V(v.x + Math.cos(a) * 46, v.z + Math.sin(a) * 46, b); u.body.chassis.position.set(w.x, w.y + 3, w.z); u.ai.hold = w; });
       b.say('Squint', 'Can’t see a thing. Fire at the flashes.');
@@ -149,8 +149,8 @@ export const SCRIPTS: Record<Exclude<MissionKind, 'range'>, Script> = {
     step(b, dt) {
       const p = b.objectives[0].prop!, k = p.hp / p.maxHp; if (p.lamp) p.lamp.emissiveIntensity = (3 + 3 * k) * (k < 0.4 && Math.sin(b.t * 31) > 0.6 ? 0.25 : 1); b.W.beaconPower(k < 0.4 && Math.sin(b.t * 31) > 0.6 ? 0.2 : 0.4 + 0.6 * k);
       if (!p.alive) { b.end(false); return; }
-      const left = foes(b).length; if (b.wave < b.need) { b.waveT -= dt; if (b.waveT <= 0 || (b.wave && !left && b.waveT > 7)) { if (b.waveT > 7) { b.waveT = 7; return; }
-        const a = [Math.PI, Math.PI * 0.5, Math.PI * 1.35, 0.3, Math.PI * 0.8, Math.PI * 1.7][b.wave], c = p.pos, at = b.edge(c, a, 420); b.wave++; b.waveT = 72;
+      const left = foes(b).length; if (b.wave < b.need) { b.waveT -= dt; if ((b.waveT <= 0 && (b.heroic || left < 4)) || (b.wave && !left && b.waveT > 7)) { if (b.waveT > 7) { b.waveT = 7; return; }
+        const a = [Math.PI, Math.PI * 0.5, Math.PI * 1.35, 0.3, Math.PI * 0.8, Math.PI * 1.7][b.wave], c = p.pos, at = b.edge(c, a, 420); b.wave++; b.waveT = b.heroic ? 72 : 90;
         for (const u of wave(b, (['crab', 'crab', 'squid', 'crab', 'eel', 'crab', 'squid'] as TankKind[]).slice(0, (b.heroic ? 3 : 2) + b.wave), at, 70)) u.ai.mark = p; const side = ['south', 'south-east', 'east', 'north-east', 'north', 'north-west', 'west', 'south-west'][Math.round((((Math.atan2(at.x - c.x, at.z - c.z) / 6.2832) + 1) % 1) * 8) % 8];
         b.event('info', c, `Attack ${b.wave} of ${b.need}: from the ${side}`, true); b.say('Morse', `Hmmmm. Engines. ${side[0].toUpperCase() + side.slice(1)}.`); b.player.flares = Math.min(12, b.player.flares + 3); b.reinforce(b.heroic ? 3 : 5); } }
       else if (!left) b.end(true);
@@ -162,7 +162,7 @@ export const SCRIPTS: Record<Exclude<MissionKind, 'range'>, Script> = {
   train: {
     setup(b) {
       b.line = [...walk(b.T.rail, 2)]; const kinds: CarKind[] = ['engine', 'flak', 'gun', 'freight', 'freight', 'freight', 'freight', 'gun'];
-      b.cars = kinds.map((k, i) => { const { group, turret } = makeCar(k), p = b.addProp({ name: k === 'engine' ? 'The engine' : k === 'freight' ? 'Freight' : k === 'gun' ? 'Gun wagon' : 'Flak wagon', kind: 'car', x: b.line[0][0], z: b.line[0][1], size: [2.8, 3.2, 10], hp: k === 'engine' ? 4600 : k === 'freight' ? 1100 : 1900, armor: k === 'engine' ? 110 : k === 'freight' ? 25 : 90, team: 1, obj: group, rot: 0 }); p.car = { kind: k, turret, cd: 4 + i, on: true }; return p; });
+      b.cars = kinds.map((k, i) => { const { group, turret } = makeCar(k), p = b.addProp({ name: k === 'engine' ? 'The engine' : k === 'freight' ? 'Freight' : k === 'gun' ? 'Gun wagon' : 'Flak wagon', kind: 'car', x: b.line[0][0], z: b.line[0][1], size: [2.8, 3.2, 10], hp: k === 'engine' ? (b.heroic ? 4600 : 3800) : k === 'freight' ? 1100 : 1900, armor: k === 'engine' ? 110 : k === 'freight' ? 25 : 90, team: 1, obj: group, rot: 0 }); p.car = { kind: k, turret, cd: 4 + i, on: true }; return p; });
       b.trainS = 95; b.trainV = 0; b.objectives.push({ name: 'The 6:15', pos: b.cars[0].pos, r: 12, owner: 1, cap: 1, kind: 'site', prop: b.cars[0] }); const e = b.line[b.line.length - 10]; b.objectives.push({ name: 'Tunnel', pos: V(e[0], e[1], b), r: 10, owner: 1, cap: 1, kind: 'destination' });
       for (let i = 0; i < 5; i++) b.spawn(i % 3 === 1 ? 'squid' : 'crab', 1, b.near(b.roadAt(0.3 + i * 0.05), 70), 0); b.halts = b.heroic ? [] : [0.3, 0.55].map((k) => k * b.line.length * 2); b.need = b.heroic ? 0 : 1;
       b.say('Morse', 'Hmmm-hm. The 6:15 is on time. It is never on time.');

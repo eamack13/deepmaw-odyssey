@@ -161,7 +161,7 @@ export function crewStep(b: Battle3D, u: Unit, dt: number) {
   if (u.st.role === 'flak' || u.tame) return; gunner(b, u, me, tgt, know, dt);
 }
 /** what stands between this gun and that point: nothing, something solid, or a friend */
-function lane(b: Battle3D, u: Unit, at: THREE.Vector3, e: Unit | null, prop: Prop | null): 'clear' | 'wall' | 'friend' {
+export function lane(b: Battle3D, u: Unit, at: THREE.Vector3, e: Unit | null, prop: Prop | null): 'clear' | 'wall' | 'friend' {
   const mp = b.muzzlePos(u), d = at.clone().sub(mp), L = d.length() || 1; d.divideScalar(L);
   const s = b.shellSpeed(u); for (const o of b.units) if (o !== u && o.alive && o.team === u.team && o !== e) for (const later of [0, 1]) { const v = o.body.chassis.velocity, q = b.unitPos(o).sub(mp), t = later ? q.length() / s : 0; q.x += v.x * t; q.z += v.z * t; const on = q.dot(d); if (on > 0 && on < L + 30 && q.addScaledVector(d, -on).length() < 4 + o.st.spec.wid * 0.5 + on * (o.ai?.job === 'flank' ? 0.016 : 0.008)) return 'friend'; }
   if (u.st.lob) return 'clear'; const t = L / b.shellSpeed(u), mid = new CANNON.Vec3((mp.x + at.x) / 2, (mp.y + at.y) / 2 + 1.2 * t * t, (mp.z + at.z) / 2); // (over the top of the shell's arc, not straight through the hill)
