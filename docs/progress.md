@@ -35,9 +35,9 @@ Reference while working on any area: [polish-notes.md](polish-notes.md) (the own
 **Iron Tide combat (the owner’s instructions: [iron-tide-combat.md](iron-tide-combat.md)). Next after the hub; built in the order of its section 14**
 - [x] Section 2 + bugs 1, 2, 6, 7, 12: one `war/ballistics.ts` that every shell, bullet, bomb, mark and enemy calls; gun right on slopes; gun mark in the scope; honest bomb marker and lead circle; scope ×3/×5/×7/×10
 - [x] Section 13: The Range (targets, ramps, enemy tanks with armour view, moving targets, circling planes, bomb circles, predicted against real path, sliders that copy their values)
-- [ ] Section 12.1: picture pipeline (half-float, 4× multisampling, one final pass; ACES against AgX; grade, exposure, bloom)
-- [ ] Section 12.2: grounding (three snapped shadow cascades, contact shapes, ambient occlusion, baked darkness, cloud shadows)
-- [ ] Section 12.3: trees and plants (speckling, leaf clusters, light through leaves, species, far versions, forest edges, blast sway)
+- [x] Section 12.1: picture pipeline (half-float, 4× multisampling, one final pass; ACES against AgX; grade, exposure, bloom)
+- [x] Section 12.2: grounding (three snapped shadow cascades, contact shapes, ambient occlusion, baked darkness, cloud shadows)
+- [x] Section 12.3: trees and plants (speckling, leaf clusters, light through leaves, species, far versions, forest edges, blast sway)
 - [ ] Section 11.1: AI driving (cost grid, A*, danger cost, spacing, stuck ladder); before and after numbers recorded
 - [ ] Section 11.2: AI seeing, hearing and remembering, with no cheating
 - [ ] Section 11.4: AI gunnery (target value, drifting aim error, line of fire)
@@ -49,6 +49,7 @@ Reference while working on any area: [polish-notes.md](polish-notes.md) (the own
 - [ ] Section 11.5: AI teamwork (commander, base of fire, flankers, reserve, attack limits, radio lines)
 - [ ] Section 11.6: a personality for each enemy, allies on the same brain, fighters that use height
 - [ ] Sections 11.7 and 11.8: fair difficulty, F4 view of their minds, 20-seed battle test of every target
+- [ ] Owner: planes must not be turned round at the edge of the map; the land has to carry on past it
 - [ ] Section 12.4: ground, road, grass, mud, rock, river bank, fields
 - [ ] Section 12.5: the Maus and the other tanks (separate materials, detail, wear, loose parts, tracks)
 - [ ] Section 12.6: effects (muzzle blast, pressure wave, lit smoke, explosions in four beats, impacts)

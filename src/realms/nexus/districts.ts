@@ -320,7 +320,7 @@ export async function plazaCore(c: DistrictCtx, DAIS: number) {
     c.world.box(bx, bz, 2.8, 0.6, 0, top + 0.5);
   }
   const trees: THREE.Matrix4[] = [], tree = broadleaf(808);
-  (tree.leafMat as THREE.MeshStandardMaterial).color.setHex(0x8a9a86);
+  tree.mat.color.setHex(0x8a9a86);
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
     const x = FX + sx * 5.05, z = FZ + sz * 5.05;
     const basin = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.74, 0.58, 24), kerb); basin.position.set(x, top + 0.29, z); basin.castShadow = basin.receiveShadow = true; S.add(basin);

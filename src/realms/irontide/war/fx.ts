@@ -124,14 +124,14 @@ export class Fx {
   }
   private puff() { return (Math.random() * 4) | 0; }
   /** the view flinches from a big one */
-  onBlast?: (at: THREE.Vector3, size: number) => void;
+  onBlast?: (at: THREE.Vector3, size: number, shell: boolean) => void;
   private fireball() { return FIRE + ((Math.random() * 2) | 0); }
   flashLight(pos: THREE.Vector3, power: number) { const L = this.lights.reduce((a, b) => (a.life < b.life ? a : b)); L.l.position.copy(pos); L.l.intensity = power; L.life = 0.12; }
   muzzle(pos: THREE.Vector3, dir: THREE.Vector3, big: number) {
     this.spawn(GLOW, tv.copy(pos).addScaledVector(dir, 0.6 * big), V0, 0.08, 5 * big, 10, 0xffd090, 0xff7020);
     for (let i = 0; i < 3; i++) this.spawn(this.fireball(), tv.copy(pos).addScaledVector(dir, (0.5 + i * 0.9) * big), dir.clone().multiplyScalar(8), 0.1 + i * 0.02, (2.2 - i * 0.5) * big, 6, 0xffffff, 0xff8030);
     for (let i = 0; i < 7; i++) this.spawn(this.puff(), tv.copy(pos).addScaledVector(dir, 1 + i * 0.5), dir.clone().multiplyScalar(6 + i * 2).add(new THREE.Vector3(rnd(-1.5, 1.5), rnd(1, 2), rnd(-1.5, 1.5))), rnd(1.6, 2.8), 1.5 * big, 3 * big, 0xd8d0c0, 0x8a8478, 0.6, 0.6);
-    this.flashLight(pos, 60 * big); if (big > 1) this.onBlast?.(pos, big);
+    this.flashLight(pos, 60 * big); if (big > 1) this.onBlast?.(pos, big, false);
   }
   explosion(pos: THREE.Vector3, size: number, dirt = true) {
     const at = (s: number) => tv.set(pos.x + rnd(-s, s), pos.y + rnd(0, s), pos.z + rnd(-s, s));
@@ -143,7 +143,7 @@ export class Fx {
       const b = this.bits[this.nextBit]; this.nextBit = (this.nextBit + 1) % MAX_DEBRIS; const a = Math.random() * 6.28, sp = rnd(3, 10);
       b.p.copy(pos); b.v.set(Math.cos(a) * sp, rnd(6, 16), Math.sin(a) * sp); b.w.set(rnd(-9, 9), rnd(-9, 9), rnd(-9, 9)); b.s = 0.5 + Math.random() * size * 0.7; b.life = 3;
     }
-    this.flashLight(pos, 200 * size); if (size > 1) this.onBlast?.(pos, size);
+    this.flashLight(pos, 200 * size); if (size > 1) this.onBlast?.(pos, size, true);
     if (dirt && pos.y - heightAt(this.T, pos.x, pos.z) < 1.5) this.crater(pos.x, pos.z, 1.5 + size * 1.2);
   }
   /** a scorch on the ground, lying along the slope */

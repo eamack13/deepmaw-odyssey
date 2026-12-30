@@ -384,3 +384,9 @@ for 3 s and measures kit triangles (20,604 today, 15,000 required), and prints w
 137. **The sight sits straight above the gun, not above the leaning hull** (2026-12-30): otherwise shots drift sideways of the sight
     by over a metre at long range whenever the tank leans.
 138. **The Range keeps no score** (2026-12-30): no scrap, no lives, nothing shoots back, and wrecks are replaced.
+139. **AgX instead of ACES in Iron Tide** (2026-12-30): compared in daylight and in flames. ACES burned fire cores and clouds to
+    flat white; AgX keeps their colour. The garage still uses ACES.
+140. **Three shadow maps made to act as one sun, and our own crease shading** (2026-12-30) instead of the CSM and N8AO add-ons: one
+    lookup per pixel on most of the screen, one final pass, nothing extra to download. The far map is redrawn every fourth frame.
+141. **A tree is one draw, and all far trees together are one more** (2026-12-30): real branches near you (185 m on High, 150 on
+    Medium, 90 on Low; up to three times that through the sight), painted cards beyond, from eight sides and from above.

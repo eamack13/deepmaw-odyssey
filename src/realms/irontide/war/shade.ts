@@ -100,7 +100,7 @@ export function bakeShade(M: Uint8Array, T: Terrain, trees: { x: number; z: numb
     const i0 = Math.max(0, Math.floor((x - r + HALF) / px)), i1 = Math.min(ROAD - 1, Math.ceil((x + r + HALF) / px)), j0 = Math.max(0, Math.floor((z - r + HALF) / px)), j1 = Math.min(ROAD - 1, Math.ceil((z + r + HALF) / px));
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const d = Math.hypot((i + 0.5) * px - HALF - x, (j + 0.5) * px - HALF - z) / r; if (d < 1) { const o = j * ROAD + i; S[o] += (1 - S[o]) * k * (1 - d * d); } }
   };
-  for (const t of trees) blot(t.x, t.z, Math.max(3.2, t.s * 0.34), t.type < 2 ? 0.4 : 0.34);
+  for (const t of trees) blot(t.x, t.z, t.s < 4 ? 1.8 : Math.max(3.2, t.s * 0.3), t.s < 4 ? 0.2 : 0.34);
   // walls: a dark foot, deeper in the lanes between two houses
   for (const w of T.villages) for (const h of w.houses) { const co = Math.cos(h.rot), si = Math.sin(h.rot), a = h.w / 2 + 2.6, b = h.d / 2 + 2.6, r = Math.hypot(a, b);
     for (let j = Math.max(0, Math.floor((h.z - r + HALF) / px)); j <= Math.min(ROAD - 1, (h.z + r + HALF) / px); j++) for (let i = Math.max(0, Math.floor((h.x - r + HALF) / px)); i <= Math.min(ROAD - 1, (h.x + r + HALF) / px); i++) {

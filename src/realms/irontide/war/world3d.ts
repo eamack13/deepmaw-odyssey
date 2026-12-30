@@ -11,7 +11,7 @@ import { Building, windowGlow } from './buildings';
 import { placeKit, mergeKit, at as put, type KitPart } from '../../../engine/kit';
 import { Sun, Contact, bakeShade } from './shade';
 import { Marks, Grass, FIELD, ROAD, landMap, groundAt } from './ground';
-import { broadleaf, pine, instanceTrees, type TreeType } from './trees';
+import { Forest, KINDS, BUSH, SNAG, blow, whip, type Tree } from './trees';
 import grassC from '../../../assets/textures/iron/grass_color.jpg?url';
 import grassN from '../../../assets/textures/iron/grass_normal.jpg?url';
 import dirtC from '../../../assets/textures/iron/dirt_color.jpg?url';
@@ -30,7 +30,7 @@ import { Dressing } from './dressing';
 const L = new THREE.TextureLoader();
 function tex(url: string, srgb: boolean) { const t = L.load(url); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; }
 
-export interface Tree { x: number; z: number; y: number; s: number; rot: number; down: number; chunk: number; type: number; idx: number }
+export type { Tree } from './trees';
 export interface House { x: number; z: number; w: number; d: number; h: number; rot: number; obj: Building; body: import('cannon-es').Body; hp: number; ruined: boolean; kind: number }
 
 /** a boulder about a metre across: a rough ball split along a dozen flat faces, as rock breaks */
@@ -50,7 +50,7 @@ export class BattleWorld {
   trees: Tree[] = [];
   treeGrid = new Map<number, Tree[]>();
   houses: House[] = [];
-  private chunks: { g: THREE.Group; x: number; z: number; ims: THREE.InstancedMesh[][] }[] = [];
+  forest!: Forest; private falling = new Set<Tree>();
   water!: THREE.Mesh;
   private waterNormal!: THREE.Texture; private waterT = { value: 0 };
   constructor(public T: Terrain, public P: Physics, public quality: 'low' | 'medium' | 'high', calm = false, readonly mood: Mood = MOODS.day) {
@@ -252,54 +252,43 @@ vec3 wcol = mix(vec3(0.115, 0.10, 0.052), vec3(0.018, 0.042, 0.036), smoothstep(
     void placeKit(this.scene, 'town', 'watermill', 'iron', rp[0] + 40, Math.max(T.waterY, heightAt(T, rp[0] + 40, rp[1])) - 0.5, rp[1], 1.5, 8);
   }
 
-  /** forests: Kenney trees, recoloured to natural greens, instanced per 600 m chunk */
+  /** where the trees stand: tall grass, then bushes, then young trees, then the old ones, so no wood ends in a wall */
   private buildForests() {
-    const T = this.T, R = mulberry(T.seed * 101 + 7);
-    // realistic procedural trees (trees.ts): two pines, three broadleaves; [type, height in metres]
-    const kinds: TreeType[] = [pine(1), pine(2), broadleaf(3), broadleaf(4), broadleaf(5)];
-    const types: [number, number][] = [[0, 19], [1, 16], [2, 13], [3, 12], [4, 10]];
-    const density = this.quality === 'low' ? 0.45 : this.quality === 'high' ? 1.4 : 1;
-    const CH = 600, nC = SIZE / CH;
-    const perChunk: Tree[][][] = Array.from({ length: nC * nC }, () => types.map(() => []));
+    const T = this.T, R = mulberry(T.seed * 101 + 7), density = this.quality === 'low' ? 0.45 : this.quality === 'high' ? 1.4 : 1, sum = KINDS.reduce((a, k) => a + k.share, 0);
+    const plant = (type: number, x: number, z: number, y: number, s: number) => {
+      const tr: Tree = { x, z, y, s, rot: R() * 6.28, down: 0, type, bare: 0, k: 0.8 + R() * 0.34, h: R(), m: new Float32Array(16) }; this.treeMatrix(tr); this.trees.push(tr);
+      const gk = Math.floor(x / 10) * 100003 + Math.floor(z / 10); let gl = this.treeGrid.get(gk); if (!gl) { gl = []; this.treeGrid.set(gk, gl); } gl.push(tr); };
     for (let iz = 0; iz < N; iz += 1) for (let ix = 0; ix < N; ix += 1) {
-      const f = T.forest[iz * N + ix]; if (f < 0.25) continue;
-      const n = Math.floor(f * 1.6 * density + R());
-      for (let k = 0; k < n; k++) {
-        const x = -HALF + (ix + R() - 0.5) * CELL, z = -HALF + (iz + R() - 0.5) * CELL, y = heightAt(T, x, z);
-        if (y < T.waterY + 1) continue;
-        const type = R() < 0.55 ? Math.floor(R() * 2) : 2 + Math.floor(R() * 3);
-        const c = Math.min(nC - 1, Math.floor((x + HALF) / CH)) + Math.min(nC - 1, Math.floor((z + HALF) / CH)) * nC;
-        const tr: Tree = { x, z, y, s: types[type][1] * (0.75 + R() * 0.5), rot: R() * 6.28, down: 0, chunk: c, type, idx: perChunk[c][type].length };
-        perChunk[c][type].push(tr); this.trees.push(tr);
-        const gk = Math.floor(x / 10) * 100003 + Math.floor(z / 10); let gl = this.treeGrid.get(gk); if (!gl) { gl = []; this.treeGrid.set(gk, gl); } gl.push(tr);
+      const f = T.forest[iz * N + ix]; if (f < 0.1) continue;
+      const spot = () => { const x = -HALF + (ix + R() - 0.5) * CELL, z = -HALF + (iz + R() - 0.5) * CELL, y = heightAt(T, x, z); return y < T.waterY + 1 ? null : [x, z, y]; };
+      if (f < 0.6) for (let k = Math.floor((f < 0.25 ? 0.7 : 1.5) * density + R()); k > 0; k--) { const q = spot(); if (q) plant(BUSH, q[0], q[1], q[2], KINDS[BUSH].tall * (0.6 + R() * 0.8)); }
+      if (f < 0.25) continue;
+      for (let k = Math.floor(f * 1.6 * density + R()); k > 0; k--) {
+        const q = spot(); if (!q) continue; let r = R() * sum, type = 0; while (type < KINDS.length - 1 && (r -= KINDS[type].share) > 0) type++; if (type === BUSH) type = 0;
+        // dead and shelled trees where the fighting was, near the road
+        if (type !== SNAG && R() < 0.22 && distToPolyline(q[0], q[1], T.road).d < 45) type = SNAG;
+        const age = Math.min(1, 0.35 + (f - 0.25) * 1.5); plant(type, q[0], q[1], q[2], KINDS[type].tall * age * (0.72 + R() * 0.5));
       }
     }
-    for (let c = 0; c < nC * nC; c++) {
-      const g = new THREE.Group(), ims: THREE.InstancedMesh[][] = [];
-      for (let ty = 0; ty < types.length; ty++) {
-        const list = perChunk[c][ty];
-        const mats = list.map((t) => this.treeMatrix(t));
-        const grp = instanceTrees(kinds[types[ty][0]], mats, c * 7 + ty, true);
-        ims.push(grp.children as THREE.InstancedMesh[]);
-        for (const im of grp.children as THREE.InstancedMesh[]) { im.frustumCulled = true; }
-        g.add(grp);
-      }
-      this.scene.add(g);
-      this.chunks.push({ g, x: -HALF + ((c % nC) + 0.5) * CH, z: -HALF + (Math.floor(c / nC) + 0.5) * CH, ims });
-    }
+    this.forest = new Forest(this.trees, this.quality); this.scene.add(this.forest.group);
   }
   private treeMatrix(t: Tree) {
     const m = new THREE.Matrix4(), q = new THREE.Quaternion();
     const fall = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(Math.cos(t.rot), 0, -Math.sin(t.rot)), t.down * Math.PI * 0.48);
     q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), t.rot).premultiply(fall);
-    return m.compose(new THREE.Vector3(t.x, t.y - 0.2, t.z), q, new THREE.Vector3(t.s, t.s, t.s));
+    m.compose(new THREE.Vector3(t.x, t.y - 0.2, t.z), q, new THREE.Vector3(t.s, t.s, t.s)).toArray(t.m);
   }
   /** a tank (or a shell blast) knocks trees down; returns how many fell */
   knockTrees(x: number, z: number, r: number, fromX = x, fromZ = z) {
     let n = 0;
     for (let gx = Math.floor((x - r) / 10); gx <= Math.floor((x + r) / 10); gx++) for (let gz = Math.floor((z - r) / 10); gz <= Math.floor((z + r) / 10); gz++)
-      for (const t of this.treeGrid.get(gx * 100003 + gz) ?? []) if (t.down === 0 && Math.hypot(t.x - x, t.z - z) < r) { t.down = 0.01; t.rot = Math.atan2(t.x - fromX, t.z - fromZ) + Math.PI / 2; n++; }
+      for (const t of this.treeGrid.get(gx * 100003 + gz) ?? []) if (t.down === 0 && Math.hypot(t.x - x, t.z - z) < r) { t.down = 0.01; t.rot = Math.atan2(t.x - fromX, t.z - fromZ) + Math.PI / 2; this.falling.add(t); n++; }
     return n;
+  }
+  /** a gun or a shell goes off at (x, z): trees whip back, and close to a shell they lose their leaves */
+  shake(x: number, z: number, power: number, strip = 0) {
+    whip(x, z, power); if (strip <= 0) return; const c = Math.ceil(strip / 10);
+    for (let i = -c; i <= c; i++) for (let j = -c; j <= c; j++) for (const t of this.treeGrid.get((Math.floor(x / 10) + i) * 100003 + Math.floor(z / 10) + j) ?? []) { const k = 1 - Math.hypot(t.x - x, t.z - z) / strip; if (k > 0) { t.bare = Math.min(0.92, t.bare + 0.25 + k * 0.5); this.forest.touch(t); } }
   }
   /** is a point inside a standing tree's crown? (the camera stops short of foliage) */
   inCrown(x: number, y: number, z: number) {
@@ -348,14 +337,9 @@ vec3 ms = texture2D(tMoss, vRP.xz / 3.0).rgb; diffuseColor.rgb = mix(rk * 1.25, 
   update(dt: number, cam: THREE.Camera, focus: THREE.Vector3) {
     this.sun.update(dt, cam, focus, groundAt(this.T, focus.x, focus.z)); this.rainT.value += dt; this.dressing.update(dt, cam.position);
     this.waterT.value += dt;
-    for (const t of this.trees) if (t.down > 0 && t.down < 1) {
-      t.down = Math.min(1, t.down + dt * (0.6 + t.down * 2.5));
-      const ch = this.chunks[t.chunk]; if (!ch) continue;
-      for (const im of ch.ims[t.type] ?? []) { im.setMatrixAt(t.idx, this.treeMatrix(t)); im.instanceMatrix.needsUpdate = true; }
-    }
+    blow(dt); for (const t of this.falling) { t.down = Math.min(1, t.down + dt * (0.6 + t.down * 2.5)); this.treeMatrix(t); this.forest.touch(t); if (t.down >= 1) this.falling.delete(t); }
+    this.forest.update(getGL().renderer, cam);
     for (const h of this.houses) h.obj.step(dt);
     this.grass.update(dt, cam); if (!this.grass.group.visible) this.marks.follow(cam.position.x, cam.position.z);
-    const cp = cam.position, far = this.quality === 'low' ? 1100 : 1800;
-    for (const ch of this.chunks) ch.g.visible = Math.hypot(ch.x - cp.x, ch.z - cp.z) < far + 430;
   }
 }
