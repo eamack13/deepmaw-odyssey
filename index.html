@@ -26,6 +26,13 @@ canvas{display:block;position:fixed;inset:0;width:100vw;height:100vh;touch-actio
 #overlay .settings output{width:46px;text-align:right;font-family:"IBM Plex Mono",monospace;font-size:13px;opacity:.8}
 #overlay .settings .pick button{flex:1}
 #overlay .settings .pick button[aria-pressed=true]{background:#ffc14a;color:#1a1206}
+#overlay .box{max-height:94vh;overflow:auto}
+#overlay .keys{width:min(680px,94vw)}
+#overlay .keys .grid{display:grid;grid-template-columns:1fr 1fr;gap:8px 22px}
+#overlay .keys .grid div{display:flex;align-items:center;gap:10px;font-size:14px}
+#overlay .keys .grid span{flex:1}
+#overlay .keys .grid button{min-width:96px;padding:7px 10px}
+#overlay .keys .grid button[aria-pressed=true]{background:#ffc14a;color:#1a1206}
 #overlay .post .pick{display:flex;align-items:center;gap:10px;margin:0 0 10px;font-size:15px}
 #overlay .post span{flex:0 0 110px}
 #overlay .post select,#overlay .post input{flex:1;min-width:0;font:inherit;padding:8px 10px;border-radius:9px;border:1px solid rgba(160,220,255,0.3);background:#04101c;color:#eaf7ff}

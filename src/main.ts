@@ -1,6 +1,7 @@
 // Deepmaw: Odyssey — boot.
 import './fonts';
 import { Game } from './engine/game';
+import { installAccess, installKeys } from './engine/access';
 import { deepRealm } from './realms/deep/deepRealm';
 import { revealRealm } from './realms/reveal/revealRealm';
 import { nexus2dRealm } from './realms/nexus/nexus2d';
@@ -23,8 +24,10 @@ import { worldLight } from './systems/light';
 import { collect } from './systems/collections';
 import { watch } from './systems/account';
 
+installKeys(); // before the worlds listen
 const canvas = document.getElementById('c') as HTMLCanvasElement;
 const game = new Game(canvas);
+installAccess(game.deep.ctx, () => game.state.settings);
 game.register(deepRealm);
 game.register(revealRealm);
 game.register(nexus2dRealm);

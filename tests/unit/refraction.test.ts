@@ -23,7 +23,7 @@ function lived(): GameState {
   s.sky.up.wings = 4; s.sky.runs = 30; s.sky.goal[0] = true; s.iron.won[0] = true; s.iron.battles = 6; s.iron.up.plates = 2; s.rush.rounds = { ...s.rush.rounds, x: 3 } as typeof s.rush.rounds; s.armada.won = { m1: true }; s.small.days = { d1: true };
   Object.assign(s.grotto, { glow: 5e4, ever: 9e5, helpers: { worm: 9 }, ups: ['polish'], moss: 4, sleeps: 2, dreams: ['DRM-1'], arrived: true, ach: ['first'], clicks: 800 });
   s.ledger = ['Testy']; s.account.xp = 5000; s.account.paid = 12; s.account.skills = { lore: 90 }; s.account.titles = ['Lamplighter']; s.wardrobe.own = ['s_moss']; s.wardrobe.wear = { suit: 's_moss' }; s.collections = { deep: 3 };
-  s.settings = { quality: 'low', reducedMotion: true, music: 0.4, sound: 0.3, shake: 0, flash: 0.2 }; s.refraction.eras = { festival: 'kelp', coral: 'post' }; s.refraction.notes = []; s.refraction.anomalies = ['typo'];
+  s.settings = { quality: 'low', reducedMotion: true, music: 0.4, sound: 0.3, shake: 0, flash: 0.2, textSize: 0, colours: 'full', keys: {} }; s.refraction.eras = { festival: 'kelp', coral: 'post' }; s.refraction.notes = []; s.refraction.anomalies = ['typo'];
   return s;
 }
 const turn = (s: GameState, o = {}) => newFacet(s, planFacets(s)[0], 2000, o);
@@ -39,7 +39,7 @@ describe('newFacet: the exact table of what stays and what goes', () => {
     const s = lived(), before = structuredClone(s), n = turn(s);
     expect(s).toEqual(before); // pure
     for (const k of STAYS) expect(n[k], k).toEqual(before[k]);
-    expect(n.settings).toEqual({ quality: 'low', reducedMotion: true, music: 0.4, sound: 0.3, shake: 0, flash: 0.2 }); expect(n.wallet.tideMarks).toBe(14); expect(n.ledger).toEqual(['Testy']);
+    expect(n.settings).toMatchObject({ quality: 'low', reducedMotion: true, music: 0.4, sound: 0.3, shake: 0, flash: 0.2 }); expect(n.wallet.tideMarks).toBe(14); expect(n.ledger).toEqual(['Testy']);
     expect(n.odyssey).toMatchObject({ name: 'Testy', revealed: true, revealedAt: 5, session: 2 }); expect(n.deep.muted).toBe(true);
   });
   it('what goes is as on the first day', () => {

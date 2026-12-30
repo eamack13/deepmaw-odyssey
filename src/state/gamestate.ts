@@ -75,7 +75,7 @@ export interface GameState {
   /** rungs earned on each ladder of the Collections */
   collections: Record<string, number>;
   loops: number;
-  settings: { quality: 'low' | 'medium' | 'high'; reducedMotion: boolean; /** 0..1 each */ music: number; sound: number; shake: number; flash: number };
+  settings: { quality: 'low' | 'medium' | 'high'; reducedMotion: boolean; /** 0..1 each */ music: number; sound: number; shake: number; flash: number; /** 0, 1 or 2: how much larger the small print is */ textSize: number; colours: 'full' | 'redgreen' | 'blueyellow'; /** the key you press → the one the worlds ask for */ keys: Record<string, string> };
 }
 
 /** Skyward (World 2): the paper plane, the metamorphosis and the nest defense. */
@@ -144,7 +144,7 @@ export function freshState(now = Date.now(), seed = (Math.random() * 2 ** 31) | 
     wardrobe: freshWardrobe(),
     collections: {},
     loops: 0,
-    settings: { quality: 'medium', reducedMotion: false, music: 1, sound: 1, shake: 1, flash: 1 },
+    settings: { quality: 'medium', reducedMotion: false, music: 1, sound: 1, shake: 1, flash: 1, textSize: 0, colours: 'full', keys: {} },
   };
 }
 
