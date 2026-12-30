@@ -9,7 +9,7 @@ registerQuests({ q_rival: 'Get somewhere before Cass', q_night: 'Take the flame 
 export const CASS_LEFT = ['I’ve done this bit. — C.', 'You can have the half with the tooth in. — C.', 'I had a nap while I waited. — C.', 'I looked down it for you. It’s a well. — C.', 'Mind the wet plank. I’ve just wetted it. — C.', 'I’ve bought the last one. I don’t know what it is. — C.'];
 /** The Quiet One: what there is to notice, if you sit where you are. x, z and how near */
 export const SITS: { id: string; x: number; z: number; r: number; t: string }[] = [
-  { id: 'fountain', x: 0, z: 0, r: 4.5, t: 'The fountain’s got a rhythm. It’s nearly a tune. It’s been nearly a tune for four hundred years.' },
+  { id: 'fountain', x: 0, z: 0, r: 6.5, t: 'The fountain’s got a rhythm. It’s nearly a tune. It’s been nearly a tune for four hundred years.' },
   { id: 'steps', x: 0, z: 14, r: 4.5, t: 'You woke up just here. The stone’s warm where you’re sitting. It was warm before you sat.' },
   { id: 'light', x: 0, z: -12, r: 5, t: 'She’s walking about, up there. Four steps and a turn. She does it when she’s happy as well.' },
   { id: 'well', x: -28, z: 3, r: 5, t: 'Something a long way down breathes out. A bit later, so do you.' },

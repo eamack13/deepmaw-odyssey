@@ -116,7 +116,7 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
     ctx.globalAlpha = a; ctx.font = `italic 500 17px ${FONT_G}`; ctx.fillStyle = CHARS[bark.id as CharId]?.color ?? PARCH; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
     ctx.fillText(shown, p.x - w / 2 + 14, p.y); ctx.globalAlpha = 1;
   }
-  const aims = new Aims({ D, save: () => s, body: B, plaza: () => P3(), scene: startScene, say: (a, c) => say(a, c ?? '#ffd890'), turn: (d) => { cam.yaw += d; }, carried: () => { P.target = null; P.pending = null; P3().snapCamera(); }, dirty: () => game.markDirty() });
+  const aims = new Aims({ D, save: () => s, body: B, plaza: () => P3(), scene: startScene, say: (a, c) => say(a, c ?? '#ffd890'), turn: (d) => { cam.yaw += d; cam.pitch += (0.16 - cam.pitch) * Math.min(1, d * 14); }, carried: () => { P.target = null; P.pending = null; P3().snapCamera(); }, dirty: () => game.markDirty() });
   let drawnAt = 0; // when the city was last drawn: its motion follows real time, whatever the screen's refresh rate
   let t = 0, dlg: DialogueRunner | null = null, reported = 0, panel: Panel = null, afterDlg: string[] = [];
   let cine: { kind: 'wake' | 'kindle'; t: number } | null = null, card: { title: string; sub: string; t: number; dur: number } | null = null;
@@ -648,7 +648,7 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
   }
 
   realm.debug = {
-    aims, get body() { return B(); }, get pz() { return P3(); }, get sign() { return sign; }, set sign(v: number) { sign = v; dlg = null; }, get room() { return room; }, enterRoom,
+    aims, get pz() { return P3(); }, get sign() { return sign; }, set sign(v: number) { sign = v; dlg = null; }, get room() { return room; }, enterRoom,
     /** is the floor you see the floor you stand on, everywhere? (floorAudit.ts) */
     audit() { const z = P3(), o = z.diver?.group ? [z.diver.group] : [], d = (z.diverModel as { group?: THREE.Object3D } | undefined)?.group; return auditFloors(z.renderer, z.scene, z.world, walkable(z.world, 0, 6), [...o, ...(d ? [d] : []), ...z.people.map((q) => q.model.group), ...z.people.map((q) => q.fig().group)]); },
     get P() { return P; }, get dlg() { return dlg; }, get panel() { return panel; }, set panel(p: Panel) { panel = p; }, get cine() { return cine; },

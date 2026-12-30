@@ -68,7 +68,7 @@ export class Aims {
     if (this.s.loops > 0 && this.rf.plan?.frame === 'night') { for (const c of COLD) { const at = this.free(c.x, c.z), st = new Stand(p.scene, at.x, at.y, at.z); st.lit = this.rf.aim || this.rf.told.includes('lamp:' + c.id); st.k = st.lit ? 1 : 0; this.stands.push(st); } const at = this.free(HOME.x, HOME.z), st = new Stand(p.scene, at.x, at.y, at.z); st.lit = true; st.k = 1; this.stands.push(st); }
     if (this.frame === 'rival') { this.at = this.firsts; this.pose(); }
   }
-  exit() { for (const q of this.stands) q.dispose(); this.stands = []; this.lamp?.removeFromParent(); this.lamp = null; this.lampFire = null; if (this.friend) this.friendHome(); if (this.placed) { this.placed = false; this.h.plaza().cassius.group.position.set(-2.6, GROUND_Y, 9.8); } this.gone = 0; }
+  exit() { for (const q of this.stands) q.dispose(); this.stands = []; this.lamp?.removeFromParent(); this.lamp = null; this.lampFire = null; if (this.friend) this.friendHome(); if (this.placed) { this.placed = false; this.h.plaza().cassius.group.position.set(-2.6, GROUND_Y, 9.8); } this.gone = 0; if (this.wrenHome) { this.h.plaza().wren.group.position.copy(this.wrenHome); this.wrenHome = null; } }
   /** it's done: Cass goes home, the flame stays where it was put */
   over() { this.flame = 0; this.sat = 0; this.h.plaza().cassius.group.position.set(-2.6, GROUND_Y, 9.8); }
   /** the nearest place somebody could stand */
@@ -87,7 +87,7 @@ export class Aims {
   private smoke(p: THREE.Vector3) { const P = this.h.plaza(); for (const y of [0.3, 0.9, 1.5]) P.puff(p.x, p.y + y, p.z, 9); this.h.D.audio.noise(0.45, 0.12, 700, 0.6, 'bandpass'); this.h.D.audio.tone(330, 0.16, 'triangle', 0.05, 160, 0); }
   private first() {
     const n = this.firsts + 1; this.rf.told.push('first:' + this.at); this.h.dirty(); [0, 0.12, 0.26].forEach((d, i) => this.h.D.audio.tone([523, 659, 988][i], 0.4, 'triangle', 0.07, 1, d));
-    if (n >= FIRSTS) { this.h.scene('rival_end'); return; } this.h.say(n === 1 ? 'You were here first. Cass looks at you as if you’d spoken' : 'First again. Once more would settle it', '#ffd890'); this.gone = 1.6; this.smoke(this.h.plaza().cassius.group.position);
+    if (n >= FIRSTS) { this.beside(this.h.plaza().cassius.group); this.h.scene('rival_end'); return; } this.h.say(n === 1 ? 'You were here first. Cass looks at you as if you’d spoken' : 'First again. Once more would settle it', '#ffd890'); this.gone = 1.6; this.smoke(this.h.plaza().cassius.group.position);
   }
   /** change places with Cass, if you can see the red scarf */
   private swap() {
@@ -96,6 +96,9 @@ export class Aims {
     const to = this.free(pick.position.x, pick.position.z), me = this.free(B.x, B.z); P.puff(B.x, B.y, B.z, 10); P.puff(to.x, to.y, to.z, 10); B.place(to.x, to.z, to.y); pick.position.set(me.x, GROUND_Y, me.z); this.h.carried(); this.h.D.audio.tone(220, 0.35, 'sine', 0.09, 440, 0); this.h.D.audio.tone(660, 0.35, 'sine', 0.06, -330, 0);
     if (this.frame === 'rival') this.first(); return true;
   }
+  /** somebody comes to stand in front of you, on the best bit of floor there is */
+  private beside(g: THREE.Object3D) { const B = this.h.body(), w = B.world; for (const da of [0, 0.7, -0.7, 1.4, -1.4, 2.2, -2.2, 3.1]) for (const r of [1.9, 1.5]) { const x = B.x + Math.sin(B.heading + da) * r, z = B.z + Math.cos(B.heading + da) * r, y = w.groundAt(x, z, B.y + 0.4); if (y !== null && Math.abs(y - GROUND_Y) < 0.5 && !w.blocked(x, z, y) && !w.blocked(x + 0.35, z, y) && !w.blocked(x - 0.35, z, y)) { g.position.set(x, GROUND_Y, z); g.rotation.y = Math.atan2(B.x - x, B.z - z); this.h.plaza().puff(x, y, z, 6); return; } } }
+  private wrenHome: THREE.Vector3 | null = null;
   // ---------------------------------------------------------------- the flame
   private carryLamp(): THREE.Group {
     if (this.lamp) return this.lamp; const g = new THREE.Group(); g.add(fuse([dye(new THREE.CylinderGeometry(0.09, 0.1, 0.04, 10), '#8a6a34', M4(0, 0, 0)), dye(new THREE.ConeGeometry(0.1, 0.08, 10), '#8a6a34', M4(0, 0.27, 0)), dye(new THREE.TorusGeometry(0.06, 0.008, 6, 14), '#8a6a34', M4(0, 0.35, 0)), ...[0, 1, 2, 3].map((i) => dye(new THREE.CylinderGeometry(0.006, 0.006, 0.24, 4), '#8a6a34', M4(Math.cos(i * 1.571) * 0.08, 0.13, Math.sin(i * 1.571) * 0.08)))]));
@@ -109,7 +112,7 @@ export class Aims {
     const i = this.nearStand(); if (i >= 0) { const q = this.stands[i]; if (q.lit) { if (this.flame < HANDS - 1) { if (this.flame <= 0) this.h.say('You take a light from it', '#ffd890'); this.flame = HANDS; D.audio.noise(0.3, 0.06, 1800, 0.7, 'highpass'); } } else if (this.flame > 0) this.kindle(i); }
     if (this.flame > 0) { this.flame = burn(this.flame, dt, { moving: B.moving, air: !B.grounded, blowing: blow, hushed: this.hush > 0 }); if (this.flame <= 0 && was > 0) { this.h.say('It’s gone out. Any lit lamp will give you another', '#9ab0d8'); D.audio.noise(0.4, 0.08, 900, 0.7, 'highpass'); } }
   }
-  private kindle(i: number) { const c = COLD[i], D = this.h.D; this.stands[i].lit = true; this.rf.told.push('lamp:' + c.id); this.flame = HANDS; this.h.dirty(); [0, 0.14, 0.3].forEach((d, k) => D.audio.tone([392, 523, 784][k], 0.7, 'triangle', 0.07, 1, d)); const n = this.lit; if (n >= COLD.length) this.h.scene('night_end'); else this.h.say(`A lamp at ${c.name}. ${COLD.length - n} still cold`, '#ffd890'); }
+  private kindle(i: number) { const c = COLD[i], D = this.h.D; this.stands[i].lit = true; this.rf.told.push('lamp:' + c.id); this.flame = HANDS; this.h.dirty(); [0, 0.14, 0.3].forEach((d, k) => D.audio.tone([392, 523, 784][k], 0.7, 'triangle', 0.07, 1, d)); const n = this.lit; if (n >= COLD.length) { const w = this.h.plaza().wren.group; this.wrenHome ??= w.position.clone(); this.beside(w); this.h.scene('night_end'); } else this.h.say(`A lamp at ${c.name}. ${COLD.length - n} still cold`, '#ffd890'); }
   // ---------------------------------------------------------------- sitting down
   /** any key that would move you gets you up again */
   sitStep(dt: number, stir: boolean): boolean {
