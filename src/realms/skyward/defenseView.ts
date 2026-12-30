@@ -224,7 +224,7 @@ export class DefenseView {
     const reach = (id: TowerId, L: TowerLevel) => (id === 'kelp' ? L.slowR ?? L.range : L.range) * this.k, ring = (r: number, col: string, dash = false) => { ctx.strokeStyle = 'rgba(58,42,74,0.35)'; ctx.lineWidth = 4.5; ctx.setLineDash(dash ? [9, 7] : []); ctx.beginPath(); ctx.arc(c.x, c.y, r, 0, TAU); ctx.stroke(); ctx.strokeStyle = col; ctx.lineWidth = 2.5; ctx.stroke(); ctx.setLineDash([]); };
     if (tw) { ctx.fillStyle = 'rgba(255,255,255,0.10)'; ctx.beginPath(); ctx.arc(c.x, c.y, reach(tw.type, g.level(tw)), 0, TAU); ctx.fill(); ring(reach(tw.type, g.level(tw)), '#fffaf0'); }
     // the ring keeps inside the window: it opens as a fan away from the nearest edge
-    const n = opts.length, up = c.y - R - 60 > 96, a0 = up ? -Math.PI / 2 : Math.PI / 2, gap = Math.min(0.92, 4.2 / Math.max(1, n)); let hovered = -1;
+    const n = opts.length, up = c.y - R - 60 > (this.lesson >= 0 ? 180 : 96), a0 = up ? -Math.PI / 2 : Math.PI / 2, gap = Math.min(0.92, 4.2 / Math.max(1, n)); let hovered = -1;
     const place = opts.map((_, i) => { const a = a0 + (i - (n - 1) / 2) * gap * (up ? 1 : -1); return { x: c.x + Math.cos(a) * R, y: c.y + Math.sin(a) * R }; });
     const sx = Math.max(0, 40 - Math.min(...place.map((p) => p.x))) - Math.max(0, Math.max(...place.map((p) => p.x)) - (V.w - 40));
     opts.forEach((o, i) => {
@@ -254,10 +254,10 @@ export class DefenseView {
     const per = (q: TowerLevel) => (id === 'kelp' ? `${Math.round((q.slow ?? 0) * 100)}%` : id === 'beam' ? `${q.dmg}/s` : `${q.dmg}`), every = (q: TowerLevel) => (q.rate ? `${q.rate} s` : 'always');
     const cell = (i: number, name: string, a: string | null, b: string) => { const cx = x + 20 + i * ((w - 40) / 3); D.ui.txt(name, cx, y + 102, 10.5, '#8a7a8a', 'left', D.util.FONT_U, 700); D.ui.txt(a && a !== b ? `${a} › ${b}` : b, cx, y + 118, 14, a && a !== b ? '#3a7a4a' : INK, 'left', D.util.FONT_U, 800); };
     cell(0, id === 'kelp' ? 'SLOWS' : 'DAMAGE', from && per(from), per(L)); cell(1, 'EVERY', from && every(from), every(L)); cell(2, 'REACH', from && `${from.slowR ?? from.range}`, `${id === 'kelp' ? L.slowR : L.range}`);
-    D.ui.txt(`Hits ${hitsWhat(id)}`, x + 20, y + 138, 11, '#5a6a8a', 'left', D.util.FONT_U, 700);
+    D.ui.txt(id === 'kelp' ? 'Walkers only: floaters drift over' : `Hits ${hitsWhat(id)}`, x + 20, y + 138, 11, '#5a6a8a', 'left', D.util.FONT_U, 700);
     let yy = y + 152;
     if (kinds.length) {
-      D.ui.txt(g.wave < g.waves.length ? 'Damage a second to the next wave' : 'Damage a second to this wave', x + 20, yy + 8, 10.5, '#8a7a8a', 'left', D.util.FONT_U, 700);
+      D.ui.txt((id === 'kelp' ? 'What it does' : 'Damage a second') + (g.wave < g.waves.length ? ' to the next wave' : ' to this wave'), x + 20, yy + 8, 10.5, '#8a7a8a', 'left', D.util.FONT_U, 700);
       kinds.forEach((k, i) => { const v = dpsAgainst(id, L, ENEMIES[k]), cx = x + 42 + i * 54; this.pic(ENEMIES[k].model, cx, yy + 32, 36); D.ui.txt(v > 0 ? v.toFixed(0) : id === 'kelp' && !ENEMIES[k].float ? 'slow' : '0', cx, yy + 56, 13, v > 0 || (id === 'kelp' && !ENEMIES[k].float) ? '#3a7a4a' : RED, 'center', D.util.FONT_U, 800); });
       yy += 74;
     }

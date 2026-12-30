@@ -30,7 +30,7 @@ Reference while working on any area: [polish-notes.md](polish-notes.md) (the own
 - [x] Hub: layout redone from a whole-city plan
 - [x] Hub: a Kafkaesque city (offices, doors, forms, waiting, scale), in its look, its people and its writing
 - [ ] Hub: water, light, materials, atmosphere and camera from the polish notes
-- [ ] Later: Learn to Fly back to realistic 2D, using the 3D models flattened
+- [x] Learn to Fly back to realistic 2D, using the 3D models flattened (side-on, long lens, the sea cut open; e2e 14)
 
 **Iron Tide combat (the owner’s instructions: [iron-tide-combat.md](iron-tide-combat.md)). Next after the hub; built in the order of its section 14**
 - [x] Section 2 + bugs 1, 2, 6, 7, 12: one `war/ballistics.ts` that every shell, bullet, bomb, mark and enemy calls; gun right on slopes; gun mark in the scope; honest bomb marker and lead circle; scope ×3/×5/×7/×10
@@ -72,7 +72,7 @@ Reference while working on any area: [polish-notes.md](polish-notes.md) (the own
 
 **Feedback #5 (from chat; `docs/feedback.md`)**
 - [ ] Skyward flying: replace the assets made in code with real models and textures (sky, clouds, landmarks, craft, bosses)
-- [ ] Skyward tower defense: replace the assets made in code with real models
+- [x] Skyward tower defense: every tower, creature, boss and penguin is a sculpted model (`tools/assets/nest_models.py`, 54 models)
 - [ ] The centre of the Nexus is the best-looking place in the game (people, shops, draw calls, one more honest look)
 - [ ] Jank hunt: play every world start to finish, list everything rough, fix it with a test for each bug
 - [ ] Go through `docs/polish-notes.md` area by area until each line is used or has a reason not to be
@@ -103,9 +103,9 @@ Reference while working on any area: [polish-notes.md](polish-notes.md) (the own
 
 **Skyward: Tower Defense (overhaul §5)**
 - [x] The Nest Defense beach in 3D with CC0 models: sand, sea, palms, animated crabs, fish and penguins, built towers (`defense3d.ts`, shots/nest-defense-3d-*.png, e2e 15)
-- [~] Shop info + range preview (range ring and damage per second against the next wave, before you buy) ✓; click any enemy for its stats ✓; next-wave preview with traits ✓; pause-and-build, ½×/1×/2× ✓; target priority ✓; retry from wave N−2 with a loss tip ✓; no lock-and-key and no dominant tower (unit-tested; counters: urchins armour 0.7, drift jellies resist stings 0.85, pearls can't hit floaters) ✓; still: distinct readable tower art, bestiary
-- [ ] Escalating difficulty, elites, bosses, Heroic/Iron; hero abilities; call-early; fanfare; branching upgrades
-- [ ] Tutorial map
+- [x] Shop info + range preview (range ring and damage per second against the next wave, before you buy) ✓; click any enemy for its stats ✓; next-wave preview with traits ✓; pause-and-build, ½×/1×/2× ✓; target priority ✓; retry from wave N−2 with a loss tip ✓; no lock-and-key and no dominant tower (unit-tested; counters: urchins armour 0.7, drift jellies resist stings 0.85, pearls can't hit floaters) ✓; still: distinct readable tower art, bestiary
+- [x] 13 kinds of creature, each stopped by something different; elites; a boss on each map whose trick you can stop with a Belly Flop; Heroic/Iron; three hero powers on dials; call-early bonus; wave-clear fanfare; branching upgrades with pictures; a card the first time each creature comes and a book of them (`defenseSim.ts`, `defenseView.ts`; shots/nests-*.png)
+- [x] Bramble's practice beach: placing, upgrading, moving the hero, Belly Flop, selling (`lesson.ts`; unit test and e2e 15 play it through)
 
 **Iron Tide (overhaul §6, feedback #1 §3)**
 - [x] Smooth motion at any refresh rate (fixed 1/60 s steps, drawn in between); weighty self-levelling plane, Shift for free rolls; visible missiles with a beep, arrow and flares prompt; no one-hit deaths; fairer flak and fighters; the pilot turns back at the map's edge; the briefing clears when the fight starts (e2e 10, `warplane.test.ts`; shots/irontide-missile-warning.png)
@@ -235,6 +235,9 @@ the code, open the new build, paste it into Import.
   - click the sand to move it
   - **Belly Flop** (key 1) stuns everything around it
   - **Paper Strike** (key 2) sends your plane across the map to bomb a spot
+  - **Call the Colony** (key 3) brings three penguins to hold the path beside you
+
+  Bramble's practice beach (offered first) teaches all of it in three small waves.
 
   Each map has three stars, plus **Heroic** and **Iron** modes once you've won it.
 - **How flying and defending connect.** Buoys you reach while flying scout the defense maps and earn new tower types.
@@ -850,16 +853,16 @@ design → real assets → honest player review with screenshots → done.
 - [ ] All NPCs in one polished style
 
 ### 4. Skyward: Learn to Fly rebuild
-- [ ] 2.5D/3D presentation (sky, clouds, water, light, shadows), animated penguin, good craft models, particles
-- [ ] Smoothed controls with ramp-up and an assist; forgiving, readable physics; every upgrade visible
-- [ ] Camera always frames the craft; fix the stuck state
-- [ ] First-flight tutorial; a run summary that says what to upgrade next
-- [ ] Pip and Bramble's dialogue rewritten
+- [x] 2.5D/3D presentation (sky, clouds, water, light, shadows), animated penguin, good craft models, particles
+- [x] Smoothed controls with ramp-up and an assist; forgiving, readable physics; every upgrade visible
+- [x] Camera always frames the craft; fix the stuck state
+- [x] First-flight tutorial; a run summary that says what to upgrade next
+- [x] Pip and Bramble's dialogue rewritten
 
 ### 5. Skyward: Tower Defense redesign
-- [ ] Shop info and range preview before buying; distinct readable towers; bestiary and next-wave preview
-- [ ] Escalating difficulty (new enemies per map, elites, bosses, Heroic/Iron); hero abilities, call-early bonus, fanfare, branching upgrades
-- [ ] A tutorial map
+- [x] Shop info and range preview before buying; distinct readable towers; bestiary and next-wave preview
+- [x] Escalating difficulty (new enemies per map, elites, bosses, Heroic/Iron); hero abilities, call-early bonus, fanfare, branching upgrades
+- [x] A tutorial map
 
 ### 6. Iron Tide polish
 - [ ] Bespoke Maus and better enemy tanks; better ground textures and an HDRI-style sky

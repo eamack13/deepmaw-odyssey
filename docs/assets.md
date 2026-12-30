@@ -138,6 +138,7 @@ Licences checked on each live page.
 | ambientCG Ground080 (sand) and Grass004 — https://ambientcg.com/view?id=Ground080 and https://ambientcg.com/view?id=Grass004 | `src/assets/textures/sky/sand_*.jpg`, `grass_*.jpg` (512 px) | CC0 | the beach and the grass by the nest |
 | Poly Haven Marble Cliff 03 — https://polyhaven.com/a/marble_cliff_03 | `src/assets/textures/sky/cliff_*.webp` (768 px) | CC0 | the cliffs, stacks and arches of the flights |
 | Poly Haven Raw Plank Wall — https://polyhaven.com/a/raw_plank_wall | `src/assets/textures/sky/plank_*.webp` (512 px) | CC0 | the launch ramp and the craft |
+| Our own (`tools/assets/nest_models.py` with `sculpt.py`: shapes written as formulas, no outside source) | `src/assets/models/nest/*.glb` | ours | every tower, creature, boss, penguin and prop of the Nest Defense |
 | Our own (`tools/assets/bake_clouds.cjs`, no source images) | `src/assets/textures/sky/clouds.webp` | ours | the clouds of the flights and the Nest |
 
 ## Effects (2026-12-27)

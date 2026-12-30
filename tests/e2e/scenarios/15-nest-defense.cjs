@@ -58,17 +58,19 @@ module.exports.run = async (g) => {
   // the practice beach, by clicking and pressing only what it points at
   await g.eval(() => { window.__odyssey.renderEvery = 60; });
   await start(-1); const at = (x, y) => R(`const d = r.debug.defense; return { x: d.ox + ${x} * d.k, y: d.oy + ${y} * d.k };`), spot = (i) => R(`const d = r.debug.defense, s = d.g.map.spots[${i}]; return { x: d.ox + s[0] * d.k, y: d.oy + s[1] * d.k };`);
-  const step = () => R('r.debug.defense.lesson'), menu = async (i) => { await g.advance(0.1); const q = await R(`const q = r.debug.defense.menuButtons[${i}]; return { x: q.x, y: q.y };`); await g.clickV(q.x, q.y); await g.advance(0.2); };
-  const click = async (q) => { await g.clickV(q.x, q.y); await g.advance(0.2); }, until = async (n, s) => { for (let i = 0; i < s && (await step()) < n; i++) await g.advance(1); assert((await step()) >= n, `the lesson moves on to step ${n}: ${await step()}`); };
+  const slow = async (n) => { await g.eval((n) => { window.__odyssey.renderEvery = n; }, n); }, tick = async () => { await slow(1); await g.advance(0.1); await slow(60); }; // buttons are laid out and clicks read when a frame is drawn
+  const key = async (k) => { await slow(1); await g.page.keyboard.press(k); await g.advance(0.1); await slow(60); };
+  const step = () => R('r.debug.defense.lesson'), menu = async (i) => { await tick(); const q = await R(`const q = r.debug.defense.menuButtons[${i}]; return { x: q.x, y: q.y };`); await slow(1); await g.clickV(q.x, q.y); await tick(); };
+  const click = async (q) => { await slow(1); await g.clickV(q.x, q.y); await tick(); }, until = async (n, s) => { for (let i = 0; i < s && (await step()) < n; i++) await g.advance(1); assert((await step()) >= n, `the lesson moves on to step ${n}: ${await step()}`); };
   await click(await spot(1)); await until(1, 2); await g.shot('m3-18-lesson'); await menu(0); await until(2, 2);
-  await g.page.keyboard.press('Space'); await until(4, 60); await click(await spot(1)); await menu(0); await until(5, 2);
-  await g.page.keyboard.press('Escape'); await g.advance(0.2); await click(await at(585, 400)); await until(6, 20);
-  await g.page.keyboard.press('Space'); await until(7, 2); await g.advance(5); await g.page.keyboard.press('Digit1'); await until(9, 80);
+  await key('Space'); await until(4, 60); await click(await spot(1)); await menu(0); await until(5, 2);
+  await key('Escape'); await click(await at(585, 400)); await until(6, 20);
+  await key('Space'); await until(7, 2); await g.advance(5); await key('Digit1'); await until(9, 80);
   await click(await spot(6)); await menu(1); await until(10, 2); assert(await R('!r.debug.defense.g.towerAt(6)'), 'the far tower is sold');
-  await click(await spot(3)); await menu(1); await until(11, 2); await g.page.keyboard.press('Space'); await until(12, 2);
+  await click(await spot(3)); await menu(1); await until(11, 2); await key('Space'); await until(12, 2);
   for (let i = 0; i < 90 && (await R('r.debug.defense.g.state')) === 'play'; i++) await g.advance(1);
   assert(await R('r.debug.defense.g.state') === 'won', 'the practice beach is won'); await g.advance(3); await g.shot('m3-19-lesson-won');
-  const stars = await R('JSON.stringify(S.sky.td.stars)'); await g.page.keyboard.press('Enter'); await g.advance(0.3);
+  const stars = await R('JSON.stringify(S.sky.td.stars)'); await key('Enter');
   assert(await R('S.odyssey.flags.nestLesson') === true && stars === await R('JSON.stringify(S.sky.td.stars)'), 'practice is remembered, and is no star');
   await g.eval(() => { window.__odyssey.renderEvery = 1; }); await g.advance(0.2); await g.shot('m3-20-defend');
 };

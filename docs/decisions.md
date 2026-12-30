@@ -456,3 +456,6 @@ for 3 s and measures kit triangles (20,604 today, 15,000 required), and prints w
 178. **A heavy tank goes through a house and flattens its rubble** (2026-12-30). For light tanks the rubble stays as low cover.
 179. **At most 10 enemies at Eel Crossing (14 heroic)** (2026-12-30): an idle player met 47.
 180. **From the plane you can read what enemies are about** (2026-12-30): "going round" and "falling back" under their marks. On the ground you must work it out.
+181. **Learn to Fly is side-on again, made of the 3D models** (2026-12-30): one long lens from the side, the sea cut open like an aquarium, so height, distance and what is under you read at a glance.
+182. **The Nest Defense starts over from what each creature asks of you** (2026-12-30): shells crack to pearls, backs count hits, flounders hide from towers, menders heal, sharks charge. Bosses never destroy a tower:
+    they warn for 2.4 s, and a Belly Flop in that time stops them. Heroic and Iron give 5 eggs, not 1. The practice beach pays 20 paper once and no stars.
