@@ -1,7 +1,8 @@
 // The picture (docs/iron-tide-combat.md, section 12.1): the battle is drawn in real light into a half-float target with four
 // samples a pixel, then one pass turns that light into a picture: exposure, bloom, tone curve, grade, a little sharpening,
-// vignette and dither. Two tiny helpers feed it: a quarter-size copy whose smaller levels are the bloom (and, in alpha, how
-// bright the view is), and a single pixel that remembers the exposure from frame to frame.
+// vignette and dither. Three small helpers feed it: a quarter-size copy whose smaller levels are the bloom (and, in alpha, how
+// bright the view is), a single pixel that
+// remembers the exposure from frame to frame, and (Medium and High) a half-size picture of how closed-in every spot is.
 import * as THREE from 'three';
 import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
 
@@ -23,8 +24,8 @@ void main(){ float l = 0.0, w = 0.0; for (int j = 0; j < 4; j++) for (int i = 0;
   float want = clamp(pow(key / exp2(l / w), 0.4), 0.8, 1.45), old = texture2D(was, vec2(0.5)).r; float rate = want > old ? 1.0 : 2.2;
   gl_FragColor = vec4(first > 0.5 ? want : mix(old, want, 1.0 - exp(-dt * rate))); }` });
 const final = (curve: Curve) => new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, toneMapped: false, defines: curve === 'agx' ? { AGX: '' } : {}, vertexShader: V,
-  uniforms: { t: { value: null }, q: { value: null }, ex: { value: null }, px: { value: new THREE.Vector2() }, qpx: { value: new THREE.Vector2() }, gain: { value: 1 }, dip: { value: 1 }, bloom: { value: 0.55 }, sharp: { value: 0.22 }, vig: { value: 0.16 }, seed: { value: 0 }, warm: { value: new THREE.Vector3(1.035, 1.0, 0.955) }, cool: { value: new THREE.Vector3(0.93, 0.985, 1.08) }, sat: { value: 1 }, con: { value: 1.06 } }, fragmentShader: `
-uniform sampler2D t; uniform sampler2D q; uniform sampler2D ex; uniform vec2 px; uniform vec2 qpx; uniform float gain; uniform float dip; uniform float bloom; uniform float sharp; uniform float vig; uniform float seed; uniform vec3 warm; uniform vec3 cool; uniform float sat; uniform float con; varying vec2 vUv;
+  uniforms: { t: { value: null }, q: { value: null }, ex: { value: null }, px: { value: new THREE.Vector2() }, qpx: { value: new THREE.Vector2() }, gain: { value: 1 }, dip: { value: 1 }, bloom: { value: 0.55 }, sharp: { value: 0.22 }, vig: { value: 0.16 }, seed: { value: 0 }, warm: { value: new THREE.Vector3(1.035, 1.0, 0.955) }, cool: { value: new THREE.Vector3(0.93, 0.985, 1.08) }, sat: { value: 1 }, con: { value: 1.06 }, ao: { value: null }, apx: { value: new THREE.Vector2() }, aoK: { value: 0 } }, fragmentShader: `
+uniform sampler2D t; uniform sampler2D q; uniform sampler2D ex; uniform vec2 px; uniform vec2 qpx; uniform float gain; uniform float dip; uniform float bloom; uniform float sharp; uniform float vig; uniform float seed; uniform vec3 warm; uniform vec3 cool; uniform float sat; uniform float con; uniform sampler2D ao; uniform vec2 apx; uniform float aoK; varying vec2 vUv;
 const vec3 LUM = vec3(0.2126, 0.7152, 0.0722);
 vec3 tent(float lod){ vec2 o = qpx * exp2(lod) * 0.75; return (textureLod(q, vUv + o, lod).rgb + textureLod(q, vUv - o, lod).rgb + textureLod(q, vUv + vec2(o.x, -o.y), lod).rgb + textureLod(q, vUv + vec2(-o.x, o.y), lod).rgb) * 0.25; }
 #ifdef AGX
@@ -46,6 +47,9 @@ void main(){
   // sharpen, by brightness only and never past what the neighbours show, so no edge grows a halo
   float lc = dot(c, LUM), ln = dot(n, LUM), ls = dot(s, LUM), le = dot(e, LUM), lw = dot(w, LUM), lo = min(lc, min(min(ln, ls), min(le, lw))), hi = max(lc, max(max(ln, ls), max(le, lw)));
   float l2 = clamp(lc + (lc * 4.0 - ln - ls - le - lw) * sharp, lo * 0.85, hi * 1.12); c = max(c * (l2 / max(lc, 1e-4)), 0.0);
+  if (aoK > 0.0) { // the closed-in light, smoothed over its neighbours at the same distance; less of it through haze, none on fire
+    vec2 m = texture2D(ao, vUv).rg; float s = m.x, w = 1.0; for (int i = 0; i < 8; i++) { float t = float(i) * 2.39996 + 0.5; vec2 o = texture2D(ao, vUv + vec2(cos(t), sin(t)) * apx * (0.9 + float(i) * 0.24)).rg; float k = max(0.0, 1.0 - abs(o.y - m.y) / (0.25 + m.y * 0.02)); s += o.x * k; w += k; }
+    c *= mix(1.0, s / w, aoK * smoothstep(170.0, 40.0, m.y) * (1.0 - smoothstep(1.0, 2.2, lc))); }
   c += (tent(0.0) * 0.34 + tent(1.0) * 0.26 + tent(2.0) * 0.2 + tent(3.0) * 0.12 + tent(4.0) * 0.08) * bloom;
   vec2 d = vUv - 0.5; c *= gain * dip * texture2D(ex, vec2(0.5)).r * (1.0 - vig * smoothstep(0.12, 0.62, dot(d, d) * 1.35));
   c = curve(c);
@@ -54,13 +58,26 @@ void main(){
   c = mix(12.92 * c, 1.055 * pow(max(c, vec3(0.0031308)), vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), c));
   gl_FragColor = vec4(c + (grain(gl_FragCoord.xy + seed) - 0.5) / 255.0, 1.0); }` });
 
+/** how closed-in each spot is: ten looks round it within a metre or so, from the depth alone. Red: the light left; green: how far it is */
+const crease = () => new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, toneMapped: false, uniforms: { z: { value: null }, px: { value: new THREE.Vector2() }, inv: { value: new THREE.Vector4() }, reach: { value: 1.25 } }, vertexShader: V, fragmentShader: `
+uniform highp sampler2D z; uniform vec2 px; uniform vec4 inv; uniform float reach; varying vec2 vUv; // inv: tan of half the view (x, y), near, far
+float far(vec2 p){ float d = texture2D(z, p).x; return inv.z * inv.w / (inv.w - d * (inv.w - inv.z)); }
+vec3 at(vec2 p){ float d = far(p); return vec3((p * 2.0 - 1.0) * inv.xy * d, -d); }
+void main(){ vec3 P = at(vUv); float d = -P.z; if (d > 170.0) { gl_FragColor = vec4(1.0, d, 0.0, 1.0); return; }
+  vec3 r = at(vUv + vec2(px.x, 0.0)) - P, l = P - at(vUv - vec2(px.x, 0.0)), u = at(vUv + vec2(0.0, px.y)) - P, b = P - at(vUv - vec2(0.0, px.y));
+  vec3 n = normalize(cross(abs(r.z) < abs(l.z) ? r : l, abs(u.z) < abs(b.z) ? u : b)); float a = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) * 6.2831853, sum = 0.0; vec2 rad = min(vec2(reach / d) / inv.xy * 0.5, vec2(0.12));
+  for (int i = 0; i < 10; i++) { float k = (float(i) + 0.5) / 10.0, t = float(i) * 2.39996 + a; vec3 q = at(vUv + vec2(cos(t), sin(t)) * rad * sqrt(k)) - P; float dd = dot(q, q); sum += max(0.0, dot(q, n) - 0.03 - d * 0.0016) / (dd + 0.06) * smoothstep(reach * reach * 2.2, reach * reach * 0.6, dd); }
+  gl_FragColor = vec4(pow(max(0.0, 1.0 - sum * 0.2 * reach), 1.5), d, 0.0, 1.0); }` });
+
 export class Picture {
-  private main: THREE.WebGLRenderTarget | null = null; private q: THREE.WebGLRenderTarget | null = null; private ex: THREE.WebGLRenderTarget[] = [];
+  private main: THREE.WebGLRenderTarget | null = null; private q: THREE.WebGLRenderTarget | null = null; private ex: THREE.WebGLRenderTarget[] = []; private ao: THREE.WebGLRenderTarget | null = null; private mA: THREE.ShaderMaterial | null = null;
   private mQ = quarter(); private mE = eye(); private mF: THREE.ShaderMaterial; private quad = new FullScreenQuad(); private first = 1; private hurt = 0; private size = new THREE.Vector2();
+  /** how strong the closed-in shading is, 0..1 */
+  aoK = 0.9;
   /** what the last frame's scene cost */
   readonly cost = { calls: 0, triangles: 0 };
-  constructor(quality: 'low' | 'medium' | 'high', curve: Curve = 'aces') { this.mF = final(curve); if (quality === 'low') this.mF.uniforms.sharp.value = 0.3; }
-  setCurve(c: Curve) { this.mF.dispose(); const u = this.mF.uniforms; this.mF = final(c); this.mF.uniforms.sharp.value = u.sharp.value; }
+  constructor(quality: 'low' | 'medium' | 'high', curve: Curve = 'agx') { this.mF = final(curve); this.mF.uniforms.gain.value = 1.1; if (quality === 'low') this.mF.uniforms.sharp.value = 0.3; else this.mA = crease(); }
+  setCurve(c: Curve) { this.mF.dispose(); const u = this.mF.uniforms; this.mF = final(c); for (const k in u) this.mF.uniforms[k].value = u[k].value; }
   get look() { return this.mF.uniforms; }
   /** a big blast: the view dips by about a seventh for a fifth of a second */
   blast(k = 1) { this.hurt = Math.max(this.hurt, Math.min(1, k)); }
@@ -68,6 +85,7 @@ export class Picture {
     R.getDrawingBufferSize(this.size); const { x: w, y: h } = this.size; if (this.main && this.main.width === w && this.main.height === h) return;
     this.main?.dispose(); this.q?.dispose(); const half = { type: THREE.HalfFloatType, colorSpace: THREE.LinearSRGBColorSpace } as const;
     this.main = new THREE.WebGLRenderTarget(w, h, { ...half, samples: 4, generateMipmaps: false, minFilter: THREE.LinearFilter });
+    if (this.mA) { this.main.depthTexture = new THREE.DepthTexture(w, h, THREE.UnsignedIntType); this.ao?.dispose(); this.ao = new THREE.WebGLRenderTarget(Math.max(1, w >> 1), Math.max(1, h >> 1), { ...half, depthBuffer: false }); }
     this.q = new THREE.WebGLRenderTarget(Math.max(1, w >> 2), Math.max(1, h >> 2), { ...half, depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
     if (!this.ex.length) this.ex = [0, 1].map(() => new THREE.WebGLRenderTarget(1, 1, { ...half, depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }));
     this.first = 1;
@@ -77,11 +95,12 @@ export class Picture {
     this.fit(R); const M = this.main!, Q = this.q!, [a, b] = this.ex, i = R.info.render;
     R.setRenderTarget(M); R.render(scene, cam); this.cost.calls = i.calls; this.cost.triangles = i.triangles;
     this.mQ.uniforms.t.value = M.texture; this.mQ.uniforms.px.value.set(1 / M.width, 1 / M.height); this.pass(R, this.mQ, Q);
+    if (this.mA && this.ao) { const U = this.mA.uniforms, p = cam as THREE.PerspectiveCamera, ty = Math.tan((p.fov * Math.PI) / 360); U.z.value = M.depthTexture; U.px.value.set(1 / this.ao.width, 1 / this.ao.height); U.inv.value.set(ty * p.aspect, ty, p.near, p.far); this.pass(R, this.mA, this.ao); const G = this.mF.uniforms; G.ao.value = this.ao.texture; G.apx.value.copy(U.px.value); G.aoK.value = this.aoK; }
     const E = this.mE.uniforms; E.t.value = Q.texture; E.was.value = a.texture; E.dt.value = Math.min(dt, 0.1); E.first.value = this.first; this.pass(R, this.mE, b); this.first = 0; this.ex = [b, a];
     this.hurt = Math.max(0, this.hurt - dt / 0.2); const F = this.mF.uniforms; F.t.value = M.texture; F.q.value = Q.texture; F.ex.value = b.texture; F.px.value.set(1 / M.width, 1 / M.height); F.qpx.value.set(1 / Q.width, 1 / Q.height); F.dip.value = 1 - 0.15 * Math.sin(Math.min(1, this.hurt * 1.4) * Math.PI / 2); F.seed.value = (F.seed.value + 7.13) % 61;
     this.pass(R, this.mF, null);
   }
   /** the exposure now (tests only: it waits for the graphics card) */
   exposure(R: THREE.WebGLRenderer) { const o = new Uint16Array(4); R.readRenderTargetPixels(this.ex[0], 0, 0, 1, 1, o); return THREE.DataUtils.fromHalfFloat(o[0]); }
-  dispose() { this.main?.dispose(); this.q?.dispose(); for (const e of this.ex) e.dispose(); for (const m of [this.mQ, this.mE, this.mF]) m.dispose(); this.quad.dispose(); this.main = this.q = null; }
+  dispose() { this.main?.depthTexture?.dispose(); this.ao?.dispose(); this.mA?.dispose(); this.main?.dispose(); this.q?.dispose(); for (const e of this.ex) e.dispose(); for (const m of [this.mQ, this.mE, this.mF]) m.dispose(); this.quad.dispose(); this.main = this.q = null; }
 }

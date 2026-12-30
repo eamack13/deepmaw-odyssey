@@ -9,7 +9,8 @@ import type { Physics } from './physics';
 import { makeBridge } from './models';
 import { Building, windowGlow } from './buildings';
 import { placeKit, mergeKit, at as put, type KitPart } from '../../../engine/kit';
-import { Marks, Grass, FIELD, ROAD, landMap } from './ground';
+import { Sun, Contact, bakeShade } from './shade';
+import { Marks, Grass, FIELD, ROAD, landMap, groundAt } from './ground';
 import { broadleaf, pine, instanceTrees, type TreeType } from './trees';
 import grassC from '../../../assets/textures/iron/grass_color.jpg?url';
 import grassN from '../../../assets/textures/iron/grass_normal.jpg?url';
@@ -45,7 +46,7 @@ const THIN = 0.8, air = (c: number) => new THREE.Color(c).multiply(new THREE.Col
 
 export class BattleWorld {
   scene = new THREE.Scene();
-  sun: THREE.DirectionalLight;
+  sun: Sun; readonly contact: Contact;
   trees: Tree[] = [];
   treeGrid = new Map<number, Tree[]>();
   houses: House[] = [];
@@ -73,14 +74,8 @@ export class BattleWorld {
     }));
     sky.name = 'sky'; S.add(sky);
     S.add(new THREE.HemisphereLight(...mood.hemi)); windowGlow(mood.lamps);
-    this.sun = new THREE.DirectionalLight(mood.sunC, mood.sunI);
-    this.sun.position.set(...mood.sun);
-    if (quality !== 'low') {
-      this.sun.castShadow = true; this.sun.shadow.mapSize.set(quality === 'high' ? 4096 : 2048, quality === 'high' ? 4096 : 2048);
-      const c = this.sun.shadow.camera; c.left = -140; c.right = 140; c.top = 140; c.bottom = -140; c.near = 10; c.far = 2000; this.sun.shadow.bias = -0.0004; this.sun.shadow.normalBias = 0.25;
-    }
-    S.add(this.sun); S.add(this.sun.target);
-    this.road = new THREE.DataTexture(landMap(T), ROAD, ROAD); this.road.magFilter = this.road.minFilter = THREE.LinearFilter; this.road.needsUpdate = true;
+    this.sun = new Sun(S, mood.sun, mood.sunC, mood.sunI, quality, mood.glare > 0.4 ? 0.62 : 0);
+    const land = landMap(T); this.road = new THREE.DataTexture(land, ROAD, ROAD); this.road.magFilter = this.road.minFilter = THREE.LinearFilter; this.road.needsUpdate = true;
     this.buildTerrain();
     this.marks = new Marks(T).paint(); S.add(this.marks.mesh);
     for (const v of T.villages) for (const h of v.houses) this.marks.floor(h.x, h.z, h.w + 0.8, h.d + 0.8, h.rot);
@@ -88,8 +83,9 @@ export class BattleWorld {
     this.buildWater();
     this.buildBridges();
     this.buildVillages();
-    void this.buildForests();
+    this.buildForests(); bakeShade(land, T, this.trees);
     this.buildRocks();
+    this.contact = new Contact(T); S.add(this.contact.mesh);
     this.dressing = new Dressing(T, P, quality); S.add(this.dressing.group);
     if (mood.rain) this.buildRain(quality === 'low' ? 700 : 2200);
     // night: lights that have to exist from the start (adding one mid-battle would rebuild every shader): the lantern, and two starshells
@@ -143,7 +139,7 @@ float mv = vn(wp / 90.0) * 0.5 + vn(wp / 23.0) * 0.3 + vn(wp / 3.1) * 0.2, big =
 vec3 grass = mix(texture2D(map, wp / 5.0).rgb, texture2D(map, mat2(0.8, 0.6, -0.6, 0.8) * wp / 43.0).rgb * 0.5 + texture2D(map, mat2(0.28, -0.96, 0.96, 0.28) * wp / 101.0).rgb * 0.5, 0.25 + big * 0.7) * fieldTint(wp);
 vec3 moss = mix(texture2D(tMoss, wp / 4.6).rgb, texture2D(tMoss, wp / 27.0).rgb, big * 0.6) * vec3(0.72, 0.68, 0.5);
 vec2 wq = bent(wp); float km = smoothstep(0.4, 0.66, vn(wq / 19.0) * 0.5 + vn(mat2(0.6, -0.8, 0.8, 0.6) * wq / 6.7) * 0.3 + vn(wp / 2.3) * 0.2); kMoss = mix(meet(km, lum(moss) * 2.0, lum(grass) * 2.0), 0.36 + km * 0.2, big);
-vec3 col = mix(grass, moss, kMoss * 0.85); vec3 plot = texture2D(tRoad, wp / ${SIZE.toFixed(1)} + 0.5).xyz; col = crop(col, plot.y); float under = lum(col) * 2.2;
+vec3 col = mix(grass, moss, kMoss * 0.85); vec4 plot = texture2D(tRoad, wp / ${SIZE.toFixed(1)} + 0.5); col = crop(col, plot.y); float under = lum(col) * 2.2;
 // under the blades it is darker: they shade their own roots
 col *= mix(0.72, 1.0, smoothstep(8.0, 60.0, away) );
 vec3 dirt = mix(texture2D(tDirt, wp / 5.0).rgb, texture2D(tDirt, wp / 37.0).rgb, 0.15 + big * 0.5);
@@ -160,6 +156,7 @@ kRock = meet(clamp(vSplat.y * 1.1 + (mv - 0.5) * 0.45, 0.0, 1.0), lum(rock) * 1.
 float wet = kMud * smoothstep(0.5, 0.85, vn(wp / 11.0) * 0.55 + vn(wp / 2.7) * 0.25 + (1.0 - lum(mud) * 3.5) * 0.25) * smoothstep(0.5, 1.0, vSplat.w) * (1.0 - kRoad) * (1.0 - kRock); 
 // rain: everything darker and smoother, and standing water in the ruts of the road
 wet = max(wet, uWet * smoothstep(0.52, 0.66, vn(wp / 7.0) * 0.6 + vn(wp / 1.9) * 0.4) * max(kRoad, kMud) * 0.95); col *= (1.0 - 0.3 * wet) * (1.0 - 0.24 * uWet); gRough = mix(0.95 - 0.35 * uWet * (0.4 + 0.6 * mv), mix(0.28, 0.08, uWet), wet);
+col *= mix(vec3(1.0), vec3(0.36, 0.40, 0.44), plot.w); // under trees, along walls, in hollows
 diffuseColor.rgb *= col;`)
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gRough;')
         .replace('#include <normal_fragment_maps>', low ? '' : `
@@ -256,7 +253,7 @@ vec3 wcol = mix(vec3(0.115, 0.10, 0.052), vec3(0.018, 0.042, 0.036), smoothstep(
   }
 
   /** forests: Kenney trees, recoloured to natural greens, instanced per 600 m chunk */
-  private async buildForests() {
+  private buildForests() {
     const T = this.T, R = mulberry(T.seed * 101 + 7);
     // realistic procedural trees (trees.ts): two pines, three broadleaves; [type, height in metres]
     const kinds: TreeType[] = [pine(1), pine(2), broadleaf(3), broadleaf(4), broadleaf(5)];
@@ -282,7 +279,7 @@ vec3 wcol = mix(vec3(0.115, 0.10, 0.052), vec3(0.018, 0.042, 0.036), smoothstep(
       for (let ty = 0; ty < types.length; ty++) {
         const list = perChunk[c][ty];
         const mats = list.map((t) => this.treeMatrix(t));
-        const grp = instanceTrees(kinds[types[ty][0]], mats, c * 7 + ty, this.quality !== 'low');
+        const grp = instanceTrees(kinds[types[ty][0]], mats, c * 7 + ty, true);
         ims.push(grp.children as THREE.InstancedMesh[]);
         for (const im of grp.children as THREE.InstancedMesh[]) { im.frustumCulled = true; }
         g.add(grp);
@@ -349,7 +346,7 @@ vec3 ms = texture2D(tMoss, vRP.xz / 3.0).rgb; diffuseColor.rgb = mix(rk * 1.25, 
 
   /** per frame: falling trees, the sun's shadow box follows the camera's target, distant chunks are culled */
   update(dt: number, cam: THREE.Camera, focus: THREE.Vector3) {
-    const S = this.mood.sun; this.sun.position.set(focus.x + S[0], focus.y + S[1], focus.z + S[2]); this.rainT.value += dt; this.dressing.update(dt, cam.position); this.sun.target.position.copy(focus);
+    this.sun.update(dt, cam, focus, groundAt(this.T, focus.x, focus.z)); this.rainT.value += dt; this.dressing.update(dt, cam.position);
     this.waterT.value += dt;
     for (const t of this.trees) if (t.down > 0 && t.down < 1) {
       t.down = Math.min(1, t.down + dt * (0.6 + t.down * 2.5));

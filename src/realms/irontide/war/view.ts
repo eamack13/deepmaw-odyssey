@@ -54,7 +54,7 @@ export class BattleView3D {
     this.onUp = () => { if (this.drag?.moved) this.lastDrag = true; this.drag = null; if (this.b.plane) { /* free look springs back */ } };
     this.onWheel = (e: WheelEvent) => { if (e.ctrlKey) e.preventDefault(); if (this.b.scope) this.notch(e); else this.dist = Math.max(7, Math.min(60, this.dist * (1 + e.deltaY * 0.0012))); };
     cv.addEventListener('pointerdown', this.onDown); addEventListener('pointermove', this.onMove); addEventListener('pointerup', this.onUp); cv.addEventListener('wheel', this.onWheel, { passive: false });
-    this.picture = new Picture(this.quality); b.fx.onBlast = (at, size) => { if (!this.calm) this.picture.blast(size * 26 / (12 + at.distanceTo(this.camera.position))); };
+    this.picture = new Picture(this.quality); const sm = getGL().renderer.shadowMap; sm.enabled = sm.autoUpdate = true; sm.type = THREE.PCFShadowMap; b.fx.onBlast = (at, size) => { if (!this.calm) this.picture.blast(size * 26 / (12 + at.distanceTo(this.camera.position))); };
     b.sound = (k, at, size) => this.sound(k, at, size); addEventListener('keydown', this.onF3);
     if (b.def.kind === 'range') { this.tools = new RangeTools(D, b); b.after = (dt) => this.tools!.step(dt); }
   }
@@ -207,6 +207,7 @@ const eye = b.sightEye(u); this.mag += (ZOOMS[this.zoom] - this.mag) * (1 - Math
     if (this.free) { b.player.model.group.visible = true; cam.up.set(0, 1, 0); cam.position.set(...this.free.at); cam.fov = this.free.fov ?? 58; cam.updateProjectionMatrix(); cam.lookAt(...this.free.to); }
     this.missileBeep(dt); b.eye.copy(cam.position); b.fx.draw(cam.position);
     leafClear.value = this.free ? 0 : b.plane ? 6 : b.scope ? 16 : cam.position.distanceTo(b.unitPos(b.player)) + 3;
+    b.W.contact.update(b.units.filter((u) => u.model.group.visible).map((u) => ({ p: u.model.group.position, q: u.model.group.quaternion, len: u.st.spec.len, wid: u.st.spec.wid, ride: u.st.spec.hgt / 2 + 0.55 })), cam.position);
     b.W.update(dt, cam, b.plane ? b.plane.a.pos : b.unitPos(b.player));
     this.picture.render(R, b.scene, cam, dt);
   }
