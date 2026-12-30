@@ -4,6 +4,8 @@ Sources: `DEEPMAW_ODYSSEY_PROMPT.md` 2.11; `docs/design.md` §6; `docs/story.md`
 `docs/research/arcade-flight.md` (F1–F13), `retention.md` (R1–R13). Chapters follow `src/systems/light.ts`:
 **XI. The Small World** (lamp 11, Light 8) and **XII. The Ledger** (lamp 12, Light 20).
 
+**Status (2026-12-30): built and released.** Left out on purpose: two of the feeds (decision 196). Files as built: `src/systems/smallworld/`, `src/realms/smallworld/`, `src/story/chapter11.ts`, `chapter12.ts`, `letters.ts`, `src/realms/nexus/observatory.ts`, `ledger.ts`.
+
 **In one line:** a planet you can walk round in six minutes and fly round in two, with one flower on it, and somebody who says she isn't guarding it.
 **In kind, not degree:** every other world is bigger than you. This one is small enough to look after. You fight in its sky and garden on its ground.
 
