@@ -13,9 +13,11 @@ import { softTex } from './kit3d';
 import type { Plaza } from './plaza';
 
 export const PAPER = { x: 3.7, z: -13.1, face: -0.22 };
-const SNOW = { x: 9.4, z: -9.6 };
+const SNOW = { x: -9.2, z: -2.4 };
 
 const WEATHER: Record<string, string> = { still: 'None. It’s been cancelled.', storm: 'Storm, and then the storm’s friends.', snow: 'Snow. It’s not staying, it says.', 'warm rain': 'Rain, warm, from the usual direction.', fog: 'Fog. If you can read this, it’s lifted.', 'falling paper': 'Paper, falling. Please return any with writing on.', ash: 'Ash, from something that’s already over.', leaves: 'Leaves. There are no trees. Don’t write in.' };
+
+const ADS = ['For sale: ladder, one side only. Would suit somebody patient.', 'Lost: Tuesday. Reward.', 'Room to let above the clockmaker’s. Quiet except on the hour, and the hour’s negotiable.', 'Will the gentleman who left his shadow at the Tin Whistle please collect it. It’s started ordering.', 'Lessons in whistling. No results, no fee. No whistling either, so far.', 'Wanted: second oar.', 'The Queue meets as usual. New members should join at the back and work up.'];
 
 /** a board on two posts with a small tiled roof, and the paper pinned to it */
 export class NoticeBoard {
@@ -34,31 +36,36 @@ export class NoticeBoard {
 
 /** the page itself. `side` 0: the news; 1: what the Archive's found */
 export function drawPaper(D: DeepAPI, s: GameState, side: number, serif: string): { x: number; y: number; w: number; h: number } {
-  const { ctx, V } = D, p = s.refraction.plan!, w = Math.min(700, V.w - 24), h = Math.min(620, V.h - 16), x = V.w / 2 - w / 2, y = V.h / 2 - h / 2, INK = '#2a241e', soft = 'rgba(42,36,30,0.72)';
+  const { ctx, V } = D, big = V.h > 640 ? 1.18 : 1, p = s.refraction.plan!, w = Math.min(700, V.w - 24), h = Math.min(620, V.h - 16), x = V.w / 2 - w / 2, y = V.h / 2 - h / 2, INK = '#2a241e', soft = 'rgba(42,36,30,0.72)';
   ctx.save(); ctx.shadowColor = 'rgba(0,0,0,0.6)'; ctx.shadowBlur = 26; ctx.fillStyle = '#e9dfc6'; ctx.fillRect(x, y, w, h); ctx.restore(); ctx.fillStyle = 'rgba(120,96,58,0.1)'; ctx.fillRect(x, y + h / 2 - 1, w, 2); ctx.fillStyle = INK;
   const txt = (t: string, X: number, Y: number, z: number, c = INK, al: CanvasTextAlign = 'left', b = 500) => D.ui.txt(t, X, Y, z, c, al, serif, b);
   txt(side ? 'Found this week' : 'The Evening Tide', V.w / 2, y + 44, 36, INK, 'center', 700); txt(side ? 'Handed in to the Archive. If one’s yours, say nothing' : `Vey, and what’s under it  ·  edition ${p.n}  ·  one pearl, or read it here`, V.w / 2, y + 74, 14, soft, 'center'); ctx.fillStyle = INK; ctx.fillRect(x + 28, y + 90, w - 56, 2.5); ctx.fillRect(x + 28, y + 95, w - 56, 1);
-  let Y = y + 118; const X = x + 34, W = w - 68, put = (t: string, z: number, c = INK, b = 500) => { ctx.font = `${b} ${z}px ${serif}`; let l = ''; const line = () => { D.ui.txt(l, X, Y, z, c, 'left', serif, b); Y += z * 1.32; ctx.font = `${b} ${z}px ${serif}`; }; for (const k of t.split(' ')) { if (l && ctx.measureText(l + ' ' + k).width > W) { line(); l = k; } else l = l ? l + ' ' + k : k; } line(); };
+  let Y = y + 118; const X = x + 34, W = w - 68, put = (t: string, z0: number, c = INK, b = 500) => { const z = z0 * big; ctx.font = `${b} ${z}px ${serif}`; let l = ''; const line = () => { D.ui.txt(l, X, Y, z, c, 'left', serif, b); Y += z * 1.32; ctx.font = `${b} ${z}px ${serif}`; }; for (const k of t.split(' ')) { if (l && ctx.measureText(l + ' ' + k).width > W) { line(); l = k; } else l = l ? l + ' ' + k : k; } line(); };
   if (side) { for (const q of slipsFor(s.created, p.n)) { put(q.open, 14, soft); put(q.mid, 18, INK, 600); put(q.end, 14, soft); if (q.note) { ctx.save(); ctx.translate(x + w - 44, Y + 2); ctx.rotate(-0.025); D.ui.txt(q.note, 0, 0, 16, '#8a3a34', 'right', serif, 600); ctx.restore(); Y += 14; } Y += 12; } }
   else {
     p.bends.forEach((b, i) => { const t = BEND[b]?.news; if (t) { put(t, i ? 17 : 22, INK, i ? 500 : 700); Y += 10; } }); ctx.fillStyle = 'rgba(42,36,30,0.4)'; ctx.fillRect(X, Y, W, 1); Y += 20; txt('Weather', X, Y, 15, INK, 'left', 700); Y += 22; put(WEATHER[p.atmos.weather] ?? 'Some.', 16); Y += 10;
-    txt('Lost', X, Y, 15, INK, 'left', 700); Y += 22; put(MISSING[p.missing] ? `Last week we had ${MISSING[p.missing].is}. Anyone with information should keep it.` : 'Something. We’ll know it when it’s back.', 16); Y += 10; txt('Correction', X, Y, 15, INK, 'left', 700); Y += 22; put(s.loops % 3 === 1 ? 'Yesterday’s paper said that there’d be no paper today. We regret this.' : s.loops % 3 === 2 ? 'The tide tables were printed upside down. Readers in boats have written in.' : 'We said a Diver had died. The Diver has been in to complain.', 16);
+    txt('Lost', X, Y, 15, INK, 'left', 700); Y += 22; put(MISSING[p.missing] ? `Last week we had ${MISSING[p.missing].is}. Anyone with information should keep it.` : 'Something. We’ll know it when it’s back.', 16); Y += 10; txt('Small ads', X, Y, 15, INK, 'left', 700); Y += 22; put(ADS[(Math.floor(s.created) + p.n) % ADS.length], 16); Y += 10; txt('Correction', X, Y, 15, INK, 'left', 700); Y += 22; put(s.loops % 3 === 1 ? 'Yesterday’s paper said that there’d be no paper today. We regret this.' : s.loops % 3 === 2 ? 'The tide tables were printed upside down. Readers in boats have written in.' : 'We said a Diver had died. The Diver has been in to complain.', 16);
   }
   return { x, y, w, h };
 }
 
 const WITHOUT = new THREE.MeshBasicMaterial({ color: '#ffdf9a', transparent: true, opacity: 0.3, depthWrite: false, blending: THREE.AdditiveBlending });
 
+/** a button printed on the paper itself */
+export function inkButton(D: DeepAPI, x: number, y: number, w: number, label: string, serif: string): boolean {
+  const { ctx, Input: I } = D, hot = I.mx > x && I.mx < x + w && I.my > y && I.my < y + 40; ctx.fillStyle = hot ? '#2a241e' : 'rgba(42,36,30,0.08)'; ctx.fillRect(x, y, w, 40); ctx.strokeStyle = '#2a241e'; ctx.lineWidth = 1.6; ctx.strokeRect(x, y, w, 40); D.ui.txt(label, x + w / 2, y + 21, 17, hot ? '#f4ecd8' : '#2a241e', 'center', serif, 700); const i = I.clicks.findIndex((c) => c.x > x && c.x < x + w && c.y > y && c.y < y + 40); if (i < 0) return false; I.clicks.splice(i, 1); return true;
+}
+
 export interface OddHost { D: DeepAPI; save(): GameState; plaza(): Plaza; at(): { x: number; y: number; z: number }; bark(id: 'wren', text: string): void; toll(n: number): void; dirty(): void; low(): boolean }
 /** the small wrong things, and the one that's you. Never explained, and each only once in a save (the echo, once an evening) */
 export class Oddities {
-  private t = 0; private rec = new Recorder(); private snow: THREE.Points | null = null; private flakes: Float32Array | null = null; private mug: THREE.Mesh | null = null; private near = 0; private mark = false;
+  private t = 0; private rec = new Recorder(); private snow: THREE.Points | null = null; private flakes: Float32Array | null = null; private mug: THREE.Mesh | null = null; private mark = '';
   private echo: { pts: Pt[]; t: number; model: DiverModel; ready: boolean; wave: number; hd: number } | null = null; private echoAt = 40; private ended = false;
   constructor(private h: OddHost) {}
   /** which one is due, if it hasn't happened */
   get due(): string { const r = this.h.save().refraction, a = r.plan?.anomaly ?? ''; return a && this.h.save().loops > 0 && r.recognised === this.h.save().loops && !r.anomalies.includes(a) ? a : ''; }
   private seen(id: string) { const r = this.h.save().refraction; if (!r.anomalies.includes(id)) { r.anomalies.push(id); this.h.dirty(); } }
-  enter() { this.t = 0; this.near = 0; this.mark = false; this.ended = false; this.echoAt = 40 + Math.random() * 30; this.rec = new Recorder(); }
+  enter() { this.t = 0; this.mark = ''; this.ended = false; this.echoAt = 40 + Math.random() * 30; this.rec = new Recorder(); }
   get ghost() { return this.echo; }
   step(dt: number, busy: boolean) {
     const s = this.h.save(), P = this.h.at(), A = this.h.D.audio; this.t += dt; if (!busy) this.rec.step(dt, P.x, P.z, 3); const d = this.due;
@@ -67,9 +74,9 @@ export class Oddities {
   }
   private snowing(dt: number, on: boolean, P: { x: number; z: number }) {
     const S = this.h.plaza().scene, y = 0.6; if (!this.snow && on) { const n = this.h.low() ? 160 : 420, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { const r = Math.sqrt((i + 0.5) / n) * 2.5, q = i * 2.4; a.set([Math.cos(q) * r, ((i * 0.618) % 1) * 5, Math.sin(q) * r], i * 3); } this.flakes = a; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(a, 3)); this.snow = new THREE.Points(g, new THREE.PointsMaterial({ map: softTex('glow'), color: '#f4f8ff', size: 0.075, transparent: true, depthWrite: false, opacity: 0.95 })); this.snow.position.set(SNOW.x, y, SNOW.z); this.snow.frustumCulled = false; const lie = new THREE.Mesh(new THREE.CircleGeometry(2.7, 40).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: softTex('glow'), color: '#e8f0fc', emissive: '#6a7a9a', emissiveIntensity: 0.35, transparent: true, roughness: 0.9, depthWrite: false })); lie.position.y = 0.035; this.snow.add(lie); S.add(this.snow); }
-    if (!this.snow || !this.flakes) return; const a = this.flakes; for (let i = 0; i < a.length; i += 3) { a[i + 1] -= dt * (0.55 + (i % 7) * 0.05); if (a[i + 1] < 0) a[i + 1] += 5; a[i] += Math.sin(this.t * 0.7 + i) * dt * 0.05; } this.snow.geometry.getAttribute('position').needsUpdate = true; if (Math.hypot(P.x - SNOW.x, P.z - SNOW.z) < 2.6 && !this.mark) { this.mark = true; } // seen once you've stood in it; it's still there until you go
+    if (!this.snow || !this.flakes) return; const a = this.flakes; for (let i = 0; i < a.length; i += 3) { a[i + 1] -= dt * (0.55 + (i % 7) * 0.05); if (a[i + 1] < 0) a[i + 1] += 5; a[i] += Math.sin(this.t * 0.7 + i) * dt * 0.05; } this.snow.geometry.getAttribute('position').needsUpdate = true; if (Math.hypot(P.x - SNOW.x, P.z - SNOW.z) < 2.6 ) this.mark = 'snowroom'; // seen once you've stood in it; it's still there until you go
   }
-  private third(_dt: number, on: boolean, P: { x: number; z: number }) { if (!this.mug && on) { this.mug = fuse([dye(new THREE.CylinderGeometry(0.055, 0.048, 0.12, 14), '#5a8a86', M4(0, 0, 0)), dye(new THREE.TorusGeometry(0.033, 0.009, 6, 12), '#5a8a86', M4(0.06, 0, 0)), dye(new THREE.CylinderGeometry(0.046, 0.046, 0.01, 12), '#5a3018', M4(0, 0.055, 0))]); this.mug.position.set(-3.13, 1.1, -13.62); this.h.plaza().scene.add(this.mug); } if (this.mug && Math.hypot(P.x + 3.13, P.z + 13.62) < 3.5) this.mark = true; }
+  private third(_dt: number, on: boolean, P: { x: number; z: number }) { if (!this.mug && on) { this.mug = fuse([dye(new THREE.CylinderGeometry(0.055, 0.048, 0.12, 14), '#5a8a86', M4(0, 0, 0)), dye(new THREE.TorusGeometry(0.033, 0.009, 6, 12), '#5a8a86', M4(0.06, 0, 0)), dye(new THREE.CylinderGeometry(0.046, 0.046, 0.01, 12), '#5a3018', M4(0, 0.055, 0))]); this.mug.position.set(-3.13, 1.1, -13.62); this.h.plaza().scene.add(this.mug); } if (this.mug && Math.hypot(P.x + 3.13, P.z + 13.62) < 3.5) this.mark = 'thirdmug'; }
   /** you, on another evening, going the way you went. It waves, if you're near, and it doesn't stop for long */
   private echoes(dt: number, busy: boolean, P: { x: number; y: number; z: number }) {
     const s = this.h.save(); if (!this.echo && !this.ended && !busy && this.t > this.echoAt && s.refraction.recognised === s.loops) { const e = echoFor(s, 'nexus', UNIT.nexus!); this.ended = true; if (!e || e.pts.length < 40) return; const m = new DiverModel(diverLook(s)), E: NonNullable<Oddities['echo']> = { pts: e.pts, t: 0, model: m, ready: false, wave: 0, hd: 0 }; this.echo = E; m.group.visible = false; this.h.plaza().scene.add(m.group); void m.loaded.then(() => { m.group.traverse((o) => { const q = o as THREE.Mesh; if (q.isMesh) { q.material = WITHOUT; q.castShadow = false; q.renderOrder = 6; } const l = o as THREE.PointLight; if (l.isPointLight) l.visible = false; }); E.ready = true; }); }
@@ -78,5 +85,5 @@ export class Oddities {
     g.position.set(p.x, y, p.y); const want = still ? Math.atan2(P.x - p.x, P.z - p.y) : v > 0.4 ? Math.atan2(p.vx, p.vy) : E.hd; const q = Math.atan2(Math.sin(want - E.hd), Math.cos(want - E.hd)); E.hd += q * Math.min(1, dt * 7); g.rotation.y = E.hd; g.visible = true; WITHOUT.opacity = 0.3 * Math.max(0, Math.min(1, E.t / 2, (end - E.t) / 2.5)); E.model.update(dt, { moving: !still && v > 0.4, speed: v, air: false, talking: still }); if (E.t >= end - 0.35) this.drop();
   }
   private drop() { if (this.echo) { this.echo.model.group.removeFromParent(); this.echo = null; } }
-  exit() { const s = this.h.save(); if (this.mark && this.due) this.seen(this.due); keepEcho(s, 'nexus', this.rec.best, UNIT.nexus!); this.drop(); for (const o of [this.snow, this.mug]) if (o) { o.removeFromParent(); o.geometry.dispose(); } this.snow = this.mug = null; this.flakes = null; }
+  exit() { const s = this.h.save(); if (this.mark && this.due === this.mark) this.seen(this.mark); keepEcho(s, 'nexus', this.rec.best, UNIT.nexus!); this.drop(); for (const o of [this.snow, this.mug]) if (o) { o.removeFromParent(); o.geometry.dispose(); } this.snow = this.mug = null; this.flakes = null; }
 }

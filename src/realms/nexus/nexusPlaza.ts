@@ -24,7 +24,7 @@ import { MARKET, JAR_LINES } from '../../story/market';
 import { CHARS, relName } from '../../story/characters';
 import { levelOf } from '../../systems/account';
 import { Aims } from './aims';
-import { Oddities, drawPaper } from './tidings';
+import { Oddities, drawPaper, inkButton } from './tidings';
 import { GOSSIP } from '../../refraction/gossip';
 import { canKindle, doorsLit, nextLamp, pooled, worldLight, LAMPS } from '../../systems/light';
 import { asked, guests, pickKnow, toAsk } from '../../story/facets';
@@ -520,7 +520,7 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
     if (panel === 'wardrobe') { const w = Math.min(520, V.w * 0.46), h = Math.min(660, V.h - 60), x = V.w - w - 30, y = V.h / 2 - h / 2; gothicPanel(D, x, y, w, h, 0.94); if (wardrobePanel(D, s, x, y, w, h)) { P3().refreshDiver(s); game.markDirty(); } closeBtn(x + w - 138, y + h - 78); return; }
     ctx.fillStyle = 'rgba(4,2,10,0.6)'; ctx.fillRect(0, 0, V.w, V.h);
     const w = Math.min(1000, V.w - 60), h = Math.min(620, V.h - 60), x = V.w / 2 - w / 2, y = V.h / 2 - h / 2;
-    if (panel === 'paper') { const q = drawPaper(D, s, pageSide, FONT_G); if (D.ui.button(q.x + 28, q.y + q.h - 56, 170, 40, pageSide ? 'The front page' : 'Turn it over', { size: 15 }) || D.Input.pressed['ArrowRight'] || D.Input.pressed['ArrowLeft']) { pageSide = 1 - pageSide; D.audio.noise(0.18, 0.05, 2400, 0.8, 'highpass'); } closeBtn(q.x + q.w - 138, q.y + q.h - 56); return; }
+    if (panel === 'paper') { const q = drawPaper(D, s, pageSide, FONT_G); if (inkButton(D, q.x + 28, q.y + q.h - 56, 170, pageSide ? 'The front page' : 'Turn it over', FONT_G) || D.Input.pressed['ArrowRight'] || D.Input.pressed['ArrowLeft']) { pageSide = 1 - pageSide; D.audio.noise(0.18, 0.05, 2400, 0.8, 'highpass'); } if (inkButton(D, q.x + q.w - 138, q.y + q.h - 56, 110, 'Close', FONT_G) || D.hit('pause')) panel = null; return; }
     if (panel !== 'fold') gothicPanel(D, x, y, w, h);
     if (panel === 'fold') foldPanel(); else if (panel === 'studio') studioPanel(x, y, w, h); else if (panel === 'archive') archivePanel(x, y, w, h); else if (panel === 'mystery') mysteryPanel(x, y, w, h); else if (panel === 'market') marketPanel(x, y, w, h); else if (panel === 'account') { accountPanel(D, s, x, y, w, h); closeBtn(x + w - 140, y + h - 60); } else if (panel === 'collections') { collectionsPanel(D, s, x, y, w, h); closeBtn(x + w - 140, y + h - 60); } else menuPanel(x, y, w, h);
   }
