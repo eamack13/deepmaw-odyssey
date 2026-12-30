@@ -8,6 +8,8 @@ import { Drain } from './drain';
 import { ARMADA_PIER, ArmadaPier } from './armadaPier';
 import { OBSERVATORY, Observatory } from './observatory';
 import { LedgerDoor } from './ledger';
+import { LongTable, STAIR, StairDoor, TABLE, WhatYouDid } from './after';
+import type { GameState as Save } from '../../state/gamestate';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import type { DeepAPI } from '../deep/types';
@@ -409,7 +411,7 @@ export class Plaza {
     const c: DistrictCtx = { scene: this.scene, world: this.world, Y: GROUND_Y, quality: this.quality, spots: this.spots, flames: this.flames, lampPosts: this.lampPosts,
       solid: (cx, cz, w, d, y0, y1, mat, tag) => this.solid(cx, cz, w, d, y0, y1, mat, tag) };
     this.ready = Promise.all([...this.people.map((p) => p.model.loaded), plazaCore(c, DAIS), skyline(c), studioInterior(c, this.portrait).then((d) => { this.studioDoor = d; }), studioRow(c), bureau(c, this.crowd), market(c), harbour(c), archiveSteps(c), lanternCourt(c), saltSteps(c), Promise.resolve(archway(c, -12.4, -3.7, 3.2, 0.75, 1.21, 3.2)), this.diverModel?.loaded]).catch((e) => console.warn(String(e)))
-      .then(() => Promise.all(castleLoads)).then(() => { this.mergeStatics(); this.keepDry(); this.lightSea(); this.rushDoor = new RushDoor(this.scene, GROUND_Y, this.quality); this.armadaPier = new ArmadaPier(this.scene, this.quality); this.drain = new Drain(this.scene, GROUND_Y, K.M.iron()); this.observatory = new Observatory(this.scene, this.quality); Object.assign(this.observatory.hit.userData, { kind: 'lm', id: 'observatory' }); this.pickables.push(this.observatory.hit); this.ledgerDoor = new LedgerDoor(this.scene, LEDGER.x, GROUND_Y, LEDGER.z, LEDGER.ry); Object.assign(this.ledgerDoor.hit.userData, { kind: 'lm', id: 'ledger' }); this.pickables.push(this.ledgerDoor.hit); Object.assign(this.rushDoor.hit.userData, { kind: 'lm', id: 'rush' }); this.pickables.push(this.rushDoor.hit); this.stillShadows(); return this.crowd.load(this.scene); });
+      .then(() => Promise.all(castleLoads)).then(() => { this.mergeStatics(); this.keepDry(); this.lightSea(); this.rushDoor = new RushDoor(this.scene, GROUND_Y, this.quality); this.armadaPier = new ArmadaPier(this.scene, this.quality); this.drain = new Drain(this.scene, GROUND_Y, K.M.iron()); this.observatory = new Observatory(this.scene, this.quality); Object.assign(this.observatory.hit.userData, { kind: 'lm', id: 'observatory' }); this.pickables.push(this.observatory.hit); this.ledgerDoor = new LedgerDoor(this.scene, LEDGER.x, GROUND_Y, LEDGER.z, LEDGER.ry); Object.assign(this.ledgerDoor.hit.userData, { kind: 'lm', id: 'ledger' }); this.pickables.push(this.ledgerDoor.hit); this.stairDoor = new StairDoor(this.scene, GROUND_Y); Object.assign(this.stairDoor.hit.userData, { kind: 'lm', id: 'lantern' }); this.pickables.push(this.stairDoor.hit); this.did = new WhatYouDid(this.scene, this.quality === 'low'); this.table = new LongTable(this.scene, GROUND_Y); Object.assign(this.table.hit.userData, { kind: 'lm', id: 'table' }); this.pickables.push(this.table.hit); Object.assign(this.rushDoor.hit.userData, { kind: 'lm', id: 'rush' }); this.pickables.push(this.rushDoor.hit); this.stillShadows(); return this.crowd.load(this.scene); });
     this.peopleOut();
   }
 
@@ -482,12 +484,16 @@ export class Plaza {
     const ig = new THREE.Sprite(K.M.glow(0xff8a4a, 0)); ig.scale.set(5, 5, 1); ig.position.set(0, 1.6, -0.6); gate.add(ig); this.portalGlows.push({ id: 'irongate', s: ig, col: 0xff8a4a });
     for (const sx of [-1.6, 1.6]) { const w = new THREE.Vector3(sx, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), -0.65); this.world.box(13.6 + w.x, 6.2 + w.z, 1, 1, 0, Y + 3.4); }
     this.spots.push({ id: 'rush', kind: 'lm', pos: new THREE.Vector3(RUSH_DOOR.x - 1.3, Y, RUSH_DOOR.z), r: 2, label: 'The Rush' });
-    this.spots.push({ id: 'observatory', kind: 'lm', pos: new THREE.Vector3(OBSERVATORY.x + 1.2, 0.5, OBSERVATORY.z + 0.2), r: 1.7, label: 'The Observatory' }); this.spots.push({ id: 'ledger', kind: 'lm', pos: new THREE.Vector3(LEDGER.x, Y, LEDGER.z + 1), r: 1.2, label: 'A cupboard' });
+    this.spots.push({ id: 'observatory', kind: 'lm', pos: new THREE.Vector3(OBSERVATORY.x + 1.2, 0.5, OBSERVATORY.z + 0.2), r: 1.7, label: 'The Observatory' }); this.spots.push({ id: 'ledger', kind: 'lm', pos: new THREE.Vector3(LEDGER.x, Y, LEDGER.z + 1), r: 1.2, label: 'A cupboard' }); this.spots.push({ id: 'lantern', kind: 'lm', pos: new THREE.Vector3(STAIR.x, Y, STAIR.z + 1), r: 1.3, label: 'The Lantern Stair' }); this.spots.push({ id: 'table', kind: 'lm', pos: new THREE.Vector3(TABLE.x, Y, TABLE.z), r: 2.6, label: 'The long table' });
     this.spots.push({ id: 'drain', kind: 'lm', pos: new THREE.Vector3(-36.1, Y, -2.2), r: 1.6, label: 'The Drain' });
     this.spots.push({ id: 'pier', kind: 'lm', pos: new THREE.Vector3(ARMADA_PIER.x + 0.5, 0.05, ARMADA_PIER.z), r: 1.7, label: 'The Armada Pier' });
     this.spots.push({ id: 'irongate', kind: 'lm', pos: new THREE.Vector3(12.6, Y, 4.9), r: 1.8, label: 'The Iron Gate' });
   }
-  private rushDoor: RushDoor | null = null; private armadaPier: ArmadaPier | null = null; private drain: Drain | null = null; private observatory: Observatory | null = null; private ledgerDoor: LedgerDoor | null = null; ledgerOpen = false; drainOpen = false; calm = false;
+  private rushDoor: RushDoor | null = null; private armadaPier: ArmadaPier | null = null; private drain: Drain | null = null; private observatory: Observatory | null = null; private ledgerDoor: LedgerDoor | null = null; private stairDoor: StairDoor | null = null; private did: WhatYouDid | null = null; table: LongTable | null = null; stairOpen = false; save: Save | null = null; supper = false; private home = new Map<string, THREE.Vector3>(); private tableBox: Block[] = []; private tableOut = false;
+  /** the long table is out: something to walk round */
+  setTable(on: boolean) { this.tableOut = on; if (!this.tableBox.length) this.tableBox = [this.world.box(TABLE.x, TABLE.z, 6.7, 2.4, -90, -89), this.world.box(TABLE.x, TABLE.z, 7.9, 0.6, -90, -89)]; for (const b of this.tableBox) { b.y0 = on ? GROUND_Y : -90; b.y1 = on ? GROUND_Y + 0.95 : -89; } }
+  /** everybody sits down, or goes home again */
+  seat(on: boolean, who: string[]) { this.supper = on; if (this.table) this.table.full = on; for (const [f, id] of [[this.wren, 'wren'], [this.cassius, 'cassius'], [this.painter, 'painter'], [this.brine, 'brine']] as [K.Figure, string][]) { const p = f.group.position; if (!on) { const h = this.home.get(id); if (h) p.copy(h); continue; } if (!who.includes(id)) continue; if (!this.home.has(id)) this.home.set(id, p.clone()); const [x, z] = LongTable.SEATS[id]; p.set(TABLE.x + x, GROUND_Y, TABLE.z + z); } if (!on) this.home.clear(); } ledgerOpen = false; drainOpen = false; calm = false;
   /** portals glow once their lamp is lit */
   private portalsOpen(lit: number, t: number) {
     const open = lit >= 3 && this.futureOpen;
@@ -569,12 +575,12 @@ export class Plaza {
   ringBell() { this.bellSwing = 1; }
   hidePickup(id: string) { const p = this.pickups.find((q) => q.id === id); if (p) p.obj.visible = false; }
 
-  render(o: { camMode?: 'talk' | 'kindle' | 'lamp' | 'wardrobe'; talkWho?: string; t: number; dt: number; lit: number; px: number; py: number; pz: number; heading: number; walk: number; moving: boolean; air: boolean; look: THREE.Vector3 | null; camHigh: number; cam: [number, number, number]; camLook?: [number, number, number]; flash: number; noteRead: boolean; readNotes: Set<string>; npcs: { wren: boolean; painter: boolean; cassius: boolean } }) {
+  render(o: { doors?: number; camMode?: 'talk' | 'kindle' | 'lamp' | 'wardrobe' | 'supper'; talkWho?: string; t: number; dt: number; lit: number; px: number; py: number; pz: number; heading: number; walk: number; moving: boolean; air: boolean; look: THREE.Vector3 | null; camHigh: number; cam: [number, number, number]; camLook?: [number, number, number]; flash: number; noteRead: boolean; readNotes: Set<string>; npcs: { wren: boolean; painter: boolean; cassius: boolean } }) {
     const aspect = sizeGL(this.quality);
     if (this.camera.aspect !== aspect) { this.camera.aspect = aspect; this.camera.updateProjectionMatrix(); }
     const t = o.t, dt = o.dt;
     this.setLamps(o.lit);
-    this.portalsOpen(o.lit, o.t); this.rushDoor?.update(o.t, dt, o.lit >= 5, this.renderer.domElement.height, this.calm); this.armadaPier?.update(o.t, o.lit >= 8, this.calm); this.observatory?.update(dt, o.t, o.lit >= 10, this.calm); this.ledgerDoor?.update(o.t, this.ledgerOpen, this.calm); if (this.drain) { this.drain.open = this.drainOpen; this.drain.update(dt, this.calm ? 0 : o.t); }
+    const doors = o.doors ?? o.lit; this.portalsOpen(doors, o.t); this.rushDoor?.update(o.t, dt, doors >= 5, this.renderer.domElement.height, this.calm); this.armadaPier?.update(o.t, doors >= 8, this.calm); this.observatory?.update(dt, o.t, doors >= 10, this.calm); this.ledgerDoor?.update(o.t, this.ledgerOpen, this.calm); this.stairDoor?.update(o.t, this.stairOpen, this.calm); if (this.did && this.save) { this.did.set(this.save.refraction.eras.festival ?? ''); this.did.update(o.t, this.calm); } if (this.table && this.save) { this.table.on = this.tableOut; this.table.update(dt, o.t, this.save, this.calm, o.talkWho); } if (this.drain) { this.drain.open = this.drainOpen; this.drain.update(dt, this.calm ? 0 : o.t); }
     const steady = o.lit >= 1 ? 1 : (Math.sin(t * 5.3) * Math.sin(t * 1.7 + 1) > -0.2 ? 1 : 0.2);
     this.lh.beam.rotation.y = t * (Math.PI * 2 / 12);
     ((this.lh.beam.children[0] as THREE.Mesh).material as THREE.MeshBasicMaterial).opacity = (0.16 + Math.min(1, o.lit / 6) * 0.24) * steady;
@@ -607,10 +613,10 @@ export class Plaza {
     for (const d of this.dust) { d.t -= dt; d.s.position.addScaledVector(d.v, dt); d.v.multiplyScalar(1 - dt * 3); d.s.scale.setScalar(0.3 + (0.6 - d.t) * 1.2); (d.s.material as THREE.SpriteMaterial).opacity = Math.max(0, d.t) * 0.8; if (d.t <= 0) this.scene.remove(d.s); }
     this.dust = this.dust.filter((d) => d.t > 0);
     const me = new THREE.Vector3(o.px, o.py, o.pz);
-    const lookAt = (f: K.Figure, base: number) => { const p = f.group.position; const d = Math.hypot(me.x - p.x, me.z - p.z); const want = d < 7 ? Math.atan2(me.x - p.x, me.z - p.z) : base; f.group.rotation.y += (((want - f.group.rotation.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI) * Math.min(1, dt * 3); };
+    const lookAt = (f: K.Figure, base: number) => { const p = f.group.position; if (this.supper) { const id = f === this.wren ? 'wren' : f === this.cassius ? 'cassius' : f === this.painter ? 'painter' : 'brine'; f.group.rotation.y = LongTable.SEATS[id][2]; return; } const d = Math.hypot(me.x - p.x, me.z - p.z); const want = d < 7 ? Math.atan2(me.x - p.x, me.z - p.z) : base; f.group.rotation.y += (((want - f.group.rotation.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI) * Math.min(1, dt * 3); };
     for (const [f, base, i] of [[this.wren, 0.5, 0], [this.painter, -1.2, 1], [this.cassius, 0.4, 2], [this.brine, Math.PI, 3]] as [K.Figure, number, number][]) { f.parts.coat.scale.y = 1 + Math.sin(t * 1.4 + i) * 0.012; f.parts.head.rotation.z = Math.sin(t * 0.7 + i) * 0.05; f.parts.armL.rotation.x = Math.sin(t * 1.1 + i) * 0.05; lookAt(f, base); }
     this.wren.group.visible = o.npcs.wren; this.painter.group.visible = o.npcs.painter; this.cassius.group.visible = o.npcs.cassius;
-    for (const p of this.people) { const f = p.fig().group, g = p.model.group; if (!p.model.ready) continue; g.visible = f.visible && (o.camMode === 'talk' || this.inView(f.position, 1.6)); g.position.set(f.position.x, GROUND_Y, f.position.z); g.rotation.y = f.rotation.y; if (g.visible) p.model.update(dt, o.camMode === 'talk' && o.talkWho === p.id); }
+    for (const p of this.people) { const f = p.fig().group, g = p.model.group; if (!p.model.ready) continue; g.visible = f.visible && (o.camMode === 'talk' || o.camMode === 'supper' || this.inView(f.position, 1.6)); g.position.set(f.position.x, GROUND_Y - (this.supper ? 0.46 : 0), f.position.z); g.rotation.y = f.rotation.y; if (g.visible) p.model.update(dt, (o.camMode === 'talk' || o.camMode === 'supper') && o.talkWho === p.id); }
     if (this.wren.parts.lantern) { this.wren.parts.lantern.rotation.z = Math.sin(t * 1.6) * 0.12; const k = 0.8 + 0.2 * Math.sin(t * 13) * Math.sin(t * 7); this.wren.parts.flame!.scale.set(0.9 * k, 0.9 * k, 1); }
     const dv = this.diver;
     dv.group.position.set(o.px, o.py + this.feetOf(dv.group), o.pz); dv.group.rotation.y = o.heading;
@@ -632,6 +638,7 @@ export class Plaza {
       for (let k = 1.2; k < 3.6; k += 0.2) if (this.world.blocked(o.px + f.x * k, o.pz + f.z * k, o.py + 0.3, undefined, 'barrier')) { d = Math.max(1.4, k - 0.4); break; }
       want = new THREE.Vector3(o.px + f.x * d, o.py + 1.35, o.pz + f.z * d); look.set(o.px, o.py + 1.0, o.pz).addScaledVector(side, 0.27 * d);
     }
+    if (o.camMode === 'supper') { const a = this.calm ? 0 : Math.sin(t * 0.09) * 0.7; want = new THREE.Vector3(TABLE.x + 0.4 + a, GROUND_Y + 2.15, TABLE.z + 5.3); look.set(TABLE.x + 0.1, GROUND_Y + 0.62, TABLE.z - 0.2); }
     if (o.camMode === 'kindle') want = new THREE.Vector3(-9, 6, 0);
     if (o.camMode === 'lamp') { const a = 2.2 + t * 0.05; want = new THREE.Vector3(Math.sin(a) * 9.5, 33.5, -19.5 + Math.cos(a) * 9.5); look.set(-1.5 + Math.cos(a) * 2, 31.2, -19.5 - Math.sin(a) * 2); }
     if (!o.camMode && o.camHigh <= 0) {

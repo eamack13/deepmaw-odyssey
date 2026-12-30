@@ -26,6 +26,7 @@ import { MYSTERY } from '../../story/mystery';
 import { drawPenguin } from '../skyward/art';
 import { MARKET, JAR_LINES } from '../../story/market';
 import { DialogueRunner, applyEffects, questName, resolve, type Scene } from '../../story/dialogue';
+import { FACETS } from '../../story/facets';
 import { LAMPS, worldLight, canKindle, nextLamp } from '../../systems/light';
 import { LORE, LORE_BY_ID, relicLoreId } from '../../lore/entries';
 import { portraitCanvas, exportPortraitPNG } from '../../portrait/portrait';
@@ -36,7 +37,7 @@ import { Nexus3D } from './scene3d';
 type Panel = null | 'lamp' | 'studio' | 'market' | 'archive' | 'menu' | 'people';
 interface Target { kind: 'npc' | 'lm'; id: string; x: number }
 
-export const SCENES: Record<string, Scene> = { ...CHAPTER1, ...MISC, ...CHAPTER2, ...CHAPTER4, ...CHAPTER5, ...CHAPTER6, ...CHAPTER7, ...CHAPTER8, ...CHAPTER9, ...CHAPTER10, ...CHAPTER11, ...CHAPTER12, ...MYSTERY, ...BUREAU };
+export const SCENES: Record<string, Scene> = { ...CHAPTER1, ...MISC, ...CHAPTER2, ...CHAPTER4, ...CHAPTER5, ...CHAPTER6, ...CHAPTER7, ...CHAPTER8, ...CHAPTER9, ...CHAPTER10, ...CHAPTER11, ...CHAPTER12, ...FACETS, ...MYSTERY, ...BUREAU };
 
 const QUEST_TARGET: Record<string, string> = { q_wren: 'lighthouse', q_painter: 'studio', q_lamp: 'lighthouse', q_sky: 'skystair', q_brine: 'market', q_lamp2: 'lighthouse', q_lamp3: 'lighthouse', q_fly: 'skystair', q_defend: 'skystair', q_race: 'skystair', q_well: 'well', q_lamp4: 'lighthouse' };
 

@@ -49,9 +49,10 @@ export class Place {
   private clear(yaw: number, pitch: number, dist: number) {
     const B = this.body, y0 = B.y + 1.5, h = Math.cos(pitch), v = Math.sin(pitch); for (let d = 0.6; d <= dist; d += 0.25) { const x = B.x + Math.sin(yaw) * h * d, z = B.z + Math.cos(yaw) * h * d, y = y0 + v * d; for (const [ox, oz] of [[0, 0], [0.22, 0], [-0.22, 0], [0, 0.22], [0, -0.22]]) for (const b of this.world.near(x + ox, z + oz)) if (b.tag !== 'barrier' && b.tag !== 'thin' && x + ox > b.x0 && x + ox < b.x1 && z + oz > b.z0 && z + oz < b.z1 && y > b.y0 - 0.2 && y < b.y1 + 0.2) return Math.max(1.1, d - 0.35); } return dist;
   }
+  /** a round room keeps the camera inside it */ protected round = 1e9;
   look(dt: number, aspect: number) {
     const B = this.body, C = this.cam, c = this.eye3; let e: THREE.Vector3, l: THREE.Vector3, fov = 52, k = 9;
-    if (this.shot) { e = this.shot.pos; l = this.shot.look; fov = this.shot.fov; k = this.shot.k ?? 3; } else { const p = Math.max(0.06, C.pitch), room = this.clear(C.yaw, p, C.dist), was = C.dist; C.dist = room; e = new THREE.Vector3(...C.position(B.x, B.y, B.z)); l = new THREE.Vector3(...C.lookAt(B.x, B.y, B.z)); C.dist = was; if (room < was - 0.1) k = 16; }
+    if (this.shot) { e = this.shot.pos; l = this.shot.look; fov = this.shot.fov; k = this.shot.k ?? 3; } else { const p = Math.max(0.06, C.pitch), room = this.clear(C.yaw, p, C.dist), was = C.dist; C.dist = room; e = new THREE.Vector3(...C.position(B.x, B.y, B.z)); l = new THREE.Vector3(...C.lookAt(B.x, B.y, B.z)); C.dist = was; if (room < was - 0.1) k = 16; const r = Math.hypot(e.x, e.z); if (r > this.round) { e.x *= this.round / r; e.z *= this.round / r; e.y += (r - this.round) * 0.25; } }
     const a = this.first ? 1 : 1 - Math.exp(-dt * k); this.first = false; this.eye.lerp(e, a); this.aim.lerp(l, a); c.position.copy(this.eye); c.lookAt(this.aim); c.fov += (fov - c.fov) * a; c.aspect = aspect; c.updateProjectionMatrix(); c.updateMatrixWorld();
     this.diver.group.visible = !this.shot ? c.position.distanceTo(new THREE.Vector3(B.x, B.y + 1.4, B.z)) > 0.9 : true;
   }
