@@ -36,9 +36,9 @@ export function irontideRealm(game: Game): Realm {
   function startScene(id: string) { dlg = new DialogueRunner(s, SCENES, id); reported = 0; }
   function flush() { if (!dlg) return; const m = dlg.report.messages; for (; reported < m.length; reported++) say(m[reported].text, m[reported].col); }
 
-  function startBattle(i: number, hero = false) {
+  function startBattle(i: number, hero = false, dice = 0) {
     bi = i; heroic = hero; quit = false; camp.close(); view?.dispose(); battle?.dispose();
-    battle = new Battle3D(i === RANGE_I ? RANGE : MISSIONS[i], { up: s.iron.up, tank: s.iron.tank, crew: s.iron.crew, heroic: hero, assist: s.iron.opts.assist, fate: String(s.odyssey.flags.gallowFate ?? '') }, s.settings.quality, s.settings.reducedMotion);
+    battle = new Battle3D(i === RANGE_I ? RANGE : MISSIONS[i], { up: s.iron.up, tank: s.iron.tank, crew: s.iron.crew, heroic: hero, assist: s.iron.opts.assist, fate: String(s.odyssey.flags.gallowFate ?? ''), dice }, s.settings.quality, s.settings.reducedMotion);
     view = new BattleView3D(D, battle, s.iron.opts, s.settings.quality); view.calm = battle.still = s.settings.reducedMotion; view.shakeAmt = shakeOf(game); paused = false;
     mode = 'battle'; showGL(true);
     D.audio.musicSet(ODYSSEY_MOODS.ironBattle);
@@ -48,7 +48,7 @@ export function irontideRealm(game: Game): Realm {
   let march: { i: number; hero: boolean; t: number; frames: number; ready: boolean; built: boolean } | null = null;
   function marchOff(i: number, hero = false) { march = { i, hero, t: 0, frames: 0, ready: false, built: false }; mode = 'orders'; camp.close(); }
   function orders(dt: number) {
-    const m = march!; m.t += dt; if (m.frames >= 2 && !m.built) { m.built = true; startBattle(m.i, m.hero); mode = 'orders'; showGL(false); const go = () => { m.ready = true; }; view!.warm().then(go, go); return; }
+    const m = march!; m.t += dt; if (m.frames >= 2 && !m.built) { m.built = true; startBattle(m.i, m.hero, navigator.webdriver ? 0 : 1 + Math.floor(Math.random() * 9999)); mode = 'orders'; showGL(false); const go = () => { m.ready = true; }; view!.warm().then(go, go); return; }
     if (m.built && (m.ready || m.t > 8) && m.t > 0.6) { march = null; mode = 'battle'; showGL(true); D.Input.pressed = {}; }
   }
   function ordersCard() {

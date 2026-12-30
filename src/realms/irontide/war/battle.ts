@@ -70,7 +70,7 @@ export interface Objective { name: string; pos: THREE.Vector3; r: number; owner:
 
 export { MISSIONS, type MissionDef } from './missions';
 /** what you bring to a battle: the tank, its modules, the crew's ranks, and whether it is the heroic version */
-export interface Loadout { up: Record<string, number>; tank: string; crew: Record<string, number>; heroic: boolean; assist?: boolean; fate?: string }
+export interface Loadout { up: Record<string, number>; tank: string; crew: Record<string, number>; heroic: boolean; assist?: boolean; fate?: string; /** a throw of the dice: the ground is always the mission's own, but no two tries go the same way (0: always the same, for tests) */ dice?: number }
 export const MAX_LIVES = 3, PLANE_CD = 30, STEP = 1 / 60;
 /** no single hit takes more than this share of your plane: one missile hurts, two leave you limping, three kill */
 export const PLANE_MAX_HIT = 0.4;
@@ -117,7 +117,7 @@ export class Battle3D {
   cds: Record<string, number> = {}; now = { boost: 0, fast: 1.5, brace: 0, puff: 0, steady: 0, rack: 0, charge: false }; private falling: { at: THREE.Vector3; t: number }[] = [];
   constructor(def: MissionDef, L: Loadout, quality: 'low' | 'medium' | 'high', calm = false) {
     this.def = def; this.script = def.kind === 'range' ? RANGE_SCRIPT : SCRIPTS[def.kind]; this.play = tankDef(L.tank); this.heroic = L.heroic; this.crew = L.crew; this.up = L.up; this.assist = L.assist ?? true; this.fate = L.fate ?? '';
-    this.R = mulberry(def.seed * 97 + 5 + (L.heroic ? 1 : 0));
+    this.R = mulberry(def.seed * 97 + 5 + (L.heroic ? 1 : 0) + (L.dice ?? 0) * 7919);
     this.T = generate(def.seed, def.rail); if (def.kind === 'range') levelRange(this.T);
     if (def.kind !== 'range') { this.strip = findStrip(this.T, this.roadAt(0.9), (x, z) => this.open(x, z, 5)); if (this.strip) mow(this.T, this.strip); }
     this.P = new Physics(this.T);
