@@ -53,6 +53,7 @@ const clock = (s: number) => { const t = Math.max(0, Math.ceil(s)); return `${Ma
 export const SCRIPTS: Record<Exclude<MissionKind, 'range'>, Script> = {
   assault: {
     setup(b) {
+      if (!b.heroic) b.tickets[1] = 800; // the first battle leans your way
       const W = b.T.villages;
       [W[2], W[1], W[0]].forEach((v, i) => b.objectives.push({ name: 'ABC'[i], pos: V(v.x, v.z, b), r: 45, owner: i === 2 ? 1 : 0, cap: i === 2 ? 1 : 0, kind: 'point' }));
       for (let i = 0; i < 6; i++) b.spawn(i % 3 === 2 ? 'squid' : 'crab', 1, north(b), 0);
@@ -60,8 +61,8 @@ export const SCRIPTS: Record<Exclude<MissionKind, 'range'>, Script> = {
     },
     step(b, dt) {
       b.capture(dt); const mine = b.objectives.filter((o) => o.owner === 0).length, theirs = b.objectives.filter((o) => o.owner === 1).length;
-      if (mine > theirs) b.tickets[1] -= (mine - theirs) * 2.4 * dt; else if (theirs > mine) b.tickets[0] -= (theirs - mine) * 2.4 * dt;
-      b.waveT -= dt; if (b.waveT <= 0) { b.waveT = 32; if (foes(b).length < (b.heroic ? 9 : 6)) wave(b, (b.heroic ? [0, 1, 2] : [0, 1]).map(() => pick(b, ['crab', 7], ['squid', 3])), b.roadAt(0.03)); b.reinforce(4); }
+      if (mine > theirs) b.tickets[1] -= (mine - theirs) * 2.4 * dt; else if (theirs > mine) b.tickets[0] -= (theirs - mine) * (b.heroic ? 2.4 : 1.8) * dt;
+      b.waveT -= dt; if (b.waveT <= 0) { b.waveT = b.heroic ? 32 : 40; if (foes(b).length < (b.heroic ? 9 : 6)) wave(b, (b.heroic ? [0, 1, 2] : [0, 1]).map(() => pick(b, ['crab', 7], ['squid', 3])), b.roadAt(0.03)); b.reinforce(4); }
       if (b.tickets[1] < 600 && !b.units.some((u) => u.kind === 'gallow')) { b.spawn('gallow', 1, b.roadAt(0.05), 0); b.event('info', b.unitPos(b.player), 'Sergeant Gallow enters the field!', true); b.say('gallow', 'Enough. ENOUGH. Stand aside, all of you. I will pinch it myself.'); }
       if (b.tickets[1] <= 0) b.end(true); if (b.tickets[0] <= 0) b.end(false);
     },

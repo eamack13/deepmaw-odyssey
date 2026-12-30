@@ -45,9 +45,9 @@ Reference while working on any area: [polish-notes.md](polish-notes.md) (the own
 - [x] Section 5 + bugs 8, 9: armour plates cut from the drawn tank, one `shoot()` for sight, shell and enemy gunners (200 random shots: 198 agree, the other 2 graze a track edge), crew and parts inside, honest blast, hit camera
 - [x] Section 3: drop, steady glowing shells, near-miss crack, impacts by surface (earth, stone, wood, water, steel), the aiming circle (0.8 m at 800 m when still, up to five times that; no shell ever leaves it)
 - [x] Section 4: the scope (two marks, drop marks, range finder and sight setting, will-it-go-through mark in colour and shape, thin smoke on the glass so you can follow your shell)
-- [ ] Section 11.3: AI choosing positions (cover, hull-down, peek and shoot, angling, falling back)
-- [ ] Section 11.5: AI teamwork (commander, base of fire, flankers, reserve, attack limits, radio lines)
-- [ ] Section 11.6: a personality for each enemy, allies on the same brain, fighters that use height
+- [ ] Section 11.3: AI choosing positions (cover, hull-down, peek and shoot, angling, falling back): built and measured; still to be watched by an outside eye
+- [ ] Section 11.5: AI teamwork (commander, base of fire, flankers, reserve, attack limits, radio lines): built; flankers reach a side in 6 of 13 attacks (target 40%), crawling 3.7%, bunched 10.7% (target under 10% everywhere; the convoy is 21%), 5 hits on friends in 660 shots; outside eye still to come
+- [ ] Section 11.6: a personality for each enemy (crab, squid, eel and Gallow done), allies on the same brain (done), fighters that use height (to do)
 - [ ] Sections 11.7 and 11.8: fair difficulty, F4 view of their minds, 20-seed battle test of every target
 - [x] Owner: planes must not be turned round at the edge of the map; the land has to carry on past it
 - [x] Found on the way: a Maus could be caught for good on a bridge’s end post; village windmills were a pair of sails lying in the grass with an unseen block round them (now real windmills that turn); convoy, lantern and the first missions retuned for the better enemy

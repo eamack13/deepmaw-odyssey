@@ -160,6 +160,8 @@ export class Fx {
   column(pos: THREE.Vector3, size = 1) { this.spawn(this.puff(), pos, new THREE.Vector3(rnd(1.2, 2.2), rnd(5, 7) , rnd(0.2, 0.9)), 11 * Math.sqrt(size), 2.6 * size, 1.5 * size, 0x26221f, 0x6a645e, 0.55, 0.55); }
   /** a missile's trail: thin, white, and it hangs where it was laid */
   trail(pos: THREE.Vector3) { this.spawn(this.puff(), pos, V0, rnd(1.8, 2.6), 0.9, 1.5, 0xe8e4dc, 0xd0ccc4, 0, 0.7); this.spawn(GLOW, pos, V0, 0.07, 3, 0, 0xffc070, 0xff7020); }
+  /** the air wrung out at a wingtip in a hard turn */
+  wisp(pos: THREE.Vector3, k: number) { this.spawn(this.puff(), pos, V0, 0.7, 0.28, 0.5, 0xffffff, 0xf0f2f4, 0, 0.4 * k); }
   fire(pos: THREE.Vector3) { this.spawn(this.fireball(), tv.set(pos.x + rnd(-0.5, 0.5), pos.y + Math.random(), pos.z + rnd(-0.5, 0.5)), new THREE.Vector3(0, 2.5, 0), 0.55, 1.6, 1.2, 0xffffff, 0xc04010); }
   flare(pos: THREE.Vector3, v: THREE.Vector3) { this.spawn(GLOW, pos, v, 0.12, 3.2, -6, 0xffd8a0, 0xff8030, 0, 0.6); this.spawn(SPARK, pos, v, 0.1, 1.1, 0, 0xffffff, 0xfff0d0); this.spawn(this.puff(), pos, V0, 2.2, 0.7, 0.9, 0xf0ece4, 0xd8d4cc, 0.2, 0.5); }
   spark(pos: THREE.Vector3, n = 8) { for (let i = 0; i < n; i++) this.spawn(SPARK, pos, new THREE.Vector3(Math.random() - 0.5, Math.random(), Math.random() - 0.5).normalize().multiplyScalar(rnd(8, 18)), rnd(0.3, 0.6), 0.35, 0, 0xffffff, 0xffa040, -10); }

@@ -419,3 +419,6 @@ for 3 s and measures kit triangles (20,604 today, 15,000 required), and prints w
 155. **No shader reads more than sixteen textures** (2026-12-30). On the owner's machine the ground of Iron Tide was missing on Medium and High: its shader read
     seventeen, and most graphics cards refuse that. The test machine allows thirty-two and the tests ran on Low, so nothing noticed. The six bump maps are now
     layers of one texture (twelve in all), every browser test reports a shader over sixteen, and test 28 plays Medium and High.
+156. **How the crews fight** (2026-12-30): each weighs about two dozen places and takes the best; a commander for each side hands out jobs every three seconds
+    (cover fire, going round, holding, reserve), attacks in pushes, and lets only two, three or four aim at the player at once. Green crews push less often.
+    The first battle leans the player's way on normal (enemy reserves 800, slower waves). A tank lying on its side rights itself after four seconds.
