@@ -443,9 +443,6 @@ export async function studioInterior(c: DistrictCtx, portrait: HTMLCanvasElement
 
 // ---------------------------------------------------------------- Lantern Court (Owner Playtest Feedback #4)
 /** the trim sheet's bands (Quaternius RockTrim): flagstones on top, a smooth dressed slab in the middle, coursed blocks below */
-/** puddles: a thin glossy film the stones show through (never a black hole), and a faint damp darkening round it */
-export const PUDDLE = new THREE.MeshStandardMaterial({ color: 0x3a3850, roughness: 0.04, metalness: 0.35, envMapIntensity: 2.2, transparent: true, opacity: 0.62, depthWrite: false });
-const PUDDLE_HALO = new THREE.MeshStandardMaterial({ color: 0x2a2434, roughness: 0.25, transparent: true, opacity: 0.16, depthWrite: false });
 const FLAGS: [number, number] = [0.02, 0.31], SLAB: [number, number] = [0.34, 0.57], COURSE: [number, number] = [0.6, 0.98];
 
 /**
@@ -552,15 +549,6 @@ export async function lanternCourt(c: DistrictCtx) {
   grate.add(Object.assign(new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.02, 0.6), new THREE.MeshStandardMaterial({ color: 0x050508, roughness: 1 })), {}));
   for (let k = 0; k < 6; k++) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.035, 0.04), iron); b.position.set(0, 0.01, -0.25 + k * 0.1); grate.add(b); }
   for (const sx of [-0.27, 0.27]) { const f = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.04, 0.64), iron); f.position.set(sx, 0.01, 0); grate.add(f); }
-  // puddles with ragged edges and a damp halo
-  const puddle = (x: number, z: number, rx: number, rz: number, seed: number) => {
-    const R = mulberry32(seed), sh = new THREE.Shape(), n = 14;
-    for (let i = 0; i <= n; i++) { const a = (i / n) * Math.PI * 2, r = 0.75 + R() * 0.35; const px = Math.cos(a) * rx * r, pz = Math.sin(a) * rz * r; if (i) sh.lineTo(px, pz); else sh.moveTo(px, pz); }
-    const geo = new THREE.ShapeGeometry(sh, 2);
-    const halo = new THREE.Mesh(geo, PUDDLE_HALO); halo.rotation.x = -Math.PI / 2; halo.scale.setScalar(1.3); halo.position.set(x, Y + 0.012, z); halo.receiveShadow = true; S.add(halo);
-    const water = new THREE.Mesh(geo, PUDDLE); water.rotation.x = -Math.PI / 2; water.position.set(x, Y + 0.016, z); water.receiveShadow = true; S.add(water);
-  };
-  puddle(-29.6, -0.4, 0.9, 0.55, 3); puddle(-35.2, 2.4, 0.7, 0.5, 9); puddle(-34.8, -10.6, 0.6, 0.45, 12);
   // a bench by the well, facing the shrine (somewhere to sit with whoever is missing)
   parts.push({ pack: 'qp', name: 'Bench', m: at(-34.6, Y, -0.9, Math.PI, 1) }); c.world.box(-34.6, -0.9, 2.0, 0.7, 0, Y + 0.5);
   // ---- the archway from Lantern Lane (replaces the flat castle doorway; pier collision: plaza.ts)

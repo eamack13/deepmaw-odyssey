@@ -8,7 +8,7 @@ export const IDLE_F = 16, WALK_F = 20, WALK_CYCLE = 1.45; // metres walked in on
 export interface Soul {
   x: number; y: number; z: number; h: number; tint: number; size: number;
   /** a round to walk, corner to corner; none: they stand (and wait) */
-  path?: [number, number][]; hx: number; hz: number; hold?: boolean; at: number; speed: number; pause: number; phase: number; walk: number;
+  path?: [number, number][]; hx: number; hz: number; hold?: boolean; held?: number; at: number; speed: number; pause: number; phase: number; walk: number;
 }
 export const soul = (x: number, y: number, z: number, h: number, seed: number, path?: [number, number][]): Soul => {
   const r = (k: number) => { const v = Math.sin(seed * 127.1 + k * 311.7) * 43758.5453; return v - Math.floor(v); };
@@ -84,7 +84,7 @@ export class Crowd {
   }
   update(dt: number, px: number, pz: number, cam: THREE.Camera, free?: (x: number, z: number) => boolean) {
     for (const s of this.souls) if (s.path) s.hold = this.souls.some((o) => { if (o === s || o.path !== s.path) return false; const dx = o.x - s.x, dz = o.z - s.z, d = Math.hypot(dx, dz); return d < 1.3 && Math.abs(wrap(Math.atan2(dx, dz) - s.h)) < 0.9 && Math.abs(wrap(o.h - s.h)) < 1.2; }); // nobody walks up the back of the one in front
-    for (const s of this.souls) stepSoul(s, dt, px, pz, free);
+    for (const s of this.souls) { s.held = s.hold ? (s.held ?? 0) + dt : 0; if ((s.held ?? 0) > 2.5) s.hold = false; /* two who each wait for the other: one goes */ stepSoul(s, dt, px, pz, free); }
     if (!this.mesh) return;
     const f = new THREE.Vector3(); cam.getWorldDirection(f); const c = new THREE.Color(), m = new THREE.Matrix4(), n = [0, 0], G = [this.mesh, this.far].map((q) => q.geometry as THREE.InstancedBufferGeometry); let all = 0;
     for (const s of this.souls) { // only the people in front of the camera and near enough to be people

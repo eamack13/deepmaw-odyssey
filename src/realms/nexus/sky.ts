@@ -90,7 +90,23 @@ export class Sea {
         }` });
     this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(900, 900), this.mat); this.mesh.rotation.x = -Math.PI / 2; this.mesh.position.y = -0.2; this.mesh.name = 'water';
   }
+  /** rain standing on the stones: [x, z, half-width, half-depth] each. It shares the sea's lights and sky, lies nearly flat, and has an edge like water's */
+  puddles(at: [number, number, number, number][], y: number) {
+    const src = this.mat, u = { ...src.uniforms, uL: { value: Array.from({ length: this.max }, () => new THREE.Vector4()) }, uC: { value: Array.from({ length: this.max }, () => new THREE.Vector3()) }, uN: { value: 0 } };
+    const mat = new THREE.ShaderMaterial({ fog: false, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, defines: { NL: this.max }, uniforms: u,
+      vertexShader: 'attribute vec3 aIn; varying vec3 vP; varying vec3 vI; void main() { vP = position; vI = aIn; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }',
+      fragmentShader: src.fragmentShader.replace('void main() {', `varying vec3 vI; void main() { float edge = 1.0 - length(vI.xy) + (texture2D(tN, vP.xz * 0.055 + vI.z).r - 0.5) * 1.5 + (texture2D(tN, vP.xz * 0.21).g - 0.5) * 0.45, wet = smoothstep(0.15, 0.23, edge); if (wet < 0.01) discard;`)
+        .replace('* 0.34; s *=', '* 0.045; s *=').replace('220.0) * 0.55', '2600.0) * 0.8').replace('side * side * 620.0 - e * e * 16.0', 'side * side * 1500.0 - e * e * 90.0').replace('mix(deep, skyAt(R) * 1.1, F)', 'mix(deep, skyAt(R) * 1.6, F * 0.9 + 0.1)').replace('gl_FragColor = vec4(c, 1.0);', 'gl_FragColor = vec4(c, wet * mix(0.55, 0.92, F));') });
+    const g = new THREE.BufferGeometry(), P: number[] = [], I: number[] = [], X: number[] = []; at.forEach(([x, z, w, d], i) => { const b = i * 4; for (const [a, c] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { P.push(x + a * w * 1.35, y, z + c * d * 1.35); I.push(a * 1.35, c * 1.35, i * 0.37); } X.push(b, b + 2, b + 1, b, b + 3, b + 2); });
+    g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('aIn', new THREE.Float32BufferAttribute(I, 3)); g.setIndex(X);
+    this.pools = { u: u as unknown as Record<string, { value: unknown }>, l: [] }; const m = new THREE.Mesh(g, mat); m.name = 'puddles'; return m;
+  }
+  private pools: { u: Record<string, { value: unknown }>; l: SeaLight[] } | null = null;
+  /** the lamps nearest the puddles */
+  setPoolLights(l: SeaLight[]) { if (this.pools) this.pools.l = l.slice(0, this.max); }
   /** the lamps along the water, whose light lies down across it */
   setLights(l: SeaLight[]) { this.lights = l.slice(0, this.max); this.lights.forEach((q, i) => { (this.mat.uniforms.uL.value as THREE.Vector4[])[i].set(q.p.x, q.p.y, q.p.z, 1); (this.mat.uniforms.uC.value as THREE.Vector3[])[i].set(q.c.r, q.c.g, q.c.b); }); this.mat.uniforms.uN.value = this.lights.length; }
-  update(t: number, flash: number) { this.mat.uniforms.uT.value = t; this.mat.uniforms.uFlash.value = flash; this.lights.forEach((q, i) => { (this.mat.uniforms.uL.value as THREE.Vector4[])[i].w = q.on(); }); }
+  update(t: number, flash: number) { this.mat.uniforms.uT.value = t; this.mat.uniforms.uFlash.value = flash;
+    if (this.pools) { const p = this.pools, l = p.l; p.u.uN.value = l.length; l.forEach((q, i) => { (p.u.uL.value as THREE.Vector4[])[i].set(q.p.x, q.p.y, q.p.z, q.on()); (p.u.uC.value as THREE.Vector3[])[i].set(q.c.r, q.c.g, q.c.b).multiplyScalar(1.4); }); }
+    this.lights.forEach((q, i) => { (this.mat.uniforms.uL.value as THREE.Vector4[])[i].w = q.on(); }); }
 }
