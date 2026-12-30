@@ -143,7 +143,7 @@ export class Battle3D {
   private playerStats(): Stats { const d = this.play, s = STATS[d.id]; return { ...s, hp: d.hp * this.mods.armor, reload: d.reload * this.mods.reload, dmg: d.dmg, pen: d.pen * this.mods.pen, traverse: Math.max(0.55, s.traverse) * this.mods.traverse, lob: d.id === 'octopus' ? 0.52 : undefined, elev: d.id === 'eel' ? [-0.12, 0.32] : s.elev, armor: s.armor.map((a, i) => a * this.mods.armor * (i === 1 ? this.mods.side : 1)) as Stats['armor'], role: 'player', spec: { ...s.spec, vmax: d.vmax * this.mods.speed, accel: s.spec.accel * 1.12 * this.mods.speed, turn: s.spec.turn * this.mods.turn } }; }
   /** the nearest clear ground to come in on: not on a bridge or its railings, not in a rock or a house, not on top of another tank */
   private clearing(at: THREE.Vector3, r: number): THREE.Vector3 {
-    const ok = (x: number, z: number) => !this.nav.shut(x, z) && !this.T.bridges.some((b) => { const dx = x - b.x, dz = z - b.z, c = Math.cos(b.rot), s = Math.sin(b.rot); return Math.abs(dx * c - dz * s) < 9 + r && Math.abs(dx * s + dz * c) < b.len / 2 + 11 + r; }) && !this.props.some((p) => p.alive && Math.hypot(p.pos.x - x, p.pos.z - z) < 7 + r) && !this.units.some((u) => u.alive && u.body.chassis.position && Math.hypot(u.body.chassis.position.x - x, u.body.chassis.position.z - z) < 4.5 + r);
+    const ok = (x: number, z: number) => !this.nav.shut(x, z) && !this.T.bridges.some((b) => { const dx = x - b.x, dz = z - b.z, c = Math.cos(b.rot), s = Math.sin(b.rot); return Math.abs(dx * c - dz * s) < 9 + r && Math.abs(dx * s + dz * c) < b.len / 2 + 11 + r; }) && !this.W.houses.some((h) => Math.hypot(h.body.position.x - x, h.body.position.z - z) < h.body.boundingRadius * 0.8 + r) && !this.props.some((p) => p.alive && Math.hypot(p.pos.x - x, p.pos.z - z) < 7 + r) && !this.units.some((u) => u.alive && u.body.chassis.position && Math.hypot(u.body.chassis.position.x - x, u.body.chassis.position.z - z) < 4.5 + r);
     if (ok(at.x, at.z)) return at; for (let d = 6; d < 130; d += 6) for (let k = 0; k < 12; k++) { const x = at.x + Math.cos(k * 0.5236 + d) * d, z = at.z + Math.sin(k * 0.5236 + d) * d; if (Math.max(Math.abs(x), Math.abs(z)) < HALF * 0.94 && ok(x, z)) return new THREE.Vector3(x, at.y, z); } return at;
   }
   spawn(kind: TankKind, team: 0 | 1, at: THREE.Vector3, heading: number, o: { player?: boolean; truck?: boolean; name?: string; hp?: number; ace?: boolean } = {}): Unit {
@@ -416,8 +416,9 @@ export class Battle3D {
         if (a.team === b.team || a.parked || b.parked) continue; for (const [u, o, m, M] of [[a, b, ma, mb], [b, a, mb, ma]] as const) if (u.alive && o.alive) { const d = Math.min(u.maxHp * 0.35, v * v * 3.2 * (M / (m + M))); if (o.player) this.event('hit', at, `Rammed  −${Math.round(d)}`, true); this.damage(u, d, o, this.unitPos(o), { plate: '', inside: [], through: false, kind: 'ram', from: this.unitPos(o), far: 0 }); }
         continue;
       }
-      const u = a ?? b; if (!u?.alive || u.st.spec.mass < 40000 || Math.abs(u.body.last) < 0.4) continue; const o = a ? c.bj : c.bi, h = this.W.houses.find((q) => q.body === o && !q.ruined); if (!h) continue; if ((this.pushed.get(h) ?? 0) > this.t) continue; this.pushed.set(h, this.t + 0.35);
-      const f = u.body.forward(), s = Math.sign(u.body.last), at = this.unitPos(u).add(new THREE.Vector3(f.x * s * u.st.spec.len * 0.5, 0.4, f.z * s * u.st.spec.len * 0.5)); h.hp -= 170; h.obj.hit(h.obj.group.worldToLocal(at.clone()), 2, 0.8); this.fx.smoke(at, false, 1.6); this.sound?.('crack', at, 1); if (u.player) this.jolt = Math.max(this.jolt, 0.03); if (h.hp <= 0 || h.obj.standing < 0.5) this.collapse(h, h.obj.group.worldToLocal(at.clone()));
+      const u = a ?? b; if (!u?.alive || u.st.spec.mass < 40000 || !(Math.abs(u.body.last) > 0.4 ? u.body.last : u.body.pushing)) continue; const o = a ? c.bj : c.bi, h = this.W.houses.find((q) => q.body === o && !q.flat); if (!h) continue;
+      if (h.ruined) { h.flat = true; const y = heightAt(this.T, h.x, h.z); this.P.remove(h.body); h.body = this.P.box(h.x, y - 0.1, h.z, h.w * 0.9, 0.6, h.d * 0.9, h.rot, 'house'); this.sound?.('crack', this.unitPos(u), 1); continue; } // the heavies grind the rubble flat as they go over it if ((this.pushed.get(h) ?? 0) > this.t) continue; this.pushed.set(h, this.t + 0.35);
+      const f = u.body.forward(), s = Math.sign(Math.abs(u.body.last) > 0.4 ? u.body.last : u.body.pushing), at = this.unitPos(u).add(new THREE.Vector3(f.x * s * u.st.spec.len * 0.5, 0.4, f.z * s * u.st.spec.len * 0.5)); h.hp -= 170; h.obj.hit(h.obj.group.worldToLocal(at.clone()), 2, 0.8); this.fx.smoke(at, false, 1.6); this.sound?.('crack', at, 1); if (u.player) this.jolt = Math.max(this.jolt, 0.03); if (h.hp <= 0 || h.obj.standing < 0.5) this.collapse(h, h.obj.group.worldToLocal(at.clone()));
     }
   }
   // ---------------------------------------------------------------- damage
@@ -504,7 +505,8 @@ export class Battle3D {
     u.alive = false; u.hp = 0; u.wreckT = 0;
     const p = this.unitPos(u); u.fire = 0; u.end = { how: causeOf(u.blow), t: 0, blow: u.blow, by: by ? this.nameOf(by) : '', toss: null, fired: false }; strike(this, u, u.end, this.crews);
     this.tickets[u.team] -= u.truck ? 0 : 60;
-    if (by === this.player || by === this.plane?.a) { this.kills++; this.event('kill', p, u.name ? `${u.name} is out!` : u.kind === 'gallow' ? 'Gallow’s crab is out!' : 'Knocked out', true); this.bark('kill'); this.jolt = Math.max(this.jolt, WEIGHT.hold.kill); }
+    if ((by === this.player || by === this.plane?.a) && u.team === 0 && !u.player) this.event('info', p, 'That was one of ours', true);
+    else if (by === this.player || by === this.plane?.a) { this.kills++; this.event('kill', p, u.name ? `${u.name} is out!` : u.kind === 'gallow' ? 'Gallow’s crab is out!' : 'Knocked out', true); this.bark('kill'); this.jolt = Math.max(this.jolt, WEIGHT.hold.kill); }
     if (u.kind === 'gallow') this.gallowDown = true;
     if (u.player) { this.lives--; this.livesLost++; this.respawnT = 7.5; this.dream = 0.6; this.killer = by && 'model' in by ? by : null; if (this.lives <= 0) this.event('info', p, `${this.play.name} is lost.`, true); }
     this.sound?.(u.end.how === 'crew' ? 'thud' : 'kill', p, u.end.how === 'blast' ? 2 : 1);
@@ -536,7 +538,7 @@ export class Battle3D {
     h.ruined = true; h.obj.collapse(from, 0.8); const y = heightAt(this.T, h.x, h.z);
     for (let i = 0; i < 9; i++) this.fx.smoke(new THREE.Vector3(h.x + (this.R() - 0.5) * h.w * 1.3, y + 0.8 + this.R() * h.h * 0.6, h.z + (this.R() - 0.5) * h.d * 1.3), false, 2.2);
     this.sound?.('boom', new THREE.Vector3(h.x, y, h.z), 1.4); this.W.marks.press(h.x, h.z, Math.max(h.w, h.d) * 0.85, 0.94);
-    this.P.remove(h.body); h.body = this.P.box(h.x, y + h.h * 0.09, h.z, h.w * 0.9, h.h * 0.18, h.d * 0.9, h.rot, 'house'); // the rubble stays: low cover, too steep to drive over at speed
+    this.P.remove(h.body); h.body = this.P.box(h.x, y + h.h * 0.09, h.z, h.w * 0.9, h.h * 0.18, h.d * 0.9, h.rot, 'house'); // the rubble stays: low cover, and too steep for the light tanks
   }
 
   // ---------------------------------------------------------------- frames and steps
@@ -625,7 +627,7 @@ export class Battle3D {
     if (!full && !a.brake) { a.brake = true; this.event('info', a.pos, 'Down on the strip', true); }
     if (!a.brake || a.speed > 1) return; this.serviceT += dt;
     const on = (a.pos.x - S.x) * Math.sin(S.rot) + (a.pos.z - S.z) * Math.cos(S.rot), h = S.rot + (on > 0 ? Math.PI : 0), q = new THREE.Quaternion().setFromAxisAngle(UPV, h); a.q.rotateTowards(q, dt * 1.6);
-    if (this.serviceT < 2.6 || a.q.angleTo(q) > 0.02) return; this.serviceT = 0; a.hp = a.maxHp; a.mend(); a.bombs = a.missiles = n; a.flares = 8; a.brake = false; this.event('info', a.pos, 'Mended and rearmed. Off you go: climb once you are fast.', true); this.sound?.('clank', a.pos, 1);
+    if (this.serviceT < 2.6 || a.q.angleTo(q) > 0.02) return; this.serviceT = 0; a.hp = a.maxHp; a.mend(); a.bombs = a.missiles = n; a.flares = 8; a.brake = false; this.event('info', a.pos, 'Mended and rearmed. Hold W to take off, and climb once you are fast.', true); this.sound?.('clank', a.pos, 1);
   }
   private serviceT = 0;
   planeFlares(a: Aircraft) { if (a.flares <= 0 || a.flareCd > 0) return false; a.flares--; a.flareCd = 1.5; this.launchFlares(a.team, a.pos, a.vel); return true; }
@@ -655,7 +657,7 @@ export class Battle3D {
       if (input.bomb) this.planeBomb(a);
       if (input.missile) this.planeMissile(a, this.lockTarget());
       if (a.g > 3 || a.g < -1.2) for (const s of [-1, 1]) this.fx.wisp(a.pos.clone().addScaledVector(a.right(), s * 3.8), Math.min(1, (Math.abs(a.g) - 1.2) / 3)); // white streaks off the wingtips
-      if (r === 'crash' && a.alive) { this.planeWhy = 'You flew into the ground'; this.planeDown(a, null); }
+      if (r === 'crash' && a.alive) { this.planeWhy = a.pos.y < this.T.waterY + 4 && heightAt(this.T, a.pos.x, a.pos.z) < this.T.waterY ? 'You flew into the river' : 'You flew into the ground'; this.planeDown(a, null); }
     }
     if (this.lastFlight && ((this.lastFlight.t += dt) > 2.5 || (this.lastFlight.t > 0.35 && input.skip))) this.land('down');
     this.minds.tick(); this.crews.step(dt); if (this.glints.length) this.glints = this.glints.filter((g) => this.t - g.t < 0.9 && g.u.alive);
@@ -906,7 +908,7 @@ export class Battle3D {
     if (this.botStall < 0) { this.botStall++; if (this.botStall < -60) { throttle = -1; steer = 0.7; } else throttle = 1, steer = this.botStall < -20 ? -0.4 : steer; } else if (throttle > 0.5 && u.alive && u.tracks <= 0 && Math.abs(u.body.speed) < 0.3) { if (++this.botStall > 70) this.botStall = -170; } else this.botStall = 0;
     return { throttle, steer, aim, fire: !!aim && lay && u.reload <= 0, flight: null, guns: false, bomb: false, missile: false };
   }
-  dispose() { this.fx.dispose(); this.W.dressing.dispose(); this.W.row.dispose(); this.W.marks.map.dispose(); this.W.grass.land.dispose(); this.W.road.dispose(); this.scene.environment?.dispose(); for (const u of this.units) u.model.dispose(); this.scene.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.geometry?.dispose(); } }); }
+  dispose() { this.fx.dispose(); this.W.dressing.dispose(); this.W.row.dispose(); this.W.marks.map.dispose(); this.W.grass.land.dispose(); this.W.road.dispose(); this.scene.environment?.dispose(); for (const u of this.units) u.model.dispose(); this.W.dispose(); }
 }
 
 const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3(), ZERO = new THREE.Vector3();

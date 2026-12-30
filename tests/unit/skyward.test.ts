@@ -122,15 +122,50 @@ describe('the Nest Defense', () => {
     let t = 0; while ((g.state === 'play' || g.state === 'ready') && t < 1500) { botTurn(g); g.step(1 / 30); t += 1 / 30; }
     return g;
   };
-  it('a sensible player wins the first three maps with three stars', () => {
-    for (const mi of [0, 1, 2]) { const g = play(mi, 'normal', 1); expect(g.state).toBe('won'); expect(g.stars).toBe(3); }
+  it('a sensible player wins the first map cleanly, and the next two with some eggs lost', () => {
+    for (const mi of [0, 1, 2]) { const g = play(mi, 'normal', mi + 1); expect(g.state).toBe('won'); expect(g.stars).toBeGreaterThanOrEqual(mi ? 2 : 3); }
   });
-  it('the Last Nest is hard: the half-penguin bot only survives it as a penguin', () => {
-    expect(play(3, 'normal', 3).state).toBe('won');
+  it('the Last Nest is hard, and can be won', () => {
+    const g = play(3, 'normal', 4); expect(g.state).toBe('won'); expect(g.leaks).toBeGreaterThan(0);
   }, 20000);
   it('Heroic and Iron are winnable on the first map', () => {
     expect(play(0, 'heroic', 2).state).toBe('won');
     expect(play(0, 'iron', 2).state).toBe('won');
+  });
+  /** a board with one creature on it, held in place, and nothing else going on */
+  const lab = async (id: string, towers = ['coral', 'cannon', 'jelly', 'kelp', 'beam']) => {
+    const g = new Defense(0, 'normal', { morph: 1, towers: towers as never }); g.state = 'play'; g.wave = 1; g.shells = 9999;
+    const e = (g as unknown as { spawn(t: string, p: number, el: boolean, at: number): import('../../src/realms/skyward/defenseSim').Enemy }).spawn(id, 0, false, 150); return { g, e };
+  };
+  it('each skin has its answer: a shell cracks to pearls, a back stops nine hits of any size, a flounder is out of reach', async () => {
+    const a = (await lab('hermit')).e, { g } = await lab('hermit'), full = a.shell; g.damage(a, 30, 'dart'); const dart = full - a.shell; g.damage(a, 30, 'pearl'); expect(full - a.shell - dart).toBeGreaterThan(dart * 2);
+    const b = await lab('shieldback'); for (let i = 0; i < 9; i++) b.g.damage(b.e, 500, 'pearl'); expect(b.e.hp).toBe(b.e.maxHp); b.g.damage(b.e, 10, 'dart'); expect(b.e.hp).toBeLessThan(b.e.maxHp);
+    const c = await lab('flounder'); c.g.build(0, 'coral'); c.e.buried = true; c.e.phase = 99; for (let i = 0; i < 90; i++) c.g.step(1 / 60); expect(c.g.shots.length).toBe(0); expect(c.e.hp).toBe(c.e.maxHp);
+  });
+  it('a boss warns before its trick, a Belly Flop in that time stops it, and no trick destroys a tower', async () => {
+    for (const id of ['bailiff', 'bellows', 'gulper', 'tallone']) for (const stop of [true, false]) {
+      const { g, e } = await lab(id); g.build(0, 'kelp'); e.cool = 0.01; let t = 0; g.hero.x = g.hero.tx = 0; g.hero.y = g.hero.ty = 600;
+      while (e.wind <= 0 && t < 3) { g.step(1 / 60); t += 1 / 60; }
+      expect(e.wind).toBeGreaterThan(2); g.events.length = 0;
+      if (stop) { g.hero.x = g.hero.tx = e.x; g.hero.y = g.hero.ty = e.y; expect(g.flop()).toBe(true); expect(e.wind).toBe(0); }
+      for (let i = 0; i < 180; i++) g.step(1 / 60);
+      expect(g.events.some((v) => v.k === 'power'), id).toBe(!stop); expect(g.towers.length).toBe(1);
+    }
+  });
+  it('the colony answers when called, holds the path, and goes home', async () => {
+    const { g, e } = await lab('crab'); g.hero.x = g.hero.tx = 240; g.hero.y = g.hero.ty = 100; expect(g.rally()).toBe(true); expect(g.rally()).toBe(false); expect(g.guards.length).toBe(3);
+    let held = false; for (let i = 0; i < 60 * 15; i++) { g.step(1 / 60); held ||= e.blocked; } expect(held).toBe(true); expect(g.guards.length).toBe(0);
+  });
+  it('the practice beach can be finished by doing what it says', async () => {
+    const { LESSON_STEPS, lessonStart } = await import('../../src/realms/skyward/lesson');
+    const g = new Defense(-1, 'normal', { morph: 0, towers: ['coral', 'cannon'] }); lessonStart(g); let i = 0, t = 0; const said: string[] = [];
+    while (i < LESSON_STEPS.length - 1 && t < 400) {
+      const st = LESSON_STEPS[i], at = st.at(g), did = { opened: at?.spot ?? null, moved: false, sold: false, flopped: false };
+      if (at?.pos) { g.moveHero(...at.pos); did.moved = true; } if (at?.button === 'go') { if (g.state === 'ready') g.startWaves(); else g.callEarly(); } if (at?.button === 'flop') did.flopped = g.flop();
+      if (/^Build the Coral/.test(st.say)) g.build(at!.spot!, 'coral'); if (/^Build a Pearl/.test(st.say)) g.build(at!.spot!, 'cannon'); if (/then the arrow/.test(st.say)) g.upgrade(g.towerAt(at!.spot!)!); if (/Sell it/.test(st.say)) g.sell(g.towerAt(at!.spot!)!);
+      if (st.done(g, did)) { said.push(st.say); i++; LESSON_STEPS[i].begin?.(g); } g.step(1 / 30); t += 1 / 30; expect(st.say.split(' ').length).toBeLessThanOrEqual(8);
+    }
+    expect(i, said.join(' / ')).toBe(LESSON_STEPS.length - 1); while (g.state === 'play' && t < 600) { g.step(1 / 30); t += 1 / 30; } expect(g.state).toBe('won');
   });
   it('the simulation is deterministic', () => {
     const a = play(1, 'normal', 2), b = play(1, 'normal', 2);

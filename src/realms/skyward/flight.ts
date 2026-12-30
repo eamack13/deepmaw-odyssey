@@ -6,20 +6,26 @@ import type { GameState } from '../../state/gamestate';
 import { ZONES, FAR_MULT, planeStats, launchPlane, stepPlane, boostPlane, waterContact, craftTier, morphStage, autopilotPitch, angleOfAttack, type Plane, type PlaneStats, type FlightEnv, type RunStats } from '../../systems/skyward';
 import { mulberry32, hashString } from '../../engine/rng';
 import { totalRelics } from '../../systems/light';
-import { drawCraft, cloud, bossShadow, feltPanel } from './art';
-import { FlightScene3D } from './flight3d';
+import { feltPanel } from './art';
+import { label } from './hud';
+import { FlightScene3D, FOV, type FlightFx } from './flight3d';
 import { clear2D } from '../../engine/gl';
 
 const TS = 2.6; // physics seconds per real second: flights last tens of seconds, not minutes
 const TAU = Math.PI * 2;
+/** the furthest the camera pulls back: past this it climbs with you instead, so the craft never shrinks to a speck */
+const MIN_PPM = 3, SEA = 150; // SEA: how much of the sea cut open shows under the waterline, in pixels, when you are low
 
 interface Ring { x: number; y: number; taken: boolean; lure?: boolean }
 interface Scrap { x: number; y: number; taken: boolean; ph: number }
 interface Draft { x: number; w: number; h: number; str: number }
-interface Flock { x: number; y: number; vx: number; ph: number; used: boolean }
+/** `ox`,`oy`: how far the birds have left their own path to carry you; `k` 0..1: carrying */
+interface Flock { x: number; y: number; vx: number; ph: number; used: boolean; ox: number; oy: number; k: number }
 interface Reach { x: number; h: number; ph: number; kind: 'kelp' | 'arm'; cd: number; rise: number }
 interface Storm { x0: number; x1: number; wind: number; heavy: number }
-interface Pop { text: string; x: number; y: number; t: number; col: string; big?: boolean }
+/** a word on screen: small ones ride beside the craft, big ones hold the middle for a moment */
+interface Pop { text: string; t: number; col: string; row: number }
+const POP = { small: 0.85, big: 1.15 };
 
 export interface FlightOutcome { stats: RunStats; beatRival: boolean; rival: boolean; quit: boolean }
 
@@ -30,12 +36,10 @@ export class FlightRun {
   p: Plane;
   target = 0.38;
   private t = 0; private endT = 0;
-  private camX = 0; private ppm = 6;
+  private camX = 0; private camY = 0; private ppm = 6; private drawnT = 0;
   private rings: Ring[] = []; private scraps: Scrap[] = []; private drafts: Draft[] = []; private flocks: Flock[] = []; private reaches: Reach[] = []; private storms: Storm[] = [];
-  private clouds: { x: number; y: number; r: number; k: number }[] = [];
-  private pops: Pop[] = [];
-  private drops: { x: number; y: number; vx: number; vy: number; t: number }[] = [];
-  private trail: { x: number; y: number }[] = [];
+  /** at most three small words and one big one, never two in the same place */
+  readonly pops: Pop[] = []; banner: Pop | null = null;
   private maxH = 0; private top = 0; private style = 0; private pickups = 0; private pearls = 0;
   private chain = 0; private chainT = 0; private spin = 0; private skimT = 0; private ride = 0; private grab = 0; private burning = false; private stalled = false;
   private rivalP: { x: number; y: number } | null = null; private rivalDone = -1; private youDone = -1;
@@ -48,8 +52,7 @@ export class FlightRun {
   /** stall warning, 0..1 (rises as the angle of attack nears the stall), and how long the craft has been still */
   warn = 0; private stillT = 0; private lastX = 0; private stallHint = false;
   outcome: FlightOutcome | null = null;
-  /** draw the world in 3D (flight3d.ts); the 2D painting stays as the fallback */
-  use3d = true; private s3: FlightScene3D | null = null;
+  private s3: FlightScene3D | null = null;
   dispose() { this.s3?.hide(); this.s3?.dispose(); this.s3 = null; }
   readonly tier: number; readonly morph: number;
 
@@ -62,6 +65,7 @@ export class FlightRun {
     this.generate();
     if (ZONES[zone].idea === 'rival') this.rivalP = { x: 0, y: this.st.rampH + 4 };
     this.lastMouse = { x: D.Input.mx, y: D.Input.my };
+    this.frame(0);
   }
 
   private generate() {
@@ -75,7 +79,7 @@ export class FlightRun {
     }
     for (let x = 40 + R() * 60; x < end; x += 45 + R() * 70) this.scraps.push({ x, y: 4 + R() * Math.min(140, 20 + x * 0.1), taken: false, ph: R() * TAU });
     if (idea === 'updrafts' || this.zone >= 2) for (let x = 120 + R() * 80; x < end; x += (idea === 'updrafts' ? 140 : 320) + R() * 160) this.drafts.push({ x, w: 22 + R() * 18, h: 60 + R() * 90, str: 13 + R() * 7 });
-    if (idea === 'flocks' || this.zone >= 3) for (let x = 200 + R() * 100; x < end; x += (idea === 'flocks' ? 180 : 420) + R() * 200) this.flocks.push({ x, y: 20 + R() * 70, vx: 12 + R() * 6, ph: R() * TAU, used: false });
+    if (idea === 'flocks' || this.zone >= 3) for (let x = 200 + R() * 100; x < end; x += (idea === 'flocks' ? 180 : 420) + R() * 200) this.flocks.push({ x, y: 20 + R() * 70, vx: 12 + R() * 6, ph: R() * TAU, used: false, ox: 0, oy: 0, k: 0 });
     if (idea === 'flocks') for (let x = 160 + R() * 100; x < end; x += 120 + R() * 140) this.reaches.push({ x, h: 14 + R() * 18, ph: R() * TAU, kind: 'kelp', cd: 0, rise: 0 });
     if (idea === 'storm') {
       for (let x = 150 + R() * 100; x < end; x += 300 + R() * 250) this.storms.push({ x0: x, x1: x + 120 + R() * 160, wind: (R() < 0.55 ? -1 : 1) * (7 + R() * 7), heavy: 0.2 + R() * 0.25 });
@@ -83,10 +87,14 @@ export class FlightRun {
     }
     if (idea === 'night') for (let x = 120 + R() * 80; x < end; x += 120 + R() * 120) this.rings.push({ x, y: 3 + R() * 6, taken: false, lure: true });
     for (const r of this.rings) r.taken = false;
-    for (let i = 0; i < 14; i++) this.clouds.push({ x: R() * 4000, y: 20 + R() * 200, r: 16 + R() * 30, k: 0.08 + R() * 0.35 });
   }
 
-  private pop(text: string, col = '#3a2a4a', big = false) { this.pops.push({ text, x: this.p.x, y: this.p.y + 6, t: 0, col, big }); }
+  private pop(text: string, col = '#fff6e0', big = false) {
+    if (big) { this.banner = { text, col, t: 0, row: 0 }; return; }
+    const same = this.pops.find((q) => q.text === text); if (same) { same.t = 0; return; }
+    if (this.pops.length >= 3) this.pops.shift(); let row = 0; while (this.pops.some((q) => q.row === row)) row++; this.pops.push({ text, col, t: 0, row });
+  }
+  private fx(kind: FlightFx, x = this.p.x, y = this.p.y) { this.s3?.event(kind, x, y, this.craftPx() / this.ppm, this.s.settings.reducedMotion); }
 
   // ---------------------------------------------------------------- update
   /** the first-flight tutorial (docs/research/launch-upgrade.md rule 13): one prompt at a time, beside the craft;
@@ -113,14 +121,11 @@ export class FlightRun {
     }
     dt *= this.tutorial(dt);
     this.t += dt;
-    for (const q of this.pops) q.t += dt;
-    this.pops = this.pops.filter((q) => q.t < 1.4);
-    for (const d of this.drops) { d.t += dt; d.x += d.vx * dt; d.y += d.vy * dt; d.vy -= 30 * dt; }
-    this.drops = this.drops.filter((d) => d.t < 1.2);
+    for (const q of this.pops) q.t += dt; for (let i = this.pops.length - 1; i >= 0; i--) if (this.pops[i].t >= POP.small) this.pops.splice(i, 1);
+    if (this.banner && (this.banner.t += dt) >= POP.big) this.banner = null;
     if (I.mx !== this.lastMouse.x || I.my !== this.lastMouse.y) { this.mouseSteer = true; this.lastMouse = { x: I.mx, y: I.my }; }
     if (this.phase === 'ready') {
-      this.camX = -20;
-      if (D.Input.clicks.length || D.hit('confirm') || D.held('up') || D.held('right')) { D.Input.clicks.length = 0; this.phase = 'fly'; D.audio.SFX.dash(); this.pop('WHEEE', '#ff8a5a', true); }
+      if (D.Input.clicks.length || D.hit('confirm') || D.held('up') || D.held('right')) { D.Input.clicks.length = 0; this.phase = 'fly'; D.audio.SFX.dash(); this.pop('WHEEE', '#ffb36a', true); this.fx('launch'); this.camKick = 1; }
       return;
     }
     if (this.phase === 'splash' || this.phase === 'done') {
@@ -157,14 +162,14 @@ export class FlightRun {
     // the stall warning: rises as the wing nears the stall, before it happens (rule 5)
     const aoa = angleOfAttack(p), near = Math.abs(aoa) / this.st.stall;
     this.warn = D.util.damp(this.warn, near > 0.8 ? Math.min(1, (near - 0.8) / 0.2) : 0, 8, dt);
-    if (this.warn > 0.6 && !this.stallHint) { this.stallHint = true; this.pop(aoa > 0 ? 'nose down!' : 'nose up!', '#d8584a'); D.audio.tone(D.audio.midi(50), 0.25, 'sawtooth', 0.04, -10, 0); }
+    if (this.warn > 0.6 && !this.stallHint) { this.stallHint = true; this.pop(aoa > 0 ? 'nose down!' : 'nose up!', '#ff9a8a'); D.audio.tone(D.audio.midi(50), 0.25, 'sawtooth', 0.04, -10, 0); }
     if (this.warn < 0.2) this.stallHint = false;
     const V = D.V;
     const inBoostBtn = I.mx > V.w - 190 && I.my > V.h - 96;
     const rocket = D.held('bite') || (I.mdown && !inBoostBtn);
     if ((D.Input.pressed['KeyB'] || D.clickIn(V.w - 180, V.h - 88, 160, 64)) && this.grab <= 0) {
-      if (boostPlane(p, this.st)) { D.audio.SFX.dash(); this.pop('BOOST!', '#ff6a8a', true); this.style += 2; }
-      else if (this.st.boosts === 0) this.pop('no boosters yet', '#8a7a9a');
+      if (boostPlane(p, this.st)) { D.audio.SFX.dash(); this.pop('BOOST!', '#ff9ab0', true); this.fx('boost'); this.camKick = 1; this.style += 2; }
+      else if (this.st.boosts === 0) this.pop('no boosters yet', '#e0d4ec');
     }
     I.clicks.length = 0;
     // --- physics in small steps
@@ -178,23 +183,23 @@ export class FlightRun {
       this.burning = r.burning; this.stalled = r.stall;
       if (p.y <= 0) {
         const c = waterContact(p);
-        if (c === 'skip') { this.style += 6; this.pop(p.skips > 1 ? 'DOUBLE SKIP!' : 'SKIP!', '#2a8ab0', true); D.audio.SFX.splash(); this.splashFx(0.6); }
-        else { this.phase = 'splash'; this.endT = 0; D.audio.SFX.splash(); this.splashFx(1.4); break; }
+        if (c === 'skip') { this.style += 6; this.pop(p.skips > 1 ? 'DOUBLE SKIP!' : 'SKIP!', '#8fe4f4', true); D.audio.SFX.splash(); this.fx('skip', p.x, 0); }
+        else { this.phase = 'splash'; this.endT = 0; D.audio.SFX.splash(); this.fx('splash', p.x, 0); break; }
       }
-      this.collide();
+      this.collide(dt);
     }
     // --- style: loops, skims
     let dp = p.pitch - before;
     this.spin += dp;
-    if (Math.abs(this.spin) >= TAU) { this.spin = 0; this.style += 15; this.pop('LOOP!', '#ff8a5a', true); D.audio.SFX.evolve?.(); }
+    if (Math.abs(this.spin) >= TAU) { this.spin = 0; this.style += 15; this.pop('LOOP!', '#ffcf6a', true); this.fx('loop'); D.audio.SFX.evolve?.(); }
     if (Math.abs(p.pitch) < 0.6 && Math.abs(dp) < 0.002) this.spin *= 0.98;
-    if (p.y < 4 && p.y > 0 && p.vx > 12) { this.skimT += dt; if (this.skimT > 0.7) { this.skimT = 0; this.style += 3; this.pop('skim', '#2a8ab0'); } } else this.skimT = 0;
+    if (p.y < 4 && p.y > 0 && p.vx > 12) { this.skimT += dt; if (this.skimT > 0.7) { this.skimT = 0; this.style += 3; this.pop('skim', '#a8ecf8'); } } else this.skimT = 0;
     if (this.chainT > 0) { this.chainT -= dt; if (this.chainT <= 0) this.chain = 0; }
     this.maxH = Math.max(this.maxH, p.y); this.top = Math.max(this.top, Math.hypot(p.vx, p.vy));
     // --- milestones
     const Z = ZONES[this.zone];
-    if (!this.goalShown && p.x >= Z.goal) { this.goalShown = true; this.pop(this.s.sky.goal[this.zone] ? 'BUOY' : 'BUOY! A new launch site opens', '#d8584a', true); D.audio.SFX.relic(); if (this.youDone < 0) this.youDone = p.t; }
-    if (!this.farShown && p.x >= Z.goal * FAR_MULT) { this.farShown = true; this.pop('THE FAR MARK!', '#c9a24a', true); D.audio.SFX.relic(); }
+    if (!this.goalShown && p.x >= Z.goal) { this.goalShown = true; this.pop(this.s.sky.goal[this.zone] ? 'THE BUOY!' : 'THE BUOY! A new launch site opens', '#ffa890', true); this.fx('goal'); D.audio.SFX.relic(); if (this.youDone < 0) this.youDone = p.t; }
+    if (!this.farShown && p.x >= Z.goal * FAR_MULT) { this.farShown = true; this.pop('THE FAR MARK!', '#ffd86a', true); this.fx('goal'); D.audio.SFX.relic(); }
     // --- the rival
     if (this.rivalP) {
       const rt = p.t, sp = 19.5;
@@ -203,59 +208,65 @@ export class FlightRun {
     }
     // no stuck state: a run always ends if the craft stops getting anywhere (rule 8)
     if (p.x - this.lastX > 2) { this.lastX = p.x; this.stillT = 0; } else this.stillT += dt;
-    if (p.t > 230 || this.stillT > 4) { this.pop('the wind gives out', '#8a7a9a'); this.phase = 'splash'; this.endT = 0; p.alive = false; }
-    // trail and camera
-    this.trail.push({ x: p.x, y: p.y }); if (this.trail.length > 40) this.trail.shift();
-    // the camera (docs/research/launch-upgrade.md rule 7): zoom-to-fit with height and speed, projected focus ahead,
-    // and a hard limit so the craft never leaves the middle 70% of the screen
-    const wy = this.waterY(), lead = D.util.clamp(p.vx * 0.6, 0, 60);
-    const wantPpm = D.util.clamp((V.h * 0.5) / (Math.max(p.y, 10) + 22 + lead * 0.3), 0.12, 7);
-    this.ppm = D.util.damp(this.ppm, wantPpm, 2.2, dt);
-    const maxPpm = (wy - V.h * 0.15) / Math.max(1, p.y); // the craft's height must fit below the top 15%
-    if (this.ppm > maxPpm) this.ppm = Math.max(0.05, maxPpm);
-    const fx = D.util.clamp(0.32 - (lead / 60) * 0.12, 0.18, 0.32); // faster → more room ahead
-    this.camX = p.x - (V.w * fx) / this.ppm;
+    if (p.t > 230 || this.stillT > 4) { this.pop('the wind gives out'); this.phase = 'splash'; this.endT = 0; p.alive = false; }
+    // the birds: the flock that has you leaves its path to fly under your wings, then drifts back to it
+    for (const f of this.flocks) { const on = f === this.riding && this.flockRide > 0; f.k += ((on ? 1 : 0) - f.k) * Math.min(1, dt * 4); const bx = f.x + f.vx * p.t, by = f.y + Math.sin(p.t * 0.8 + f.ph) * 6; if (on) { const q = Math.min(1, dt * 7); f.ox += (p.x - bx - f.ox) * q; f.oy += (p.y - by - f.oy) * q; } else if (f.used) f.oy += dt * 5; }
+    // the wind in your ears: higher and louder the faster you go (rule 6)
+    if ((this.windT -= dt) <= 0) { this.windT = 0.3; const v = Math.hypot(p.vx, p.vy); D.audio.noise(0.5, Math.min(0.05, 0.006 + v * 0.0011), 260 + v * 32, 0.7, 'bandpass'); }
+    this.frame(dt);
   }
+  private windT = 0; private camKick = 0;
+  /** where the camera is (docs/research/launch-upgrade.md rule 7): zoom to fit height and speed, look ahead of the craft, climb
+   *  with it, and never let it leave the middle 70% of the screen */
+  private frame(dt: number) {
+    const { D, p } = this, V = D.V, lead = D.util.clamp(p.vx * 0.6, 0, 60), base = V.h - SEA;
+    this.camKick = Math.max(0, this.camKick - dt * 1.4); const kick = this.s.settings.reducedMotion ? 0 : this.camKick * this.camKick;
+    const want = D.util.clamp((V.h * 0.5) / (Math.max(p.y, 10) + 22 + lead * 0.3), MIN_PPM, 7) * (1 - kick * 0.12);
+    this.ppm = dt ? D.util.damp(this.ppm, want, 2.2, dt) : want;
+    // the craft rides a little above the middle; low down, the camera settles so the water it might touch is in view
+    const rise = Math.max(0, p.y - (base - V.h * 0.34) / this.ppm); this.camY = dt ? D.util.damp(this.camY, rise, 3, dt) : rise;
+    this.camY = D.util.clamp(this.camY, Math.max(0, p.y - (base - V.h * 0.17) / this.ppm), Math.max(0, p.y - (base - V.h * 0.74) / this.ppm));
+    this.camX = p.x - (V.w * D.util.clamp(0.32 - (lead / 60) * 0.12 - kick * 0.04, 0.18, 0.32)) / this.ppm; // faster → more room ahead
+  }
+  private craftPx() { return 84 + 7 * (this.ppm - MIN_PPM); }
 
   private envAt(h: number): FlightEnv {
     const p = this.p, env: FlightEnv = { windX: 0, lift: 0, heavy: 0 };
-    for (const d of this.drafts) if (p.x > d.x && p.x < d.x + d.w && p.y < d.h) { env.lift += d.str * (1 - p.y / d.h * 0.6); if (this.ride <= 0) { this.style += 2; this.pop('updraft', '#ff8a5a'); this.ride = 1.5; } }
+    for (const d of this.drafts) if (p.x > d.x && p.x < d.x + d.w && p.y < d.h) { env.lift += d.str * (1 - p.y / d.h * 0.6); if (this.ride <= 0) { this.style += 2; this.pop('updraft', '#ffd8a0'); this.ride = 1.5; } }
     for (const s of this.storms) if (p.x > s.x0 && p.x < s.x1) { env.windX += s.wind; env.heavy += s.heavy; }
     if (this.ride > 0) this.ride -= h;
     if (this.flockRide > 0) { this.flockRide -= h; env.windX += 13; env.lift += 5; }
     return env;
   }
-  private flockRide = 0;
+  private flockRide = 0; private riding: Flock | null = null;
 
-  private collide() {
+  private collide(dt: number) {
     const p = this.p, D = this.D;
     for (const r of this.rings) {
       if (r.taken || Math.abs(r.x - p.x) > 7 || Math.abs(r.y - p.y) > 7) continue;
       r.taken = true;
-      if (r.lure) { this.grab = 0.6; this.pop('the light lies!', '#8fb8ff', true); D.audio.SFX.hurt(); continue; }
+      if (r.lure) { this.grab = 0.6; this.pop('the light lies!', '#a8c8ff', true); this.fx('lure', r.x, r.y); D.audio.SFX.hurt(); continue; }
       this.chain++; this.chainT = 1.6;
       const night = ZONES[this.zone].idea === 'night' ? 2 : 1;
       this.pearls += night * (1 + Math.floor(this.chain / 3)); this.style += 2 * this.chain;
-      this.pop(this.chain > 1 ? `ring ×${this.chain}` : 'ring', '#c9a24a'); D.audio.SFX.pearl();
+      if (this.chain > 1) this.pop(`ring ×${this.chain}`, '#ffd86a'); this.fx('ring', r.x, r.y); D.audio.SFX.pearl(); D.audio.tone(D.audio.midi(72 + Math.min(12, this.chain * 2)), 0.25, 'triangle', 0.05, 0, 0.03);
     }
-    for (const s of this.scraps) if (!s.taken && Math.abs(s.x - p.x) < 6 && Math.abs(s.y - p.y) < 6) { s.taken = true; this.pickups += 3 + this.zone; this.pop('+paper', '#5a6a8a'); D.audio.SFX.gulp(); }
+    for (const s of this.scraps) if (!s.taken && Math.abs(s.x - p.x) < 6 && Math.abs(s.y - p.y) < 6) { s.taken = true; this.pickups += 3 + this.zone; this.pop('+paper'); this.fx('paper', s.x, s.y); D.audio.SFX.gulp(); }
     for (const f of this.flocks) {
       const fx = f.x + f.vx * p.t, fy = f.y + Math.sin(p.t * 0.8 + f.ph) * 6;
-      if (!f.used && Math.abs(fx - p.x) < 14 && Math.abs(fy - p.y) < 10) { f.used = true; this.flockRide = 3.2; this.style += 5; this.pop('riding the flock!', '#ff8a5a', true); D.audio.SFX.evolve?.(); }
+      if (!f.used && Math.abs(fx - p.x) < 14 && Math.abs(fy - p.y) < 10) { f.used = true; this.riding = f; this.flockRide = 3.2; this.style += 5; this.pop('riding the flock!', '#ffe0b0', true); this.fx('flock'); D.audio.SFX.evolve?.(); }
     }
     for (const r of this.reaches) {
       r.cd = Math.max(0, r.cd - 1 / 120);
       const near = r.x - p.x;
-      if (r.kind === 'arm') r.rise = near < 70 && near > -20 ? Math.min(1, r.rise + 1 / 60) : Math.max(0, r.rise - 1 / 120);
+      if (r.kind === 'arm') r.rise = near < 70 && near > -20 ? Math.min(1, r.rise + dt) : Math.max(0, r.rise - dt / 2);
       const top = r.kind === 'kelp' ? r.h * (0.55 + 0.45 * Math.sin(p.t * 0.9 + r.ph)) : r.h * r.rise;
       if (r.cd <= 0 && Math.abs(near) < 4 && p.y < top) {
         r.cd = 3; this.grab = r.kind === 'arm' ? 0.9 : 0.35; p.vx *= 0.75;
-        this.pop(r.kind === 'arm' ? 'something has you! BOOST!' : 'the kelp grabs you!', r.kind === 'arm' ? '#d8d0f0' : '#2f6e4a', true); D.audio.SFX.hurt();
+        this.pop(r.kind === 'arm' ? 'something has you! BOOST!' : 'the kelp grabs you!', r.kind === 'arm' ? '#e4d8ff' : '#c8f08a', true); this.fx('grab'); D.audio.SFX.hurt();
       }
     }
   }
-  private splashFx(k: number) { for (let i = 0; i < 26 * k; i++) this.drops.push({ x: this.p.x, y: 0, vx: (Math.random() - 0.3) * 18 * k, vy: 8 + Math.random() * 16 * k, t: 0 }); }
-
   finish(quit: boolean) {
     if (this.phase === 'done') return;
     this.phase = 'done';
@@ -270,251 +281,77 @@ export class FlightRun {
   // ---------------------------------------------------------------- drawing
   sx(x: number) { return (x - this.camX) * this.ppm; }
   sy(y: number) { return this.waterY() - y * this.ppm; }
-  waterY() { return this.D.V.h - 96; }
+  waterY() { return this.D.V.h - SEA + this.camY * this.ppm; }
 
   render() {
-    const D = this.D, ctx = D.ctx, V = D.V, Z = ZONES[this.zone], p = this.p, t = this.t, ppm = this.ppm, wy = this.waterY();
-    const night = Z.idea === 'night';
-    // the 3D layer (overhaul §4): sky, sea, clouds, the cliff and ramp, the Lighthouse, buoys and the craft; the 2D layer
-    // keeps the gameplay pieces, pops and the HUD, mapped onto the same plane (flight3d.ts)
-    const gl = this.use3d;
-    if (gl) {
-      if (!this.s3) { this.s3 = new FlightScene3D(Z, this.st.rampH, [Z.goal, Z.goal * FAR_MULT]); this.s3.weather(this.storms, this.drafts, night); }
-      const reachTop = (r: Reach) => (r.kind === 'kelp' ? r.h * (0.55 + 0.45 * Math.sin(p.t * 0.9 + r.ph)) : r.h * r.rise);
-      this.s3.reach(this.reaches, this.reaches.map(reachTop));
-      this.s3.pickups(this.rings, this.scraps, t, this.camX + V.w / 2 / ppm, V.h / ppm / 2 / Math.tan(0.3316)); // half the 38° view
-      if (this.rivalP) this.s3.rival(this.rivalP.x, this.rivalP.y, 104 / ppm, t, 1 / 60);
-      this.s3.render({ camX: this.camX, ppm, Vw: V.w, Vh: V.h, wy, x: p.x, y: p.y, pitch: p.pitch, t, tier: this.tier, morph: this.morph, burning: this.burning, warn: this.warn, flying: this.phase !== 'splash' && this.phase !== 'done', quality: this.s.settings.quality, craftPx: 108 });
-      clear2D(ctx);
+    const { D, p, t, ppm } = this, V = D.V, ctx = D.ctx, Z = ZONES[this.zone], wy = this.waterY(), dt = Math.max(0, t - this.drawnT), set = this.s.settings; this.drawnT = t;
+    if (!this.s3) { this.s3 = new FlightScene3D(Z, this.st.rampH, [Z.goal, Z.goal * FAR_MULT], set.quality); this.s3.weather(this.storms, this.drafts); }
+    const s3 = this.s3, cx = this.camX + V.w / 2 / ppm, next = this.rings.reduce((m, r) => (!r.taken && !r.lure && r.x > p.x && r.x < m ? r.x : m), Infinity);
+    s3.reach(this.reaches, this.reaches.map((r) => (r.kind === 'kelp' ? r.h * (0.55 + 0.45 * Math.sin(p.t * 0.9 + r.ph)) : r.h * r.rise)));
+    s3.pickups(this.rings, this.scraps, t, cx, V.h / ppm / 2 / Math.tan((FOV * Math.PI) / 360), next); // half the 38° view
+    s3.birds(this.flocks.map((f) => ({ x: f.x + f.vx * p.t + f.ox, y: f.y + Math.sin(p.t * 0.8 + f.ph) * 6 + f.oy, ph: f.ph, k: f.k })), t, cx, V.w / ppm);
+    if (this.rivalP) s3.rival(this.rivalP.x, this.rivalP.y, this.craftPx() / ppm, t, dt);
+    s3.render({ camX: this.camX, ppm, Vw: V.w, Vh: V.h, wy, horizon: Math.min(V.h * 1.15, wy - V.h * 0.05 - this.camY * ppm * 0.5), x: p.x, y: p.y, vx: p.vx, vy: p.vy, pitch: p.pitch, stick: this.stick, t, dt, tier: this.tier, morph: this.morph, up: this.s.sky.up, boosts: p.boosts, burning: this.burning, warn: this.warn, flying: this.phase === 'ready' || this.phase === 'fly', phase: this.phase, ride: this.flockRide, quality: set.quality, reduced: set.reducedMotion, craftPx: this.craftPx() });
+    clear2D(ctx);
+    // the edges: something slightly off. A faint wrong grey creeps in from the corners; at night, the dark does.
+    const night = Z.idea === 'night', vg = ctx.createRadialGradient(V.w * 0.45, V.h * 0.45, V.h * 0.45, V.w / 2, V.h / 2, V.w * 0.72), c = night ? '2,4,16' : '110,108,126';
+    vg.addColorStop(0, `rgba(${c},0)`); vg.addColorStop(1, `rgba(${c},${(night ? 0.6 : 0.2) + 0.03 * Math.sin(t * 0.7)})`); ctx.fillStyle = vg; ctx.fillRect(0, 0, V.w, V.h);
+    // names that belong to places: the buoys, your best, Cass
+    for (const [m, col, name] of [[Z.goal, '#ffb8a4', `the buoy  ${Z.goal} m`], [Z.goal * FAR_MULT, '#ffe08a', `the far mark  ${Z.goal * FAR_MULT} m`]] as [number, string, string][]) { const x = this.sx(m), y = Math.min(V.h - 30, wy + 34); if (x > -80 && x < V.w + 80) label(D, name, x, y, 15, col); }
+    const best = this.s.sky.best[this.zone], bx = this.sx(best);
+    if (best > 0 && bx > 0 && bx < V.w && Math.abs(best - Z.goal) > 14) { const y = Math.min(wy, V.h); const g = ctx.createLinearGradient(0, y - 190, 0, y); g.addColorStop(0, 'rgba(255,190,130,0)'); g.addColorStop(1, 'rgba(255,190,130,0.85)'); ctx.strokeStyle = g; ctx.lineWidth = 3; ctx.setLineDash([9, 8]); ctx.beginPath(); ctx.moveTo(bx, y); ctx.lineTo(bx, y - 190); ctx.stroke(); ctx.setLineDash([]); label(D, `your best  ${Math.floor(best)} m`, bx, y - 200, 13, '#ffd0a0'); }
+    if (this.rivalP && this.phase !== 'ready') { const x = this.sx(this.rivalP.x), y = this.sy(this.rivalP.y) - 74; if (x > V.w - 30 || x < 30) label(D, x > 30 ? 'Cass  ▸' : '◂  Cass', D.util.clamp(x, 60, V.w - 60), D.util.clamp(y, 130, V.h - 130), 15, '#cfd8ff'); else label(D, 'Cass', x, y, 14, '#cfd8ff'); }
+    // words beside the craft, each in its own row; one big one in the open sky
+    if (this.phase === 'fly' || this.phase === 'splash') {
+      const x = this.sx(p.x), y = this.sy(p.y) - 62; if (this.stalled && this.phase === 'fly') label(D, 'STALL', x, y, 17, '#ff9a8a', 'center', 0.65 + 0.35 * Math.sin(t * 20));
+      else for (const q of this.pops) label(D, q.text, x, y - q.row * 22 - (set.reducedMotion ? 0 : q.t * 14), 16, q.col, 'center', Math.min(1, q.t * 12, (POP.small - q.t) * 5));
+      const b = this.banner; if (b) { const u = b.t / POP.big, k = set.reducedMotion ? 1 : 1 + 0.35 * Math.pow(1 - Math.min(1, u * 5), 2); label(D, b.text, V.w / 2, V.h * 0.2, 34 * k, b.col, 'center', Math.min(1, u * 9, (1 - u) * 5)); }
     }
-    if (!gl) {
-    // sky
-    ctx.fillStyle = D.ui.grad(0, 0, 0, wy, [[0, Z.sky[0]], [0.7, Z.sky[1]], [1, Z.sky[2]]]); ctx.fillRect(0, 0, V.w, wy + 2);
-    // the sun (or the moon)
-    const sunX = V.w * 0.78, sunY = 110;
-    D.ui.glow(sunX, sunY, 180, night ? '#c8d8ff' : '#fff3c0', night ? 0.25 : 0.7);
-    ctx.fillStyle = night ? '#e8eeff' : '#fff6d0'; ctx.beginPath(); ctx.arc(sunX, sunY, night ? 26 : 46, 0, TAU); ctx.fill();
-    if (night) { ctx.fillStyle = '#ffffff'; for (let i = 0; i < 90; i++) { const x = (i * 137.5) % V.w, y = (i * 71.3) % (wy * 0.8); ctx.globalAlpha = 0.3 + 0.5 * Math.abs(Math.sin(t + i)); ctx.fillRect(x, y, 1.6, 1.6); } ctx.globalAlpha = 1; }
-    // grandeur, cheaply: god rays by day, a far range of cloud cliffs on the horizon (barely moving: they are huge and
-    // far), and home on the horizon behind you, the Lighthouse and its beam, shrinking as you fly away
-    if (!night) {
-      ctx.save(); ctx.globalCompositeOperation = 'lighter';
-      for (let i = 0; i < 5; i++) {
-        const a = Math.PI * 0.6 + i * 0.34 + Math.sin(t * 0.05 + i) * 0.04, w = 0.025 + (i % 3) * 0.015, L = V.w * 0.8;
-        ctx.fillStyle = D.ui.grad(sunX, sunY, sunX + Math.cos(a) * L, sunY + Math.sin(a) * L, [[0, `rgba(255,246,210,${0.08 + (i % 2) * 0.04})`], [1, 'rgba(255,246,210,0)']]);
-        ctx.beginPath(); ctx.moveTo(sunX, sunY); ctx.lineTo(sunX + Math.cos(a - w) * L, sunY + Math.sin(a - w) * L); ctx.lineTo(sunX + Math.cos(a + w) * L, sunY + Math.sin(a + w) * L); ctx.fill();
-      }
-      ctx.restore();
-    }
-    for (let i = 0; i < 5; i++) {
-      const span = V.w + 600, cx = (((i * 0.27 * V.w + 140) - this.camX * ppm * 0.03) % span + span) % span - 300, hgt = 90 + ((i * 41) % 80);
-      for (let k = 0; k < 5; k++) cloud(ctx, cx + Math.sin(k * 1.9 + i) * 24, wy - (k / 4) * hgt, 46 - k * 5, night ? 'rgba(70,80,130,0.55)' : (k > 2 ? '#fffaf0' : '#f2eef8'), night ? 'rgba(20,24,60,0.35)' : 'rgba(170,160,210,0.32)');
-    }
-    ctx.fillStyle = D.ui.grad(0, wy - 40, 0, wy + 2, [[0, 'rgba(255,255,255,0)'], [1, night ? 'rgba(60,70,120,0.5)' : 'rgba(255,245,225,0.7)']]); ctx.fillRect(0, wy - 40, V.w, 42);
-    {
-      const lx = 70 - this.camX * ppm * 0.02, ly = wy - 1, k = Math.max(0.35, 1 - this.camX / 3000), lit = this.s.odyssey.lampsLit;
-      if (lx > -60) {
-        ctx.fillStyle = night ? 'rgba(30,34,60,0.9)' : 'rgba(70,74,110,0.7)';
-        ctx.beginPath(); ctx.moveTo(lx - 6 * k, ly); ctx.lineTo(lx - 3 * k, ly - 36 * k); ctx.lineTo(lx + 3 * k, ly - 36 * k); ctx.lineTo(lx + 6 * k, ly); ctx.fill();
-        const bc = Math.cos(t * 0.52), bl = (80 + lit * 16) * k;
-        ctx.save(); ctx.globalCompositeOperation = 'lighter';
-        ctx.fillStyle = D.ui.grad(lx, ly - 40 * k, lx + bc * bl, ly - 40 * k, [[0, `rgba(255,241,200,${(night ? 0.6 : 0.3) + lit * 0.05})`], [1, 'rgba(255,241,200,0)']]);
-        ctx.beginPath(); ctx.moveTo(lx, ly - 40 * k); ctx.lineTo(lx + bc * bl, ly - 40 * k - 8 * k); ctx.lineTo(lx + bc * bl, ly - 40 * k + 8 * k); ctx.fill(); ctx.restore();
-        D.ui.glow(lx, ly - 40 * k, (14 + lit * 3) * k, '#fff1c8', night ? 0.85 : 0.55);
-      }
-    }
-    if (Z.idea === 'rival') { ctx.fillStyle = 'rgba(255,200,150,0.25)'; for (let i = 0; i < 5; i++) ctx.fillRect(0, wy - 60 - i * 34, V.w, 6); }
-    // parallax clouds
-    for (const c of this.clouds) {
-      const x = ((c.x - this.camX * c.k * ppm * 0.4) % (V.w + 400) + V.w + 400) % (V.w + 400) - 200;
-      cloud(ctx, x, c.y * (wy / 600), c.r * (0.6 + c.k), night ? 'rgba(80,90,140,0.6)' : '#ffffff', night ? 'rgba(20,24,60,0.4)' : 'rgba(200,190,230,0.45)');
-    }
-    } // (end of the 2D-only background)
-    // storm clouds
-    for (const s of this.storms) {
-      const x0 = this.sx(s.x0), x1 = this.sx(s.x1);
-      if (x1 < -50 || x0 > V.w + 50) continue;
-      ctx.fillStyle = D.ui.grad(x0, 0, x1, 0, [[0, 'rgba(70,70,110,0)'], [0.25, 'rgba(70,70,110,0.3)'], [0.75, 'rgba(70,70,110,0.3)'], [1, 'rgba(70,70,110,0)']]); ctx.fillRect(x0, 0, x1 - x0, wy);
-      if (!gl) for (let x = x0; x < x1; x += 60) cloud(ctx, x + 20, 70 + Math.sin(x) * 14, 34, '#8a8ab0', 'rgba(40,40,80,0.4)');
-      ctx.strokeStyle = 'rgba(200,210,255,0.5)'; ctx.lineWidth = 1.2;
-      for (let i = 0; i < (x1 - x0) / 8; i++) { const rx = x0 + ((i * 53 + t * 300) % (x1 - x0)), ry = ((i * 97 + t * 520) % wy); ctx.beginPath(); ctx.moveTo(rx, ry); ctx.lineTo(rx - s.wind * 0.6, ry + 12); ctx.stroke(); }
-      D.ui.txt(s.wind < 0 ? '← headwind' : 'tailwind →', (x0 + x1) / 2, 120, 15, '#ffffff', 'center', D.util.FONT_U, 700, 0.8);
-    }
-    // the sea, and what moves below it
-    if (!gl) { ctx.fillStyle = D.ui.grad(0, wy, 0, V.h, [[0, Z.sea[0]], [1, Z.sea[1]]]); ctx.fillRect(0, wy, V.w, V.h - wy); }
-    ctx.save(); ctx.beginPath(); ctx.rect(0, wy + 4, V.w, V.h); ctx.clip();
-    const bx = ((600 - this.camX * 0.5 * ppm) % (V.w + 1200) + V.w + 1200) % (V.w + 1200) - 300;
-    bossShadow(D, Z.boss, bx, wy + 70 + (gl ? 60 : 0), Z.boss === 'leviathan' ? 0.5 : 0.45, t, gl ? 0.18 : 0.55); // deeper and fainter under the 3D sea
-    ctx.restore();
-    if (!gl) { ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.lineWidth = 2; ctx.beginPath(); }
-    if (!gl) for (let x = 0; x <= V.w; x += 12) { const wx = x / ppm + this.camX; const yy = wy + Math.sin(wx * 0.35 + t * 2) * 1.6; if (x) ctx.lineTo(x, yy); else ctx.moveTo(x, yy); } if (!gl) ctx.stroke();
-    // the cliff and the ramp
-    const cx = this.sx(0);
-    if (!gl && cx > -400) {
-      ctx.fillStyle = '#c8e8a0'; ctx.beginPath(); ctx.moveTo(cx - 6, this.sy(this.st.rampH - 3)); ctx.lineTo(cx - 900, this.sy(this.st.rampH - 3)); ctx.lineTo(cx - 900, wy + 4); ctx.lineTo(cx + 4, wy + 4); ctx.fill();
-      ctx.fillStyle = '#e8c890'; ctx.fillRect(cx - 900, this.sy(this.st.rampH - 3), 900, 4);
-      ctx.strokeStyle = '#a07a40'; ctx.lineWidth = Math.max(2, 0.8 * ppm); ctx.beginPath(); ctx.moveTo(this.sx(-26), this.sy(this.st.rampH + 7)); ctx.quadraticCurveTo(this.sx(-6), this.sy(this.st.rampH - 1), cx, this.sy(this.st.rampH)); ctx.stroke();
-      ctx.fillStyle = '#ff8a5a'; ctx.beginPath(); ctx.moveTo(this.sx(-24), this.sy(this.st.rampH + 7)); ctx.lineTo(this.sx(-24), this.sy(this.st.rampH + 16)); ctx.lineTo(this.sx(-18), this.sy(this.st.rampH + 13)); ctx.fill();
-    }
-    // buoys
-    for (const [m, col, label] of [[Z.goal, '#d8584a', `BUOY  ${Z.goal} m`], [Z.goal * FAR_MULT, '#c9a24a', `FAR MARK  ${Z.goal * FAR_MULT} m`]] as [number, string, string][]) {
-      const x = this.sx(m);
-      if (x < -60 || x > V.w + 60) continue;
-      const by = wy + Math.sin(t * 2) * 2;
-      if (gl) { D.ui.txt(label, x, by - 74 * Math.min(1, ppm / 3 + 0.4), 13, night ? '#ffffff' : '#3a2a4a', 'center', D.util.FONT_U, 700); continue; } // the buoy itself is 3D
-      ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(x - 10, by); ctx.lineTo(x + 10, by); ctx.lineTo(x + 5, by - 26); ctx.lineTo(x - 5, by - 26); ctx.fill();
-      ctx.fillStyle = '#fff'; ctx.fillRect(x - 7, by - 16, 14, 5);
-      ctx.strokeStyle = '#3a2a4a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x, by - 26); ctx.lineTo(x, by - 60); ctx.stroke();
-      ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(x, by - 60); ctx.lineTo(x + 22 + Math.sin(t * 6) * 2, by - 53); ctx.lineTo(x, by - 46); ctx.fill();
-      D.ui.txt(label, x, by - 74, 13, night ? '#ffffff' : '#3a2a4a', 'center', D.util.FONT_U, 700);
-    }
-    // best-distance marker
-    const best = this.s.sky.best[this.zone];
-    if (best > 0) { const x = this.sx(best); if (x > 0 && x < V.w) { ctx.strokeStyle = 'rgba(255,138,90,0.5)'; ctx.setLineDash([6, 6]); ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x, wy); ctx.lineTo(x, wy - 160); ctx.stroke(); ctx.setLineDash([]); D.ui.txt(`best ${Math.floor(best)} m`, x, wy - 170, 12, '#ff8a5a', 'center', D.util.FONT_U, 700); } }
-    // updrafts
-    for (const d of this.drafts) {
-      const x = this.sx(d.x), w = d.w * ppm; if (gl || x + w < 0 || x > V.w) continue;
-      const g = ctx.createLinearGradient(0, this.sy(d.h), 0, wy); g.addColorStop(0, 'rgba(255,200,150,0)'); g.addColorStop(1, 'rgba(255,190,150,0.16)');
-      ctx.fillStyle = g; for (let k = 0; k < 4; k++) ctx.fillRect(x + w * 0.1 * k, this.sy(d.h), w * (1 - 0.2 * k), wy - this.sy(d.h)); // soft edges
-      ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.lineWidth = 1.5;
-      for (let i = 0; i < 4; i++) { const yy = ((t * 70 + i * 37) % (wy - this.sy(d.h))); ctx.beginPath(); ctx.moveTo(x + w * (0.2 + i * 0.2), wy - yy); ctx.quadraticCurveTo(x + w * (0.3 + i * 0.2), wy - yy - 14, x + w * (0.2 + i * 0.2), wy - yy - 28); ctx.stroke(); }
-    }
-    // reaching things
-    if (!gl) for (const r of this.reaches) {
-      const x = this.sx(r.x); if (x < -40 || x > V.w + 40) continue;
-      const top = r.kind === 'kelp' ? r.h * (0.55 + 0.45 * Math.sin(p.t * 0.9 + r.ph)) : r.h * r.rise;
-      if (top <= 0.5) { if (r.kind === 'arm') { ctx.fillStyle = 'rgba(230,220,255,0.3)'; ctx.beginPath(); ctx.ellipse(x, wy + 8, 20, 5, 0, 0, TAU); ctx.fill(); } continue; }
-      ctx.strokeStyle = r.kind === 'kelp' ? '#3f8a4a' : '#e8e0f4'; ctx.lineWidth = r.kind === 'kelp' ? Math.max(3, 1.4 * ppm) : Math.max(4, 2.2 * ppm); ctx.lineCap = 'round';
-      ctx.beginPath(); ctx.moveTo(x, wy + 6);
-      for (let k = 1; k <= 10; k++) { const yy = top * (k / 10); ctx.lineTo(x + Math.sin(t * 2 + k * 0.7 + r.ph) * (r.kind === 'kelp' ? 6 : 10) * (k / 10), this.sy(yy)); }
-      ctx.stroke();
-      if (r.kind === 'kelp') { ctx.fillStyle = '#6ab86a'; for (let k = 2; k < 10; k += 2) { ctx.beginPath(); ctx.ellipse(x + 6, this.sy(top * k / 10), 5, 2.5, 0.6, 0, TAU); ctx.fill(); } }
-      else { ctx.fillStyle = '#c8b8e8'; for (let k = 1; k < 10; k++) { ctx.beginPath(); ctx.arc(x + 4 + Math.sin(t * 2 + k * 0.7 + r.ph) * 10 * (k / 10), this.sy(top * k / 10), 2, 0, TAU); ctx.fill(); } }
-    }
-    // rings and scraps (3D models when the 3D layer is on)
-    for (const r of this.rings) {
-      if (r.taken || (gl && !r.lure && !night)) continue;
-      const x = this.sx(r.x), y = this.sy(r.y); if (x < -30 || x > V.w + 30) continue;
-      const rr = 7 * ppm;
-      if (r.lure) { D.ui.glow(x, y, rr * 1.6, '#8fb8ff', 0.6 + 0.3 * Math.sin(t * 5 + r.x)); ctx.strokeStyle = 'rgba(200,220,255,0.8)'; }
-      else { if (night) D.ui.glow(x, y, rr * 1.4, '#ffe27a', 0.4); ctx.strokeStyle = '#ffcf4a'; }
-      if (gl) continue;
-      ctx.lineWidth = Math.max(2.5, ppm * 0.9); ctx.beginPath(); ctx.ellipse(x, y, rr * 0.45, rr, 0, 0, TAU); ctx.stroke();
-      if (!r.lure) { ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.ellipse(x - 1, y, rr * 0.35, rr * 0.85, 0, -2, -0.6); ctx.stroke(); }
-    }
-    for (const s of this.scraps) {
-      if (s.taken || gl) continue;
-      const x = this.sx(s.x), y = this.sy(s.y + Math.sin(t * 2 + s.ph)); if (x < -20 || x > V.w + 20) continue;
-      ctx.save(); ctx.translate(x, y); ctx.rotate(Math.sin(t * 3 + s.ph) * 0.5); ctx.fillStyle = '#fffdf6'; ctx.fillRect(-6, -4, 12, 8); ctx.strokeStyle = 'rgba(60,70,110,0.4)'; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.moveTo(-4, -1); ctx.lineTo(4, -1); ctx.moveTo(-4, 2); ctx.lineTo(3, 2); ctx.stroke(); ctx.restore();
-    }
-    // flocks
-    for (const f of this.flocks) {
-      const fx = f.x + f.vx * p.t, fy = f.y + Math.sin(p.t * 0.8 + f.ph) * 6;
-      const x = this.sx(fx), y = this.sy(fy); if (x < -80 || x > V.w + 80) continue;
-      ctx.strokeStyle = f.used ? 'rgba(58,42,74,0.5)' : '#3a2a4a'; ctx.lineWidth = 2;
-      for (let k = 0; k < 9; k++) { const bx2 = x + ((k * 23) % 60) - 30, by2 = y + ((k * 17) % 30) - 15, w = Math.sin(t * 9 + k) * 4; ctx.beginPath(); ctx.moveTo(bx2 - 6, by2 - w); ctx.quadraticCurveTo(bx2 - 2, by2 - 3, bx2, by2); ctx.quadraticCurveTo(bx2 + 2, by2 - 3, bx2 + 6, by2 - w); ctx.stroke(); }
-    }
-    // the rival
-    if (this.rivalP) {
-      const x = this.sx(this.rivalP.x), y = this.sy(this.rivalP.y);
-      if (!gl) { ctx.save(); ctx.translate(x, y); ctx.rotate(-0.05); ctx.scale(0.9, 0.9); drawCraft(D, 2, t, { morph: 0, rival: true }); ctx.restore(); }
-      D.ui.txt('Cass', x, y - (gl ? 74 : 34), 13, '#5a6a8a', 'center', D.util.FONT_U, 700);
-    }
-    // splash droplets
-    ctx.fillStyle = 'rgba(255,255,255,0.9)';
-    for (const d of this.drops) { ctx.beginPath(); ctx.arc(this.sx(d.x), this.sy(d.y), 3, 0, TAU); ctx.fill(); }
-    // trail and plane
-    if (this.phase !== 'splash' && this.phase !== 'done') {
-      ctx.strokeStyle = night ? 'rgba(255,230,160,0.4)' : 'rgba(255,255,255,0.6)'; ctx.lineWidth = 2; ctx.beginPath();
-      this.trail.forEach((q, i) => { const x = this.sx(q.x) - 20, y = this.sy(q.y); if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); }); ctx.stroke();
-      const x = this.sx(p.x), y = this.sy(p.y);
-      // speed you can see: wind streaks thicken as you dive and thin as you climb (rule 6)
-      const spd = Math.hypot(p.vx, p.vy), streaks = Math.floor(D.util.clamp((spd - 16) / 4, 0, 10));
-      if (streaks) { ctx.strokeStyle = night ? 'rgba(255,240,210,0.35)' : 'rgba(255,255,255,0.55)'; ctx.lineWidth = 1.5; const ang = Math.atan2(p.vy, p.vx);
-        for (let i = 0; i < streaks; i++) { const ph = (t * (2 + spd / 20) + i * 0.37) % 1, off = ((i * 53) % 70) - 35, L = 20 + spd * 0.8; const bx = x - Math.cos(ang) * (40 + ph * 120) - Math.sin(ang) * off, by = y + Math.sin(ang) * (40 + ph * 120) - Math.cos(ang) * off; ctx.globalAlpha = 1 - ph; ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx - Math.cos(ang) * L, by + Math.sin(ang) * L); ctx.stroke(); }
-        ctx.globalAlpha = 1; }
-      ctx.save(); ctx.translate(x, y); ctx.rotate(-p.pitch + Math.sin(t * 38) * 0.06 * this.warn); ctx.scale(1.15, 1.15);
-      if (this.grab > 0) ctx.translate(Math.sin(t * 60) * 2, 0);
-      if (!gl) drawCraft(D, this.tier, t, { morph: this.morph, burning: this.burning });
-      ctx.restore();
-      if (this.stalled && this.phase === 'fly') D.ui.txt('STALL', x, y - 40, 14, '#d8584a', 'center', D.util.FONT_U, 800, 0.6 + 0.4 * Math.sin(t * 20));
-    }
-    // night: darkness with the Lighthouse beam cut out of it
-    if (night) this.nightOverlay();
-    // pops
-    for (const q of this.pops) D.ui.txt(q.text, this.sx(q.x), this.sy(q.y) - 30 - q.t * 50, q.big ? 22 : 15, q.col, 'center', D.util.FONT_U, 800, Math.min(1, (1.4 - q.t) * 2));
-    // edges: something slightly off. A faint wrong grey creeps in from the corners.
-    const vg = ctx.createRadialGradient(V.w / 2, V.h / 2, V.h * 0.55, V.w / 2, V.h / 2, V.w * 0.75);
-    vg.addColorStop(0, 'rgba(128,128,136,0)'); vg.addColorStop(1, `rgba(128,128,136,${0.16 + 0.04 * Math.sin(t * 0.7)})`);
-    ctx.fillStyle = vg; ctx.fillRect(0, 0, V.w, V.h);
     this.hud();
     // the tutorial prompt, beside the craft
     const T = this.tut, st = T && T.steps[T.i];
     if (st && this.phase === 'fly' && p.t >= st.at) {
-      const x = this.sx(p.x) + 70, y = this.sy(p.y) - 70, a = Math.min(1, T!.t * 4);
-      ctx.font = `800 20px ${D.util.FONT_U}`; const w = ctx.measureText(st.text).width + 36;
-      ctx.globalAlpha = a; feltPanel(D, x, y - 24, w, 48); ctx.globalAlpha = 1;
+      const x = this.sx(p.x) + 80, y = this.sy(p.y) - 96, a = Math.min(1, T!.t * 4);
+      ctx.font = `800 20px ${D.util.FONT_U}`; const w = ctx.measureText(st.text).width + 40;
+      ctx.globalAlpha = a; feltPanel(D, x, y - 26, w, 52); ctx.globalAlpha = 1;
       D.ui.txt(st.text, x + w / 2, y, 20, '#3a2a4a', 'center', D.util.FONT_U, 800, a);
     }
   }
 
-  private nightCv: HTMLCanvasElement | null = null;
-  private nightOverlay() {
-    const D = this.D, ctx = D.ctx, V = D.V, cv = (this.nightCv ??= document.createElement('canvas'));
-    const W = Math.ceil(V.w / 2), H = Math.ceil(V.h / 2);
-    if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
-    const n = cv.getContext('2d')!;
-    n.globalCompositeOperation = 'source-over'; n.clearRect(0, 0, W, H);
-    n.fillStyle = 'rgba(3,4,18,0.86)'; n.fillRect(0, 0, W, H);
-    n.globalCompositeOperation = 'destination-out';
-    // the beam, sweeping from the Lighthouse far behind you
-    const a = 0.15 + 0.55 * (0.5 + 0.5 * Math.sin(this.t * 0.55)), ox = -40, oy = 30, L = W * 1.6;
-    const g = n.createLinearGradient(ox, oy, ox + Math.cos(a) * L, oy + Math.sin(a) * L); g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(1, 'rgba(0,0,0,0.55)');
-    n.fillStyle = g; n.beginPath(); n.moveTo(ox, oy); n.lineTo(ox + Math.cos(a - 0.09) * L, oy + Math.sin(a - 0.09) * L); n.lineTo(ox + Math.cos(a + 0.09) * L, oy + Math.sin(a + 0.09) * L); n.fill();
-    const px = this.sx(this.p.x) / 2, py = this.sy(this.p.y) / 2;
-    const rg = n.createRadialGradient(px, py, 4, px, py, 70); rg.addColorStop(0, 'rgba(0,0,0,0.95)'); rg.addColorStop(1, 'rgba(0,0,0,0)');
-    n.fillStyle = rg; n.beginPath(); n.arc(px, py, 70, 0, TAU); n.fill();
-    for (const r of this.rings) if (!r.taken) { const x = this.sx(r.x) / 2, y = this.sy(r.y) / 2; if (x > -20 && x < W + 20) { const lg = n.createRadialGradient(x, y, 1, x, y, 14); lg.addColorStop(0, 'rgba(0,0,0,0.8)'); lg.addColorStop(1, 'rgba(0,0,0,0)'); n.fillStyle = lg; n.beginPath(); n.arc(x, y, 14, 0, TAU); n.fill(); } }
-    ctx.drawImage(cv, 0, 0, V.w, V.h);
-    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.12; ctx.fillStyle = '#fff1c8';
-    ctx.beginPath(); ctx.moveTo(ox * 2, oy * 2); ctx.lineTo(ox * 2 + Math.cos(a - 0.09) * L * 2, oy * 2 + Math.sin(a - 0.09) * L * 2); ctx.lineTo(ox * 2 + Math.cos(a + 0.09) * L * 2, oy * 2 + Math.sin(a + 0.09) * L * 2); ctx.fill();
-    ctx.restore();
-  }
-
   private hud() {
-    const D = this.D, ctx = D.ctx, V = D.V, p = this.p, Z = ZONES[this.zone];
-    const night = Z.idea === 'night', ink = night ? '#fff6e0' : '#3a2a4a';
-    D.ui.txt(`${Math.max(0, Math.floor(p.x))} m`, 28, 40, 34, ink, 'left', D.util.FONT_U, 800);
-    D.ui.txt(`altitude ${Math.max(0, Math.floor(p.y))} m   ·   speed ${Math.floor(Math.hypot(p.vx, p.vy))} m/s`, 30, 72, 14, ink, 'left', D.util.FONT_U, 600, 0.8);
-    D.ui.txt(Z.name, V.w / 2, 30, 16, ink, 'center', D.util.FONT_U, 700, 0.8);
-    // progress to the buoy
-    const bw = Math.min(460, V.w * 0.4), bx = V.w / 2 - bw / 2, k = Math.min(1, Math.max(0, p.x) / (Z.goal * FAR_MULT));
-    D.ui.rr(bx, 46, bw, 10, 5); ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.fill();
-    D.ui.rr(bx, 46, Math.max(10, bw * k), 10, 5); ctx.fillStyle = '#ff8a5a'; ctx.fill();
-    ctx.fillStyle = '#d8584a'; ctx.fillRect(bx + bw / FAR_MULT - 2, 40, 4, 22);
-    ctx.fillStyle = '#c9a24a'; ctx.fillRect(bx + bw - 2, 40, 4, 22);
-    if (this.s.sky.best[this.zone] > 0) { ctx.fillStyle = '#3a2a4a'; ctx.fillRect(bx + bw * Math.min(1, this.s.sky.best[this.zone] / (Z.goal * FAR_MULT)) - 1, 42, 2, 18); }
+    const D = this.D, ctx = D.ctx, V = D.V, p = this.p, Z = ZONES[this.zone], sky = this.s.sky, fly = this.phase === 'fly';
+    label(D, `${Math.max(0, Math.floor(p.x))}`, 28, 44, 42, '#ffffff', 'left'); ctx.font = `800 42px ${D.util.FONT_U}`; label(D, 'm', 34 + ctx.measureText(`${Math.max(0, Math.floor(p.x))}`).width, 52, 20, '#ffe6c0', 'left');
+    label(D, `${Math.max(0, Math.floor(p.y))} m up    ${Math.floor(Math.hypot(p.vx, p.vy))} m/s`, 30, 80, 15, '#fff6e6', 'left');
+    // the way to the buoy, and to the mark beyond it
+    const bw = Math.min(460, V.w * 0.4), bx = V.w / 2 - bw / 2, by = 50, far = Z.goal * FAR_MULT, at = (m: number) => bx + bw * Math.min(1, Math.max(0, m) / far);
+    label(D, Z.name, V.w / 2, 26, 16, '#ffffff');
+    ctx.fillStyle = 'rgba(40,26,58,0.42)'; D.ui.rr(bx - 4, by - 4, bw + 8, 16, 8); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,0.3)'; D.ui.rr(bx, by, bw, 8, 4); ctx.fill();
+    ctx.fillStyle = D.ui.grad(bx, 0, bx + bw, 0, [[0, '#ff8a6a'], [1, '#ffd060']]); D.ui.rr(bx, by, Math.max(8, at(p.x) - bx), 8, 4); ctx.fill();
+    for (const [m, c, on] of [[Z.goal, '#ff7a64', p.x >= Z.goal], [far, '#ffcf4a', p.x >= far]] as [number, string, boolean][]) { const x = at(m); ctx.fillStyle = '#fff8ec'; ctx.beginPath(); ctx.arc(x, by + 4, 9, 0, TAU); ctx.fill(); ctx.fillStyle = on ? c : '#d8ccd8'; ctx.beginPath(); ctx.arc(x, by + 4, 6, 0, TAU); ctx.fill(); }
+    if (sky.best[this.zone] > 0) { const x = at(sky.best[this.zone]); ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.moveTo(x, by - 3); ctx.lineTo(x - 5, by - 12); ctx.lineTo(x + 5, by - 12); ctx.fill(); }
+    { const x = at(p.x); ctx.save(); ctx.translate(x, by + 4); ctx.rotate(-p.pitch * 0.6); ctx.fillStyle = '#ffffff'; ctx.strokeStyle = 'rgba(40,26,58,0.6)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(13, 0); ctx.lineTo(-9, -8); ctx.lineTo(-5, 0); ctx.lineTo(-9, 8); ctx.closePath(); ctx.stroke(); ctx.fill(); ctx.restore(); }
+    // the weather you are in, or about to be
+    const w = this.storms.find((s) => p.x > s.x0 - 110 && p.x < s.x1); if (w && fly) { const inside = p.x > w.x0, head = w.wind < 0; label(D, `${head ? '◂ ◂' : '▸ ▸'}  ${head ? 'headwind' : 'tailwind'}${inside ? '' : ' ahead'}`, V.w / 2, 92, 16, head ? '#ffc0b0' : '#c0f0d0', 'center', inside ? 1 : 0.6 + 0.4 * Math.sin(this.t * 8)); }
     // rockets and boosters
     if (this.st.fuel > 0) {
-      D.ui.txt('ROCKET', 30, V.h - 60, 12, '#ffffff', 'left', D.util.FONT_U, 800, 0.8);
-      D.ui.rr(30, V.h - 48, 160, 12, 6); ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.fill();
-      D.ui.rr(30, V.h - 48, 160 * (p.fuel / this.st.fuel), 12, 6); ctx.fillStyle = '#ff6a4a'; ctx.fill();
-      D.ui.txt('hold Space / press and hold', 30, V.h - 22, 11, '#ffffff', 'left', D.util.FONT_U, 500, 0.6);
+      const x = 30, y = V.h - 52, k = p.fuel / this.st.fuel; ctx.fillStyle = 'rgba(40,26,58,0.42)'; D.ui.rr(x - 5, y - 5, 190, 24, 12); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,0.22)'; D.ui.rr(x, y, 180, 14, 7); ctx.fill();
+      if (k > 0.01) { ctx.fillStyle = D.ui.grad(x, 0, x + 180, 0, [[0, '#ff5a3a'], [1, '#ffc24a']]); D.ui.rr(x, y, Math.max(14, 180 * k), 14, 7); ctx.fill(); }
+      label(D, 'rocket', x, y - 18, 15, '#ffe0c0', 'left'); label(D, 'hold Space', x + 180, y - 18, 12, '#ffffff', 'right', 0.85);
     }
-    if (this.st.boosts > 0 && this.phase === 'fly') {
-      const x = V.w - 180, y = V.h - 88, hov = D.hover(x, y, 160, 64);
-      D.ui.rr(x, y, 160, 64, 32); ctx.fillStyle = p.boosts > 0 ? (hov ? '#ff9aa8' : '#ff8a9a') : 'rgba(200,190,200,0.6)'; ctx.fill();
-      D.ui.txt(`BOOST ×${p.boosts}`, x + 80, y + 26, 18, '#3a2a4a', 'center', D.util.FONT_U, 800);
-      D.ui.txt('B or tap', x + 80, y + 46, 11, '#3a2a4a', 'center', D.util.FONT_U, 600, 0.7);
+    if (this.st.boosts > 0 && fly) {
+      const x = V.w - 180, y = V.h - 88, on = p.boosts > 0, hov = on && D.hover(x, y, 160, 64);
+      ctx.fillStyle = 'rgba(40,26,58,0.35)'; D.ui.rr(x, y + 5, 160, 64, 32); ctx.fill(); ctx.fillStyle = on ? D.ui.grad(0, y, 0, y + 64, hov ? [[0, '#ffc0cc'], [1, '#ff8098']] : [[0, '#ffaebc'], [1, '#f86a86']]) : 'rgba(150,140,160,0.75)'; D.ui.rr(x, y, 160, 64, 32); ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.lineWidth = 2.5; D.ui.rr(x + 3, y + 3, 154, 58, 29); ctx.stroke();
+      label(D, 'BOOST', x + 80, y + 22, 19, '#ffffff'); for (let i = 0; i < this.st.boosts; i++) { const q = x + 80 + (i - (this.st.boosts - 1) / 2) * 20; ctx.fillStyle = i < p.boosts ? '#fff2b0' : 'rgba(60,40,70,0.45)'; ctx.beginPath(); ctx.arc(q, y + 45, 6, 0, TAU); ctx.fill(); }
+      label(D, 'B', x - 16, y + 34, 15, '#ffffff', 'center', 0.8);
     }
-    if (this.style > 0) D.ui.txt(`style ${Math.floor(this.style)}`, V.w - 28, 40, 18, ink, 'right', D.util.FONT_U, 800);
-    if (this.pearls > 0) { D.ui.drawPearl(V.w - 34, 68, 8, false); D.ui.txt(`${this.pearls}`, V.w - 50, 68, 18, ink, 'right', D.util.FONT_U, 800); }
+    if (this.style > 0) label(D, `style ${Math.floor(this.style)}`, V.w - 28, 40, 20, '#ffffff', 'right');
+    if (this.pearls > 0) { D.ui.drawPearl(V.w - 36, 70, 8, false); label(D, `${this.pearls}`, V.w - 52, 70, 18, '#ffffff', 'right'); }
     if (this.phase === 'ready') {
-      feltPanel(D, V.w / 2 - 280, V.h * 0.3, 560, 170);
-      D.ui.txt(Z.name, V.w / 2, V.h * 0.3 + 40, 24, '#3a2a4a', 'center', D.util.FONT_U, 800);
-      D.ui.wrap(Z.ideaText, V.w / 2, V.h * 0.3 + 74, 500, 15, '#5a4a6a', 1.4, 'center');
-      D.ui.txt('click, tap or press Space to launch', V.w / 2, V.h * 0.3 + 146, 15, '#ff8a5a', 'center', D.util.FONT_U, 800, 0.7 + 0.3 * Math.sin(this.t * 4));
+      const w = 560, x = V.w / 2 - w / 2 + Math.min(120, V.w * 0.06), y = V.h * 0.14; feltPanel(D, x, y, w, 164);
+      D.ui.txt(Z.name, x + w / 2, y + 36, 25, '#3a2a4a', 'center', D.util.FONT_U, 800);
+      D.ui.wrap(Z.ideaText, x + w / 2, y + 70, w - 70, 16, '#5a4a6a', 1.4, 'center');
+      D.ui.txt('click, tap or press Space to launch', x + w / 2, y + 138, 16, '#d85a3a', 'center', D.util.FONT_U, 800, 0.75 + 0.25 * Math.sin(this.t * 4));
     }
-    if (this.phase === 'fly' && this.t < 7) D.ui.txt('point above or below the plane to steer  ·  circle around it to loop  ·  Esc to bail out', V.w / 2, V.h - 24, 13, '#ffffff', 'center', D.util.FONT_U, 600, Math.min(1, 7 - this.t) * 0.75);
+    if (fly && this.t < 7 && !this.tut) label(D, 'steer with ↑ ↓, or point above or below the craft', V.w / 2, V.h - 26, 14, '#ffffff', 'center', Math.min(1, 7 - this.t) * 0.9);
   }
 }

@@ -30,7 +30,7 @@ Reference while working on any area: [polish-notes.md](polish-notes.md) (the own
 - [x] Hub: layout redone from a whole-city plan
 - [x] Hub: a Kafkaesque city (offices, doors, forms, waiting, scale), in its look, its people and its writing
 - [ ] Hub: water, light, materials, atmosphere and camera from the polish notes
-- [ ] Later: Learn to Fly back to realistic 2D, using the 3D models flattened
+- [x] Learn to Fly back to realistic 2D, using the 3D models flattened (side-on, long lens, the sea cut open; e2e 14)
 
 **Iron Tide combat (the owner’s instructions: [iron-tide-combat.md](iron-tide-combat.md)). Next after the hub; built in the order of its section 14**
 - [x] Section 2 + bugs 1, 2, 6, 7, 12: one `war/ballistics.ts` that every shell, bullet, bomb, mark and enemy calls; gun right on slopes; gun mark in the scope; honest bomb marker and lead circle; scope ×3/×5/×7/×10
@@ -45,17 +45,17 @@ Reference while working on any area: [polish-notes.md](polish-notes.md) (the own
 - [x] Section 5 + bugs 8, 9: armour plates cut from the drawn tank, one `shoot()` for sight, shell and enemy gunners (200 random shots: 198 agree, the other 2 graze a track edge), crew and parts inside, honest blast, hit camera
 - [x] Section 3: drop, steady glowing shells, near-miss crack, impacts by surface (earth, stone, wood, water, steel), the aiming circle (0.8 m at 800 m when still, up to five times that; no shell ever leaves it)
 - [x] Section 4: the scope (two marks, drop marks, range finder and sight setting, will-it-go-through mark in colour and shape, thin smoke on the glass so you can follow your shell)
-- [ ] Section 11.3: AI choosing positions (cover, hull-down, peek and shoot, angling, falling back): built and measured; still to be watched by an outside eye
-- [ ] Section 11.5: AI teamwork (commander, base of fire, flankers, reserve, attack limits, radio lines): built; flankers reach a side in 6 of 13 attacks (target 40%), crawling 3.7%, bunched 10.7% (target under 10% everywhere; the convoy is 21%), 5 hits on friends in 660 shots; outside eye still to come
+- [x] Section 11.3: AI choosing positions (cover, hull-down, peek and shoot, angling, falling back): built and measured; watched by an outside reviewer
+- [x] Section 11.5: AI teamwork (commander, base of fire, flankers, reserve, attack limits, radio lines). Flankers reach a side in 75% of attacks at Kelpford, 92% at Low Lantern, 71% at Three Aces; at Octopus Ridge and Eel Crossing few live to get there (the test's own pilot never misses)
 - [ ] Section 11.6: a personality for each enemy (crab, squid, eel and Gallow done), allies on the same brain (done), fighters that use height (done: climb, dive, a short burst, up and away; dodge or lead you over their flak when followed)
 - [x] Section 11.7: fair difficulty: reaction times, a glint and a tone, the first shell lands beside you, and enemies that do fight you (`warfair.test.ts`)
-- [ ] Section 11.8: 20-seed battle test of every target (`node tests/e2e/battles.cjs`; five missions, three seeds: crawling 3.4%, longest jam 4.1 s, bunched 9.6%, 43% hits on a still target, no friendly hits, flankers 15 of 22)
+- [x] Section 11.8: battle test on 20 real seeds for each of the nine missions (`node tests/e2e/battles.cjs`). Crawling 2.3 to 7.5%, longest jam 9.7 s (once in 180 battles; its cause is fixed), bunched under 10% except the convoy, a still target under 450 m hit 23 to 65% by mission, 31 to 73% of hits do something, no shot at anything unseen, friends hit 0 to 8 times per 20 battles, AI under 0.45 ms. Over target: idle 36 s (guards with nothing to see; they now look round, and 3.4 s is the longest since)
 - [x] Owner: planes must not be turned round at the edge of the map; the land has to carry on past it
 - [x] Found on the way: a Maus could be caught for good on a bridge’s end post; village windmills were a pair of sails lying in the grass with an unseen block round them (now real windmills that turn); convoy, lantern and the first missions retuned for the better enemy
 - [x] Section 12.4: ground, road, grass, mud, rock, river bank (`docs/shots/it-road.png`, `it-river.png`; ruts are shaded, decision 164)
 - [ ] Section 12.4 leftovers: ploughed lines in the fields, orchards, tall columns from shells in water, foam at the piers
 - [x] Section 12.5: the Maus and the other tanks: materials, detail, mud, dust, soot and wet by where they drive, scars where shells struck, a whipping aerial (`it-tank-wear.png`)
-- [ ] Section 12.5 leftovers: skirt flaps that move, sagging tracks
+- [x] Section 12.5 leftovers: skirt flaps that move, sagging tracks (done: road wheels follow the ground, belts bend, skirts swing)
 - [x] Section 12.6: effects (muzzle blast, pressure wave through the grass, sun-lit smoke that thins into the ground, explosions in four beats, a look for every impact; `it-blast.png`)
 - [x] Section 12.8: a closer camera and a clear screen
 - [x] Section 10: weight (`war/feel.ts`), layered and late sound, a reload you can hear, a look, sound and word for every result (`warfeel.test.ts`)
@@ -64,14 +64,15 @@ Reference while working on any area: [polish-notes.md](polish-notes.md) (the own
 - [x] Section 12.7: two hazes, clouds you can fly into, wingtip streaks, a mood per mission (`it-haze.png`, `it-cloud.png`)
 - [x] Section 12.7 leftover: sun shafts on High (`it-sun-shafts.png`); found on the way: the quality setting never reached the picture, so Low and High both ran Medium's
 - [x] Section 9 + bug 11: deaths with a cause: thrown turrets, burnt-out hulls, crews that run for it, and a scene with a card when the Maus is lost (`it-deaths.png`, `it-maus-lost.png`, `wardeath.test.ts`). Planes: engine, wings and tail hurt separately; a wing or the tail breaks off, the rest falls burning, hits what is under it and stays as a wreck; the camera stays with yours for 2.5 s
-- [ ] Seen on the way: the river breaks into puddles in the valleys past the edge of the map
+- [x] Seen on the way: the river breaks into puddles in the valleys past the edge of the map
 - [x] Section 12.9: quality levels, draws under 250 in the nine shots (180 / 115 / 209 / 122 …), F3 overlay, shaders compiled behind an orders card, the picture shrinks before the game slows (`pace.test.ts`)
 - [ ] Section 12.9 leftover: fewer new objects made each frame in the battle loop
-- [ ] Section 14: every listed test, the new-player play-through, an outside reviewer, and the plain-English summary
+- [x] Section 14: outside reviewer: in ten blind pairs the new version was picked ten times; what the reviewer broke is fixed and guarded by `30-edges` (edge of the chart, houses that held the Maus, tanks thrown up at the start, praise for shooting friends, landing by itself then crashing, the swamped crossing, graphics memory)
+- [ ] Section 14 leftovers from the review: villages too sparse, straight field edges from the air, cube bushes far off in the scope, the gun barrel goes through house walls, the blast's fireball is flat
 
 **Feedback #5 (from chat; `docs/feedback.md`)**
 - [ ] Skyward flying: replace the assets made in code with real models and textures (sky, clouds, landmarks, craft, bosses)
-- [ ] Skyward tower defense: replace the assets made in code with real models
+- [x] Skyward tower defense: every tower, creature, boss and penguin is a sculpted model (`tools/assets/nest_models.py`, 54 models)
 - [ ] The centre of the Nexus is the best-looking place in the game (people, shops, draw calls, one more honest look)
 - [ ] Jank hunt: play every world start to finish, list everything rough, fix it with a test for each bug
 - [ ] Go through `docs/polish-notes.md` area by area until each line is used or has a reason not to be
@@ -102,9 +103,9 @@ Reference while working on any area: [polish-notes.md](polish-notes.md) (the own
 
 **Skyward: Tower Defense (overhaul §5)**
 - [x] The Nest Defense beach in 3D with CC0 models: sand, sea, palms, animated crabs, fish and penguins, built towers (`defense3d.ts`, shots/nest-defense-3d-*.png, e2e 15)
-- [~] Shop info + range preview (range ring and damage per second against the next wave, before you buy) ✓; click any enemy for its stats ✓; next-wave preview with traits ✓; pause-and-build, ½×/1×/2× ✓; target priority ✓; retry from wave N−2 with a loss tip ✓; no lock-and-key and no dominant tower (unit-tested; counters: urchins armour 0.7, drift jellies resist stings 0.85, pearls can't hit floaters) ✓; still: distinct readable tower art, bestiary
-- [ ] Escalating difficulty, elites, bosses, Heroic/Iron; hero abilities; call-early; fanfare; branching upgrades
-- [ ] Tutorial map
+- [x] Shop info + range preview (range ring and damage per second against the next wave, before you buy) ✓; click any enemy for its stats ✓; next-wave preview with traits ✓; pause-and-build, ½×/1×/2× ✓; target priority ✓; retry from wave N−2 with a loss tip ✓; no lock-and-key and no dominant tower (unit-tested; counters: urchins armour 0.7, drift jellies resist stings 0.85, pearls can't hit floaters) ✓; still: distinct readable tower art, bestiary
+- [x] 13 kinds of creature, each stopped by something different; elites; a boss on each map whose trick you can stop with a Belly Flop; Heroic/Iron; three hero powers on dials; call-early bonus; wave-clear fanfare; branching upgrades with pictures; a card the first time each creature comes and a book of them (`defenseSim.ts`, `defenseView.ts`; shots/nests-*.png)
+- [x] Bramble's practice beach: placing, upgrading, moving the hero, Belly Flop, selling (`lesson.ts`; unit test and e2e 15 play it through)
 
 **Iron Tide (overhaul §6, feedback #1 §3)**
 - [x] Smooth motion at any refresh rate (fixed 1/60 s steps, drawn in between); weighty self-levelling plane, Shift for free rolls; visible missiles with a beep, arrow and flares prompt; no one-hit deaths; fairer flak and fighters; the pilot turns back at the map's edge; the briefing clears when the fight starts (e2e 10, `warplane.test.ts`; shots/irontide-missile-warning.png)
@@ -234,6 +235,9 @@ the code, open the new build, paste it into Import.
   - click the sand to move it
   - **Belly Flop** (key 1) stuns everything around it
   - **Paper Strike** (key 2) sends your plane across the map to bomb a spot
+  - **Call the Colony** (key 3) brings three penguins to hold the path beside you
+
+  Bramble's practice beach (offered first) teaches all of it in three small waves.
 
   Each map has three stars, plus **Heroic** and **Iron** modes once you've won it.
 - **How flying and defending connect.** Buoys you reach while flying scout the defense maps and earn new tower types.
@@ -849,16 +853,16 @@ design → real assets → honest player review with screenshots → done.
 - [ ] All NPCs in one polished style
 
 ### 4. Skyward: Learn to Fly rebuild
-- [ ] 2.5D/3D presentation (sky, clouds, water, light, shadows), animated penguin, good craft models, particles
-- [ ] Smoothed controls with ramp-up and an assist; forgiving, readable physics; every upgrade visible
-- [ ] Camera always frames the craft; fix the stuck state
-- [ ] First-flight tutorial; a run summary that says what to upgrade next
-- [ ] Pip and Bramble's dialogue rewritten
+- [x] 2.5D/3D presentation (sky, clouds, water, light, shadows), animated penguin, good craft models, particles
+- [x] Smoothed controls with ramp-up and an assist; forgiving, readable physics; every upgrade visible
+- [x] Camera always frames the craft; fix the stuck state
+- [x] First-flight tutorial; a run summary that says what to upgrade next
+- [x] Pip and Bramble's dialogue rewritten
 
 ### 5. Skyward: Tower Defense redesign
-- [ ] Shop info and range preview before buying; distinct readable towers; bestiary and next-wave preview
-- [ ] Escalating difficulty (new enemies per map, elites, bosses, Heroic/Iron); hero abilities, call-early bonus, fanfare, branching upgrades
-- [ ] A tutorial map
+- [x] Shop info and range preview before buying; distinct readable towers; bestiary and next-wave preview
+- [x] Escalating difficulty (new enemies per map, elites, bosses, Heroic/Iron); hero abilities, call-early bonus, fanfare, branching upgrades
+- [x] A tutorial map
 
 ### 6. Iron Tide polish
 - [ ] Bespoke Maus and better enemy tanks; better ground textures and an HDRI-style sky

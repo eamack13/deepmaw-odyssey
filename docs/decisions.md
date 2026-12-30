@@ -450,3 +450,12 @@ for 3 s and measures kit triangles (20,604 today, 15,000 required), and prints w
 173. **The picture shrinks before the game slows** (2026-12-30): in Iron Tide, late frames lower the render size in tenths (never under 65%); it recovers slowly and backs off
     when a step up does not hold. It is off in browser tests, which draw in software.
 174. **The 6:15 stops three times for water on normal** (2026-12-30), and one gun fewer aims at you there: the better enemy had made the train slip by.
+175. **Every try at a mission is a new throw of the dice** (2026-12-30). `startBattle(i, hero, dice)`; tests pass the dice, players get a random one. Before, every try was the same battle.
+176. **Enemies stop for a moment to fire, and swing wide before they come at your side** (2026-12-30): the short halt is what makes them hit; the wide swing is what makes flanking readable. First contact at Kelpford comes at about half a minute, not two.
+177. **Tanks stop at the edge of the chart; planes and shells go on** (2026-12-30). A hidden wall that only tanks touch. The owner asked for planes never to be turned round.
+178. **A heavy tank goes through a house and flattens its rubble** (2026-12-30). For light tanks the rubble stays as low cover.
+179. **At most 10 enemies at Eel Crossing (14 heroic)** (2026-12-30): an idle player met 47.
+180. **From the plane you can read what enemies are about** (2026-12-30): "going round" and "falling back" under their marks. On the ground you must work it out.
+181. **Learn to Fly is side-on again, made of the 3D models** (2026-12-30): one long lens from the side, the sea cut open like an aquarium, so height, distance and what is under you read at a glance.
+182. **The Nest Defense starts over from what each creature asks of you** (2026-12-30): shells crack to pearls, backs count hits, flounders hide from towers, menders heal, sharks charge. Bosses never destroy a tower:
+    they warn for 2.4 s, and a Belly Flop in that time stops them. Heroic and Iron give 5 eggs, not 1. The practice beach pays 20 paper once and no stars.

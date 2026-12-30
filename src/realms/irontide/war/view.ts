@@ -122,7 +122,7 @@ export class BattleView3D {
       if (this.opts.mouse && this.keyT <= 0) out.flight = { ...this.pointer(), yaw: out.flight.yaw };
       if (P['KeyL']) this.comeIn(); // it lands itself; any hand on the stick or the throttle takes it back
       if (this.land && (stick.pitch || stick.roll || K['KeyW'] || K['KeyS'])) { this.land = null; b.event('info', b.plane.a.pos, 'You have the plane', true); }
-      if (!this.land) b.plane.a.flaps = 0; else { out.flight = this.land.step(b.plane.a, dt); if (b.plane.a.landed && !b.plane.a.brake && b.plane.a.speed < 1) { this.land = null; this.throttle = 1; } else this.throttle = out.flight.throttle; }
+      if (!this.land) b.plane.a.flaps = 0; else { out.flight = this.land.step(b.plane.a, dt); if (b.plane.a.landed && !b.plane.a.brake && b.plane.a.speed < 1) { this.land = null; this.throttle = 0; } else this.throttle = out.flight.throttle; }
       if (b.plane.a.landed && this.throttle > 0.7 && b.plane.a.speed > 46 && out.flight.g < 1.3) out.flight.g = 1.6; // fast enough: it lifts off without being asked
       if (this.opts.mouse && I.mdown && I.my < this.D.V.h - 140) out.guns = true; if (this.opts.mouse) I.clicks.length = Math.min(I.clicks.length, 1);
       out.guns ||= !!K['Space']; { const hit = !!P['KeyB']; this.bombT = K['KeyB'] ? this.bombT + dt : 0; out.bomb = hit || (this.bombT > 0.4 && b.plane.a.bombCd <= 0); } // a tap drops one; held, the rest follow a quarter of a second apart
@@ -316,6 +316,7 @@ const eye = b.sightEye(u); this.mag += (ZOOMS[this.zoom] - this.mag) * (1 - Math
     if (!b.scope || b.plane) { ctx.shadowColor = 'rgba(0,0,0,0.9)'; ctx.shadowBlur = 5; }
     // markers over units: nearest first; a label that would sit on another is left out, so a column reads as a column
     const used: [number, number, number, number][] = [], room = (x: number, y: number, w: number, h: number) => { if (used.some((q) => x < q[0] + q[2] && q[0] < x + w && y < q[1] + q[3] && q[1] < y + h)) return false; used.push([x, y, w, h]); return true; };
+    if (u.stop && u.alive && !b.plane) room(V.w / 2 - 95, V.h / 2 - 96, 190, 34); // kept for "gun can't go lower"
     const cam = this.camera.position, seen = b.units.filter((e) => e.alive && !e.player && (e.team === 0 || e.spotted)).map((e) => ({ e, p: b.unitPos(e), d: 0 })); for (const q of seen) q.d = q.p.distanceTo(cam); seen.sort((x, y) => x.d - y.d);
     const boxed = b.plane ? null : this.read?.u ?? this.snap;
     for (const { e, p, d } of seen) {
@@ -325,6 +326,7 @@ const eye = b.sightEye(u); this.mag += (ZOOMS[this.zoom] - this.mag) * (1 - Math
       if (e.team === 0 && !e.truck && e !== b.sarge) continue; const w = 44, k = e.hp / e.maxHp, tag = e.name ? 14 : 0;
       if (!room(pr.x - 27, pr.y - 30 - tag, 54, 26 + tag)) continue;
       ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(pr.x - w / 2, pr.y - 16, w, 4); ctx.fillStyle = col; ctx.fillRect(pr.x - w / 2, pr.y - 16, w * k, 4); txt(`${Math.round(d)} m`, pr.x, pr.y - 23, 10, 'rgba(255,240,220,0.8)', 'center', 600);
+      if (b.plane && e.team === 1) { const what = e.quarter ? '' : e.ai.backUntil > b.t ? 'falling back' : e.ai.job === 'flank' ? 'going round' : ''; if (what) txt(what, pr.x, pr.y + 15, 11, '#ffd08a', 'center', 700); } // from up here you can see what they are about
       if (e.name) txt(e.name, pr.x, pr.y - 36, 12, col, 'center', 800);
       const st = [e.tracks > 0 ? 'tracks' : '', e.jam > 0 ? 'turret' : '', e.engine > 0 ? 'engine' : ''].filter(Boolean).join(' · '); if (st && e === boxed) txt(st, pr.x, pr.y + 16, 10, '#ffd08a', 'center', 700);
     }
@@ -506,7 +508,7 @@ const eye = b.sightEye(u); this.mag += (ZOOMS[this.zoom] - this.mag) * (1 - Math
     // the missile lock
     const lk = a.landed ? null : b.lockTarget(); if (lk) { const pr = this.project(lk.pos); if (pr.vis) { ctx.strokeStyle = '#ff4a3a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(pr.x, pr.y, 22, 0, Math.PI * 2); ctx.stroke(); D.ui.txt('LOCK', pr.x, pr.y + 34, 11, '#ff4a3a', 'center', FONT, 800); } }
     // CCIP: where a bomb would land now
-    const ip = b.ccip(); if (ip && a.bombs > 0 && !a.landed) { const pr = this.project(ip); if (pr.vis) { ctx.strokeStyle = green; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(pr.x, pr.y, 9, 0, Math.PI * 2); ctx.moveTo(pr.x, pr.y - 14); ctx.lineTo(pr.x, pr.y + 14); ctx.stroke(); if (nose.vis) { ctx.setLineDash([2, 6]); ctx.beginPath(); ctx.moveTo(nose.x, nose.y); ctx.lineTo(pr.x, pr.y); ctx.stroke(); ctx.setLineDash([]); } const T = b.fallT.t; D.ui.txt(T < 1.25 ? 'TOO LOW' : 'BOMB', pr.x + 14, pr.y + 4, 10, T < 1.25 ? '#ff7a5a' : green, 'left', FONT, 700); }
+    const ip = b.ccip(); if (ip && a.bombs > 0 && !a.landed) { const pr = this.project(ip); if (pr.vis) { ctx.strokeStyle = green; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(pr.x, pr.y, 9, 0, Math.PI * 2); ctx.moveTo(pr.x, pr.y - 14); ctx.lineTo(pr.x, pr.y + 14); ctx.stroke(); if (nose.vis) { ctx.setLineDash([2, 6]); ctx.beginPath(); ctx.moveTo(nose.x, nose.y); ctx.lineTo(pr.x, pr.y); ctx.stroke(); ctx.setLineDash([]); } const T = b.fallT.t; D.ui.txt(T < 1.25 ? 'TOO LOW' : 'BOMB', pr.x + 14, pr.y > this.D.V.h - 150 ? this.D.V.h - 170 : pr.y + 4, 10, T < 1.25 ? '#ff7a5a' : green, 'left', FONT, 700); }
       else if (nose.vis) { // off the picture: a line from the nose toward it, and how long the bomb would fall
         const v = ip.clone().applyMatrix4(this.camera.matrixWorldInverse), n = Math.hypot(v.x, v.y) || 1, x1 = nose.x + (v.x / n) * 170, y1 = nose.y - (v.y / n) * 170, T = b.fallT.t; ctx.strokeStyle = green; ctx.lineWidth = 2; ctx.setLineDash([2, 6]); ctx.beginPath(); ctx.moveTo(nose.x, nose.y); ctx.lineTo(x1, y1); ctx.stroke(); ctx.setLineDash([]); ctx.beginPath(); ctx.moveTo(x1 - 7, y1 - 5); ctx.lineTo(x1, y1 + 5); ctx.lineTo(x1 + 7, y1 - 5); ctx.stroke(); D.ui.txt(T < 1.25 ? 'TOO LOW' : `${T.toFixed(1)} s`, x1 + 12, y1 + 4, 11, T < 1.25 ? '#ff7a5a' : green, 'left', FONT, 700);
       } }
