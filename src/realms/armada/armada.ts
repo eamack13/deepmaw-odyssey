@@ -46,7 +46,7 @@ export function armadaRealm(game: Game): Realm {
   /** what the story wants said on deck, in order; each only once */
   function calls() {
     const add = (id: string, when: boolean) => { if (when && !f()['arm_' + id]) queue.push(id); };
-    add('armada_arrive', !f().armadaArrived); add('armada_first_kill', won('first_watch')); add('armada_milk', won('milk_run')); add('cass_aboard', won('milk_run')); add('lanterns_after', won('lanterns')); add('armada_paper', won('lanterns')); add('paper_after', won('paper_over_steel')); add('gallow_letter', won('quiet_below')); add('hour_after', won('harrows_hour')); add(railScene(s), won('the_line') && !f().cassIlse); add('letting_after', won('mourning_flagship'));
+    add('armada_arrive', !f().armadaArrived); add('armada_first_kill', won('first_watch')); add('armada_milk', won('milk_run')); add('cass_aboard', won('milk_run')); add('lanterns_after', won('lanterns')); add('armada_paper', won('lanterns')); add('paper_after', won('paper_over_steel')); add('gallow_letter', won('quiet_below')); add('hour_after', won('harrows_hour')); add(railScene(s), won('the_line') && !f().cassIlse); add('letting_after', won('mourning_flagship')); /* the time after that */ if (!f().kettleDone && f().arm_letting_after && !queue.includes('letting_after')) add(s.iron.gallow === 'sunk' ? 'kettle_alone' : 'kettle', !f().gallowHome);
   }
 
   // ---------------------------------------------------------------- coming and going

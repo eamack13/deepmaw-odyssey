@@ -69,6 +69,41 @@ export const CHAPTER10: Record<string, Scene> = {
     { s: 'narr', t: 'She waits until there’s only water. Then she takes out the log, and a pencil, and crosses out one word nine years back, and writes another over it.' },
     { s: 'ilse', t: 'That is the first true thing in this book.' },
   ], fx: { aff: { ilse: 8 }, flags: { lettingGo: true }, history: ['#dfe6ee', '#7a1f2a'] } },
+  // the two of them, at last (docs/story.md: opposite sides of the same war). He's brought her shell back. She's got his kettle.
+  kettle: { id: 'kettle', who: 'gallow', lines: [
+    { s: 'narr', t: 'There’s a rowing boat alongside. It’s being rowed badly, in a circle, by a crab in a dented helmet. There’s a white flag on it. It’s a tea towel.' },
+    { s: 'gallow', t: 'PERMISSION TO COME— oh, you’re just up there. Permission to come aboard, ma’am. I’ve brought your shell back.' },
+    { s: 'narr', t: 'It’s in his lap, in a blanket. Somebody’s polished it.' },
+    { s: 'ilse', t: 'It is eleven miles from Kelpford. I had the elevation wrong. I have thought about it every day for nine years.' },
+    { s: 'gallow', t: 'Went straight through the kitchen. In one wall, stopped in the other. Nobody in. I’d gone out to shout at a goat.' },
+    { s: 'ilse', t: 'I did not know that. I was told: “kettle destroyed.” I assumed that somebody had been holding it.' },
+    { s: 'narr', t: 'Nobody says anything. The boat bumps against the hull. It’s a small sound. She’s listened for it for nine years, on and off.' },
+  ], choices: [
+    { t: 'Put the kettle on.', to: 'kettle_on', fx: { traits: { warmth: 2 }, aff: { ilse: 10, gallow: 10 } } },
+    { t: '“You’ve both been carrying the same thing.”', to: 'kettle_same', fx: { traits: { wonder: 1, sorrow: 1 }, aff: { ilse: 8, gallow: 8 } } },
+  ], fx: { flags: { kettleDone: true } } },
+  kettle_on: { id: 'kettle_on', who: 'ilse', lines: [
+    { s: 'narr', t: 'There isn’t one. She goes below, and comes back with a parcel. It’s nine years old. It’s addressed to THE OCCUPANT, KELPFORD. She’s never been able to think what to put in the letter.' },
+    { s: 'gallow', t: '…It’s got a whistle on it.' },
+    { s: 'ilse', t: 'I understood that yours had one.' },
+  ], next: 'kettle_tea' },
+  kettle_same: { id: 'kettle_same', who: 'ilse', lines: [
+    { s: 'gallow', t: 'I have NOT. Mine’s a shell. Hers is a— what’s hers?' },
+    { s: 'narr', t: 'She goes below. She comes back with a parcel. THE OCCUPANT, KELPFORD. It’s a kettle. It’s been wrapped for nine years.' },
+    { s: 'ilse', t: 'I could not find out if there still was one. An occupant.' },
+  ], next: 'kettle_tea' },
+  kettle_tea: { id: 'kettle_tea', who: 'ilse', lines: [
+    { s: 'narr', t: 'They have it on deck, out of the good cups. The hen sits on the shell. By the second pot they’re arguing about whose fault Tuesday was.' },
+    { s: 'gallow', t: 'You were a rotten shot, ma’am. I want you to know that I told everyone so. At the time.' },
+    { s: 'ilse', t: 'Thank you, Sergeant. That is the kindest thing that anybody has said about it.' },
+    { s: 'narr', t: 'He leaves without the shell. She’s got it on the chart table now, holding down the corner of the map with Kelpford on.' },
+  ], fx: { aff: { ilse: 6, gallow: 6 }, lore: ['ARM-LOG-07'], history: ['#c9a24a'] } },
+  // if there was nobody left to row it
+  kettle_alone: { id: 'kettle_alone', who: 'ilse', lines: [
+    { s: 'narr', t: 'There’s a kettle on the chart table, in brown paper. THE OCCUPANT, KELPFORD. It’s stamped: RETURNED. NOBODY OF THAT NAME.' },
+    { s: 'ilse', t: 'I was going to say that I was sorry about the other one. I had left it rather late.' },
+    { s: 'narr', t: 'She puts it on. It’s got a whistle. She lets it go on for a good deal longer than you’d need to.' },
+  ], fx: { flags: { kettleDone: true }, aff: { ilse: 6 }, traits: { sorrow: 2 }, lore: ['ARM-LOG-07'] } },
   letting_after: { id: 'letting_after', who: 'ilse', lines: [
     { s: 'narr', t: 'On the deck, dry as if it had been posted: SORLEY FINCH. FIRST OFFICER.' },
     { s: 'ilse', t: 'He sent me a proposal of marriage in the form of a weather report. I corrected the pressure and returned it.' },

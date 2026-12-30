@@ -146,12 +146,12 @@ export const CHAPTER13B: Record<string, Scene> = {
     { s: 'gallow', t: 'Somebody told me to go home, once, at a fair. I was going to follow a drum. I’ve wondered since. Small thing, isn’t it? Going home.' },
     { s: 'gallow', t: 'Take one. For somebody. They’re no good if you keep them.' },
   ], fx: { aff: { gallow: 6 }, flags: { stallMet: true } }, choices: [
-    { t: 'One for Wren.', to: 'stall_wren' }, { t: 'One for Cassius.', to: 'stall_cass', cond: (c) => !!c.flag('metCass') }, { t: 'One for the Painter.', to: 'stall_painter', cond: (c) => !!c.flag('metPainter') },
+    { t: 'One for Wren.', to: 'stall_wren' }, { t: 'One for Cass.', to: 'stall_cass', cond: (c) => !!c.flag('metCass') }, { t: 'One for the Painter.', to: 'stall_painter', cond: (c) => !!c.flag('metPainter') },
   ] },
   stall_pick: { id: 'stall_pick', who: 'gallow', lines: [
     { s: 'gallow', t: 'Fresh in! I sang to them. They grew anyway. Who’s it for today?' },
   ], choices: [
-    { t: 'One for Wren.', to: 'stall_wren' }, { t: 'One for Cassius.', to: 'stall_cass', cond: (c) => !!c.flag('metCass') }, { t: 'One for the Painter.', to: 'stall_painter', cond: (c) => !!c.flag('metPainter') }, { t: 'One for you.', to: 'stall_you' },
+    { t: 'One for Wren.', to: 'stall_wren' }, { t: 'One for Cass.', to: 'stall_cass', cond: (c) => !!c.flag('metCass') }, { t: 'One for the Painter.', to: 'stall_painter', cond: (c) => !!c.flag('metPainter') }, { t: 'One for you.', to: 'stall_you' },
   ] },
   stall_again: { id: 'stall_again', lines: [{ s: 'gallow', t: 'One a day! That’s the rule. I made it up this morning. Come back tomorrow.' }] },
   stall_wren: { id: 'stall_wren', lines: [
@@ -160,7 +160,7 @@ export const CHAPTER13B: Record<string, Scene> = {
   ], fx: { aff: { wren: 2 }, event: 'stallDay' } },
   stall_cass: { id: 'stall_cass', lines: [
     { s: 'narr', t: 'He picks a red one, and salutes it.' },
-    { s: 'narr', t: 'Cassius is wearing it within the minute. He tells everybody he won it.' },
+    { s: 'narr', t: 'Cass is wearing it within the minute. She tells everybody that she won it.' },
   ], fx: { aff: { cassius: 2 }, event: 'stallDay' } },
   stall_painter: { id: 'stall_painter', lines: [
     { s: 'narr', t: 'He picks one that’s nearly blue. He’s been saving it.' },

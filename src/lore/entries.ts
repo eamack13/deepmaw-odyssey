@@ -146,6 +146,8 @@ export const LORE: LoreEntry[] = [
     text: '“Received by radio: one apology, addressed to a shell. Weather, fair.” Pinned under it is a list, made years ago, of everything the Second Bell has ever fired and where it landed. The last item reads: “Kettle (his). Regrettable.”' },
   { id: 'ARM-LOG-06', title: 'Log of the First Bell, Last Page', src: 'dried flat between two charts', where: 'the end of Harrow’s course', cites: ['ARM-SIG-41', 'WAR-ROOK-1', 'TAB-VI-1'],
     text: 'Not her hand. “04:02. The sea has opened. 04:06. Lamp from the shore. 04:08. All hands told. Nobody has sat down. 04:09. Crane says to put that the soup was good. 04:10. Aye.” Harrow’s own log gives the hour as three.' },
+  { id: 'ARM-LOG-07', title: 'Log of the Second Bell: Household Goods', src: 'the chart table, Second Bell', where: 'the kettle', cites: ['ARM-LOG-05', 'IRON-2'],
+    text: 'Received: one shell, four-inch, ours. Condition: polished. Issued: one kettle, with whistle, theirs. Condition: nine years late. Balance outstanding between this vessel and the town of Kelpford: none. (The hen has asked to be entered as a witness. So entered.)' },
   { id: 'ARM-SIG-41', title: 'Signal 41', src: 'a signal pad with one sheet left', where: 'what Harrow tells you, at the place', cites: ['ARM-LOG-01', 'LOG-0003'],
     text: 'SHORE TO FIRST BELL: FLOOD. HOLD. CLOSE. / FIRST BELL TO SHORE: AYE. / SHORE TO FIRST BELL: (there are eleven attempts at this line. None of them were sent.)' },
   { id: 'WAR-ROOK-1', title: 'Admiral Rook’s Standing Order', src: 'framed, in the wardroom, facing the wall', where: 'after the lanterns go out', cites: ['ARM-LOG-06', 'IRON-3'],
