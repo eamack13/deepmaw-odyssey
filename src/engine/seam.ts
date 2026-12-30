@@ -8,10 +8,11 @@ import type { Realm } from './realm';
 import { playLeitmotif } from './music';
 import { drawPortrait } from '../portrait/portrait';
 import { drawForm, type Form } from './forms';
+import { drawPrism } from './prism';
 const easeIn = (x: number) => x * x * x;
 
 export interface SeamStyle {
-  kind: 'ink' | 'crack' | 'rise' | 'fold' | 'drown' | 'tear' | 'crumple' | 'rivet' | 'unbolt' | 'melt' | 'bloom' | 'pixel' | 'shutter';
+  kind: 'ink' | 'crack' | 'rise' | 'fold' | 'drown' | 'tear' | 'crumple' | 'rivet' | 'unbolt' | 'melt' | 'bloom' | 'pixel' | 'shutter' | 'prism';
   /** the Diver's silhouette holds through the crossing and transforms from the first form to the second */
   forms?: [Form, Form];
   /** the rim light around the silhouette */
@@ -178,6 +179,9 @@ export class Seam {
       ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'lighter';
       for (const m of this.motes) { const a = Math.max(0, Math.sin((k * 2 + m.d) * Math.PI)) * 0.7, x = m.u * W, y = (m.v * 4) * H; const g = ctx.createRadialGradient(x, y, 0, x, y, 6 + m.s * 4); g.addColorStop(0, `rgba(127,255,224,${a})`); g.addColorStop(1, 'rgba(127,255,224,0)'); ctx.fillStyle = g; ctx.fillRect(x - 12, y - 12, 24, 24); }
       ctx.globalCompositeOperation = 'source-over';
+    } else if (kind === 'prism') {
+      // the Prism: seven colours come in from the sides, meet as gold, and the gold thins into the new place
+      if (k < 0.5) { ctx.drawImage(snap, 0, 0); drawPrism(ctx, W, H, k / 0.5); } else drawPrism(ctx, W, H, 1 - (k - 0.5) / 0.5);
     } else if (kind === 'bloom') {
       // the Bloom: light rises out of the Well and opens the city around you
       const r = e * big * 1.25, cx = W / 2, cy = H * 0.86;

@@ -1,6 +1,7 @@
 // The Lantern Stair: a spiral inside the Lighthouse's own lens. Fourteen landings; every step rings the next note of the hymn.
 // You climb with W and S along the spiral itself, so there is nothing to fall off and nothing to get stuck on.
 import * as THREE from 'three';
+import { softTex } from '../nexus/kit3d';
 import type { GameState } from '../../state/gamestate';
 import { DiverModel, canvasTex, diverLook } from '../nexus/diverModel';
 import { LOOKS, PersonModel } from '../nexus/personModel';
@@ -38,7 +39,7 @@ export class Stair {
     // the wall: iron ribs, and between them the rings of the great lens, one prism above another
     const ribs = 16; for (let i = 0; i < ribs; i++) { const a = ((i + 0.5) / ribs) * TAU; G.push(dye(new THREE.BoxGeometry(0.16, H, 0.2), iron2, M4(Math.cos(a) * WALL, H / 2 - 0.3, Math.sin(a) * WALL, 0, -a, 0))); } for (let y = 1.1; y < H; y += 2.2) G.push(dye(new THREE.TorusGeometry(WALL, 0.07, 6, 48), brass, M4(0, y, 0, Math.PI / 2)));
     const m = fuse(G, { roughness: 0.5, metalness: 0.35, side: THREE.DoubleSide }); m.castShadow = false; S.add(m);
-    const prism = canvasTex(64, 256, (g) => { const l = g.createLinearGradient(0, 0, 0, 256); for (let i = 0; i < 8; i++) { l.addColorStop(i / 8, '#10131f'); l.addColorStop(i / 8 + 0.05, '#4e5f7c'); l.addColorStop(i / 8 + 0.085, '#1c2436'); l.addColorStop(i / 8 + 0.122, '#141828'); } g.fillStyle = l; g.fillRect(0, 0, 64, 256); }, 3); prism.wrapS = prism.wrapT = THREE.RepeatWrapping; prism.repeat.set(16, H / 2.2); this.tex.push(prism);
+    const prism = canvasTex(64, 256, (g) => { const l = g.createLinearGradient(0, 0, 0, 256); for (let i = 0; i < 8; i++) { l.addColorStop(i / 8, '#10131f'); l.addColorStop(i / 8 + 0.05, '#36445e'); l.addColorStop(i / 8 + 0.085, '#1c2436'); l.addColorStop(i / 8 + 0.122, '#141828'); } g.fillStyle = l; g.fillRect(0, 0, 64, 256); }, 3); prism.wrapS = prism.wrapT = THREE.RepeatWrapping; prism.repeat.set(16, H / 2.2); this.tex.push(prism);
     const wall = new THREE.Mesh(new THREE.CylinderGeometry(WALL + 0.06, WALL + 0.06, H, 48, 1, true), new THREE.MeshStandardMaterial({ map: prism, emissive: '#ffffff', emissiveMap: prism, emissiveIntensity: 0.34, roughness: 0.25, metalness: 0.2, side: THREE.BackSide })); wall.position.y = H / 2 - 0.3; S.add(wall);
     // a window on every landing
     const frame: THREE.BufferGeometry[] = [], W = 1.5, HH = 2.05, geo = lancet(W, HH), rim = lancet(W + 0.24, HH + 0.2);
@@ -52,7 +53,7 @@ export class Stair {
     // the clockwork's weight on its chain: it comes down as you go up
     const wg: THREE.BufferGeometry[] = [dye(new THREE.CylinderGeometry(0.34, 0.34, 1.3, 20), '#8a6e3c'), dye(new THREE.CylinderGeometry(0.4, 0.4, 0.1, 20), '#5a4a30', M4(0, 0.6, 0)), dye(new THREE.CylinderGeometry(0.4, 0.4, 0.1, 20), '#5a4a30', M4(0, -0.6, 0)), dye(new THREE.ConeGeometry(0.34, 0.4, 20), '#8a6e3c', M4(0, 0.85, 0))]; for (let i = 0; i < 90; i++) wg.push(dye(new THREE.TorusGeometry(0.07, 0.018, 5, 8), iron, M4(0, 1.12 + i * 0.36 * 0.98, 0, 0, i % 2 ? Math.PI / 2 : 0, 0, [1, 1.9, 1]))); this.weight.add(fuse(wg, { roughness: 0.4, metalness: 0.6 })); S.add(this.weight);
     this.diver = new DiverModel(diverLook(s)); S.add(this.diver.group); this.wren = new PersonModel(LOOKS.wren, 'stair_wren'); this.wren.group.position.set(Math.cos(0.02) * 4.35, 0, Math.sin(0.02) * 4.35); this.wren.group.rotation.y = Math.PI; S.add(this.wren.group);
-    S.add(this.lamp, ...this.paneL); const mp = new Float32Array(260 * 3); for (let i = 0; i < 260; i++) { const a = i * 2.4, r = 0.6 + ((i * 0.377) % 1) * 4.4; mp.set([Math.cos(a) * r, ((i * 0.731) % 1) * H, Math.sin(a) * r], i * 3); } const mg = new THREE.BufferGeometry(); mg.setAttribute('position', new THREE.BufferAttribute(mp, 3)); this.motes = new THREE.Points(mg, new THREE.PointsMaterial({ color: '#ffe9c0', size: 0.028, transparent: true, opacity: 0.55, depthWrite: false })); S.add(this.motes);
+    S.add(this.lamp, ...this.paneL); const mp = new Float32Array(260 * 3); for (let i = 0; i < 260; i++) { const a = i * 2.4, r = 0.6 + ((i * 0.377) % 1) * 4.4; mp.set([Math.cos(a) * r, ((i * 0.731) % 1) * H, Math.sin(a) * r], i * 3); } const mg = new THREE.BufferGeometry(); mg.setAttribute('position', new THREE.BufferAttribute(mp, 3)); this.motes = new THREE.Points(mg, new THREE.PointsMaterial({ map: softTex('glow'), color: '#ffe9c0', size: 0.055, transparent: true, opacity: 0.55, depthWrite: false })); S.add(this.motes);
   }
   private pools = new Map<string, THREE.Texture>();
   private pool(c: string) { let t = this.pools.get(c); if (!t) { t = canvasTex(128, 128, (g) => { const l = g.createRadialGradient(64, 64, 4, 64, 64, 62); l.addColorStop(0, c); l.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = l; g.fillRect(0, 0, 128, 128); }, 1); this.pools.set(c, t); this.tex.push(t); } return t; }
