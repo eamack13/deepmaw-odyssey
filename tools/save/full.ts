@@ -26,6 +26,8 @@ import { CHAPTER13B } from '../../src/story/chapter13b';
 import { DARK_SCENES } from '../../src/story/darkHour';
 import { KEYS, NOTES } from '../../src/realms/nexus/plaza';
 import { LORE } from '../../src/lore/entries';
+import { ENEMY_ORDER } from '../../src/realms/skyward/defenseData';
+import { seenKey } from '../../src/realms/skyward/defenseView';
 import type { Effects, Scene } from '../../src/story/dialogue';
 import { Under, still } from '../../src/systems/undertow/sim';
 import { everything } from '../../src/systems/undertow/bot';
@@ -88,9 +90,10 @@ export function fullSave(now: number, name = 'Diver'): GameState {
   for (const a of ['armada_arrive', 'armada_first_kill', 'armada_milk', 'cass_aboard', 'lanterns_after', 'armada_paper', 'paper_after', 'gallow_letter', 'hour_after', 'cass_ilse_rail', 'cass_ilse_cards', 'letting_after', 'kettle']) F['arm_' + a] = true;
   for (const k of KEYS) F['key_' + k.id] = true; for (const n of NOTES) F['read_' + n.id] = true; for (const m of MARKET) if (m.once) F['bought_' + m.id] = true;
   for (const e of EVENINGS) if (!NOT.test(e.id)) F['eve_did_' + e.id] = F['eve_past_' + e.id] = true;
+  for (const e of ENEMY_ORDER) F[seenKey(e)] = true;
   Object.assign(F, { arrived: true, helmetDown: true, underDone: true, undHold: true, undCoat: 'took', undSailor: true, undHermit: true, undClerk: true, metFennimore: true, fennimoreTalks: 12, ironMercy: 'spared', flyTutorial: true, nestLesson: true, lamp3Told: true, lamp4Told: true, ironVictories: 10, sawHome: true, smallSea: true, smallTold10: true, smallTold11: true, thornDone: true, riddle: 14, jarsOpened: 14, unlockFuture: true });
   Object.assign(s.odyssey, { revealed: true, revealedAt: now, name, lampsLit: 12, chapter: 13, lastRealm: 'nexus' });
-  for (const c of Object.keys(s.rel) as CharId[]) { s.rel[c].met = true; s.rel[c].aff = 100; }
+  for (const c of Object.keys(s.rel) as CharId[]) { s.rel[c].met = c !== 'echo'; s.rel[c].aff = c === 'echo' ? 0 : 100; }
   s.traits = { warmth: 7, guard: -4, mirth: 5, sorrow: 2, courage: 5, wonder: 7 }; s.portrait.history = ['#ffcf8a', '#e8a0c8', '#9fe0c0', '#ffe27a', '#3d5266', '#2fa39a', '#f1e6d0', '#c8b8ff'];
   for (const l of LORE) if (!s.lore.found.includes(l.id)) s.lore.found.push(l.id); s.lore.read = [...s.lore.found]; s.ledger = [name];
   for (const w of WORLD_IDS) s.time.byWorld[w] = 45000; s.time.byWorld.refraction = 3600; s.time.total = WORLD_IDS.reduce((a, w) => a + s.time.byWorld[w], 0) + 60000;

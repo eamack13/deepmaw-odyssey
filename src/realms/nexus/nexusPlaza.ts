@@ -562,11 +562,12 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
     const ctx = D.ctx;
     D.ui.txt('The Lamp Room', x + 28, y + 42, 30, PARCH, 'left', FONT_G, 700);
     D.ui.wrap('Fourteen lamps. Twelve are lit with what you gather; one with what you lose; one by someone else.', x + 28, y + 66, w - 56, 12.5, 'rgba(241,230,208,0.7)', 1.3, 'left', 500);
-    const cx = x + w / 2, cy = y + 210, R = Math.min(95, w * 0.2);
+    const cx = x + w / 2, cy = y + 226, R = Math.min(95, w * 0.2);
     D.ui.glow(cx, cy, R * 1.4, '#fff1c8', 0.08 + s.odyssey.lampsLit * 0.03);
     LAMPS.forEach((_, i) => { const a = -Math.PI / 2 + (i / 14) * Math.PI * 2, lx = cx + Math.cos(a) * R, ly = cy + Math.sin(a) * R, on = i < s.odyssey.lampsLit; if (on) D.ui.glow(lx, ly, 26, '#fff1c8', 0.9); ctx.fillStyle = on ? '#fff6d8' : i === 13 ? 'rgba(255,120,140,0.4)' : 'rgba(255,241,200,0.16)'; ctx.beginPath(); ctx.arc(lx, ly, on ? 8 : 6.5, 0, Math.PI * 2); ctx.fill(); D.ui.txt(ROMAN[i + 1], cx + Math.cos(a) * (R + 22), cy + Math.sin(a) * (R + 22), 11, on ? '#fff1c8' : 'rgba(255,241,200,0.4)', 'center', FONT_G, 700); });
     D.ui.txt(`${s.odyssey.lampsLit} / 14`, cx, cy, 26, PARCH, 'center', FONT_G, 700);
     const L = nextLamp(s), rx = x + 28, rw = w - 56; let yy = cy + R + 54;
+    if (s.odyssey.lampsLit >= 12) { D.ui.txt('That’s the twelve', rx, yy, 20, PARCH, 'left', FONT_G, 700); yy = D.ui.wrap('The Lantern Stair is open, behind the Lighthouse door. The thirteenth isn’t lit with anything you can carry. Wren won’t say what the fourteenth is lit with.', rx, yy + 28, rw, 14.5, '#f4eef8', 1.45, 'left', 500); }
     if (s.loops > 0 && s.odyssey.lampsLit < 12) {
       const p = pooled(s), ready = canKindle(s); D.ui.txt('They remember being lit', rx, yy, 20, PARCH, 'left', FONT_G, 700); yy += 28; D.ui.txt('Light from anywhere will do, and they come back in handfuls', rx, yy, 15, '#f4eef8'); yy += 18;
       D.ui.rr(rx, yy, rw, 10, 5); ctx.fillStyle = 'rgba(255,255,255,0.1)'; ctx.fill(); D.ui.rr(rx, yy, rw * Math.min(1, p.have / Math.max(1, p.need)), 10, 5); ctx.fillStyle = '#fff1c8'; ctx.fill(); yy += 26; D.ui.txt(`${Math.floor(p.have * 10) / 10} / ${p.need}`, rx + rw, yy - 4, 12, 'rgba(255,241,200,0.7)', 'right');
@@ -630,15 +631,14 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
     D.ui.txt(MYSTERY_QUESTION, x + 30, y + 76, 18, '#ffe28a', 'left', FONT_G, 700);
     const status = s.odyssey.flags.askedLate ? 'You asked Wren. The question is deeper now, not answered.' : found.length >= THEORY_AT ? 'Enough clues: ask Wren about it.' : `${found.length} of ${CLUES.length} clues. With ${THEORY_AT}, you could ask someone.`;
     D.ui.txt(status, x + 30, y + 102, 13, 'rgba(241,230,208,0.7)', 'left', FONT_G, 500);
-    const cols = 2, cw = (w - 90) / cols, ch = 84;
+    const cols = w > 900 ? 3 : 2, gap = 16, cw = (w - 60 - gap * (cols - 1)) / cols, rows = Math.ceil(CLUES.length / cols), ch = Math.min(116, (h - 124 - 82) / rows - 8);
     CLUES.forEach((c, i) => {
-      const cx = x + 30 + (i % cols) * (cw + 30), cy = y + 124 + Math.floor(i / cols) * (ch + 8), have = c.has(s);
-      if (cy + ch > y + h - 70) return;
+      const cx = x + 30 + (i % cols) * (cw + gap), cy = y + 124 + Math.floor(i / cols) * (ch + 8), have = c.has(s);
       ctx.fillStyle = have ? 'rgba(255,241,200,0.06)' : 'rgba(255,255,255,0.02)'; ctx.fillRect(cx, cy, cw, ch);
       ctx.strokeStyle = have ? 'rgba(201,162,74,0.55)' : 'rgba(201,162,74,0.15)'; ctx.strokeRect(cx + 0.5, cy + 0.5, cw - 1, ch - 1);
       if (!have) { D.ui.txt('— a clue not yet found —', cx + cw / 2, cy + ch / 2, 13, 'rgba(241,230,208,0.3)', 'center', FONT_G, 500); return; }
       D.ui.txt(c.title, cx + 12, cy + 18, 15, PARCH, 'left', FONT_G, 700);
-      D.ui.txt(c.where, cx + cw - 12, cy + 18, 10, 'rgba(201,162,74,0.8)', 'right', FONT_M, 500);
+      if (ch > 96) D.ui.txt(c.where, cx + 12, cy + ch - 13, 10, 'rgba(201,162,74,0.8)', 'left', FONT_M, 500);
       D.ui.wrap(c.text, cx + 12, cy + 40, cw - 24, 12.5, 'rgba(236,228,244,0.85)', 1.35, 'left', 500);
     });
     closeBtn(x + w - 140, y + h - 70);
@@ -663,9 +663,10 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
     D.ui.txt('Controls', rx, yy, 12, 'rgba(201,162,74,0.85)', 'left', FONT_M, 600); yy += 24;
     for (const l of ['WASD: walk (relative to the camera)', '← →: turn the camera  ·  ↑ ↓: look up and down', 'Click and drag: turn the camera (optional)  ·  scroll or + −: zoom', 'Space: jump  ·  E or Enter: interact', 'Click the ground: walk there  ·  click a person: talk', '1 2 3: choose an answer  ·  Esc: this menu  ·  M: mute']) { D.ui.txt(l, rx, yy, 14, '#f4eef8'); yy += 22; }
     yy += 8; D.ui.txt(`Returned Keys: ${keyCount()} / ${KEYS.length}   ·   Notes found: ${readNotes().size} / ${NOTES.length}`, rx, yy, 13, 'rgba(255,226,138,0.85)', 'left', FONT_G, 600); yy += 10;
-    if (!(['wren', 'cassius', 'painter', 'brine'] as CharId[]).some((id) => s.rel[id]?.met)) { closeBtn(x + w - 140, y + h - 70); return; }
+    const met = (Object.keys(CHARS) as CharId[]).filter((id) => s.rel[id]?.met); if (!met.length) { closeBtn(x + w - 140, y + h - 70); return; }
     yy += 16; D.ui.txt('People', rx, yy, 12, 'rgba(201,162,74,0.85)', 'left', FONT_M, 600); yy += 24;
-    for (const id of ['wren', 'cassius', 'painter', 'brine'] as CharId[]) if (s.rel[id]?.met) { D.ui.txt(`${CHARS[id].name} — ${relName(s, id)}`, rx, yy, 14, CHARS[id].color, 'left', FONT_G, 700); yy += 22; }
+    const wide = x + w - rx > 560, rows = wide ? Math.ceil(met.length / 2) : met.length; // two columns where there's room
+    met.forEach((id, i) => { const px = rx + (i >= rows ? 290 : 0), py = yy + (i % rows) * 22; if (py < y + h - 78) D.ui.txt(`${CHARS[id].name} — ${relName(s, id)}`, px, py, 14, CHARS[id].color, 'left', FONT_G, 700); });
     closeBtn(x + w - 140, y + h - 70);
   }
 

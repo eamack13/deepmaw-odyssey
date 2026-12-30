@@ -3,6 +3,7 @@
 // experience. No world has to know this file exists, and a Facet that resets a world's numbers takes nothing away.
 import type { GameState } from '../state/gamestate';
 import { totalRelics, totalStars } from './light';
+import { LORE } from '../lore/entries';
 import { hashString, mulberry32 } from '../engine/rng';
 
 export type Skill = 'swimming' | 'flight' | 'command' | 'gunnery' | 'seafaring' | 'tending' | 'heart' | 'lore';
@@ -58,7 +59,7 @@ export const METRICS: Record<string, Metric> = {
   bonds: { skill: 'heart', xp: 4, get: (s) => Object.values(s.rel).reduce((a, r) => a + Math.max(0, r.aff), 0) },
   scenes: { skill: 'heart', xp: 6, get: (s) => Object.values(s.rel).reduce((a, r) => a + r.seen.length, 0) },
   quests: { skill: 'heart', xp: 15, get: (s) => Object.values(s.odyssey.quests).filter((q) => q === 'done').length },
-  lore: { skill: 'lore', xp: 8, get: (s) => s.lore.found.length, ask: ['Find # lore fragment', 1] },
+  lore: { skill: 'lore', xp: 8, get: (s) => s.lore.found.length, open: (s) => s.lore.found.length + WEEK_MUL <= LORE.length, ask: ['Find # lore fragment', 1] },
   lamps: { skill: 'lore', xp: 80, get: (s) => s.odyssey.lampsLit },
 };
 

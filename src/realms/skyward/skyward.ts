@@ -338,8 +338,8 @@ export function skywardRealm(game: Game): Realm {
       D.ui.txt(`${ROMAN[i]}. ${z.name.replace('Over ', '')}`, cx + 16, cy + 26, 16, ink, 'left', D.util.FONT_U, 800);
       D.ui.txt(z.sub, cx + 16, cy + 48, 12.5, ink, 'left', D.util.FONT_U, 600, 0.8);
       if (open) {
-        D.ui.txt(`best ${Math.floor(sky().best[i])} m`, cx + 16, cy + ch - 46, 14, ink, 'left', D.util.FONT_U, 700);
-        D.ui.txt(`${sky().goal[i] ? '✓' : '○'} buoy ${z.goal} m   ${sky().far[i] ? '✓' : '○'} far ${z.goal * FAR_MULT} m`, cx + 16, cy + ch - 22, 12, ink, 'left', D.util.FONT_U, 700);
+        D.ui.txt(`best ${Math.floor(sky().best[i])} m`, cx + 16, cy + ch - 46, 14, '#fff6e0', 'left', D.util.FONT_U, 700);
+        D.ui.txt(`${sky().goal[i] ? '✓' : '○'} buoy ${z.goal} m   ${sky().far[i] ? '✓' : '○'} far ${z.goal * FAR_MULT} m`, cx + 16, cy + ch - 22, 12, '#fff6e0', 'left', D.util.FONT_U, 700);
         if (D.clickIn(cx, cy, cw, ch)) launch(i);
       } else {
         const u = z.unlock, why = [u.goal !== undefined && !sky().goal[u.goal] ? `reach the buoy over ${ZONES[u.goal].name.replace('Over ', 'the ')}` : '', u.td !== undefined && !(sky().td.stars[u.td] > 0) ? `defend ${MAPS[u.td].name}` : ''].filter(Boolean).join(' and ');

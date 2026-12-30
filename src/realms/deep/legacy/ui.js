@@ -114,7 +114,7 @@ function drawTitle(t) {
 }
 
 // ---------------- MAP ----------------
-const NODE = i => { const w = Math.min(V.w * 0.52, 640), x0 = 40; return [x0 + w * (i % 2 ? 0.66 : 0.3), 130 + i * (V.h - 230) / (STAGES.length - 1)]; };
+const NODE = i => { const w = Math.min(V.w * 0.52, 640), x0 = 40; return [x0 + w * (i % 2 ? 0.66 : 0.3), 130 + i * (V.h - (SAVE.cleared >= 6 ? 268 : 230)) / (STAGES.length - 1)]; };
 function drawMap(t) {
   menuBackdrop(t, 0.2); nightMapUnder();
   // the descent: a winding route
@@ -147,7 +147,7 @@ function drawMap(t) {
   if (G.dark && nightOpen()) nightMapPanel(px, py, pw, ph); else {
   panel(px, py, pw, ph);
   const s = STAGES[G.mapSel], i = G.mapSel, sid = s.id;
-  txt(`STAGE ${i + 1}`, px + 26, py + 32, 13, rgba(s.pal.top, 1), 'left', FONT_U, 800);
+  txt(`STAGE ${i + 1}`, px + 26, py + 32, 13, i < 3 ? rgba(s.pal.top, 1) : s.pal.edge, 'left', FONT_U, 800);
   txt(s.name, px + 26, py + 66, 32, '#f2fbff', 'left', FONT_T, 800);
   txt(s.sub, px + 26, py + 98, 15, 'rgba(210,235,255,0.75)', 'left', FONT_T, 500);
   let y = wrap(s.objective, px + 26, py + 136, pw - 52, 16, '#eaf7ff');
@@ -156,7 +156,7 @@ function drawMap(t) {
   txt(seen || i < SAVE.cleared ? `${s.bossName} — ${s.bossTitle}` : '??? — something waits at the end', px + 80, y + 16, 15, '#ffd6a0', 'left', FONT_U, 600);
   if (seen) y = wrap(BOSS_HOWTO[s.boss], px + 80, y + 42, pw - 110, 13.5, 'rgba(210,235,255,0.7)') - 6; else y += 30;
   txt('Creatures', px + 26, y + 22, 12, 'rgba(210,235,255,0.55)', 'left', FONT_U, 700);
-  s.roster.forEach((k, j) => { ctx.save(); ctx.translate(px + 110 + j * 58, y + 24); const e = { r: 11, t: t + j, flash: 0, vx: 0, inflate: 0, ext: 0, vis: 1, tele: 0, state: 'idle', seed: 1 }; if (k === 'eel') { e.ext = 0.35; e.r = 8; ctx.rotate(-0.3); } ART[k === 'pike' ? 'barracuda' : k](k === 'pike' ? Object.assign(e, { variant: 'pike', r: 7 }) : k === 'barracuda' ? Object.assign(e, { r: 7 }) : e); ctx.restore(); });
+  s.roster.forEach((k, j) => { ctx.save(); ctx.translate(px + 128 + j * 56, y + 24); const e = { r: 11, t: t + j, flash: 0, vx: 0, inflate: 0, ext: 0, vis: 1, tele: 0, state: 'idle', seed: 1 }; if (k === 'eel') { e.ext = 0.35; e.r = 8; ctx.rotate(-0.3); } ART[k === 'pike' ? 'barracuda' : k](k === 'pike' ? Object.assign(e, { variant: 'pike', r: 7 }) : k === 'barracuda' ? Object.assign(e, { r: 7 }) : e); ctx.restore(); });
   y += 56;
   txt('Relics', px + 26, y + 10, 12, 'rgba(210,235,255,0.55)', 'left', FONT_U, 700);
   const rel = SAVE.relics[sid] || [];

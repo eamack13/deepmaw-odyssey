@@ -80,7 +80,7 @@ export class Campaign {
     const m = MISSIONS[this.sel], w = 352, x = V.w - w - 24, y = 84, h = V.h - 104; this.sheet(x, y, w, h);
     D.ui.txt('ORDERS', x + 26, y + 34, 12, RUST, 'left', D.util.FONT_U, 800); D.ui.txt(m.name, x + 26, y + 62, 27, INK, 'left', D.util.FONT_T, 800); D.ui.txt(m.sub, x + 26, y + 88, 14, 'rgba(42,32,24,0.7)', 'left', D.util.FONT_U, 600);
     let yy = y + 122; yy = D.ui.wrap(cast(m.brief), x + 26, yy, w - 52, 14.5, INK, 1.45, 'left', 500) + 12; yy = D.ui.wrap(m.tip, x + 26, yy, w - 52, 13, '#7a4a20', 1.4, 'left', 700) + 14;
-    const rec = [s.won[this.sel] ? 'Won' : 'Not yet won', s.best[this.sel] ? `best: ${s.best[this.sel]} knocked out` : '', s.ace[this.sel] ? 'without losing a tank' : ''].filter(Boolean).join('  ·  '); D.ui.txt(rec, x + 26, yy, 12.5, 'rgba(42,32,24,0.75)', 'left', D.util.FONT_U, 700);
+    const rec = [s.won[this.sel] ? 'Won' : 'Not yet won', s.best[this.sel] ? `best: ${s.best[this.sel]} knocked out` : '', s.ace[this.sel] ? 'no tank lost' : ''].filter(Boolean).join('  ·  '); yy = D.ui.wrap(rec, x + 26, yy, w - 52, 12.5, 'rgba(42,32,24,0.75)', 1.4, 'left', 700);
     const by = y + h - 70, T = tankDef(s.tank);
     if (s.won[this.sel]) { // the heroic version: offered once the battle has been won
       const hy = by - 116; ctx.fillStyle = this.heroic ? 'rgba(162,65,42,0.16)' : 'rgba(42,32,24,0.06)'; D.ui.rr(x + 20, hy, w - 40, 62, 6); ctx.fill(); ctx.strokeStyle = this.heroic ? RUST : 'rgba(42,32,24,0.35)'; ctx.lineWidth = 1.6; ctx.strokeRect(x + 34, hy + 13, 15, 15); if (this.heroic) { ctx.beginPath(); ctx.moveTo(x + 36, hy + 20); ctx.lineTo(x + 41, hy + 26); ctx.lineTo(x + 52, hy + 9); ctx.lineWidth = 3; ctx.stroke(); }
@@ -139,7 +139,8 @@ export class Campaign {
       D.ui.wrap(c.line, x + 22, y + 232, w - 44, 12.5, '#6a3a1a', 1.35, 'left', 600);
       c.ranks.forEach((q, k) => { const yy = y + 286 + k * 36, on = r > k; ctx.fillStyle = on ? RUST : 'rgba(42,32,24,0.2)'; ctx.beginPath(); ctx.moveTo(x + 23, yy + 5); ctx.lineTo(x + 29, yy - 5); ctx.lineTo(x + 35, yy + 5); ctx.fill(); D.ui.wrap(q, x + 43, yy, w - 62, 12, on ? INK : 'rgba(42,32,24,0.6)', 1.25, 'left', on ? 800 : 600); });
       if (D.hover(x, y + 270, w, 40)) D.ui.txt(c.does, V.w / 2, V.h - 74, 13, CREAM, 'center', D.util.FONT_U, 600);
-      if (D.ui.button(x + 20, y + h - 58, w - 40, 40, r >= 3 ? 'Nothing left to teach' : `Train: ${cost} stripe${cost > 1 ? 's' : ''}`, { size: 13, primary: s.stripes >= cost, disabled: busy || s.stripes < cost }) && trainCrew(s, c.id)) { D.audio.SFX.buy(); D.ui.showToast(`${c.name}: ${c.ranks[r]}`, '#ffe2a8'); this.game.markDirty(); }
+      if (r >= 3) D.ui.txt('Nothing left to teach', x + w / 2, y + h - 38, 13, 'rgba(42,32,24,0.6)', 'center', D.util.FONT_U, 700);
+      else if (D.ui.button(x + 20, y + h - 58, w - 40, 40, `Train: ${cost} stripe${cost > 1 ? 's' : ''}`, { size: 13, primary: s.stripes >= cost, disabled: busy || s.stripes < cost }) && trainCrew(s, c.id)) { D.audio.SFX.buy(); D.ui.showToast(`${c.name}: ${c.ranks[r]}`, '#ffe2a8'); this.game.markDirty(); }
     });
     D.ui.txt('A stripe for each battle first won, each won without losing a tank, and each won heroic.', 224, V.h - 38, 13, 'rgba(236,224,196,0.7)', 'left', D.util.FONT_U, 600);
     // how you like to fight
