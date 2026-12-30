@@ -166,7 +166,7 @@ export class SeaView {
   screen(x: number, y: number, z: number) { const p = v3.set(x, y, z).project(this.cam); return { x: p.x * 0.5 + 0.5, y: 0.5 - p.y * 0.5, on: p.z < 1 && Math.abs(p.x) < 1 && Math.abs(p.y) < 1, front: p.z < 1 }; }
   render(dt: number) { const R = getGL().renderer; if (this.pic) this.pic.render(R, this.scene, this.cam, dt); else { R.setRenderTarget(null); R.render(this.scene, this.cam); } }
   get cost() { return this.pic ? this.pic.cost : { calls: getGL().renderer.info.render.calls, triangles: getGL().renderer.info.render.triangles }; }
-  warm() { return getGL().renderer.compileAsync(this.scene, this.cam); }
+  warm() { const R = getGL().renderer; return this.pic ? this.pic.prepare(R, this.scene, this.cam) : R.compileAsync(this.scene, this.cam).then(() => {}); }
   dispose() { for (const o of this.bodies.values()) o.m.dispose(); for (const { g } of this.propsM.values()) g.traverse((q) => { const m = q as THREE.Mesh; if (m.isMesh) { m.geometry.dispose(); (Array.isArray(m.material) ? m.material : [m.material]).forEach((x) => x.dispose()); } }); this.water.dispose(); this.wakes.dispose(); this.plumes.dispose(); this.lamps.dispose(); this.fx.dispose(); this.pic?.dispose(); this.env?.dispose(); this.beamM.geometry.dispose(); this.sun.shadow.map?.dispose(); }
 }
 export type { ShipType }; export { SHIPS };

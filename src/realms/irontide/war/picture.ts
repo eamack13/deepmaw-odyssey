@@ -98,6 +98,18 @@ export class Picture {
     this.first = 1;
   }
   private pass(R: THREE.WebGLRenderer, m: THREE.ShaderMaterial, to: THREE.WebGLRenderTarget | null) { this.quad.material = m; R.setRenderTarget(to); this.quad.render(R); }
+  /**
+   * Behind the loading card: every shader built for the picture it will really be drawn into (built for the bare screen they are
+   * different shaders, and all of them were being built again on the first frame), then one frame drawn, so the textures are on the
+   * graphics card too. `extra` things are ones that only turn up later; they are kept, because a shader goes when its last user does.
+   */
+  async prepare(R: THREE.WebGLRenderer, scene: THREE.Scene, cam: THREE.Camera, extra: THREE.Object3D[] = [], draw = () => this.render(R, scene, cam, 0.016)) {
+    this.fit(R); const culled: THREE.Object3D[] = []; if (extra.length) scene.add(...extra);
+    try {
+      R.setRenderTarget(this.main); const done = R.compileAsync(scene, cam); R.setRenderTarget(null); await done;
+      scene.traverse((o) => { if (o.frustumCulled) { o.frustumCulled = false; culled.push(o); } }); draw(); this.first = 1;
+    } finally { R.setRenderTarget(null); for (const o of culled) o.frustumCulled = true; if (extra.length) scene.remove(...extra); }
+  }
   render(R: THREE.WebGLRenderer, scene: THREE.Scene, cam: THREE.Camera, dt: number) {
     this.fit(R); const M = this.main!, Q = this.q!, [a, b] = this.ex, i = R.info.render;
     const I = R.info; I.autoReset = false; I.reset(); R.setRenderTarget(M); R.render(scene, cam); this.cost.calls = i.calls; this.cost.triangles = i.triangles; I.autoReset = true; // (three.js leaves the shadow maps out unless told)

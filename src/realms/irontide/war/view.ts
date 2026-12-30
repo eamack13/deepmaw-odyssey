@@ -4,6 +4,7 @@
 // - Out of the sight a light aim assist settles the gun on a tank near the crosshair (off in the pause panel).
 // - Shift (or right-click, or the Scope button) is a sniper scope: zoom, a range finder, gravity-drop marks.
 // - In the air: keys, or (if switched on) the plane follows the pointer; a chase camera with free look (drag), a CCIP bomb pipper, lead circles, a lock box.
+import { makeBomb, makeMissile, makePlane } from './models';
 import { cast } from '../../../story/cast';
 import { HitCam } from './hitcam';
 import { drawMinds } from './ai/minds';
@@ -83,8 +84,9 @@ export class BattleView3D {
     if (!a && u.alive && !b.lastFlight) { const v = Math.abs(u.body.speed), go = Math.min(1, v / u.st.spec.vmax); this.motor.run((21 + go * 17) * (u.engine > 0 ? 0.8 : 1), 0.03 + go * 0.035, 170 + go * 190, go * 0.12); }
   }
   /** every shader the battle needs, compiled before it opens */
-  warm() { return getGL().renderer.compileAsync(this.b.scene, this.camera); }
-  dispose() { this.motor.dispose(); const cv = this.D.cv; removeEventListener('keydown', this.onF3); this.picture.dispose(); this.hitcam.dispose(); cv.removeEventListener('pointerdown', this.onDown); removeEventListener('pointermove', this.onMove); removeEventListener('pointerup', this.onUp); cv.removeEventListener('wheel', this.onWheel); }
+  private kept: THREE.Object3D[] = []; private gone = false;
+  warm() { this.kept = [makePlane(false).group, makePlane(true).group, makeMissile(), makeBomb()]; sizeGL(this.quality, this.pace.scale); return this.picture.prepare(getGL().renderer, this.b.scene, this.camera, this.kept, () => { if (!this.gone) this.render(0); }); }
+  dispose() { this.gone = true; this.motor.dispose(); const cv = this.D.cv; removeEventListener('keydown', this.onF3); this.picture.dispose(); this.hitcam.dispose(); cv.removeEventListener('pointerdown', this.onDown); removeEventListener('pointermove', this.onMove); removeEventListener('pointerup', this.onUp); cv.removeEventListener('wheel', this.onWheel); }
   /** a trackpad sends a stream of small scrolls: gather them into one step of the glass at a time */
   private notch(e: WheelEvent) {
     const t = e.timeStamp; if (t - this.wheelAt > 250) this.wheel = 0; this.wheelAt = t; this.wheel += e.deltaY; if (Math.abs(this.wheel) < 40) return;
