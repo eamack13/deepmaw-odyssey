@@ -20,7 +20,7 @@ export class Hud {
   hit(close: boolean) { this.hitN = this.hitT > 0.25 ? this.hitN + 1 : 1; this.hitT = 1.3; this.hitClose = close; }
   tell(id: number) { this.tellT.set(id, 1.4); }
   teach(s: string) { if (s !== this.hint) { this.hint = s; this.hintT = 0; } }
-  private txt(s: string, x: number, y: number, z: number, c: string, al: CanvasTextAlign = 'left', w = 600, f?: string) { const { ctx, ui, util } = this.D; ctx.save(); ctx.shadowColor = 'rgba(8,12,16,0.85)'; ctx.shadowBlur = 5; ctx.shadowOffsetY = 1; ui.txt(s, x, y, z, c, al, f ?? util.FONT_U, w); ctx.restore(); }
+  private txt(s: string, x: number, y: number, z: number, c: string, al: CanvasTextAlign = 'left', w = 600, f?: string) { const { ctx, ui, util } = this.D; ctx.save(); ctx.shadowColor = 'rgba(8,12,16,0.85)'; ctx.shadowOffsetX = ctx.shadowOffsetY = 1.2; ui.txt(s, x, y, z, c, al, f ?? util.FONT_U, w); ctx.restore(); }
   draw(dt: number) {
     const { D, b, v } = this, ctx = D.ctx, V = D.V; D.setView(); ctx.textBaseline = 'middle'; ctx.lineCap = 'round';
     for (const s of this.said) s.t += dt; this.said = this.said.filter((s) => s.t < 5.2); this.noT = Math.max(0, this.noT - dt); this.hitT = Math.max(0, this.hitT - dt); this.hintT += dt; for (const [k, t] of this.tellT) if (t - dt <= 0) this.tellT.delete(k); else this.tellT.set(k, t - dt); for (const q of this.hurtA) q.t -= dt; this.hurtA = this.hurtA.filter((q) => q.t > 0);

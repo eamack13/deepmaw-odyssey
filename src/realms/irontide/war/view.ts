@@ -313,10 +313,10 @@ const eye = b.sightEye(u); this.mag += (ZOOMS[this.zoom] - this.mag) * (1 - Math
     const txt = (s: string, x: number, y: number, size: number, col: string, align: CanvasTextAlign = 'left', w = 700) => D.ui.txt(s, x, y, size, col, align, FONT, w);
     const panel = (x: number, y: number, w: number, h: number) => { ctx.fillStyle = 'rgba(14,12,9,0.62)'; D.ui.rr(x, y, w, h, 8); ctx.fill(); ctx.strokeStyle = 'rgba(216,208,192,0.18)'; ctx.lineWidth = 1; ctx.stroke(); };
     this.pads = []; const showB = u.alive; // the buttons are always there: nothing to hold, nowhere to point
-    const edge = (on: boolean) => { ctx.shadowColor = on ? 'rgba(0,0,0,0.9)' : 'transparent'; ctx.shadowBlur = on ? 4 : 0; };
+    const edge = (on: boolean) => { ctx.shadowColor = on ? 'rgba(0,0,0,0.75)' : 'transparent'; ctx.shadowBlur = 0; ctx.shadowOffsetX = ctx.shadowOffsetY = on ? 1 : 0; }; // (a sharp shadow costs a seventh of a blurred one, sixty times a second)
     // everything drawn straight onto the world gets a dark edge, so it reads against bright cloud as well as dark hills
     this.cloudHud(); const sighting = b.scope && !b.plane && u.alive; // in the sight only the glass, the range, the shell and her health are drawn
-    if (!b.scope || b.plane) { ctx.shadowColor = 'rgba(0,0,0,0.9)'; ctx.shadowBlur = 5; }
+    if (!b.scope || b.plane) { ctx.shadowColor = 'rgba(0,0,0,0.9)'; ctx.shadowBlur = 0; ctx.shadowOffsetX = ctx.shadowOffsetY = 1; }
     // markers over units: nearest first; a label that would sit on another is left out, so a column reads as a column
     const used: [number, number, number, number][] = [], room = (x: number, y: number, w: number, h: number) => { if (used.some((q) => x < q[0] + q[2] && q[0] < x + w && y < q[1] + q[3] && q[1] < y + h)) return false; used.push([x, y, w, h]); return true; };
     if (u.stop && u.alive && !b.plane) room(V.w / 2 - 95, V.h / 2 - 96, 190, 34); // kept for "gun can't go lower"
@@ -348,7 +348,7 @@ const eye = b.sightEye(u); this.mag += (ZOOMS[this.zoom] - this.mag) * (1 - Math
     b.events.filter((e) => e.mine && e.kind === 'info').slice(-3).reverse().forEach((e, i) => { ctx.globalAlpha = Math.min(1, (2.5 - e.t) * 2) * (i ? 0.6 : 1); txt(e.text, V.w / 2, 98 + i * 22, i ? 14 : 17, '#ffe8c0', 'center', 800); ctx.globalAlpha = 1; });
     for (const e of b.events) { if (!e.mine || e.kind === 'info') continue; const pr = this.project(e.pos.clone().add(new THREE.Vector3(0, 6 + e.t * 4, 0))); if (!pr.vis) continue; const col = e.kind === 'ricochet' ? '#fff0a0' : e.kind === 'kill' || e.kind === 'planedown' ? '#ffb070' : e.kind === 'nopen' ? '#c8c0b0' : e.kind === 'shout' ? '#ffffff' : e.kind === 'cap' ? '#9ff8e8' : '#ffd8a0', big = e.kind === 'kill', w = e.text.length * 8; let y = pr.y; for (let k = 0; k < 4 && !room(pr.x - w / 2, y - 9, w, 18); k++) y -= 19; txt(e.text, pr.x, y, big ? 20 : 15, col, 'center', 800); }
     if (b.lastFlight) { txt(b.lastFlight.why, V.w / 2, V.h * 0.3, 24, '#ffd8a0', 'center', 800); txt('The Maus is safe. Press Space to go back to it.', V.w / 2, V.h * 0.3 + 28, 14, '#e8dcc0', 'center', 600); } else if (b.plane) this.planeHud(); else if (b.scope && u.alive) this.scopeHud(); else if (u.alive) this.tankCrosshair();
-    this.hurtHud(); this.missileHud(); ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0;
+    this.hurtHud(); this.missileHud(); ctx.shadowColor = 'transparent'; ctx.shadowOffsetX = ctx.shadowOffsetY = 0;
     // top: the mission and what it asks
     if (!sighting) { const st = cast(b.script.status(b)), rings = b.objectives.filter((o) => o.kind === 'point'); ctx.font = `600 12.5px ${FONT}`; const pw = ctx.measureText(st).width + rings.length * 30 + 20; edge(true);
     txt(b.def.name.toUpperCase() + (b.heroic ? '  ·  HEROIC' : ''), V.w / 2, 24, 13, b.heroic ? '#ffc070' : '#efe4c8', 'center', 700); ctx.strokeStyle = 'rgba(239,228,200,0.45)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(V.w / 2 - 70, 34.5); ctx.lineTo(V.w / 2 + 70, 34.5); ctx.stroke();
@@ -401,7 +401,7 @@ const eye = b.sightEye(u); this.mag += (ZOOMS[this.zoom] - this.mag) * (1 - Math
       txt(name, x + w / 2, y + h * 0.37, 14, on ? '#f4ecd8' : 'rgba(232,220,192,0.5)', 'center', F, 800); txt(key, x + w / 2, y + h * 0.73, 11.5, on ? 'rgba(232,220,192,0.8)' : '#ffb070', 'center', F, 600); this.pads.push({ x, y, w, h, fn: on ? fn : null }); });
     row(main, V.h - 64, 92, 50); if (b.scope && !a) return;
     if (this.fingers) row(more, V.h - 120, 92, 48);
-    else { ctx.shadowColor = 'rgba(0,0,0,0.9)'; ctx.shadowBlur = 4; txt(more.map(([n, k]) => `${k.replace(' · ', ' ')} ${n.toLowerCase()}`).join('   ·   ').replace(/([MF]) (\d+) (\w+)/g, '$1 $3 $2'), V.w - 16, V.h - 80, 12, 'rgba(239,228,200,0.85)', 'right', F, 600); ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0; }
+    else { ctx.shadowColor = 'rgba(0,0,0,0.9)'; ctx.shadowBlur = 0; ctx.shadowOffsetX = ctx.shadowOffsetY = 1; txt(more.map(([n, k]) => `${k.replace(' · ', ' ')} ${n.toLowerCase()}`).join('   ·   ').replace(/([MF]) (\d+) (\w+)/g, '$1 $3 $2'), V.w - 16, V.h - 80, 12, 'rgba(239,228,200,0.85)', 'right', F, 600); ctx.shadowColor = 'transparent'; ctx.shadowOffsetX = ctx.shadowOffsetY = 0; }
   }
   /** being hit: a red arc on the side the blow came from; it turns with the view, so turning toward it brings it to the top */
   /** inside a cloud everything goes white, and rags of it stream past */
@@ -431,7 +431,7 @@ const eye = b.sightEye(u); this.mag += (ZOOMS[this.zoom] - this.mag) * (1 - Math
     for (const h of b.hurts) {
       if (!h.felt) { h.felt = true; this.shake = Math.min(1, this.shake + 0.25 + h.amt * 0.6); }
       const a = bearing(f, me, h.from) - Math.PI / 2, k = Math.min(1, (2.4 - h.t) / 1.2), half = 0.2 + h.amt * 0.22, w = 7 + h.amt * 9;
-      ctx.save(); ctx.translate(V.w / 2, V.h / 2); ctx.rotate(a); ctx.globalAlpha = k; ctx.shadowColor = 'rgba(0,0,0,0.6)'; ctx.shadowBlur = 6;
+      ctx.save(); ctx.translate(V.w / 2, V.h / 2); ctx.rotate(a); ctx.globalAlpha = k; ctx.shadowColor = 'rgba(0,0,0,0.6)'; ctx.shadowBlur = 0; ctx.shadowOffsetX = ctx.shadowOffsetY = 1;
       // a crescent, thick in the middle, with a point on its outer edge: its shape alone says which way
       const o = r + w; ctx.fillStyle = '#ff5a3c'; ctx.beginPath(); ctx.moveTo(r * Math.cos(half), -r * Math.sin(half)); ctx.quadraticCurveTo(o * 1.02 + w, 0, r * Math.cos(half), r * Math.sin(half)); ctx.arc(0, 0, r, half, -half, true); ctx.fill();
       ctx.beginPath(); ctx.moveTo(o + w * 0.2, -8); ctx.lineTo(o + 14, 0); ctx.lineTo(o + w * 0.2, 8); ctx.fill(); ctx.restore();
@@ -491,7 +491,7 @@ const eye = b.sightEye(u); this.mag += (ZOOMS[this.zoom] - this.mag) * (1 - Math
       if (F.held > 0 && F.held !== this.sight) for (const m of at([F.held])) { ctx.save(); ctx.strokeStyle = '#ffd24a'; ctx.shadowColor = '#000'; ctx.lineWidth = 2.5; const y = cy + m.y; ctx.beginPath(); ctx.moveTo(cx - 22, y); ctx.lineTo(cx - 5, y); ctx.moveTo(cx + 5, y); ctx.lineTo(cx + 22, y); ctx.stroke(); D.ui.txt(`${m.r}`, cx - 28, y + 1, 12, '#ffd24a', 'right', FONT, 800); ctx.restore(); }
     }
     this.gunMark(u.st.lob ? b.gunMark(u, this.aim?.distanceTo(mz) ?? 800) : b.gunMark(u, this.sight, eye), cy - r * 0.62); this.verdict(cx, cy + r * 0.46);
-    ctx.shadowColor = 'rgba(0,0,0,0.9)'; ctx.shadowBlur = 4;
+    ctx.shadowColor = 'rgba(0,0,0,0.9)'; ctx.shadowBlur = 0; ctx.shadowOffsetX = ctx.shadowOffsetY = 1;
     const close = b.P.ray(new CANNON.Vec3(mz.x, mz.y, mz.z), new CANNON.Vec3(mz.x + look.x * 14, mz.y + look.y * 14, mz.z + look.z * 14), u.body.chassis); if (close.hasHit && this.range > 25) D.ui.txt('BLOCKED', cx, cy - 80, 14, '#ff8a6a', 'center', FONT, 800);
     D.ui.txt(F.t > 0 ? 'MEASURING' : F.held > 0 ? `${F.held} m` : 'RANGE —', cx, cy + r * 0.7, 16, F.held > 0 ? '#ffd24a' : '#e8f0d8', 'center', FONT, 800);
     D.ui.txt(this.sight !== BATTLE_SIGHT ? `SIGHT ${this.sight} m` : F.held > 0 ? 'E: set the sight to it' : 'E: measure the range', cx, cy + r * 0.7 + 20, 12, 'rgba(232,240,216,0.85)', 'center', FONT, 700);
