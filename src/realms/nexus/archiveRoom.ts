@@ -12,10 +12,10 @@ const SHELVES: [string, RegExp][] = [['All', /./], ['The Deep', /^(TAB|MYTH|PRO|
 export class ArchiveRoom {
   private sel = ''; private shelf = 0; private page = 0; asking = false; private word = ''; private said = ''; private saidT = 0; private back: string[] = [];
   /** where the box is, for the tests */ box = [0, 0]; private s: GameState | null = null; private lastDraw = 0;
-  constructor() { addEventListener('keydown', this.key, true); }
+  constructor(private open: () => boolean) { addEventListener('keydown', this.key, true); }
   dispose() { removeEventListener('keydown', this.key, true); }
   private key = (e: KeyboardEvent) => {
-    if (!this.asking) return; if (performance.now() - this.lastDraw > 400) { this.asking = false; return; } e.preventDefault(); e.stopImmediatePropagation();
+    if (!this.asking) return; if (!this.open()) { this.asking = false; return; } e.preventDefault(); e.stopImmediatePropagation();
     if (e.key === 'Escape') { this.asking = false; this.word = ''; } else if (e.key === 'Backspace') this.word = this.word.slice(0, -1); else if (e.key === 'Enter') this.ask(); else if (e.key.length === 1 && /[\p{L} ]/u.test(e.key) && this.word.length < 18) this.word += e.key.toUpperCase();
   };
   /** the right word brings the page; and anything else gets an answer too */
