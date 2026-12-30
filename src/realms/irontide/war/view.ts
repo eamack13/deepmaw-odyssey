@@ -18,6 +18,7 @@ import { Battle3D, type BattleInput, type Unit } from './battle';
 import { leafClear } from './trees';
 import { PilotAssist, flyTo } from './plane';
 import { Motor } from './motor';
+import { Approach } from './strip';
 import { CREW, type Skill } from '../../../systems/irontide';
 import { CHARS } from '../../../story/characters';
 
@@ -31,7 +32,7 @@ export class BattleView3D {
   finder = { t: 0, held: 0 }; private recoil = 0; private wasReload = 0;
   look = { yaw: 0, pitch: 0 }; // free look while flying
   aim: THREE.Vector3 | null = null; range = 0;
-  throttle = 0.85; private keyT = 0; private watching = false; private watch = 0; private motor: Motor; private flying: object | null = null; private buffeting = 0; private assist = new PilotAssist(); private beepT = 0;
+  throttle = 0.85; private keyT = 0; private watching = false; private watch = 0; private motor: Motor; private land: Approach | null = null; private flying: object | null = null; private buffeting = 0; private assist = new PilotAssist(); private beepT = 0;
   private drag: { x: number; y: number; moved: boolean } | null = null; private lastDrag = false; private pending: { x: number; y: number }[] = [];
   private mm: HTMLCanvasElement;
   private camPos = new THREE.Vector3(); private shake = 0; private shakeT = 0; calm = false; /** the shake slider, 0..1 */ shakeAmt = 1;
@@ -63,6 +64,7 @@ export class BattleView3D {
     if (b.def.kind === 'range') { this.tools = new RangeTools(D, b); b.after = (dt) => this.tools!.step(dt); }
   }
   private onDown: (e: PointerEvent) => void; private onMove: (e: PointerEvent) => void; private onUp: () => void; private onWheel: (e: WheelEvent) => void;
+  private comeIn() { const b = this.b, a = b.plane?.a; if (!a || !b.strip) return; if (this.land) { this.land = null; return; } if (a.landed) return; this.land = new Approach(b.strip, (x, z) => b.groundY(x, z), a); b.event('info', a.pos, 'Coming in to land', true); }
   /** the engine and the wind, of the plane or the tank */
   private hear() {
     const b = this.b, a = b.plane?.a, u = b.player; if (b.state !== 'play') return;
@@ -105,6 +107,10 @@ export class BattleView3D {
       // flying by pointer: a held key wins at once, and pointing takes over again half a second after it is let go
       this.keyT = stick.pitch || stick.roll ? 0.5 : this.keyT - dt; out.flight = this.assist.step(dt, { ...stick, free: !!(K['ShiftLeft'] || K['ShiftRight']) }, b.plane.a, this.throttle);
       if (this.opts.mouse && this.keyT <= 0) out.flight = { ...this.pointer(), yaw: out.flight.yaw };
+      if (P['KeyL']) this.comeIn(); // it lands itself; any hand on the stick or the throttle takes it back
+      if (this.land && (stick.pitch || stick.roll || K['KeyW'] || K['KeyS'])) { this.land = null; b.event('info', b.plane.a.pos, 'You have the plane', true); }
+      if (!this.land) b.plane.a.flaps = 0; else { out.flight = this.land.step(b.plane.a, dt); if (b.plane.a.landed && !b.plane.a.brake && b.plane.a.speed < 1) { this.land = null; this.throttle = 1; } else this.throttle = out.flight.throttle; }
+      if (b.plane.a.landed && this.throttle > 0.7 && b.plane.a.speed > 46 && out.flight.g < 1.3) out.flight.g = 1.6; // fast enough: it lifts off without being asked
       if (this.opts.mouse && I.mdown && I.my < this.D.V.h - 140) out.guns = true; if (this.opts.mouse) I.clicks.length = Math.min(I.clicks.length, 1);
       out.guns ||= !!K['Space']; out.bomb = !!P['KeyB']; out.missile = !!P['KeyR'];
       if (P['KeyF']) b.planeFlares(b.plane.a);
@@ -124,7 +130,7 @@ export class BattleView3D {
     if (P['KeyF']) b.popFlare(this.aim);
     if (P['KeyE']) { if (b.scope) this.measure(); else this.trick('special'); } CREW.forEach((c) => { if (P['Digit' + c.key]) this.trick(c.id); });
     if (P['KeyR']) this.repair();
-    if (P['KeyQ'] && b.takeOff()) { this.look = { yaw: 0, pitch: 0 }; this.throttle = 0.85; this.assist = new PilotAssist(); }
+    if (P['KeyQ'] && b.takeOff()) { this.look = { yaw: 0, pitch: 0 }; this.land = null; this.throttle = 0.85; this.assist = new PilotAssist(); }
     out.aim = this.laid(); out.fire = !!P['Space'] || (b.play.reload < 0.5 && (!!K['Space'] || (I.mdown && I.my < this.D.V.h - 140 && !this.drag?.moved)));
     // a click that isn't a drag (and wasn't used by a HUD button) fires
     this.pending.push(...I.clicks.splice(0));
@@ -331,7 +337,7 @@ const eye = b.sightEye(u); this.mag += (ZOOMS[this.zoom] - this.mag) * (1 - Math
     // bottom right: buttons for everything (trackpad-friendly)
     const btns: [string, string, boolean, () => void][] = b.plane ? [
       ['Guns', 'Space', true, () => b.planeGuns(b.plane!.a)], ['Bomb', `B · ${b.plane.a.bombs}`, b.plane.a.bombs > 0, () => b.planeBomb(b.plane!.a)], ['Missile', `R · ${b.plane.a.missiles}`, b.plane.a.missiles > 0, () => b.planeMissile(b.plane!.a, b.lockTarget())],
-      ['Flares', `F · ${b.plane.a.flares}`, b.plane.a.flares > 0, () => b.planeFlares(b.plane!.a)], ['Back', 'Q', true, () => b.land('back')],
+      ['Flares', `F · ${b.plane.a.flares}`, b.plane.a.flares > 0, () => b.planeFlares(b.plane!.a)], ...(b.strip ? [['Land', this.land ? 'coming in' : 'L', true, () => this.comeIn()] as [string, string, boolean, () => void]] : []), ['Back', 'Q', true, () => b.land('back')],
     ] : [
       ['Scope', 'Shift', true, () => this.peep()], ['Ammo', b.ammo === 'ap' ? '1 AP' : '2 HE', true, () => { b.ammo = b.ammo === 'ap' ? 'he' : 'ap'; }], ['Mine', `M · ${u.mines}`, u.mines > 0, () => b.layMine(u)],
       [b.def.kind === 'night' ? 'Starshell' : 'Flares', `F · ${u.flares}`, u.flares > 0 && u.flareCd <= 0, () => { b.popFlare(this.aim); }], ['Repair', u.repairCd > 0 ? `${Math.ceil(u.repairCd)} s` : 'R', u.repairCd <= 0, () => this.repair()],
@@ -447,7 +453,7 @@ const eye = b.sightEye(u); this.mag += (ZOOMS[this.zoom] - this.mag) * (1 - Math
     const ip = b.ccip(); if (ip && a.bombs > 0) { const pr = this.project(ip); if (pr.vis) { ctx.strokeStyle = green; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(pr.x, pr.y, 9, 0, Math.PI * 2); ctx.moveTo(pr.x, pr.y - 14); ctx.lineTo(pr.x, pr.y + 14); ctx.stroke(); if (nose.vis) { ctx.setLineDash([2, 6]); ctx.beginPath(); ctx.moveTo(nose.x, nose.y); ctx.lineTo(pr.x, pr.y); ctx.stroke(); ctx.setLineDash([]); } D.ui.txt('BOMB', pr.x + 14, pr.y + 4, 10, green, 'left', FONT, 700); } }
     // the strip: where to mend and rearm, louder when there is need of it
     if (b.strip) { const S = b.strip, sp = new THREE.Vector3(S.x, heightAt(b.T, S.x, S.z) + 4, S.z), d = sp.distanceTo(a.pos), need = a.hp < a.maxHp * 0.6 || (!a.bombs && !a.missiles), pr = this.project(sp); if (pr.vis && (need || d < 900)) D.ui.txt(`STRIP ${Math.round(d)} m`, pr.x, pr.y, need ? 13 : 11, need ? '#9ff8e8' : 'rgba(159,248,232,0.7)', 'center', FONT, 800);
-      if (d < 700 && a.pos.y - heightAt(b.T, a.pos.x, a.pos.z) < 90 && !a.landed && (need || this.throttle < 0.4)) D.ui.txt(a.speed > 72 ? 'Too fast to land: hold S' : 'Good speed: touch down between the white panels', cx, cy + 128, 14, '#9ff8e8', 'center', FONT, 700); if (a.landed && a.brake) D.ui.txt('The ground crew is at work', cx, cy + 128, 15, '#9ff8e8', 'center', FONT, 700);
+      if (!a.landed && (this.land || need)) D.ui.txt(this.land ? 'Coming in to land. Steer to take over.' : 'L: land on the strip to mend and rearm', cx, cy + 128, 14, '#9ff8e8', 'center', FONT, 700); if (a.landed && a.brake) D.ui.txt('The ground crew is at work', cx, cy + 128, 15, '#9ff8e8', 'center', FONT, 700);
       const hurt = (Object.entries(a.parts) as [string, number][]).filter(([, v]) => v < 0.6).map(([k]) => (k === 'left' || k === 'right' ? `${k} wing` : k)); if (hurt.length) D.ui.txt(`hit: ${hurt.join(', ')}`, cx, V.h - 114, 12, '#ff9a7a', 'center', FONT, 700); }
     // speed, altitude, throttle
     const gy = heightAt(b.T, a.pos.x, a.pos.z);

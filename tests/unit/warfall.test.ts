@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { Fall, snap } from '../../src/realms/irontide/war/fall';
 import { Aircraft, PilotAssist } from '../../src/realms/irontide/war/plane';
-import { findStrip, onStrip } from '../../src/realms/irontide/war/strip';
+import { Approach, findStrip, onStrip } from '../../src/realms/irontide/war/strip';
 import { generate, heightAt } from '../../src/realms/irontide/war/terrain';
 import { MISSIONS } from '../../src/realms/irontide/war/missions';
 
@@ -15,5 +15,6 @@ describe('a plane shot down', () => {
 });
 describe('the strip', () => {
   it('there is a level one on every battlefield with a road, near your lines', () => { const none: string[] = []; for (const m of MISSIONS) { const T = generate(m.seed), r = T.road[Math.round((T.road.length - 1) * 0.9)], S = findStrip(T, { x: r[0], z: r[1] }, (x, z) => heightAt(T, x, z) > T.waterY + 1.5); if (!S) none.push(m.name); else expect(onStrip(S, S)).toBe(true); } expect(none).toEqual([]); });
+  it('it brings itself in from anywhere, on every battlefield, and never flies into a hill', () => { const bad: string[] = []; for (const m of MISSIONS) { const T = generate(m.seed), r = T.road[Math.round((T.road.length - 1) * 0.9)], S = findStrip(T, { x: r[0], z: r[1] }, (x, z) => heightAt(T, x, z) > T.waterY + 1.5)!, H = (x: number, z: number) => heightAt(T, x, z); for (let k = 0; k < 6; k++) { const x = S.x + Math.cos(k * 1.05) * 900, z = S.z + Math.sin(k * 1.05) * 900, cx = Math.max(-1000, Math.min(1000, x)), cz = Math.max(-1000, Math.min(1000, z)), a = new Aircraft(new THREE.Vector3(cx, H(cx, cz) + 220, cz), k * 2.1, 95, 0), A = new Approach(S, H, a); let res = 'late'; for (let i = 0; i < 120 * 60; i++) { const q = a.step(1 / 60, A.step(a, 1 / 60), H(a.pos.x, a.pos.z), onStrip(S, a.pos)); if (q !== 'ok') { res = q; break; } } if (res !== 'landed' || !onStrip(S, a.pos)) bad.push(`${m.name} ${k}: ${res} ${Math.round(a.speed)} m/s, sinking ${a.vel.y.toFixed(1)}, ${Math.round(Math.hypot(a.pos.x - S.x, a.pos.z - S.z))} m off`); } } expect(bad).toEqual([]); }, 60000);
   it('come in slowly and it rolls to a stop; open it up and pull, and it is off again', () => { const a = new Aircraft(new THREE.Vector3(0, 6, 0), 0, 60, 0); a.vel.y = -5; let r = ''; for (let i = 0; i < 180 && r !== 'landed'; i++) r = a.step(1 / 60, { g: 1, roll: 0, yaw: 0, throttle: 0 }, 0, true); expect(r).toBe('landed'); const z = a.pos.z; a.brake = true; for (let i = 0; i < 12 * 60; i++) a.step(1 / 60, { g: 1, roll: 0, yaw: 0, throttle: 0.85 }, 0, true); expect(a.speed).toBeLessThan(0.1); expect(a.pos.z - z).toBeLessThan(260); a.brake = false; const z1 = a.pos.z, p = new PilotAssist(); for (let i = 0; i < 25 * 60; i++) { const go = a.speed > 45 && a.pos.y < 30; a.step(1 / 60, p.step(1 / 60, { pitch: go ? 1 : 0, roll: 0, yaw: 0, free: false }, a, 1), 0, true); if (a.pos.y > 25) break; } expect(a.pos.y).toBeGreaterThan(25); expect(a.pos.z - z1).toBeLessThan(420); });
 });

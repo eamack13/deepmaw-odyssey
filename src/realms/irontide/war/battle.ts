@@ -728,7 +728,7 @@ export class Battle3D {
     for (const f of this.flares) { f.life -= dt; f.vel.y -= 6 * dt; f.pos.addScaledVector(f.vel, dt); if (Math.random() < 0.6) this.fx.flare(f.pos.clone(), new THREE.Vector3(0, -1, 0)); }
     this.flares = this.flares.filter((f) => f.life > 0);
     // enemy (and friendly) fighters
-    const myPlane = this.plane?.a ?? null;
+    const mine = this.plane?.a, S = this.strip, home = !!(mine && S && Math.hypot(mine.pos.x - S.x, mine.pos.z - S.z) < 800 && mine.pos.y - heightAt(this.T, S.x, S.z) < 190), myPlane = home ? null : mine ?? null; // (nobody follows you down on to your own strip: the guns round it see to that)
     for (const p of this.planes) {
       const a = p.a; if (p.ring) { if (a.alive) fly(a, p.ring, this.t, heightAt(this.T, p.ring.x, p.ring.z)); continue; }
       if (!a.alive) continue; if (a.hp < a.maxHp * 0.5 && Math.random() < dt * 18) this.fx.smoke(a.pos.clone().addScaledVector(a.forward(), -2), true, 0.5);
