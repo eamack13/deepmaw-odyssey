@@ -12,7 +12,7 @@ import { CELL, HALF, N, type Terrain } from './terrain';
 export const RANGE_I = 10;
 export const RANGE: MissionDef = { i: RANGE_I, name: 'The Range', sub: 'try the guns', kind: 'range', seed: 3, mood: 'noon', map: [0.1, 0.72], brief: '', tip: '', heroic: '' };
 /** where you start, looking north down the range */
-const START = { x: 0, z: 800 }, W = 330, L = 900;
+const START = { x: 0, z: 855 }, W = 330, L = 900;
 export const BOARDS: [number, number][] = [[200, -26], [400, -13], [800, 0], [1200, 16], [1500, 34]];
 /** the ramps: four-sided mounds, each side a true slope */
 export const MOUNDS = [{ deg: 5, x: -190, z: 640, r: 95 }, { deg: 10, x: -190, z: 440, r: 75 }, { deg: 15, x: -190, z: 260, r: 66 }];
@@ -116,7 +116,7 @@ export class RangeTools {
     ctx.strokeStyle = '#ffc040'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x + w - 96, y + 14); ctx.lineTo(x + w - 80, y + 14); ctx.stroke(); ui.txt('predicted', x + w - 74, y + 15, 10.5, '#ffc040', 'left', F, 700); ctx.strokeStyle = '#50e8ff'; ctx.beginPath(); ctx.moveTo(x + w - 96, y + 30); ctx.lineTo(x + w - 80, y + 30); ctx.stroke(); ui.txt('flown', x + w - 74, y + 31, 10.5, '#50e8ff', 'left', F, 700);
     if (!I.mdown) this.drag = -1; if (!this.open) return; this.over = I.mx < x + w && I.my < y + h; const y0 = y + 30 + rows.length * 19;
     this.dials.forEach((d, i) => {
-      const yy = y0 + i * 27, bx = x + 128, bw = 118, k = Math.max(0, Math.min(1, (d.get() - d.lo) / (d.hi - d.lo))); say(d.name, yy); ctx.fillStyle = 'rgba(255,255,255,0.16)'; ui.rr(bx, yy - 3, bw, 6, 3); ctx.fill(); ctx.fillStyle = '#d2a548'; ui.rr(bx, yy - 3, Math.max(6, bw * k), 6, 3); ctx.fill(); ctx.beginPath(); ctx.arc(bx + bw * k, yy, 7, 0, 7); ctx.fill();
+      const yy = y0 + i * 27, bx = x + 128, bw = 104, k = Math.max(0, Math.min(1, (d.get() - d.lo) / (d.hi - d.lo))); say(d.name, yy); ctx.fillStyle = 'rgba(255,255,255,0.16)'; ui.rr(bx, yy - 3, bw, 6, 3); ctx.fill(); ctx.fillStyle = '#d2a548'; ui.rr(bx, yy - 3, Math.max(6, bw * k), 6, 3); ctx.fill(); ctx.beginPath(); ctx.arc(bx + bw * k, yy, 7, 0, 7); ctx.fill();
       ui.txt(`${+d.get().toFixed(3)} ${d.unit}`, bx + bw + 14, yy, 12, '#f4ecd8', 'left', F, 700);
       if (I.mdown && this.drag < 0 && I.mx > bx - 10 && I.mx < bx + bw + 10 && Math.abs(I.my - yy) < 12) this.drag = i; if (this.drag === i) { this.over = true; d.set(d.lo + Math.max(0, Math.min(1, (I.mx - bx) / bw)) * (d.hi - d.lo)); }
     });

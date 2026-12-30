@@ -13,7 +13,7 @@ module.exports.run = async (g) => {
   // lay the gun on the 400 m board and fire: the shell keeps to its predicted line and hits
   await R('const p = b.props[1].body.position, m = b.unitPos(u); window.__at = { x: p.x, y: p.y, z: p.z }; v.yaw = Math.atan2(m.x - p.x, m.z - p.z); v.pitch = 0.1; return 1;'); await draw('range-1');
   await R('const p = window.__at, V = b.unitPos(u).constructor; for (let i = 0; i < 900; i++) b.aimAt(u, new V(p.x, p.y, p.z), 1 / 60); u.reload = 0; b.now.steady = 9; b.fire(u); for (let i = 0; i < 90; i++) { b.stepShells(1 / 60); v.tools.step(1 / 60); } return 1;');
-  const s = await R('const q = v.tools.shot; return { off: q.off, near: q.near, name: q.name, done: q.done, dist: q.dist };'); console.log('    shot', JSON.stringify(s)); assert(s.done && s.name === '400 m' && s.off < 0.1, 'the shot is measured and flew as predicted: ' + JSON.stringify(s));
+  const s = await R('const q = v.tools.shot; return { off: q.off, near: q.near, name: q.name, done: q.done, dist: q.dist };'); console.log('    shot', JSON.stringify(s)); assert(s.done && s.name === '400 m' && s.off < 0.1 && Math.abs(s.dist - 400) < 12, 'the shot is measured and flew as predicted: ' + JSON.stringify(s));
   await g.page.keyboard.press('KeyT'); await g.page.keyboard.press('KeyH'); await g.advance(0.1); await R('v.pitch = 0.16; v.yaw = -0.35; return 1;'); await draw('range-2');
   // the numbers: a slider changes the tank itself, and the values copy as text
   const v0 = await R('return u.st.shellV;'); await R('v.tools.dials[0].set(600); return 1;'); assert(await R('return b.shellSpeed(u);') === 600 && v0 !== 600, 'a slider changes the gun'); assert(/Shell speed: 600 m\/s/.test(await R('return v.tools.text();')), 'the values can be copied');

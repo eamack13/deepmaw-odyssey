@@ -144,6 +144,8 @@ export class BattleView3D {
   repair() { const u = this.b.player; if (u.repairCd > 0 || !u.alive) return; u.repairCd = 30; u.tracks = u.jam = u.engine = u.breech = 0; u.hp = Math.min(u.maxHp, u.hp + 300); this.b.event('info', this.b.unitPos(u), 'Bilge pump: repaired', true); }
 
   // ---------------------------------------------------------------- camera and render
+  /** for photographs: put the camera here instead (tests and docs/shots only) */
+  free: { at: [number, number, number]; to: [number, number, number]; fov?: number } | null = null;
   render(dt: number) {
     const b = this.b, aspect = sizeGL(this.quality), R = getGL().renderer;
     if (this.camera.aspect !== aspect) { this.camera.aspect = aspect; this.camera.updateProjectionMatrix(); }
@@ -198,6 +200,7 @@ const eye = b.sightEye(u); this.mag += (ZOOMS[this.zoom] - this.mag) * (1 - Math
       this.read = null; const on = hit.hasHit && !soil && hit.body ? b.unitOf(hit.body) : undefined;
       if (on && on.alive && on.team === 1 && !on.quarter && u.alive) { const d = this.aim!.clone().sub(b.muzzlePos(u)).normalize(), he = b.ammo === 'he', J = b.judge(on, d, new THREE.Vector3(hit.hitNormalWorld.x, hit.hitNormalWorld.y, hit.hitNormalWorld.z), b.now.charge ? 999 : (he ? u.st.pen * 0.3 : u.st.pen) * (b.now.steady > 0 ? 1.33 : 1), he); this.read = { u: on, plate: J.plate, eff: J.eff, ang: J.ang, what: b.now.charge ? 'pierce' : J.what }; }
     }
+    if (this.free) { b.player.model.group.visible = true; cam.up.set(0, 1, 0); cam.position.set(...this.free.at); cam.fov = this.free.fov ?? 58; cam.updateProjectionMatrix(); cam.lookAt(...this.free.to); }
     this.missileBeep(dt); b.eye.copy(cam.position); b.fx.draw(cam.position);
     leafClear.value = b.plane ? 6 : b.scope ? 16 : cam.position.distanceTo(b.unitPos(b.player)) + 3;
     b.W.update(dt, cam, b.plane ? b.plane.a.pos : b.unitPos(b.player));
@@ -228,7 +231,7 @@ const eye = b.sightEye(u); this.mag += (ZOOMS[this.zoom] - this.mag) * (1 - Math
     M.last = now; if (!M.since) M.since = now; const T = now - M.since; if (T < 1000) return;
     const i = this.info(); M.line = [`${Math.round((M.n * 1000) / T)} fps   slowest ${M.worst.toFixed(1)} ms`, `${i.calls} draws   ${(i.triangles / 1e6).toFixed(2)} M triangles`, `graphics ${(M.d / M.n).toFixed(1)} ms   physics ${(M.p / M.n).toFixed(1)} ms`, `${this.quality}   ${Math.round(innerWidth)}×${Math.round(innerHeight)} at ×${devicePixelRatio}`]; M.n = M.worst = M.p = M.d = 0; M.since = now;
   }
-  private meterHud() { const { ctx, V, ui } = this.D, L = this.meter.line, w = 264, x = V.w - w - 14, y = this.b.scope && !this.b.plane ? 14 : 236; ctx.shadowColor = 'transparent'; ctx.fillStyle = 'rgba(0,0,0,0.75)'; ui.rr(x, y, w, L.length * 18 + 14, 6); ctx.fill(); L.forEach((s, i) => ui.txt(s, x + 12, y + 17 + i * 18, 12.5, '#c8ffc0', 'left', FONT, 700)); }
+  private meterHud() { const { ctx, V, ui } = this.D, L = this.meter.line, w = 264, x = V.w - w - 14, y = this.b.scope && !this.b.plane ? 14 : 292; ctx.shadowColor = 'transparent'; ctx.fillStyle = 'rgba(0,0,0,0.75)'; ui.rr(x, y, w, L.length * 18 + 14, 6); ctx.fill(); L.forEach((s, i) => ui.txt(s, x + 12, y + 17 + i * 18, 12.5, '#c8ffc0', 'left', FONT, 700)); }
   info() { const r = getGL().renderer.info.render; return { calls: r.calls, triangles: r.triangles }; }
   project(p: THREE.Vector3) { const q = p.clone().project(this.camera), V = this.D.V; return { x: (q.x * 0.5 + 0.5) * V.w, y: (-q.y * 0.5 + 0.5) * V.h, vis: q.z < 1 && q.z > -1 }; }
 

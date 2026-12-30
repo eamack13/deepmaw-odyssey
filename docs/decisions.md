@@ -379,3 +379,8 @@ for 3 s and measures kit triangles (20,604 today, 15,000 required), and prints w
 135. **The hub's cost** (2026-12-30): the city's shadows are drawn once and kept, since nothing in it moves; whoever walks has a soft
     shade underfoot. Feathers, seaweed, fountain drops and crowds are each drawn together. High quality went from 542 draw calls
     a frame to about 300, with some 60 more people in the streets.
+136. **The gun sight is set for 200 m** (2026-12-30) until the range finder sets another range, so close shots land where you look.
+    Leaving the sight puts it back. Outside the sight the gun still works out the arc for you.
+137. **The sight sits straight above the gun, not above the leaning hull** (2026-12-30): otherwise shots drift sideways of the sight
+    by over a metre at long range whenever the tank leans.
+138. **The Range keeps no score** (2026-12-30): no scrap, no lives, nothing shoots back, and wrecks are replaced.
