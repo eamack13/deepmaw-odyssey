@@ -116,7 +116,7 @@ export const SCRIPTS: Record<Exclude<MissionKind, 'range'>, Script> = {
       // raiders cut in from the hills while the carriers are on the road
       b.waveT -= dt; if (b.waveT <= 0) { b.waveT = 55; const lead = tr.find((u) => u.alive && !u.arrived); if (lead && b.wave < 4) { b.wave++; const k = Math.max(0.06, b.roadProgress(b.unitPos(lead)) - 0.22); wave(b, ['crab', b.wave > 2 ? 'squid' : 'crab'], b.roadAt(k), 160); b.say('Morse', 'Hmmm. Raiders on the road ahead.'); } b.reinforce(2); }
     },
-    goal(b, u) { if (u.team === 0) { const t = b.units.find((x) => x.truck && x.alive && !x.arrived); return t ? b.unitPos(t) : b.objectives[0].pos; } const t = b.units.find((x) => x.truck && x.alive && !x.arrived); return t ? b.unitPos(t) : undefined; },
+    goal(b, u) { if (u.team === 0) { const t = b.units.filter((x) => x.truck && x.alive && !x.arrived).map((x) => b.roadProgress(b.unitPos(x))); return t.length ? b.roadAt(Math.max(0, Math.min(...t) - 0.035)) : b.objectives[0].pos; } /* friends screen the road ahead of the first carrier */ const t = b.units.find((x) => x.truck && x.alive && !x.arrived); return t ? b.unitPos(t) : undefined; },
     status(b) { const t = b.units.filter((x) => x.truck); return `carriers: ${t.filter((x) => x.arrived).length} arrived  ·  ${t.filter((x) => x.alive && !x.arrived).length} on the road  ·  ${t.filter((x) => !x.alive).length} lost`; },
   },
   // find four fuel dumps in the mist, by circles that say only roughly where; squids keep them inked over

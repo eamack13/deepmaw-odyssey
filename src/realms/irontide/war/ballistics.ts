@@ -74,7 +74,7 @@ export const SKATE = (70 * Math.PI) / 180;
 export interface Round { pen: number; cal: number; kind: ProjKind }
 export interface Result { what: 'penetrated' | 'stopped' | 'bounced' | 'broke'; /** why, in four words or fewer */ why: string; /** the plate's worth at this lean, and the shell's at this distance */ eff: number; pen: number; left: number; /** so close a thing that a metre either way could change it */ near: boolean }
 /** what a shell can still go through after `dist` metres: solid shot tires, a burst does not */
-export const penAt = (r: Round, dist: number) => r.pen * (r.kind === 'he' || r.kind === 'bomb' ? 1 : Math.max(0.6, 1 - dist * 0.00022));
+export const penAt = (r: Round, dist: number) => r.pen * (r.kind === 'he' || r.kind === 'bomb' ? 1 : Math.max(0.7, 1 - dist * 0.00012));
 /** What one shell does to one plate. The only place it is decided. `ang` is radians away from square on. */
 export function shotResult(shell: Round, mm: number, ang: number, dist: number): Result {
   const pen = penAt(shell, dist), burst = shell.kind === 'he' || shell.kind === 'bomb', wide = shell.cal > mm * 3;
@@ -82,3 +82,16 @@ export function shotResult(shell: Round, mm: number, ang: number, dist: number):
   if (!burst && !wide && ang > SKATE) return { what: 'bounced', why: 'Too steep', eff, pen, left: 0, near: false };
   return pen >= eff ? { what: 'penetrated', why: 'Went through', eff, pen, left: pen - eff, near } : { what: 'stopped', why: 'Plate too thick', eff, pen, left: 0, near };
 }
+
+// ---------------------------------------------------------------- how true the gun lies
+/** a gun at rest: how wide its shells can go (radians), and how fast it steadies (seconds). `min` for the Maus is 0.8 m at 800 m */
+export interface Steady { min: number; tau: number }
+export const steadyOf = (mass: number): Steady => (mass > 45000 ? { min: 0.001, tau: 0.7 } : mass > 26000 ? { min: 0.0013, tau: 0.55 } : { min: 0.0016, tau: 0.4 });
+/** the widest the circle ever gets, in times its smallest */
+export const LOOSE = 5;
+/** what the tank is doing, each 0 to 1: hull speed, hull turning, turret turning */
+export const looseness = (S: Steady, speed: number, turning: number, slewing: number) => S.min * Math.min(LOOSE, 1 + 2.4 * Math.min(1, speed) + 1.4 * Math.min(1, turning) + 1.6 * Math.min(1, slewing));
+/** the circle opens at once and closes smoothly: spread = min + (spread - min) * exp(-dt / tau) */
+export const steady = (spread: number, want: number, S: Steady, dt: number) => (want > spread ? spread + (want - spread) * (1 - Math.exp(-dt / 0.08)) : want + (spread - want) * Math.exp(-dt / S.tau));
+/** where in the circle this shell goes: `a` and `b` are even random numbers from 0 to 1; never outside, and more often near the middle */
+export const stray = (dir: THREE.Vector3, spread: number, a: number, b: number) => { const right = new THREE.Vector3(0, 1, 0).cross(dir).normalize(), up = dir.clone().cross(right), r = Math.tan(spread) * a ** 0.7, t = b * Math.PI * 2; return dir.clone().addScaledVector(right, Math.cos(t) * r).addScaledVector(up, Math.sin(t) * r).normalize(); };
