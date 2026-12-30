@@ -16,6 +16,7 @@ import * as K from './kit3d';
 import { A, placeCastle, castleLoads } from './assets3d';
 import { goldenDinoFountain, animateFountain, type Fountain } from './landmarks';
 import { DiverModel, diverLook } from './diverModel';
+import { HORIZON, Sea, Sky, type SeaLight } from './sky';
 import { bureau } from './bureau';
 import { Crowd, soul } from './crowd';
 import { PersonModel, LOOKS } from './personModel';
@@ -96,6 +97,7 @@ export class Plaza {
   private mist: THREE.Mesh[] = [];
   private ripples!: THREE.InstancedMesh;
   private rippleState: { x: number; z: number; t: number }[] = [];
+  private sky!: Sky; private sea!: Sea;
   private rainMat!: THREE.ShaderMaterial;
   private hemi!: THREE.HemisphereLight; private moon!: THREE.DirectionalLight;
   private puddles: THREE.Mesh[] = [];
@@ -141,7 +143,6 @@ export class Plaza {
     this.built = true;
     const S = this.scene, R = mulberry32(1414);
     // ---------- sky and fog: a dark night sky that the distance fog fades into (no flat walls, no noise)
-    const HORIZON = 0x1a1326;
     S.background = new THREE.Color(HORIZON);
     S.fog = new THREE.FogExp2(HORIZON, 0.017);
     const pm = new THREE.PMREMGenerator(this.renderer);
@@ -153,23 +154,7 @@ export class Plaza {
       // soft, never black (Owner Playtest Feedback #4): filtered edges, and moonlight shadows only dim what they fall on
       this.renderer.shadowMap.type = THREE.PCFShadowMap; this.moon.shadow.radius = 3.5; this.moon.shadow.intensity = 0.55; this.moon.shadow.bias = -0.0004; this.moon.shadow.normalBias = 0.03; }
     S.add(this.moon);
-    const skyC = document.createElement('canvas'); skyC.width = 4; skyC.height = 256; const sg = skyC.getContext('2d')!, gr = sg.createLinearGradient(0, 0, 0, 256);
-    gr.addColorStop(0, '#040309'); gr.addColorStop(0.3, '#0c0818'); gr.addColorStop(0.47, '#1a1326'); gr.addColorStop(1, '#1a1326');
-    sg.fillStyle = gr; sg.fillRect(0, 0, 4, 256); const skyT = new THREE.CanvasTexture(skyC); skyT.colorSpace = THREE.SRGBColorSpace;
-    S.add(new THREE.Mesh(new THREE.SphereGeometry(500, 24, 16), new THREE.MeshBasicMaterial({ map: skyT, side: THREE.BackSide, fog: false })));
-    const moonDisc = new THREE.Mesh(new THREE.CircleGeometry(9, 24), new THREE.MeshBasicMaterial({ color: 0xc8c0e8, fog: false, transparent: true, opacity: 0.55 })); moonDisc.position.set(-160, 150, -330); moonDisc.lookAt(0, 0, 0); S.add(moonDisc);
-    const moonGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: K.softTex('glow'), color: 0x8a80c0, fog: false, transparent: true, opacity: 0.5, depthWrite: false })); moonGlow.scale.set(90, 90, 1); moonGlow.position.copy(moonDisc.position); S.add(moonGlow);
-    const cloudMat = new THREE.SpriteMaterial({ map: K.softTex('mist'), color: 0x3a2e50, fog: false, transparent: true, opacity: 0.55, depthWrite: false });
-    for (let i = 0; i < 14; i++) { const a = R() * Math.PI * 2, c = new THREE.Sprite(cloudMat); c.scale.set(220 + R() * 160, 70 + R() * 40, 1); c.position.set(Math.cos(a) * 380, 120 + R() * 130, Math.sin(a) * 380); S.add(c); }
-    // looking up is rewarded: faint stars between the clouds, and low clouds drifting overhead in the beam's light
-    { const n = 700, pos = new Float32Array(n * 3), col = new Float32Array(n * 3);
-      for (let i = 0; i < n; i++) { const u = R(), v = 0.15 + R() * 0.85, th = u * Math.PI * 2, ph = Math.acos(v), r = 460; pos.set([Math.sin(ph) * Math.cos(th) * r, Math.cos(ph) * r, Math.sin(ph) * Math.sin(th) * r], i * 3); const w = 0.5 + R() * 0.5; col.set([w * 0.85, w * 0.85, w], i * 3); }
-      const sg2 = new THREE.BufferGeometry(); sg2.setAttribute('position', new THREE.BufferAttribute(pos, 3)); sg2.setAttribute('color', new THREE.BufferAttribute(col, 3));
-      S.add(new THREE.Points(sg2, new THREE.PointsMaterial({ size: 1.6, sizeAttenuation: false, vertexColors: true, transparent: true, opacity: 0.75, fog: false, depthWrite: false }))); }
-    const overMat = new THREE.SpriteMaterial({ map: K.softTex('mist'), color: 0x4a3c66, fog: false, transparent: true, opacity: 0.5, depthWrite: false });
-    for (let i = 0; i < 9; i++) { const c = new THREE.Sprite(overMat); c.scale.set(70 + R() * 60, 40 + R() * 20, 1); c.position.set((R() - 0.5) * 160, 70 + R() * 50, -20 + (R() - 0.5) * 160); c.userData.drift = 0.6 + R() * 0.8; c.name = 'overcloud'; S.add(c); }
-    const water = new THREE.Mesh(new THREE.PlaneGeometry(900, 900), new THREE.MeshStandardMaterial({ color: 0x15111f, roughness: 0.2, metalness: 0.6 }));
-    water.rotation.x = -Math.PI / 2; water.position.y = -0.2; water.receiveShadow = true; water.name = 'water'; S.add(water);
+    this.sky = new Sky(); S.add(this.sky.group); this.sea = new Sea(this.quality === 'low' ? 10 : 28); S.add(this.sea.mesh);
     // ---------- the plaza island, the Salt Steps, puddles, seaweed
     this.cobbleMat = A.alleyCobble();
     const shape = new THREE.Shape(); ISLAND.filter(([, z]) => z < 17).forEach(/* the ground ends at the top of the Salt Steps: it used to run on over them, and you waded down through it */ ([x, z], i) => (i ? shape.lineTo(x, -z) : shape.moveTo(x, -z)));
@@ -351,7 +336,7 @@ export class Plaza {
     for (const p of this.lampPosts) keepTree(p.userData.glass as THREE.Object3D);
     this.lh.lamps.forEach(keepTree); keepTree(this.lh.lantern);
     for (const d of this.dimPanes) keep.add(d.pane);
-    ['water', 'bell', 'note'].forEach((n) => keepTree(this.scene.getObjectByName(n)));
+    ['water', 'sky', 'bell', 'note'].forEach((n) => keepTree(this.scene.getObjectByName(n)));
     this.scene.traverse((o) => { if (o.name.startsWith('note:')) keepTree(o); });
     this.scene.updateMatrixWorld(true);
     const buckets = new Map<string, { mat: THREE.Material; cast: boolean; geos: THREE.BufferGeometry[]; meshes: THREE.Mesh[] }>();
@@ -390,6 +375,14 @@ export class Plaza {
     [[-8.6, 5.4], [-9.6, -3.6], [-8.6, -10.6], [-9.8, -3.4], [-9.4, 4.6], [0.6, 6.6], [6.6, 5.2], [0.4, 5.6]],
     [[31, 11], [44, 11.5], [46, 14.5], [33, 15]],
   ];
+  /** every lamp that stands by the water lays its light across it */
+  private lightSea() {
+    const wet = (x: number, z: number) => { for (let i = 0; i < 16; i++) for (const r of [4, 7.5]) { const a = (i / 16) * Math.PI * 2; if (this.world.groundAt(x + Math.cos(a) * r, z + Math.sin(a) * r, 40) === null) return true; } return false; };
+    const l: SeaLight[] = [{ p: new THREE.Vector3(0, 31, -19.5), c: new THREE.Color(3.4, 2.7, 1.7), on: () => Math.min(1, this.lh.light.intensity / 200) }];
+    for (const x of [39.95, 44.05]) l.push({ p: new THREE.Vector3(x, GROUND_Y + 3.7, -16.2), c: new THREE.Color(1.5, 0.9, 0.42), on: () => 1 });
+    for (const p of this.lampPosts) { const v = (p.userData.head as THREE.Object3D).getWorldPosition(new THREE.Vector3()); if (wet(v.x, v.z)) l.push({ p: v, c: new THREE.Color(1.5, 0.86, 0.4), on: () => (((p.userData.glass as THREE.Mesh).material as THREE.MeshStandardMaterial).emissiveIntensity > 0 ? 1 : 0) }); }
+    this.sea.setLights(l);
+  }
   /** the rain stops at every roof (the 'barrier' columns mark them) */
   private keepDry() {
     const roofs = this.world.blocks.filter((b) => b.tag === 'barrier'); if (roofs.length > 40) console.warn(`rain: ${roofs.length} roofs, 40 kept dry`);
@@ -403,7 +396,7 @@ export class Plaza {
     const c: DistrictCtx = { scene: this.scene, world: this.world, Y: GROUND_Y, quality: this.quality, spots: this.spots, flames: this.flames, lampPosts: this.lampPosts,
       solid: (cx, cz, w, d, y0, y1, mat, tag) => this.solid(cx, cz, w, d, y0, y1, mat, tag) };
     this.ready = Promise.all([...this.people.map((p) => p.model.loaded), plazaCore(c, DAIS), skyline(c), studioInterior(c, this.portrait).then((d) => { this.studioDoor = d; }), studioRow(c), bureau(c, this.crowd), market(c), harbour(c), archiveSteps(c), lanternCourt(c), saltSteps(c), Promise.resolve(archway(c, -12.4, -3.7, 3.2, 0.75, 1.21, 3.2)), this.diverModel?.loaded]).catch((e) => console.warn(String(e)))
-      .then(() => Promise.all(castleLoads)).then(() => { this.mergeStatics(); this.keepDry(); return this.crowd.load(this.scene); });
+      .then(() => Promise.all(castleLoads)).then(() => { this.mergeStatics(); this.keepDry(); this.lightSea(); return this.crowd.load(this.scene); });
     this.peopleOut();
   }
 
@@ -579,11 +572,10 @@ export class Plaza {
     this.seaweeds.forEach((w, i) => w.children.forEach((c, k) => { c.rotation.x = Math.sin(t * 1.1 + i + k) * 0.25; }));
     this.mist.forEach((m) => { const mp = (m.material as THREE.MeshBasicMaterial).map!; mp.offset.x += (m.userData.speed as number) * dt; });
     const portal = this.gate.userData.portal as THREE.Mesh, ptex = (portal.material as THREE.MeshBasicMaterial).map!; ptex.center.set(0.5, 0.5); ptex.rotation = t * 0.2;
-    (this.scene.getObjectByName('water') as THREE.Mesh).position.y = -0.2 + Math.sin(t * 0.6) * 0.05;
+    this.sea.mesh.position.y = -0.2 + Math.sin(t * 0.6) * 0.05; this.sea.update(t, o.flash); this.sky.update(t, o.flash, this.camPos);
     const ng = this.scene.getObjectByName('note')!.getObjectByName('glow') as THREE.Sprite; ng.visible = !o.noteRead; (ng.material as THREE.SpriteMaterial).opacity = 0.35 + 0.25 * Math.sin(t * 3);
     for (const n of NOTES) { const g = this.scene.getObjectByName(n.id)?.getObjectByName('glow'); if (g) g.visible = !o.readNotes.has(n.id); }
     animateFountain(this.fountain, t);
-    this.scene.children.forEach((c) => { if (c.name === 'overcloud') { c.position.x += (c.userData.drift as number) * dt; if (c.position.x > 90) c.position.x = -90; } });
     const bell = this.scene.getObjectByName('bell'); if (bell) { this.bellSwing = Math.max(0, this.bellSwing - dt * 0.25); bell.rotation.z = Math.sin(t * 5.5) * 0.5 * this.bellSwing + Math.sin(t * 0.7) * 0.02; }
     for (const p of this.pickups) if (p.obj.visible) { p.obj.rotation.y = t * 1.6; p.obj.position.y = p.pos.y + 0.9 + Math.sin(t * 2 + p.pos.x) * 0.08; }
     const m4 = new THREE.Matrix4();
