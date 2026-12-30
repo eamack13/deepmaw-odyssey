@@ -16,6 +16,8 @@ import { CHAPTER4 } from '../../story/chapter4';
 import { CHAPTER6 } from '../../story/chapter6';
 import { CHAPTER9 } from '../../story/chapter9';
 import { CHAPTER10 } from '../../story/chapter10';
+import { CHAPTER11 } from '../../story/chapter11';
+import { CHAPTER12 } from '../../story/chapter12';
 import { CHAPTER7 } from '../../story/chapter7';
 import { CHAPTER8 } from '../../story/chapter8';
 import { CHAPTER5 } from '../../story/chapter5';
@@ -34,7 +36,7 @@ import { Nexus3D } from './scene3d';
 type Panel = null | 'lamp' | 'studio' | 'market' | 'archive' | 'menu' | 'people';
 interface Target { kind: 'npc' | 'lm'; id: string; x: number }
 
-export const SCENES: Record<string, Scene> = { ...CHAPTER1, ...MISC, ...CHAPTER2, ...CHAPTER4, ...CHAPTER5, ...CHAPTER6, ...CHAPTER7, ...CHAPTER8, ...CHAPTER9, ...CHAPTER10, ...MYSTERY, ...BUREAU };
+export const SCENES: Record<string, Scene> = { ...CHAPTER1, ...MISC, ...CHAPTER2, ...CHAPTER4, ...CHAPTER5, ...CHAPTER6, ...CHAPTER7, ...CHAPTER8, ...CHAPTER9, ...CHAPTER10, ...CHAPTER11, ...CHAPTER12, ...MYSTERY, ...BUREAU };
 
 const QUEST_TARGET: Record<string, string> = { q_wren: 'lighthouse', q_painter: 'studio', q_lamp: 'lighthouse', q_sky: 'skystair', q_brine: 'market', q_lamp2: 'lighthouse', q_lamp3: 'lighthouse', q_fly: 'skystair', q_defend: 'skystair', q_race: 'skystair', q_well: 'well', q_lamp4: 'lighthouse' };
 

@@ -4,7 +4,7 @@ import { mulberry32 } from '../../engine/rng';
 import { Frame, ground, landAt, level, place, type LandId, type Post } from './ball';
 import { BUILDINGS, type SmallState } from './state';
 type V3 = THREE.Vector3;
-export const SPOT = { flower: place('hill', 0, 0), arrive: place('hill', 7.5, 10.5), chair: place('hill', -1.75, -1.15), aster: place('hill', -2.9, 0.1), bell: place('hill', 2.6, -1.5), can: place('hill', 1.3, 1.25), plane: place('hill', 4.2, 1.6), mayor: place('city', 0, -5.4), star: place('cap', 6, -9) };
+export const SPOT = { flower: place('hill', 0, 0), arrive: place('hill', 7.5, 10.5), chair: place('hill', -1.75, -1.15), aster: place('hill', -2.9, 0.1), bell: place('hill', 2.6, -1.5), can: place('hill', 1.3, 1.25), plane: place('hill', 4.2, 1.6), mayor: place('city', 0, -5.4), star: place('cap', 6, -9), sign: place('hill', 5.6, 5.2) };
 export interface Errand { land: LandId; name: string; /** what the thing there says when you come near */ ask: string; verb: string; pick: string; things: [number, number][]; goal: [number, number]; goalName: string; goalVerb: string; done: string }
 export const ERRAND: Errand[] = [
   { land: 'cap', name: 'Three pebbles', ask: 'A penguin the size of your thumb looks at you, then at an empty nest. It counts to three with one foot.', verb: 'pick up', pick: 'a pebble', things: [[-10, 5], [9, 8], [3, -15]], goal: [-2.5, -4], goalName: 'A very small penguin', goalVerb: 'give', done: 'It arranges all three, takes one out, looks at it, and gives it back to you. You’re the fourth.' },
@@ -23,7 +23,7 @@ export interface Tree { n: V3; k: TreeKind; s: number; spin: number; tint: numbe
 const near = (n: V3, m: V3, d: number) => n.angleTo(m) * 90 < d;
 let trees: Tree[] | null = null;
 /** where nothing may grow: anything you have to reach */
-export function keep(): [V3, number][] { const o: [V3, number][] = [[SPOT.flower, 5.5], [SPOT.arrive, 2], [SPOT.mayor, 3], [SPOT.star, 3]]; for (const b of BUILDINGS) o.push([place(b.land, b.e, b.nn), b.r + 1.6]); for (const e of ERRAND) { for (const t of [...e.things, e.goal]) o.push([place(e.land, ...t), 1.7]); } return o; }
+export function keep(): [V3, number][] { const o: [V3, number][] = [[SPOT.flower, 5.5], [SPOT.arrive, 2], [SPOT.mayor, 3], [SPOT.star, 3], [SPOT.sign, 1.5]]; for (const b of BUILDINGS) o.push([place(b.land, b.e, b.nn), b.r + 1.6]); for (const e of ERRAND) { for (const t of [...e.things, e.goal]) o.push([place(e.land, ...t), 1.7]); } return o; }
 export function forest(): Tree[] {
   if (trees) return trees; trees = []; const R = mulberry32(41), K = keep(); trees.push({ n: place('hill', -4.4, 3.4), k: 'coat', s: 1, spin: 0.4, tint: 0.5 });
   const sow = (land: LandId, tries: number, half: number, gap: number, kinds: TreeKind[], lo: number, hi: number, inn = 0.14) => { for (let i = 0; i < tries; i++) { const a = R() * Math.PI * 2, d = Math.sqrt(R()) * half, n = place(land, Math.sin(a) * d, Math.cos(a) * d), l = landAt(n); if (l.id !== land || l.inn < inn || ground(n) < 0.4) continue; const s = lo + R() * (hi - lo); if (K.some(([m, r]) => near(n, m, r + s * 0.4)) || trees!.some((t) => near(n, t.n, gap))) continue; trees!.push({ n, k: kinds[Math.floor(R() * kinds.length)], s, spin: R() * 6.28, tint: R() }); } };
@@ -40,7 +40,7 @@ export const PYRAMIDS: [number, number, number][] = [[0, 0, 5.6], [9.5, -3, 3.6]
 
 /** everything solid */
 export function posts(s: SmallState): Post[] {
-  const o: Post[] = [{ n: SPOT.flower, r: 0.32, h: 3 }, { n: SPOT.chair, r: 0.42, h: 1 }, { n: SPOT.aster, r: 0.42, h: 3 }, { n: SPOT.bell, r: 0.2, h: 3 }]; for (const t of forest()) o.push({ n: t.n, r: t.k === 'coat' ? 0.14 : 0.1 + t.s * 0.07, h: 4 }); for (const h of city()) o.push({ n: h.n, r: Math.max(h.w, h.d) * 0.55, h: h.h });
+  const o: Post[] = [{ n: SPOT.flower, r: 0.32, h: 3 }, { n: SPOT.chair, r: 0.42, h: 1 }, { n: SPOT.aster, r: 0.42, h: 3 }, { n: SPOT.bell, r: 0.2, h: 3 }, { n: SPOT.sign, r: 0.15, h: 3 }]; for (const t of forest()) o.push({ n: t.n, r: t.k === 'coat' ? 0.14 : 0.1 + t.s * 0.07, h: 4 }); for (const h of city()) o.push({ n: h.n, r: Math.max(h.w, h.d) * 0.55, h: h.h });
   for (const [e, n, h] of HEADS) o.push({ n: place('quiet', e, n), r: h * 0.36, h }); for (const [e, n, h] of PYRAMIDS) o.push({ n: place('sand', e, n), r: h * 0.72, h: h * 0.4 }); for (const b of BUILDINGS) if (s.built[b.id] && b.id !== 'pond') o.push({ n: siteOf(b.id), r: b.r * (b.id === 'harbour' ? 0.3 : 0.72), h: b.id === 'chair' ? 1 : 3 }); o.push({ n: place('city', 6.6, 6.6), r: 0.7, h: 3 }, { n: place('city', 0, 2), r: 0.6, h: 4 });
   const W = longWall(); for (let i = 0; i < W.length; i++) { if (gap(i)) continue; o.push({ n: W[i], r: 0.55, h: 0.9 }); } return o;
 }
