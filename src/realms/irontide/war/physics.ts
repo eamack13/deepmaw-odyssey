@@ -103,7 +103,7 @@ export class TankBody {
   get heading() { const f = this.forward(); return Math.atan2(f.x, f.z); }
   grounded() { return this.vehicle.wheelInfos.some((w) => w.isInContact); }
   /** which way it was last told to go, how long it has waited to change direction, how fast this ground lets it go */
-  private stiff: number; private pause = 0; private told = 0; private turned = false; private idle = true; going = 1; /** speed along the hull before the last step, for what it runs into */ last = 0; /** the moment the driver opened it up from a standstill, for the puff of exhaust */ opened = false;
+  private stiff: number; private pause = 0; /** seconds it still skids, pushed by something much heavier */ shoved = 0; private told = 0; private turned = false; private idle = true; going = 1; /** speed along the hull before the last step, for what it runs into */ last = 0; /** the moment the driver opened it up from a standstill, for the puff of exhaust */ opened = false;
   /**
    * throttle -1..1 (W/S), steer -1..1 (A/D). Heavy but not sluggish: it answers at once and takes time to change. Off the
    * throttle it rolls on; the other way brakes hard, waits a breath and then backs up.
@@ -122,8 +122,8 @@ export class TankBody {
     // an engine with real low-down torque: on a climb it finds the extra force to beat gravity, up to what the tracks can grip
     const grade = pull !== 0 ? -fw.y * GRAVITY : 0, hold = Math.abs(fw.y) < 0.574 ? 1 : 0.55;
     const force = pull !== 0 ? (push * m * s.accel * mods.accel * (Math.abs(want) > Math.abs(v) || Math.sign(want) !== Math.sign(v) ? 1 : 0.6) - m * grade * hold) / wheels : 0;
-    const parked = throttle === 0 && Math.abs(v) < 0.25 && contact > 0.5 && this.up().y > 0.8 && tilt < 0.61;
-    for (let i = 0; i < wheels; i++) { this.vehicle.applyEngineForce(-force, i); const q = this.vehicle.wheelInfos[i]; q.suspensionStiffness = this.stiff * (1 + 12 * Math.max(0, SAG - 0.06 - q.suspensionLength)); } // (never cannon's own wheel brake: every wheel cancels the whole hull's motion, and a dozen of them kick it about)
+    const parked = throttle === 0 && Math.abs(v) < 0.25 && contact > 0.5 && this.up().y > 0.8 && tilt < 0.61 && this.shoved <= 0; this.shoved -= dt; const skid = this.shoved > 0 ? 0.25 : 3.2;
+    for (let i = 0; i < wheels; i++) { this.vehicle.applyEngineForce(-force, i); const q = this.vehicle.wheelInfos[i]; q.frictionSlip = skid; q.suspensionStiffness = this.stiff * (1 + 12 * Math.max(0, SAG - 0.06 - q.suspensionLength)); } // (never cannon's own wheel brake: every wheel cancels the whole hull's motion, and a dozen of them kick it about)
     const along = (dv: number) => { vel.x += fw.x * dv; vel.y += fw.y * dv; vel.z += fw.z * dv; }; let slow = 0;
     if (parked || (this.pause > 0 && !braking && contact > 0.5)) along(-vel.dot(fw) - fw.y * -GRAVITY * dt); // locked: it stays where it is on any hill it could climb
     else if (pull === 0 && contact > 0.2) { // rolling on (2.2 m/s lost each second) or braking (4.5); on the way down a hill the gears hold it as well
@@ -147,7 +147,7 @@ export class TankBody {
       vel.copy(q.vmult(vel));
     }
     // no sliding sideways across a gentle hill
-    if (contact > 0.5 && tilt < 0.44 && this.up().y > 0.88) { const side = vel.dot(rt), k = Math.min(1, dt * 14); vel.x -= rt.x * side * k; vel.z -= rt.z * side * k; }
+    if (this.shoved <= 0 && contact > 0.5 && tilt < 0.44 && this.up().y > 0.88) { const side = vel.dot(rt), k = Math.min(1, dt * 14); vel.x -= rt.x * side * k; vel.z -= rt.z * side * k; }
     this.level(dt);
     // still on its back after all that (wedged against something): the crew rights it (no soft-locks)
     if (this.up().y < 0.2) { this.flippedT += dt; if (this.flippedT > 4) this.right(); } else this.flippedT = 0;

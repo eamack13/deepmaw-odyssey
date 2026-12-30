@@ -396,3 +396,9 @@ for 3 s and measures kit triangles (20,604 today, 15,000 required), and prints w
     any of them. Crews share one report board per side, and a report takes 1.5 s to reach the others. F4 shows it all (`ai/minds.ts`).
 144. **Beached tanks can claw free, and railings do not stop shells** (2026-12-30). A hull lying on a bank with its wheels in the air used to
     be stuck for good, for the player too; bridges now have earth ramps at both ends, so there is no lip to climb.
+145. **One ground for eyes, tracks and shells** (2026-12-30). The drawn mesh, `heightAt` and the physics now split every square of ground the same
+    way (they differed by up to 2 m). cannon-es also tested only two of a square's four corners before a ray could hit it, so about 1 short ray
+    in 20 (a wheel, a step of a shell) went through a hillside; `physics.ts` gives it all four.
+146. **Springs by weight** (2026-12-30). The Maus bobs at 1.2 times a second as the document asks; lighter tanks ride stiffer (up to 2.3).
+147. **Ramming** (2026-12-30): damage goes with speed squared and the other's share of the weight, never over 35% of a tank at once, never between
+    friends. A tank pushed by one 1.6 times its weight skids instead of holding like a post.

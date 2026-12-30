@@ -350,6 +350,7 @@ export class Battle3D {
     for (const c of this.P.world.contacts) {
       const a = this.bodyUnit.get(c.bi), b = this.bodyUnit.get(c.bj), n = c.ni;
       if (a && b) {
+        for (const [u, o] of [[a, b], [b, a]] as const) if (!u.parked && o.st.spec.mass > u.st.spec.mass * 1.6 && o.alive) u.body.shoved = 0.5;
         const key = a.id < b.id ? `${a.id} ${b.id}` : `${b.id} ${a.id}`; if ((this.bumps.get(key) ?? -9) > this.t - 1) continue; const fa = a.body.forward(), fb = b.body.forward(), v = Math.abs((fa.x * a.body.last - fb.x * b.body.last) * n.x + (fa.z * a.body.last - fb.z * b.body.last) * n.z); if (v < 3.5) continue; this.bumps.set(key, this.t);
         const at = new THREE.Vector3(c.bi.position.x + c.ri.x, c.bi.position.y + c.ri.y, c.bi.position.z + c.ri.z), ma = a.st.spec.mass, mb = b.st.spec.mass; this.fx.spark(at, 8); this.sound?.('clank', at, 1); if (a.player || b.player) this.jolt = Math.max(this.jolt, 0.05);
         if (a.team === b.team || a.parked || b.parked) continue; for (const [u, o, m, M] of [[a, b, ma, mb], [b, a, mb, ma]] as const) if (u.alive && o.alive) { const d = Math.min(u.maxHp * 0.35, v * v * 3.2 * (M / (m + M))); if (o.player) this.event('hit', at, `Rammed  −${Math.round(d)}`, true); this.damage(u, d, o, this.unitPos(o)); }
