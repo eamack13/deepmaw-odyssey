@@ -186,7 +186,7 @@ export class FlightRun {
         if (c === 'skip') { this.style += 6; this.pop(p.skips > 1 ? 'DOUBLE SKIP!' : 'SKIP!', '#8fe4f4', true); D.audio.SFX.splash(); this.fx('skip', p.x, 0); }
         else { this.phase = 'splash'; this.endT = 0; D.audio.SFX.splash(); this.fx('splash', p.x, 0); break; }
       }
-      this.collide();
+      this.collide(dt);
     }
     // --- style: loops, skims
     let dp = p.pitch - before;
@@ -240,7 +240,7 @@ export class FlightRun {
   }
   private flockRide = 0; private riding: Flock | null = null;
 
-  private collide() {
+  private collide(dt: number) {
     const p = this.p, D = this.D;
     for (const r of this.rings) {
       if (r.taken || Math.abs(r.x - p.x) > 7 || Math.abs(r.y - p.y) > 7) continue;
@@ -259,7 +259,7 @@ export class FlightRun {
     for (const r of this.reaches) {
       r.cd = Math.max(0, r.cd - 1 / 120);
       const near = r.x - p.x;
-      if (r.kind === 'arm') r.rise = near < 70 && near > -20 ? Math.min(1, r.rise + 1 / 60) : Math.max(0, r.rise - 1 / 120);
+      if (r.kind === 'arm') r.rise = near < 70 && near > -20 ? Math.min(1, r.rise + dt) : Math.max(0, r.rise - dt / 2);
       const top = r.kind === 'kelp' ? r.h * (0.55 + 0.45 * Math.sin(p.t * 0.9 + r.ph)) : r.h * r.rise;
       if (r.cd <= 0 && Math.abs(near) < 4 && p.y < top) {
         r.cd = 3; this.grab = r.kind === 'arm' ? 0.9 : 0.35; p.vx *= 0.75;
