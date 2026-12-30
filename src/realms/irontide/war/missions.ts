@@ -106,7 +106,7 @@ export const SCRIPTS: Record<Exclude<MissionKind, 'range'>, Script> = {
   },
   convoy: {
     setup(b) {
-      for (let i = 0; i < 4; i++) b.spawn('minnow', 0, b.roadAt(0.95 - i * 0.012), Math.PI, { truck: true });
+      for (let i = 0; i < 4; i++) b.spawn('minnow', 0, b.roadAt(0.955 - i * 0.016), Math.PI, { truck: true });
       const v = b.T.villages; b.objectives.push({ name: v[0].name, pos: V(v[0].x, v[0].z, b), r: 50, owner: 0, cap: 0, kind: 'destination' });
       for (const q of [v[2], v[1]]) for (let i = b.heroic ? 0 : 1; i < 3; i++) { const u = b.spawn(i === 2 ? 'eel' : 'crab', 1, b.near(new THREE.Vector3(q.x, 0, q.z), 120), 0); u.ai.hold = new THREE.Vector3(q.x, 0, q.z); }
       for (let i = 0; i < 2; i++) b.spawnFighter(1); b.need = b.heroic ? 3 : 2;
