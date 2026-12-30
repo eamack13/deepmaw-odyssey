@@ -422,3 +422,8 @@ for 3 s and measures kit triangles (20,604 today, 15,000 required), and prints w
 156. **How the crews fight** (2026-12-30): each weighs about two dozen places and takes the best; a commander for each side hands out jobs every three seconds
     (cover fire, going round, holding, reserve), attacks in pushes, and lets only two, three or four aim at the player at once. Green crews push less often.
     The first battle leans the player's way on normal (enemy reserves 800, slower waves). A tank lying on its side rights itself after four seconds.
+157. **Flying comes before section 14's step 6** (2026-12-30): fighters can only use height and speed if the plane has real lift and drag, so section 7's
+    flight model and the fighter AI were built together, straight after the tank AI. The plane follows the document's table (dive pull-outs measured at 120 m/s).
+158. **Balance, normal only** (2026-12-30): Rustwater's clock is 11 minutes; at Low Lantern the next attack waits until fewer than four are left, and the last
+    one or two give up after two and a half minutes; the 6:15's engine has 3800 health. Heroic keeps its numbers except Rustwater's clock (7 minutes).
+159. **Pop-ups wait during a battle** (2026-12-30): rewards and lore notices are shown once it is over, never across the view.

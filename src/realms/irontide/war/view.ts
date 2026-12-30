@@ -17,6 +17,7 @@ import { groundHit, heightAt, N, HALF, SIZE } from './terrain';
 import { Battle3D, type BattleInput, type Unit } from './battle';
 import { leafClear } from './trees';
 import { PilotAssist, flyTo } from './plane';
+import { Motor } from './motor';
 import { CREW, type Skill } from '../../../systems/irontide';
 import { CHARS } from '../../../story/characters';
 
@@ -30,7 +31,7 @@ export class BattleView3D {
   finder = { t: 0, held: 0 }; private recoil = 0; private wasReload = 0;
   look = { yaw: 0, pitch: 0 }; // free look while flying
   aim: THREE.Vector3 | null = null; range = 0;
-  throttle = 0.85; private keyT = 0; private flying: object | null = null; private buffeting = 0; private assist = new PilotAssist(); private beepT = 0;
+  throttle = 0.85; private keyT = 0; private watching = false; private watch = 0; private motor: Motor; private flying: object | null = null; private buffeting = 0; private assist = new PilotAssist(); private beepT = 0;
   private drag: { x: number; y: number; moved: boolean } | null = null; private lastDrag = false; private pending: { x: number; y: number }[] = [];
   private mm: HTMLCanvasElement;
   private camPos = new THREE.Vector3(); private shake = 0; private shakeT = 0; calm = false; /** the shake slider, 0..1 */ shakeAmt = 1;
@@ -50,7 +51,7 @@ export class BattleView3D {
   minds = false;
   constructor(public D: DeepAPI, public b: Battle3D, public opts: { mouse: boolean; assist: boolean; xray?: boolean } = { mouse: false, assist: true }) {
     this.yaw = b.player.body.heading + Math.PI;
-    this.mm = this.minimap();
+    this.mm = this.minimap(); this.motor = new Motor(D.audio);
     const cv = D.cv;
     this.onDown = (e: PointerEvent) => { if (e.button === 0) { this.drag = { x: e.clientX, y: e.clientY, moved: false }; this.lastDrag = false; } if (e.button === 2) this.peep(); };
     this.onMove = (e: PointerEvent) => { const d = this.drag; if (!d || (this.b.plane && this.opts.mouse)) return; const dx = e.clientX - d.x, dy = e.clientY - d.y; if (!d.moved && Math.hypot(dx, dy) < 6) return; d.moved = true; d.x = e.clientX; d.y = e.clientY; this.rotate(-dx * 0.005, dy * 0.004); };
@@ -62,7 +63,13 @@ export class BattleView3D {
     if (b.def.kind === 'range') { this.tools = new RangeTools(D, b); b.after = (dt) => this.tools!.step(dt); }
   }
   private onDown: (e: PointerEvent) => void; private onMove: (e: PointerEvent) => void; private onUp: () => void; private onWheel: (e: WheelEvent) => void;
-  dispose() { const cv = this.D.cv; removeEventListener('keydown', this.onF3); this.picture.dispose(); this.hitcam.dispose(); cv.removeEventListener('pointerdown', this.onDown); removeEventListener('pointermove', this.onMove); removeEventListener('pointerup', this.onUp); cv.removeEventListener('wheel', this.onWheel); }
+  /** the engine and the wind, of the plane or the tank */
+  private hear() {
+    const b = this.b, a = b.plane?.a, u = b.player; if (b.state !== 'play') return;
+    if (a) { const v = a.speed, E = a.parts.engine, miss = E < 0.6 && Math.sin(b.t * 31) * Math.sin(b.t * 17) > 0.3 ? 0.5 : 1; this.motor.run((38 + a.throttle * 34 + v * 0.16) * (0.75 + 0.25 * E), (0.045 + a.throttle * 0.05) * miss, 420 + a.throttle * 700, Math.max(0, Math.min(1, (v - 45) / 100))); }
+    else if (u.alive && !b.lastFlight) { const v = Math.abs(u.body.speed), go = Math.min(1, v / u.st.spec.vmax); this.motor.run((21 + go * 17) * (u.engine > 0 ? 0.8 : 1), 0.03 + go * 0.035, 170 + go * 190, go * 0.12); }
+  }
+  dispose() { this.motor.dispose(); const cv = this.D.cv; removeEventListener('keydown', this.onF3); this.picture.dispose(); this.hitcam.dispose(); cv.removeEventListener('pointerdown', this.onDown); removeEventListener('pointermove', this.onMove); removeEventListener('pointerup', this.onUp); cv.removeEventListener('wheel', this.onWheel); }
   /** a trackpad sends a stream of small scrolls: gather them into one step of the glass at a time */
   private notch(e: WheelEvent) {
     const t = e.timeStamp; if (t - this.wheelAt > 250) this.wheel = 0; this.wheelAt = t; this.wheel += e.deltaY; if (Math.abs(this.wheel) < 40) return;
@@ -89,6 +96,7 @@ export class BattleView3D {
     // one-shot keys are consumed when handled, so a press acts exactly once however the frames fall
     const P = new Proxy(Pk, { get: (o, k: string) => { const v = !!o[k]; if (v) o[k] = false; return v; } });
     const out: BattleInput = { throttle: 0, steer: 0, aim: null, fire: false, flight: null, guns: false, bomb: false, missile: false };
+    if (b.lastFlight) { out.skip = !!(P['Space'] || P['KeyQ'] || P['Enter'] || I.clicks.splice(0).length); return out; }
     if (b.plane) {
       if (K['KeyW']) this.throttle = Math.min(1, this.throttle + dt * 0.6); if (K['KeyS']) this.throttle = Math.max(0, this.throttle - dt * 0.6);
       const on = (a: string, z: string) => (K[a] ? 1 : 0) - (K[z] ? 1 : 0);
@@ -101,7 +109,7 @@ export class BattleView3D {
       out.guns ||= !!K['Space']; out.bomb = !!P['KeyB']; out.missile = !!P['KeyR'];
       if (P['KeyF']) b.planeFlares(b.plane.a);
       if (P['KeyQ']) b.land('back');
-      if (P['KeyC'] || (!this.drag && Math.abs(this.look.yaw) + Math.abs(this.look.pitch) > 0)) { this.look.yaw *= 1 - Math.min(1, dt * 3); this.look.pitch *= 1 - Math.min(1, dt * 3); }
+      this.watching = !!K['KeyC']; if (P['KeyC'] || (!this.drag && Math.abs(this.look.yaw) + Math.abs(this.look.pitch) > 0)) { this.look.yaw *= 1 - Math.min(1, dt * 3); this.look.pitch *= 1 - Math.min(1, dt * 3); }
       return out;
     }
     // the camera: arrows orbit (slower in the scope)
@@ -159,7 +167,11 @@ export class BattleView3D {
     const b = this.b, aspect = sizeGL(this.quality), R = getGL().renderer;
     if (this.camera.aspect !== aspect) { this.camera.aspect = aspect; this.camera.updateProjectionMatrix(); }
     const cam = this.camera;
-    if (b.plane) {
+    this.hear();
+    if (b.lastFlight) { // watch it go down
+      const f = b.lastFlight.f, at = b.falls.find((w) => w.f === f)!.group.position, want = at.clone().addScaledVector(f.vel.clone().setY(0).normalize(), -24); want.y += 9; const gy = heightAt(b.T, want.x, want.z) + 3; if (want.y < gy) want.y = gy;
+      if (this.camPos.distanceToSquared(want) > 1e4) this.camPos.copy(want); if (!f.down) this.camPos.addScaledVector(f.vel, dt * 0.8); this.camPos.lerp(want, 1 - Math.exp(-dt * 3)); cam.position.copy(this.camPos); cam.up.set(0, 1, 0); cam.lookAt(at); this.lens(dt, 60);
+    } else if (b.plane) {
       b.player.model.group.visible = true;
       // follow the plane as it is drawn (between two physics steps), so the picture never judders
       const pg = b.plane.model.group, up = new THREE.Vector3(0, 1, 0).applyQuaternion(pg.quaternion);
@@ -167,10 +179,13 @@ export class BattleView3D {
       const back = new THREE.Vector3(0, 0, -1).applyQuaternion(q), A = b.plane.a;
       const want = pg.position.clone().addScaledVector(back, 20).addScaledVector(up, 5);
       const gy = heightAt(b.T, want.x, want.z) + 3; if (want.y < gy) want.y = gy;
-      if (this.camPos.distanceToSquared(want) > 90000 || this.flying !== A) this.camPos.copy(want); this.flying = A; this.camPos.lerp(want, 1 - Math.exp(-dt * 6)); cam.position.copy(this.camPos);
+      if (this.camPos.distanceToSquared(want) > 2025 || this.flying !== A) this.camPos.copy(want); this.flying = A; this.camPos.addScaledVector(A.vel, dt * 0.85); /* it goes along with the plane, and only the turns lag */ this.camPos.lerp(want, 1 - Math.exp(-dt * 6)); cam.position.copy(this.camPos);
       // the horizon tips with the plane, but only by a third of the way
       const ahead = new THREE.Vector3(0, 0, 1).applyQuaternion(pg.quaternion), roll = Math.atan2(-A.right().y, up.y); if (Math.abs(ahead.y) < 0.8 && Math.abs(roll) < 1.7) cam.up.set(0, 1, 0).applyAxisAngle(ahead, roll * 0.35); else cam.up.copy(up.lerp(new THREE.Vector3(0, 1, 0), 0.4));
       cam.lookAt(pg.position.clone().addScaledVector(new THREE.Vector3(0, 0, 1).applyQuaternion(q), 40));
+      // C held: look past the plane at the nearest enemy
+      const foe = b.planes.filter((p) => p.a.alive && p.a.team === 1).sort((x, y) => x.a.pos.distanceTo(A.pos) - y.a.pos.distanceTo(A.pos))[0]; this.watch += ((this.watching && foe ? 1 : 0) - this.watch) * (1 - Math.exp(-dt * 7));
+      if (this.watch > 0.01 && foe) { const d = foe.a.pos.clone().sub(pg.position).normalize(), eye = pg.position.clone().addScaledVector(d, -20); eye.y += 6; const g2 = heightAt(b.T, eye.x, eye.z) + 3; if (eye.y < g2) eye.y = g2; const q0 = cam.quaternion.clone(); cam.position.lerp(eye, this.watch); cam.up.set(0, 1, 0); cam.lookAt(foe.a.pos); cam.quaternion.slerpQuaternions(q0, cam.quaternion.clone(), this.watch); }
       // it shakes before the wing lets go, and when it goes too fast
       const rough = Math.max(Math.min(1, A.buffet * 1.6), Math.min(1, Math.max(0, A.speed - 135) / 40)); if (rough > 0.05 && !this.calm) { const s = b.t * 47, k = rough * 0.007; cam.rotateX(Math.sin(s) * k); cam.rotateY(Math.sin(s * 1.37 + 1) * k); }
       if (rough > 0.12 && b.t > this.buffeting) { this.buffeting = b.t + 0.11; this.D.audio.noise(0.09, 0.05 + 0.08 * rough, 170, 0.8, 'lowpass', 0, 0.6); }
@@ -293,7 +308,7 @@ const eye = b.sightEye(u); this.mag += (ZOOMS[this.zoom] - this.mag) * (1 - Math
     // what just happened: over the place it happened, or (news) in a short stack under the mission panel
     b.events.filter((e) => e.mine && e.kind === 'info').slice(-3).reverse().forEach((e, i) => { ctx.globalAlpha = Math.min(1, (2.5 - e.t) * 2) * (i ? 0.6 : 1); txt(e.text, V.w / 2, 98 + i * 22, i ? 14 : 17, '#ffe8c0', 'center', 800); ctx.globalAlpha = 1; });
     for (const e of b.events) { if (!e.mine || e.kind === 'info') continue; const pr = this.project(e.pos.clone().add(new THREE.Vector3(0, 6 + e.t * 4, 0))); if (!pr.vis) continue; const col = e.kind === 'ricochet' ? '#fff0a0' : e.kind === 'kill' || e.kind === 'planedown' ? '#ffb070' : e.kind === 'nopen' ? '#c8c0b0' : e.kind === 'shout' ? '#ffffff' : e.kind === 'cap' ? '#9ff8e8' : '#ffd8a0', big = e.kind === 'kill', w = e.text.length * 8; let y = pr.y; for (let k = 0; k < 4 && !room(pr.x - w / 2, y - 9, w, 18); k++) y -= 19; txt(e.text, pr.x, y, big ? 20 : 15, col, 'center', 800); }
-    if (b.plane) this.planeHud(); else if (b.scope && u.alive) this.scopeHud(); else this.tankCrosshair();
+    if (b.lastFlight) { txt(b.lastFlight.why, V.w / 2, V.h * 0.3, 24, '#ffd8a0', 'center', 800); txt('The Maus is safe. Press Space to go back to it.', V.w / 2, V.h * 0.3 + 28, 14, '#e8dcc0', 'center', 600); } else if (b.plane) this.planeHud(); else if (b.scope && u.alive) this.scopeHud(); else this.tankCrosshair();
     this.hurtHud(); this.missileHud(); ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0;
     // top: the mission and what it asks
     if (!sighting) { const st = b.script.status(b), rings = b.objectives.filter((o) => o.kind === 'point'); ctx.font = `600 12.5px ${FONT}`; const pw = Math.max(320, ctx.measureText(st).width + rings.length * 30 + 50); panel(V.w / 2 - pw / 2, 10, pw, 62);
@@ -430,6 +445,10 @@ const eye = b.sightEye(u); this.mag += (ZOOMS[this.zoom] - this.mag) * (1 - Math
     const lk = b.lockTarget(); if (lk) { const pr = this.project(lk.pos); if (pr.vis) { ctx.strokeStyle = '#ff4a3a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(pr.x, pr.y, 22, 0, Math.PI * 2); ctx.stroke(); D.ui.txt('LOCK', pr.x, pr.y + 34, 11, '#ff4a3a', 'center', FONT, 800); } }
     // CCIP: where a bomb would land now
     const ip = b.ccip(); if (ip && a.bombs > 0) { const pr = this.project(ip); if (pr.vis) { ctx.strokeStyle = green; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(pr.x, pr.y, 9, 0, Math.PI * 2); ctx.moveTo(pr.x, pr.y - 14); ctx.lineTo(pr.x, pr.y + 14); ctx.stroke(); if (nose.vis) { ctx.setLineDash([2, 6]); ctx.beginPath(); ctx.moveTo(nose.x, nose.y); ctx.lineTo(pr.x, pr.y); ctx.stroke(); ctx.setLineDash([]); } D.ui.txt('BOMB', pr.x + 14, pr.y + 4, 10, green, 'left', FONT, 700); } }
+    // the strip: where to mend and rearm, louder when there is need of it
+    if (b.strip) { const S = b.strip, sp = new THREE.Vector3(S.x, heightAt(b.T, S.x, S.z) + 4, S.z), d = sp.distanceTo(a.pos), need = a.hp < a.maxHp * 0.6 || (!a.bombs && !a.missiles), pr = this.project(sp); if (pr.vis && (need || d < 900)) D.ui.txt(`STRIP ${Math.round(d)} m`, pr.x, pr.y, need ? 13 : 11, need ? '#9ff8e8' : 'rgba(159,248,232,0.7)', 'center', FONT, 800);
+      if (d < 700 && a.pos.y - heightAt(b.T, a.pos.x, a.pos.z) < 90 && !a.landed && (need || this.throttle < 0.4)) D.ui.txt(a.speed > 72 ? 'Too fast to land: hold S' : 'Good speed: touch down between the white panels', cx, cy + 128, 14, '#9ff8e8', 'center', FONT, 700); if (a.landed && a.brake) D.ui.txt('The ground crew is at work', cx, cy + 128, 15, '#9ff8e8', 'center', FONT, 700);
+      const hurt = (Object.entries(a.parts) as [string, number][]).filter(([, v]) => v < 0.6).map(([k]) => (k === 'left' || k === 'right' ? `${k} wing` : k)); if (hurt.length) D.ui.txt(`hit: ${hurt.join(', ')}`, cx, V.h - 114, 12, '#ff9a7a', 'center', FONT, 700); }
     // speed, altitude, throttle
     const gy = heightAt(b.T, a.pos.x, a.pos.z);
     D.ui.txt(`${Math.round(a.speed * 3.6)} km/h`, cx - 210, cy, 16, green, 'right', FONT, 800);

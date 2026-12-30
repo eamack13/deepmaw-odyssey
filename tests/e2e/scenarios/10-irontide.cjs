@@ -137,7 +137,7 @@ module.exports.run = async (g) => {
   assert(out.x > 1500 && out.vx > 50 && out.land > 0 && Math.abs(out.land - out.next) < 12 && out.tiles > 40, 'past the edge the plane flies on over real land: ' + JSON.stringify(out));
   // a crash brings you back to the Maus: no reset, no lost life
   const lives = await B('return b.lives;');
-  await B('b.plane.a.pos.y = b.plane.a.pos.y - 9999;'); await g.advance(0.3);
+  await B('b.plane.a.pos.y = b.plane.a.pos.y - 9999;'); await g.advance(0.3); assert(await B('return !!b.lastFlight && u.parked;'), 'the camera stays with the plane for a moment'); await g.advance(2.6);
   assert(await B('return !b.plane && !u.parked && b.state === "play";') && await B('return b.lives;') === lives, 'a plane crash returns you to the Maus without a reset');
   await g.shot('m6-08-back-in-the-maus');
   // being hit shows where from: a blow from behind and to the right marks that side, then fades

@@ -153,7 +153,7 @@ export const SCRIPTS: Record<Exclude<MissionKind, 'range'>, Script> = {
         const a = [Math.PI, Math.PI * 0.5, Math.PI * 1.35, 0.3, Math.PI * 0.8, Math.PI * 1.7][b.wave], c = p.pos, at = b.edge(c, a, 420); b.wave++; b.waveT = b.heroic ? 72 : 90;
         for (const u of wave(b, (['crab', 'crab', 'squid', 'crab', 'eel', 'crab', 'squid'] as TankKind[]).slice(0, (b.heroic ? 3 : 2) + b.wave), at, 70)) u.ai.mark = p; const side = ['south', 'south-east', 'east', 'north-east', 'north', 'north-west', 'west', 'south-west'][Math.round((((Math.atan2(at.x - c.x, at.z - c.z) / 6.2832) + 1) % 1) * 8) % 8];
         b.event('info', c, `Attack ${b.wave} of ${b.need}: from the ${side}`, true); b.say('Morse', `Hmmmm. Engines. ${side[0].toUpperCase() + side.slice(1)}.`); b.player.flares = Math.min(12, b.player.flares + 3); b.reinforce(b.heroic ? 3 : 5); } }
-      else if (!left) b.end(true);
+      else if (!left) b.end(true); else if ((b.waveT -= dt) < -60 && left < 3) { b.say('Squint', 'They’re leaving. The light’s still on.'); b.end(true); } // the last of them do not hide in the dark for ever
     },
     goal(b, u) { return u.team === 1 ? b.objectives[0].pos : undefined; },
     status(b) { const p = b.objectives[0].prop!; return `attack ${Math.min(b.need, Math.max(1, b.wave))} of ${b.need}  ·  lantern ${Math.max(0, Math.round(p.hp / p.maxHp * 100))}%  ·  ${foes(b).length} out there`; },
