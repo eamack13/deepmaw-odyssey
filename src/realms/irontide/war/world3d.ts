@@ -320,6 +320,8 @@ vec3 wcol = mix(vec3(0.115, 0.10, 0.052), vec3(0.018, 0.042, 0.036), smoothstep(
     }
     // orchards: rows of small round trees, eight metres apart, with one missing here and there
     const O = mulberry(T.seed * 211 + 3); for (const p of T.plots) if (p.orchard) { const c = Math.cos(p.rot), s = Math.sin(p.rot); for (let u = -p.w + 6; u <= p.w - 5; u += 8) for (let v = -p.d + 6; v <= p.d - 5; v += 7) { if (O() < 0.09) continue; const a = u + (O() - 0.5) * 0.9, b = v + (O() - 0.5) * 0.9, x = p.x + a * c + b * s, z = p.z - a * s + b * c, y = heightAt(T, x, z); if (y > T.waterY + 1) plant(3, x, z, y, 4.6 + O() * 1.5); } }
+    // and a tree or two by most of the houses
+    for (const v of T.villages) for (const h of v.houses) for (let k = 0; k < 2; k++) { if (O() < 0.35) continue; const a = O() * 6.28, d = Math.hypot(h.w, h.d) / 2 + 3 + O() * 5, x = h.x + Math.cos(a) * d, z = h.z + Math.sin(a) * d, y = heightAt(T, x, z); if (y < T.waterY + 1 || distToPolyline(x, z, T.road).d < 9 || (T.rail.length && distToPolyline(x, z, T.rail).d < 9) || v.houses.some((q) => q !== h && Math.hypot(q.x - x, q.z - z) < Math.hypot(q.w, q.d) / 2 + 2)) continue; plant(O() < 0.3 ? 4 : 3, x, z, y, 6 + O() * 5); }
     this.forest = new Forest(this.trees, this.quality); this.scene.add(this.forest.group);
   }
   private treeMatrix(t: Tree) {
