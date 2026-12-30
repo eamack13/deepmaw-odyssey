@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { flyTo } from '../../src/realms/irontide/war/plane';
 import { Frame, from, ground, grid, gridAt, LANDS, landAt, N, place, R, Walker } from '../../src/systems/smallworld/ball';
 import { DAYS, freeDay, lapPlan, planFor } from '../../src/systems/smallworld/days';
+import { ERRAND } from '../../src/systems/smallworld/map';
 import { Ace, Flyer, FLOWER, sees, Sky, still } from '../../src/systems/smallworld/sky';
 import { LETTERS, nextLetter } from '../../src/story/letters';
 import { ledgerNames, NAMES_BEFORE } from '../../src/story/chapter12';
@@ -23,6 +24,7 @@ describe('the ball', () => {
 describe('the air', () => {
   it('nobody sees through a planet', () => { const a = new Frame(from(0, 0)); expect(sees(a, 10, new Frame(from(0, 30)), 10)).toBe(true); expect(sees(a, 10, new Frame(from(0, 100)), 10)).toBe(false); });
   for (const d of days) it(`${d.name}: an ordinary pilot gets there on Easy`, () => { const w = [1, 2, 3].map((s) => play(d.id, 'easy', s)); console.log(d.id, w.map((q) => `${q.S.over || '...'} ${Math.round(q.t)}s glow ${q.S.glow} hearts ${q.S.hearts} score ${q.S.score} shots ${q.S.shotsFired}/${q.S.hits}`).join(' | ')); expect(w.filter((q) => q.S.over === 'won').length).toBeGreaterThanOrEqual(2); for (const q of w) expect(q.worst).toBeLessThanOrEqual(2); });
+  it('the Unsent never turns into a chase without an end: opened within four minutes, every time', () => { for (let seed = 1; seed <= 14; seed++) { const w = play('unsent', 'normal', seed); expect(w.S.over, `seed ${seed}`).toBe('won'); expect(w.t).toBeLessThan(240); } });
   it('left alone, the flower goes dark, and calm never lets it', () => { const run = (level: 'easy' | 'calm') => { const S = new Sky(planFor(DAYS[0], freshSmall(), level), FLOWER); S.me.a.pos.y = 60 * 8; for (let i = 0; i < 60 * 240 && !S.over; i++) S.update(DT, still()); return S; }; expect(run('easy').glow).toBeLessThan(6); expect(run('calm').over).toBe(''); });
   it('a lap can be flown in under 100 seconds, with the throttle open', () => { const S = new Sky(lapPlan(freshSmall(), 'easy'), FLOWER), A = new Ace(S); while (!S.over && S.t < 200) { const k = A.step(DT); k.boost = true; S.update(DT, k); } expect(S.over).toBe('won'); expect(S.lap).toBeLessThan(100); expect(S.lap).toBeGreaterThan(40); });
   it('free days grow, and stop growing', () => { const s = freshSmall(); s.bells = 2; const a = freeDay(s).raiders!.length; for (const d of DAYS) s.days[d.id] = true; s.bells = 500; const b = freeDay(s); expect(a).toBeLessThan(6); expect(b.raiders!.length).toBeLessThanOrEqual(14); });
@@ -33,6 +35,6 @@ describe('the Light', () => {
 
 describe('letters, errands and the Ledger', () => {
   it('no letter comes twice until all of them have been read', () => { const s = freshSmall(), seen = new Set<number>(); for (let i = 0; i < LETTERS.length; i++) { const n = nextLetter(s.letters); expect(seen.has(n)).toBe(false); seen.add(n); s.letters.push(String(n)); } expect(seen.size).toBe(LETTERS.length); expect(LETTERS[nextLetter(s.letters)]).toBeTruthy(); });
-  it('every errand has three things on its own land, and a place to take them', () => { expect(ERRANDS.length).toBe(7); for (const e of ERRANDS) { expect(e.things.length).toBe(3); for (const [x, z] of [...e.things, e.goal]) { const n = place(e.land, x, z); expect(landAt(n).id).toBe(e.land); expect(ground(n)).toBeGreaterThan(0); } } });
+  it('every errand has three things on its own land, and a place to take them', () => { expect(ERRAND.map((e) => e.land).sort()).toEqual([...ERRANDS].sort()); for (const e of ERRAND) { expect(e.things.length).toBe(3); for (const [x, z] of [...e.things, e.goal]) { const n = place(e.land, x, z); expect(landAt(n).id).toBe(e.land); expect(ground(n)).toBeGreaterThan(0); } } });
   it('the Ledger keeps every name that has been signed, and the last one is yours', () => { const s = freshState(); expect(ledgerNames(s).slice(0, NAMES_BEFORE.length)).toEqual(NAMES_BEFORE); s.ledger = ['Ada']; expect(ledgerNames(s).at(-1)).toBe('Ada'); expect(ledgerNames(s, true)).toEqual(NAMES_BEFORE); s.ledger.push('Bo'); expect(ledgerNames(s, true).at(-1)).toBe('Ada'); });
 });
