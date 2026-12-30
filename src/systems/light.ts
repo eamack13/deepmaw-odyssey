@@ -46,7 +46,15 @@ export function worldLight(s: GameState, w: WorldId): number {
 }
 
 export function nextLamp(s: GameState): LampDef | null { return LAMPS[s.odyssey.lampsLit] ?? null; }
+/** After the crystal's been turned the lamps take light from anywhere, and are lit in five goes. The supper alone is enough. */
+export const POOL = [6, 14, 22, 31, 40], GROUP = [3, 5, 8, 10, 12];
+export const facetLight = (s: GameState) => (['deep', 'skyward', 'grotto', 'irontide', 'armada', 'smallworld'] as const).reduce((a, w) => a + worldLight(s, w), 0) + (s.refraction.aim ? 40 : 0);
+/** how many lamps there would be if you kindled now, and what the next ones need */
+export function pooled(s: GameState) { const L = facetLight(s); let to = s.odyssey.lampsLit; POOL.forEach((p, i) => { if (L >= p) to = Math.max(to, GROUP[i]); }); const next = GROUP.findIndex((g) => g > s.odyssey.lampsLit); return { have: L, to, need: next < 0 ? 0 : POOL[next], upTo: next < 0 ? 12 : GROUP[next] }; }
+/** doors: once you've turned the crystal, everywhere you have been stays open */
+export const doorsLit = (s: GameState) => (s.loops > 0 ? Math.max(12, s.odyssey.lampsLit) : s.odyssey.lampsLit);
 export function canKindle(s: GameState): boolean {
+  if (s.loops > 0) return s.odyssey.lampsLit < 12 && pooled(s).to > s.odyssey.lampsLit;
   const L = nextLamp(s);
   if (!L || L.world === 'none' || L.world === 'refraction') return false;
   return worldLight(s, L.world) >= L.need;
