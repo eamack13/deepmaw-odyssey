@@ -15,6 +15,10 @@ export const CHAPTER12: Record<string, Scene> = {
   ], fx: { flags: { ledgerSeen: true }, aff: { wren: 2 } } },
   ledger_wait: { id: 'ledger_wait', lines: [{ s: 'narr', t: 'Three locks, three keys, all turned, all left there. You could. You find that you’d rather be asked.' }] },
 
+  ledger_read: { id: 'ledger_read', lines: [
+    { s: 'narr', t: 'The lamp’s been trimmed. The book is open at today, or at some day, and there’s your name, in your own writing, not getting any better.' },
+    { s: 'narr', t: 'Above it are the others. You read them all, from the top. It seems polite.' }] },
+
   walls_start: { id: 'walls_start', who: 'aster', lines: [
     { s: 'aster', t: 'The fat ones leave a wall behind them. Paper. You can go over, or round, or through, and through feels exactly how you’d think.' },
     { s: 'aster', t: 'Get past six and they give up. They’re not proud. They’re stationery.' }] },
@@ -122,4 +126,4 @@ export const CHAPTER12: Record<string, Scene> = {
 
 /** the names in the book: those already signed first, then the ones she wrote for you */
 export const NAMES_BEFORE = ['Tam Orrell', 'E. Finch', 'the one with the cough', 'Ada (two d’s, she said, then one)', 'Marrow', 'Jonquil Reyes', 'no name given, liked the stairs', 'Ansel', 'D.'];
-export function ledgerNames(s: GameState): string[] { const signed = s.ledger ?? []; return [...NAMES_BEFORE.slice(0, Math.max(0, 9 - signed.length)), ...signed]; }
+export function ledgerNames(s: GameState, butLast = false): string[] { const signed = (s.ledger ?? []).slice(0, butLast ? -1 : undefined); return [...NAMES_BEFORE.slice(0, Math.max(0, 9 - signed.length)), ...signed]; }
