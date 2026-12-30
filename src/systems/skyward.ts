@@ -25,10 +25,11 @@ export const SKY_UPGRADES: UpDef[] = [
 ];
 export const UP_BY_ID = Object.fromEntries(SKY_UPGRADES.map((u) => [u.id, u])) as Record<UpId, UpDef>;
 
-export function upCost(id: UpId, level: number): number {
+/** what it costs; `off` is what somebody takes off it for a friend */
+export function upCost(id: UpId, level: number, off = 1): number {
   const u = UP_BY_ID[id];
   if (level >= u.max) return Infinity;
-  return Math.round(u.base * Math.pow(u.growth, level));
+  return Math.round(u.base * Math.pow(u.growth, level) * off);
 }
 export function totalUpLevels(sky: SkyState): number { let n = 0; for (const u of SKY_UPGRADES) n += sky.up[u.id] || 0; return n; }
 export const MAX_UP_LEVELS = SKY_UPGRADES.reduce((a, u) => a + u.max, 0);
@@ -225,11 +226,11 @@ export function simulateGlide(st: PlaneStats, env: FlightEnv = CALM, maxT = 240)
 
 /** What to buy next (docs/research/launch-upgrade.md rule 12): the upgrade that adds the most distance per paper among
  *  those you can afford now; if none is affordable, the cheapest one to save for. `gain` is the simulated extra distance. */
-export function recommendUpgrade(sky: SkyState, paper: number, relics = 0): { id: UpId; name: string; level: string; cost: number; gain: number; afford: boolean } | null {
+export function recommendUpgrade(sky: SkyState, paper: number, relics = 0, off = 1): { id: UpId; name: string; level: string; cost: number; gain: number; afford: boolean } | null {
   const base = simulateGlide(planeStats(sky, relics)).dist;
   let best: { id: UpId; name: string; level: string; cost: number; gain: number; afford: boolean } | null = null, bestScore = -Infinity;
   for (const u of SKY_UPGRADES) {
-    const l = sky.up[u.id] || 0, cost = upCost(u.id, l); if (!Number.isFinite(cost)) continue;
+    const l = sky.up[u.id] || 0, cost = upCost(u.id, l, off); if (!Number.isFinite(cost)) continue;
     const next = { ...sky, up: { ...sky.up, [u.id]: l + 1 } } as SkyState;
     const gain = Math.max(0, simulateGlide(planeStats(next, relics)).dist / Math.max(1, base) - 1), afford = cost <= paper;
     const score = afford ? 1e6 + gain / cost : -cost;

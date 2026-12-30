@@ -4,6 +4,7 @@
 // - Out of the sight a light aim assist settles the gun on a tank near the crosshair (off in the pause panel).
 // - Shift (or right-click, or the Scope button) is a sniper scope: zoom, a range finder, gravity-drop marks.
 // - In the air: keys, or (if switched on) the plane follows the pointer; a chase camera with free look (drag), a CCIP bomb pipper, lead circles, a lock box.
+import { cast } from '../../../story/cast';
 import { HitCam } from './hitcam';
 import { drawMinds } from './ai/minds';
 import * as THREE from 'three';
@@ -309,7 +310,7 @@ const eye = b.sightEye(u); this.mag += (ZOOMS[this.zoom] - this.mag) * (1 - Math
     const panel = (x: number, y: number, w: number, h: number) => { ctx.fillStyle = 'rgba(14,12,9,0.62)'; D.ui.rr(x, y, w, h, 8); ctx.fill(); ctx.strokeStyle = 'rgba(216,208,192,0.18)'; ctx.lineWidth = 1; ctx.stroke(); };
     // what is not changing fades; the buttons come out for a finger, for Tab, or when the pointer goes to their corner
     const dt = Math.min(0.1, Math.max(0, performance.now() - this.hudAt) / 1000), I = D.Input; this.hudAt = performance.now(); const near = I.my > V.h - 150 && I.mx > V.w - 620; this.btnT = this.fingers || near || (I.keys as Record<string, boolean>)['Tab'] ? 2 : this.btnT - dt; const showB = !u.alive ? 0 : Math.max(0, Math.min(1, this.btnT * 2));
-    const stTop = b.script.status(b).replace(/\d+ : \d+|\d+:\d+/g, ''), stTank = `${Math.round(u.hp / 40)} ${b.ammo} ${u.reload > 0} ${b.lives} ${u.tracks > 0} ${u.fire > 0} ${u.jam > 0}`; if (this.seen.was[0] !== stTop) { this.seen.was[0] = stTop; this.seen.top = 7; } if (this.seen.was[1] !== stTank) { this.seen.was[1] = stTank; this.seen.tank = 5; } this.seen.top -= dt; this.seen.tank -= dt;
+    const stTop = cast(b.script.status(b)).replace(/\d+ : \d+|\d+:\d+/g, ''), stTank = `${Math.round(u.hp / 40)} ${b.ammo} ${u.reload > 0} ${b.lives} ${u.tracks > 0} ${u.fire > 0} ${u.jam > 0}`; if (this.seen.was[0] !== stTop) { this.seen.was[0] = stTop; this.seen.top = 7; } if (this.seen.was[1] !== stTank) { this.seen.was[1] = stTank; this.seen.tank = 5; } this.seen.top -= dt; this.seen.tank -= dt;
     const fade = (t: number, low: number) => low + (1 - low) * Math.max(0, Math.min(1, t)), edge = (on: boolean) => { ctx.shadowColor = on ? 'rgba(0,0,0,0.9)' : 'transparent'; ctx.shadowBlur = on ? 4 : 0; };
     // everything drawn straight onto the world gets a dark edge, so it reads against bright cloud as well as dark hills
     this.cloudHud(); const sighting = b.scope && !b.plane && u.alive; // in the sight only the glass, the range, the shell and her health are drawn
@@ -347,7 +348,7 @@ const eye = b.sightEye(u); this.mag += (ZOOMS[this.zoom] - this.mag) * (1 - Math
     if (b.lastFlight) { txt(b.lastFlight.why, V.w / 2, V.h * 0.3, 24, '#ffd8a0', 'center', 800); txt('The Maus is safe. Press Space to go back to it.', V.w / 2, V.h * 0.3 + 28, 14, '#e8dcc0', 'center', 600); } else if (b.plane) this.planeHud(); else if (b.scope && u.alive) this.scopeHud(); else if (u.alive) this.tankCrosshair();
     this.hurtHud(); this.missileHud(); ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0;
     // top: the mission and what it asks
-    if (!sighting) { const st = b.script.status(b), rings = b.objectives.filter((o) => o.kind === 'point'); ctx.font = `600 12.5px ${FONT}`; const pw = ctx.measureText(st).width + rings.length * 30 + 20; ctx.globalAlpha = fade(this.seen.top, 0.55); edge(true);
+    if (!sighting) { const st = cast(b.script.status(b)), rings = b.objectives.filter((o) => o.kind === 'point'); ctx.font = `600 12.5px ${FONT}`; const pw = ctx.measureText(st).width + rings.length * 30 + 20; ctx.globalAlpha = fade(this.seen.top, 0.55); edge(true);
     txt(b.def.name.toUpperCase() + (b.heroic ? '  ·  HEROIC' : ''), V.w / 2, 24, 13, b.heroic ? '#ffc070' : '#efe4c8', 'center', 700); ctx.strokeStyle = 'rgba(239,228,200,0.45)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(V.w / 2 - 70, 34.5); ctx.lineTo(V.w / 2 + 70, 34.5); ctx.stroke();
     txt(st, V.w / 2 - rings.length * 14, 48, 12.5, '#e8dcc0', 'center', 600);
     rings.forEach((o, i) => { const x = V.w / 2 + pw / 2 - rings.length * 28 + 12 + i * 28, col = o.owner === 0 ? '#7fd8ff' : o.owner === 1 ? '#ff6a4a' : '#d8d0c0'; ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, 48, 9, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = '#f4ecd8'; ctx.lineWidth = 2.5; if (Math.abs(o.cap) < 1) { ctx.beginPath(); ctx.arc(x, 48, 10.5, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.abs(o.cap)); ctx.stroke(); } edge(false); txt(o.name, x, 49, 10.5, '#141210', 'center', 800); edge(true); }); ctx.globalAlpha = 1; edge(false);

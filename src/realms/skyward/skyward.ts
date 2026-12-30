@@ -54,6 +54,8 @@ export function skywardRealm(game: Game): Realm {
 
   const say = (text: string, col = '#3a2a4a') => D.ui.showToast(text, col);
   const sky = () => s.sky;
+  /** he can’t get over the stranger and the ladder */
+  const owed = () => (s.odyssey.flags.pipOwes ? 0.5 : 1);
 
   function startScene(id: string) { dlg = new DialogueRunner(s, CHAPTER2, id); reported = 0; }
   function flush() {
@@ -116,7 +118,7 @@ export function skywardRealm(game: Game): Realm {
     MAPS.forEach((m, i) => { if (!before.scouted[i] && mapScouted(sky(), i)) unlocks.push(`Scouted from the air: ${m.name}`); });
     TOWER_ORDER.forEach((id, i) => { if (!before.towers[i] && towerUnlocked(sky(), id)) unlocks.push(`Tower parts found: ${TOWERS[id].name}`); });
     if (o.rival && s.odyssey.quests.q_race === 'active') queue.push(o.beatRival ? 'cassius_sky_won' : 'cassius_sky_lost');
-    results = { run, zone: o.stats.zone, unlocks, stats: o.stats, next: recommendUpgrade(sky(), s.wallet.mats.paper || 0, totalRelics(s)) };
+    results = { run, zone: o.stats.zone, unlocks, stats: o.stats, next: recommendUpgrade(sky(), s.wallet.mats.paper || 0, totalRelics(s), owed()) };
     mode = 'results'; flight?.dispose(); flight = null;
     game.markDirty(); game.save(true);
   }
@@ -165,7 +167,7 @@ export function skywardRealm(game: Game): Realm {
     if (three) {
       nest3 ??= new NestScene3D(s.settings.quality);
       const sp = dlg?.line && !dlg.choosing ? dlg.line.s : null, on = sp === 'you' ? 'hero' : sp && ['pip', 'bramble', 'fennimore'].includes(sp) ? sp : null;
-      nest3.render({ Vw: V.w, Vh: V.h, t, dt: Math.min(0.05, Math.max(0, t - nestT)), tier: craftTier(sky()), up: sky().up, morph: morphStage(sky()), goals: sky().goal, spots: spots(), speaker: on, talking: !!dlg && dlg.shown < dlg.text().length, hover: !dlg && !panel ? hoverSpot()?.id ?? null : null, quality: s.settings.quality });
+      nest3.render({ Vw: V.w, Vh: V.h, t, dt: Math.min(0.05, Math.max(0, t - nestT)), tier: craftTier(sky()), up: sky().up, morph: morphStage(sky()), goals: sky().goal, keep: (s.odyssey.flags.nestPhoto ? 'p' : '') + (s.odyssey.flags.wayHome ? 'w' : ''), spots: spots(), speaker: on, talking: !!dlg && dlg.shown < dlg.text().length, hover: !dlg && !panel ? hoverSpot()?.id ?? null : null, quality: s.settings.quality });
       nestT = t; clear2D(ctx);
     } else { showGL(false);
     // sky: cotton-candy blue into cream haze, a huge soft sun, slow god rays (docs/art-direction.md: Skyward)
@@ -338,7 +340,7 @@ export function skywardRealm(game: Game): Realm {
   }
   function hangarPanel() {
     const sk = sky();
-    const { x, y, w, h } = panelFrame('Pip’s Hangar', `Paper: ${Math.floor(s.wallet.mats.paper || 0)}.  Every upgrade brings the metamorphosis closer.`);
+    const { x, y, w, h } = panelFrame('Pip’s Hangar', `Paper: ${Math.floor(s.wallet.mats.paper || 0)}.  ${owed() < 1 ? 'Half price. He says you know why.' : 'Every upgrade brings the metamorphosis closer.'}`);
     // the craft and the pilot
     const lw = 280;
     D.ui.rr(x + 30, y + 96, lw, h - 130, 18); D.ctx.fillStyle = 'rgba(191,230,255,0.6)'; D.ctx.fill();
@@ -353,7 +355,7 @@ export function skywardRealm(game: Game): Realm {
     // upgrades
     const gx = x + 30 + lw + 20, gw = w - lw - 80, cw = (gw - 16) / 2, ch = (h - 130 - 32) / 3;
     SKY_UPGRADES.forEach((u, i) => {
-      const cx = gx + (i % 2) * (cw + 16), cy = y + 96 + Math.floor(i / 2) * (ch + 16), lv = sk.up[u.id] || 0, cost = upCost(u.id as UpId, lv), paper = s.wallet.mats.paper || 0;
+      const cx = gx + (i % 2) * (cw + 16), cy = y + 96 + Math.floor(i / 2) * (ch + 16), lv = sk.up[u.id] || 0, cost = upCost(u.id as UpId, lv, owed()), paper = s.wallet.mats.paper || 0;
       D.ui.rr(cx, cy, cw, ch, 16); D.ctx.fillStyle = 'rgba(255,244,224,0.9)'; D.ctx.fill(); D.ctx.strokeStyle = 'rgba(200,140,90,0.5)'; D.ctx.lineWidth = 2; D.ctx.stroke();
       D.ui.txt(u.name, cx + 16, cy + 24, 17, '#3a2a4a', 'left', D.util.FONT_U, 800);
       for (let k = 0; k < u.max; k++) { D.ctx.fillStyle = k < lv ? '#ff8a5a' : 'rgba(200,180,180,0.5)'; D.ctx.beginPath(); D.ctx.arc(cx + cw - 20 - (u.max - 1 - k) * 14, cy + 24, 5, 0, Math.PI * 2); D.ctx.fill(); }

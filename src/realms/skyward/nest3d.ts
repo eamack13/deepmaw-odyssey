@@ -21,7 +21,7 @@ const at = (o: THREE.Object3D, x: number, y: number, z: number, rx = 0, ry = 0, 
 let board = 0; const timber = (w: number, h: number, d: number, m: THREE.Material) => { const g = new THREE.BoxGeometry(w, h, d), uv = g.getAttribute('uv') as THREE.BufferAttribute, k = board++ * 0.377, dims = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]]; for (let i = 0; i < 24; i++) { const [a, b] = dims[i >> 2], x = uv.getX(i) * a * 0.55, y = uv.getY(i) * b * 0.55; if (a >= b) uv.setXY(i, y + k, x + k * 0.6); else uv.setXY(i, x + k, y + k * 0.6); } return mesh(g, m); };
 const mesh = (g: THREE.BufferGeometry, m: THREE.Material) => { const o = new THREE.Mesh(g, m); o.castShadow = o.receiveShadow = true; return o; };
 
-export interface NestFrame { Vw: number; Vh: number; t: number; dt: number; tier: number; up: Ups; morph: number; goals: boolean[]; spots: { id: string; x: number; y: number }[]; speaker: string | null; talking: boolean; hover: string | null; quality: 'low' | 'medium' | 'high' }
+export interface NestFrame { Vw: number; Vh: number; t: number; dt: number; tier: number; up: Ups; morph: number; goals: boolean[]; spots: { id: string; x: number; y: number }[]; speaker: string | null; talking: boolean; hover: string | null; quality: 'low' | 'medium' | 'high'; /** a photograph (p), a painting the wrong way round (w) */ keep?: string }
 interface Actor { rig: Rig | Folk; yaw: number; bow: number }
 
 /** who wears which sculpted body */
@@ -33,7 +33,7 @@ export class NestScene3D {
   private prop: THREE.Object3D | null = null; private craft: Craft | null = null; private craftKey = ''; private craftAt = new THREE.Vector3(); private buoys: THREE.Group[] = [];
   private close = 0; private focus = new THREE.Vector3(0, 1, -10); private heroFish: boolean | null = null; private token = 0;
   private puddle = new THREE.Mesh(new THREE.CircleGeometry(0.75, 36), new THREE.MeshStandardMaterial({ color: 0x7fd4ec, roughness: 0.06, metalness: 0.1, transparent: true, opacity: 0.82 }));
-  private W = 1280; private H = 800;
+  private keep = ''; private W = 1280; private H = 800;
   constructor(quality: 'low' | 'medium' | 'high') {
     const S = this.scene, dir = new THREE.Vector3(...L.sun).normalize(); this.sea = new Sea(L, quality, SEA); this.env = skyEnvironment(S, L, 0.4); S.fog = hazeFog(L);
     S.add(this.sky.mesh, this.sea.mesh, this.clouds.mesh);
@@ -65,7 +65,7 @@ export class NestScene3D {
     // stones along the lip, sunk in the turf
     { const ks = [1, 2, 3].map((q) => boulder(q, 4)), gs: THREE.BufferGeometry[] = []; for (let i = 3; i < n - 12; i += 4 + Math.floor(R() * 5)) { const q = out[i], v = 0.1 + R() * 0.2; gs.push(placed(ks[i % 3], q.x, 0.01, q.z + v * 0.6, [v * 1.4, v * 0.8, v], R() * 6)); } const o = mesh(merged(gs), rockMat(L, 1.6, { wet: 0, mossy: 0.7 })); G.add(o); }
 
-    this.hangar(this.ground(W * 0.085, gy - 34)); this.stall(this.ground(W * 0.56, gy - 14)); this.ramp(this.ground(W * 0.785, gy + 2));
+    this.hangar(this.ground(W * 0.085, gy - 34)); this.stall(this.ground(W * 0.56, gy - 14)); this.ramp(this.ground(W * 0.785, gy + 2)); if (this.keep) this.keepsakes(this.ground(W * 0.335, gy - 30));
     // a sea stack out past the edge: where the grey one stands and waves
     { const p = this.ground(W * 0.93, gy - 30), o = mesh(stack(12, [[2.3, SEA - 1], [1.5, SEA + 3], [1.0, -5], [0.78, -2.2], [0.86, -0.7], [0.66, -0.06]], { rough: 0.4, seg: 44, rings: 50 }), rockMat(L, 4, { wet: 0, mossy: 0.5 })); o.position.copy(p); const cap = mesh(new THREE.CylinderGeometry(0.66, 0.78, 0.1, 26), gm); cap.position.copy(p).y -= 0.04; G.add(o, cap); }
     // buoys on the water, one for each launch site
@@ -95,6 +95,14 @@ export class NestScene3D {
     // a workbench of plane parts beside the door
     const wood = woodMat(0xd8a870); const bench = new THREE.Group(); bench.add(at(mesh(new THREE.BoxGeometry(1.0, 0.07, 0.45), wood), 0, 0.52, 0)); for (const x of [-0.42, 0.42]) for (const z of [-0.16, 0.16]) bench.add(at(mesh(new THREE.BoxGeometry(0.06, 0.52, 0.06), wood), x, 0.26, z)); bench.add(at(mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.4, 10), mat(0xc8783a, { metalness: 0.7, roughness: 0.35 })), -0.2, 0.63, 0, 0, 0.4, Math.PI / 2), at(mesh(new THREE.BoxGeometry(0.3, 0.02, 0.22), mat(0xfffaf0)), 0.22, 0.57, 0.03, 0, 0.3)); g.add(at(bench, 1.25, 0, 1.95, 0, 0.3));
     this.world.add(g); const sg = this.sign(p.x + 0.42, 1.72, p.z + 1.5, 'HANGAR', '#c8482c', 1.25); sg.rotation.set(-0.5, 0.25, 0);
+  }
+  /** a shelf out in the open, because she likes to see it from the nest: what's on it depends on one afternoon a long time ago */
+  private keepsakes(p: THREE.Vector3) {
+    const g = new THREE.Group(), wood = woodMat(0xb88458); g.position.copy(p); g.rotation.y = -0.1; for (const x of [-0.55, 0.55]) g.add(at(mesh(new THREE.BoxGeometry(0.08, 1.5, 0.1), wood), x, 0.75, 0)); for (const y of [0.55, 1.0]) g.add(at(mesh(new THREE.BoxGeometry(1.3, 0.05, 0.34), wood), 0, y, 0.06)); g.add(at(mesh(new THREE.BoxGeometry(1.45, 0.06, 0.42), mat(0xc8482c)), 0, 1.52, 0.05));
+    const pic = (w: number, h: number, draw: (c: CanvasRenderingContext2D) => void, frame: number) => { const cv = document.createElement('canvas'); cv.width = Math.round(w * 640); cv.height = Math.round(h * 640); draw(cv.getContext('2d')!); const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; const q = new THREE.Group(); q.add(mesh(new THREE.BoxGeometry(w + 0.07, h + 0.07, 0.03), mat(frame))); const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: t, roughness: 0.6 })); m.position.z = 0.017; q.add(m); q.rotation.x = -0.12; return q; };
+    if (this.keep.includes('p')) g.add(at(pic(0.46, 0.36, (c) => { const W = c.canvas.width, H = c.canvas.height; c.fillStyle = '#8a9cc0'; c.fillRect(0, 0, W, H); c.fillStyle = '#6a8a5a'; c.fillRect(0, H * 0.72, W, H); for (const [x, s, k] of [[0.4, '#b88ae0', -0.12], [0.62, '#d84a3a', 0.12]] as [number, string, number][]) { c.save(); c.translate(W * x, H * 0.62); c.rotate(k); c.fillStyle = '#28406a'; c.beginPath(); c.ellipse(0, 0, 40, 66, 0, 0, 7); c.fill(); c.fillStyle = '#f4ecdc'; c.beginPath(); c.ellipse(0, 14, 25, 44, 0, 0, 7); c.fill(); c.fillStyle = s; c.fillRect(-36, -24, 72, 13); c.fillStyle = '#f0a83a'; c.beginPath(); c.moveTo(-9, -36); c.lineTo(9, -36); c.lineTo(0, -24); c.fill(); c.strokeStyle = '#1a1420'; c.lineWidth = 3; for (const e of [-13, 13]) { c.beginPath(); c.arc(e, -42, 5, Math.PI, 0); c.stroke(); } c.restore(); } c.strokeStyle = 'rgba(235,245,255,0.7)'; c.lineWidth = 2; for (let i = 0; i < 46; i++) { const x = (i * 67) % W, y = (i * 43) % H; c.beginPath(); c.moveTo(x, y); c.lineTo(x - 3, y + 15); c.stroke(); } }, 0xf4e8d0), -0.24, 1.23, 0.08));
+    if (this.keep.includes('w')) g.add(at(pic(0.56, 0.4, (c) => { const W = c.canvas.width, H = c.canvas.height; c.fillStyle = '#d8c49a'; c.fillRect(0, 0, W, H); c.strokeStyle = '#8a6a44'; c.lineWidth = 12; c.strokeRect(6, 6, W - 12, H - 12); c.fillStyle = '#4a2c1e'; c.textAlign = 'center'; c.font = 'italic 700 30px Georgia, serif'; ['Left at the split rock.', 'Follow the warm.', 'Don’t stop for the gulls.', 'Home.'].forEach((l, i) => c.fillText(l, W / 2, 62 + i * 48)); }, 0x9a7048), this.keep.includes('p') ? 0.3 : 0, this.keep.includes('p') ? 0.79 : 1.24, 0.1));
+    for (let i = 0; i < 4; i++) g.add(at(mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.12, 10), mat([0xc84a38, 0xe8a040, 0x5a8ac0, 0xf4e6c8][i])), -0.45 + i * 0.13, 0.635, 0.08)); this.world.add(g);
   }
   private sign(x: number, y: number, z: number, text: string, bg: string, w: number, sub = '') {
     const cv = document.createElement('canvas'); cv.width = 512; cv.height = sub ? 176 : 128; const c = cv.getContext('2d')!; c.fillStyle = bg; c.beginPath(); c.roundRect(4, 4, 504, cv.height - 8, 26); c.fill(); c.strokeStyle = 'rgba(255,248,230,0.9)'; c.lineWidth = 6; c.beginPath(); c.roundRect(16, 16, 480, cv.height - 32, 18); c.stroke();
@@ -126,7 +134,7 @@ export class NestScene3D {
 
   render(o: NestFrame) {
     const { renderer } = getGL(); showGL(true); const aspect = sizeGL(o.quality); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; this.sun.castShadow = o.quality !== 'low';
-    const key = `${Math.round(o.Vw)}x${Math.round(o.Vh)}`; if (key !== this.layout) { this.layout = key; this.W = o.Vw; this.H = o.Vh; this.build(); this.craftKey = ''; }
+    const key = `${Math.round(o.Vw)}x${Math.round(o.Vh)}${o.keep ?? ''}`; this.keep = o.keep ?? ''; if (key !== this.layout) { this.layout = key; this.W = o.Vw; this.H = o.Vh; this.build(); this.craftKey = ''; }
     const gy = o.Vh - 150; scarfT.value = o.t;
     // the people
     const place = (id: string, sx: number, sy: number, size: number, yaw: number, fish = false) => {

@@ -1,6 +1,7 @@
 // World 3: Iron Tide (spec 2.8). Through the Iron Gate the world hardens into 3D mud and rust. A campaign of ten
 // battles (campaign.ts: the front, the garage, the crew), and the battles themselves: the Maus, lanes and capture points,
 // armour angles, the paper plane crossing into 3D. HUD, dialogue and panels are drawn on the 2D layer on top.
+import { recast } from '../../story/cast';
 import { on } from '../../refraction/mutators';
 import type { Game } from '../../engine/game';
 import type { Realm, RealmResult } from '../../engine/realm';
@@ -39,7 +40,7 @@ export function irontideRealm(game: Game): Realm {
 
   function startBattle(i: number, hero = false, dice = 0) {
     bi = i; heroic = hero; quit = false; camp.close(); view?.dispose(); battle?.dispose();
-    battle = new Battle3D(i === RANGE_I ? RANGE : MISSIONS[i], { up: s.iron.up, tank: s.iron.tank, crew: s.iron.crew, heroic: hero, assist: s.iron.opts.assist, fate: String(s.odyssey.flags.gallowFate ?? ''), dice }, s.settings.quality, s.settings.reducedMotion);
+    battle = new Battle3D(i === RANGE_I ? RANGE : MISSIONS[i], { up: s.iron.up, tank: s.iron.tank, crew: s.iron.crew, heroic: hero, assist: s.iron.opts.assist, fate: String(s.odyssey.flags.gallowFate ?? ''), dice, kept: { canteen: !!s.odyssey.flags.canteenStands, medal: !!s.odyssey.flags.soupMedal } }, s.settings.quality, s.settings.reducedMotion);
     view = new BattleView3D(D, battle, s.iron.opts, s.settings.quality); view.calm = battle.still = s.settings.reducedMotion; view.shakeAmt = shakeOf(game); paused = false; if (on(s, 'z-gentle')) { battle.gentle = true; battle.player.floor = 1; }
     mode = 'battle'; showGL(true);
     D.audio.musicSet(ODYSSEY_MOODS.ironBattle);
@@ -136,7 +137,7 @@ export function irontideRealm(game: Game): Realm {
   const realm: Realm & { debug: unknown } = {
     id: 'irontide', dim: '3d', world: 'irontide',
     enter(state) {
-      s = state; t = 0; mode = 'camp'; march = null; dlg = null; result = null; bot = false;
+      s = state; recast(s); t = 0; mode = 'camp'; march = null; dlg = null; result = null; bot = false;
       document.title = 'Deepmaw: Odyssey — Iron Tide';
       D.audio.musicSet(ODYSSEY_MOODS.iron);
       s.iron.arrived = true; tidyIron(s.iron); queue.length = 0; camp.open(); calls();

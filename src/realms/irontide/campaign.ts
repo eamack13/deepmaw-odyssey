@@ -1,5 +1,6 @@
 // Between battles: three sheets on one table. The Front (the surveyor's map and its orders), the Garage (the tank on its
 // turntable, and what scrap can build), the Crew (four fish and what stripes have taught them).
+import { cast } from '../../story/cast';
 import type { Game } from '../../engine/game';
 import type { GameState } from '../../state/gamestate';
 import { showGL, clear2D } from '../../engine/gl';
@@ -78,12 +79,12 @@ export class Campaign {
     // the orders: a typed sheet pinned over the map
     const m = MISSIONS[this.sel], w = 352, x = V.w - w - 24, y = 84, h = V.h - 104; this.sheet(x, y, w, h);
     D.ui.txt('ORDERS', x + 26, y + 34, 12, RUST, 'left', D.util.FONT_U, 800); D.ui.txt(m.name, x + 26, y + 62, 27, INK, 'left', D.util.FONT_T, 800); D.ui.txt(m.sub, x + 26, y + 88, 14, 'rgba(42,32,24,0.7)', 'left', D.util.FONT_U, 600);
-    let yy = y + 122; yy = D.ui.wrap(m.brief, x + 26, yy, w - 52, 14.5, INK, 1.45, 'left', 500) + 12; yy = D.ui.wrap(m.tip, x + 26, yy, w - 52, 13, '#7a4a20', 1.4, 'left', 700) + 14;
+    let yy = y + 122; yy = D.ui.wrap(cast(m.brief), x + 26, yy, w - 52, 14.5, INK, 1.45, 'left', 500) + 12; yy = D.ui.wrap(m.tip, x + 26, yy, w - 52, 13, '#7a4a20', 1.4, 'left', 700) + 14;
     const rec = [s.won[this.sel] ? 'Won' : 'Not yet won', s.best[this.sel] ? `best: ${s.best[this.sel]} knocked out` : '', s.ace[this.sel] ? 'without losing a tank' : ''].filter(Boolean).join('  ·  '); D.ui.txt(rec, x + 26, yy, 12.5, 'rgba(42,32,24,0.75)', 'left', D.util.FONT_U, 700);
     const by = y + h - 70, T = tankDef(s.tank);
     if (s.won[this.sel]) { // the heroic version: offered once the battle has been won
       const hy = by - 116; ctx.fillStyle = this.heroic ? 'rgba(162,65,42,0.16)' : 'rgba(42,32,24,0.06)'; D.ui.rr(x + 20, hy, w - 40, 62, 6); ctx.fill(); ctx.strokeStyle = this.heroic ? RUST : 'rgba(42,32,24,0.35)'; ctx.lineWidth = 1.6; ctx.strokeRect(x + 34, hy + 13, 15, 15); if (this.heroic) { ctx.beginPath(); ctx.moveTo(x + 36, hy + 20); ctx.lineTo(x + 41, hy + 26); ctx.lineTo(x + 52, hy + 9); ctx.lineWidth = 3; ctx.stroke(); }
-      D.ui.txt(`Heroic: one life, better crews${s.heroic[this.sel] ? '  ◆' : ''}`, x + 58, hy + 21, 13.5, INK, 'left', D.util.FONT_U, 800); D.ui.txt(m.heroic, x + 34, hy + 45, 11.5, 'rgba(42,32,24,0.8)', 'left', D.util.FONT_U, 600);
+      D.ui.txt(`Heroic: one life, better crews${s.heroic[this.sel] ? '  ◆' : ''}`, x + 58, hy + 21, 13.5, INK, 'left', D.util.FONT_U, 800); D.ui.txt(cast(m.heroic), x + 34, hy + 45, 11.5, 'rgba(42,32,24,0.8)', 'left', D.util.FONT_U, 600);
       if (!busy && (D.clickIn(x + 20, hy, w - 40, 62) || P['KeyH'])) { this.heroic = !this.heroic; D.audio.SFX.click(); }
     }
     D.ui.txt(`Taking ${T.name}, ${T.role}`, x + 26, by - 26, 13, 'rgba(42,32,24,0.85)', 'left', D.util.FONT_U, 700); ctx.fillStyle = '#4a3a28'; D.ui.rr(x + w - 98, by - 42, 74, 30, 15); ctx.fill(); if (!busy && D.ui.button(x + w - 98, by - 42, 74, 30, 'Change', { size: 12 })) this.go('garage');

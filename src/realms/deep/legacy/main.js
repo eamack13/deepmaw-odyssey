@@ -19,7 +19,7 @@ function startStage(si, o = {}) {
   const sx = o.bossOnly ? LV.arena.x0 + 170 : 140;
   fxStart(); PL = makePlayer(sx, LV.midAt(sx)); if (G.night) { G.nightTried = LV.st.id; nightSwimmer(); }
   G.cam.x = G.cam.px = clamp(PL.x - V.w / 2, 0, LV.len - V.w); G.cam.y = G.cam.py = LV.H > V.h ? clamp(PL.y - V.h / 2, 0, LV.H - V.h) : (LV.H - V.h) / 2;
-  G.state = 'play'; G.introT = o.bossOnly ? 0 : 3.6;
+  keptStart(); G.state = 'play'; G.introT = o.bossOnly ? 0 : 3.6;
   for (const h of LV.hints) h.shown = SAVE.cleared > si || !!o.bossOnly;
   Input.mouseMode = false;
   SAVE.stats.runs++; persist();
@@ -28,7 +28,7 @@ function startStage(si, o = {}) {
 }
 function startBossIntro() {
   const st = LV.st;
-  G.boss = BOSS_MAKERS[st.boss](); G.bossIntro = { t: 0, dur: 3.0 };
+  G.boss = keptBoss(BOSS_MAKERS[st.boss](), st.boss); G.bossIntro = { t: 0, dur: 3.0 };
   PL.bounds = { x0: LV.arena.x0 + 6, x1: LV.arena.x1 - 6 }; PL.hitThisBoss = false;
   G.run.bossReached = true; SFX.rumble(); addShake(8); musicSet(null);
   SAVE.stars[st.id] = Object.assign(SAVE.stars[st.id] || {}, { seenBoss: true }); persist();
@@ -102,7 +102,7 @@ function stepPlay(dt) {
   updatePlayer(dt);
   updateEnemies(dt * nightPace());
   if (G.boss && !G.bossIntro && !G.boss.dead) G.boss.update(dt * 1.12);
-  if (G.night) nightTick(dt); fxTick(dt);
+  if (G.night) nightTick(dt); fxTick(dt); keptTick(dt);
   updateAmbushes(dt); updateChases(dt);
   if (G.banner) { G.banner.t -= dt; if (G.banner.t <= 0) G.banner = null; }
   updateProjs(dt);
@@ -229,7 +229,7 @@ function renderPlay(a) {
   drawPlayer(a);
   for (const C of LV.chases) if (C.state === 'on' || (C.state === 'done' && C.exitT > 0)) drawChaser(C, LV, G.t, camY);
   for (const k of LV.kelps) if (k.fg && k.x > camX - 100 && k.x < camX + V.w + 100) drawKelpStalk(k, LV, camX, G.t, true);
-  fxFront(a); drawParts();
+  keptDraw(); fxFront(a); drawParts();
   ctx.restore();
   // darkness and the things that glow through it
   let dark = LV.st.dark; if (G.boss && LV.st.id === 'midnight') dark = 0.97; if (fxOn('d-glass')) dark *= 0.3;
