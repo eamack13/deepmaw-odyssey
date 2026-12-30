@@ -1,4 +1,5 @@
 // The shell: owns the loop, the GameState, the realms, saving and the Seams between realms.
+import { loosePage } from '../systems/pages';
 import { perk } from '../systems/account';
 import { createDeepLegacy } from '../realms/deep/legacy';
 import type { DeepAPI } from '../realms/deep/types';
@@ -180,6 +181,7 @@ export class Game {
     requestAnimationFrame(loop);
   }
 
+  /** seconds until somebody looks for a loose page (src/systems/pages.ts) */ private pageDue = 5;
   frame(dt: number) {
     this.t += dt;
     const D = this.deep;
@@ -188,6 +190,7 @@ export class Game {
     // playtime per world feeds the Portrait
     const w: WorldId = r.world;
     if (!document.hidden) { this.state.time.total += dt; this.state.time.byWorld[w] = (this.state.time.byWorld[w] || 0) + dt; }
+    if (!document.hidden && (this.pageDue -= dt) < 0) { this.pageDue = 5; const p = loosePage(this.state, w); if (p) { this.markDirty(); D.ui.showToast(`A loose page: ${p}`, '#c8b8ff'); } }
     if (!r.ownsInputFrame && !r.capturesText && D.hit('mute')) D.audio.setMuted(!D.SAVE.muted);
     this.emit('frame', dt);
     r.update(dt);
