@@ -46,6 +46,8 @@ Reference while working on any area: [polish-notes.md](polish-notes.md) (the own
 - [x] The Dark Hour: the light goes out for a minute, the sea goes home, and there's a street under it (e2e 43)
 - [x] The kettle: Gallow and Harrow, nine years late (unit test; its scenes on deck not yet looked at)
 - [x] Lore: 198 pages, an Archive with shelves and links, loose pages, a puzzle chain, the waiting room (`docs/lore/README.md`; e2e 44)
+- [x] Feedback #8, buttons: four that never hide, clicks never fire the gun (e2e 48, decision 223)
+- [~] Feedback #8, speed: grass cards, herds, a most for pixels and smoke, half-rate shadows, city by squares (decision 222); still: loading times, the owner's word on a real machine
 - [~] Last polish: 200 assets, accessibility, jank hunt (accessibility done: print size, colours, movable keys, e2e 45; Iron Tide fields, orchards, yards, fireball, water columns, round bushes, canteen steam and guns stopped by walls done, `docs/shots/tide-*.jpg`; closing names no longer freeze on Escape. Next: jank hunt world by world, convoy bunching in mission 4, bridge foam, 200 assets)
 
 **Iron Tide combat (the owner’s instructions: [iron-tide-combat.md](iron-tide-combat.md)). Next after the hub; built in the order of its section 14**
@@ -69,7 +71,7 @@ Reference while working on any area: [polish-notes.md](polish-notes.md) (the own
 - [x] Owner: planes must not be turned round at the edge of the map; the land has to carry on past it
 - [x] Found on the way: a Maus could be caught for good on a bridge’s end post; village windmills were a pair of sails lying in the grass with an unseen block round them (now real windmills that turn); convoy, lantern and the first missions retuned for the better enemy
 - [x] Section 12.4: ground, road, grass, mud, rock, river bank (`docs/shots/it-road.png`, `it-river.png`; ruts are shaded, decision 164)
-- [ ] Section 12.4 leftovers: ploughed lines in the fields, orchards, tall columns from shells in water, foam at the piers
+- [~] Section 12.4 leftovers: ploughed lines, orchards and water columns done (`docs/shots/tide-*.jpg`); still: foam at the piers
 - [x] Section 12.5: the Maus and the other tanks: materials, detail, mud, dust, soot and wet by where they drive, scars where shells struck, a whipping aerial (`it-tank-wear.png`)
 - [x] Section 12.5 leftovers: skirt flaps that move, sagging tracks (done: road wheels follow the ground, belts bend, skirts swing)
 - [x] Section 12.6: effects (muzzle blast, pressure wave through the grass, sun-lit smoke that thins into the ground, explosions in four beats, a look for every impact; `it-blast.png`)
@@ -84,7 +86,7 @@ Reference while working on any area: [polish-notes.md](polish-notes.md) (the own
 - [x] Section 12.9: quality levels, draws under 250 in the nine shots (180 / 115 / 209 / 122 …), F3 overlay, shaders compiled behind an orders card, the picture shrinks before the game slows (`pace.test.ts`)
 - [ ] Section 12.9 leftover: fewer new objects made each frame in the battle loop
 - [x] Section 14: outside reviewer: in ten blind pairs the new version was picked ten times; what the reviewer broke is fixed and guarded by `30-edges` (edge of the chart, houses that held the Maus, tanks thrown up at the start, praise for shooting friends, landing by itself then crashing, the swamped crossing, graphics memory)
-- [ ] Section 14 leftovers from the review: villages too sparse, straight field edges from the air, cube bushes far off in the scope, the gun barrel goes through house walls, the blast's fireball is flat
+- [x] Section 14 leftovers from the review: villages too sparse, straight field edges from the air, cube bushes far off in the scope, the gun barrel goes through house walls, the blast's fireball is flat
 
 **Feedback #5 (from chat; `docs/feedback.md`)**
 - [ ] Skyward flying: replace the assets made in code with real models and textures (sky, clouds, landmarks, craft, bosses)
