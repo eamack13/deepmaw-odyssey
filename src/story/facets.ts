@@ -95,6 +95,8 @@ export const asked = (s: GameState, g: string) => s.refraction.told.includes(g);
 export const toAsk = (s: GameState) => guests(s).filter((g) => !asked(s, g));
 const has = (g: string) => (c: Ctx) => asked(c.s, g);
 
+/** how many mornings he's introduced himself, this Facet */
+const mornings = (s: GameState) => s.refraction.told.filter((q) => q === 'morning').length;
 export const FACETS: Record<string, Scene> = {
   recognise: { id: 'recognise', who: 'wren', lines: [
     { s: 'narr', t: 'She’s doing a wick. She looks up from it.' },
@@ -245,4 +247,19 @@ export const FACETS: Record<string, Scene> = {
     { s: wren, t: 'That’s the twelve. The Stair’s open. It was open anyway. I only like to say so.', cond: (c) => c.lit >= 12 },
   ] },
   facet_idle: { id: 'facet_idle', who: 'wren', lines: [{ s: wren, t: (c) => ['It’ll take light from anywhere, now. I think it’s stopped being fussy. I think I have.', 'Somebody’s moved the bell by about an inch. Don’t look at me. I’d have moved it back.', 'I keep starting to tell you things, and you nod before I’ve got to the end.', 'You can go up whenever you like. I’ll be here. I’ve checked.'][(c.s.loops + c.lit) % 4] }] },
+  // the three things that are different this time, where they can be sat through instead of read about (refraction.md, 10, scene 9)
+  bramble_morning: { id: 'bramble_morning', who: 'bramble', lines: [
+    { s: 'narr', t: 'Pip’s at her door in his best coat. He’s got the hat in his hands, and he’s turning it round.', cond: (c) => mornings(c.s) < 1 },
+    { s: 'narr', t: 'Pip’s at her door again. Same coat. He’s done the top button, this time.', cond: (c) => mornings(c.s) >= 1 },
+    { s: 'pip', t: (c) => ['Good morning. I’m Pip. I build things.', 'Good morning. I was passing. I’m always passing. I’m Pip.', 'I’ve made you a chair. It’s got three legs. The fourth’s an idea I had.', 'Good morning. You’ve a very good door. I put it in. Before.', 'I’m Pip. I can hum one song. Would you like to hear it?', 'Excuse me. Is this your hat? No. It’s mine. It’s — good morning.', 'Good morning. I’m told I snore.'][mornings(c.s) % 7] },
+    { s: 'bramble', t: (c) => ['Do you? I should like that.', 'Are you? Then you’d better come in out of the passing.', 'Oh, I like a chair with something left to do. Yes. Come in.', 'I thought somebody must have. It shuts so kindly. Yes, do.', 'Yes. I should like that very much. Slowly, please.', 'It suits you. Keep it on. Yes, come in, come in.', 'Do you? I expect I’d miss it. Yes. Come in.'][mornings(c.s) % 7] },
+    { s: 'narr', t: 'She holds the door. He wipes his feet for much too long.' },
+  ] },
+  fennimore_knows: { id: 'fennimore_knows', who: 'fennimore', lines: [
+    { s: 'fennimore', t: 'I’d like you to stop, please.' }, { s: 'you', t: 'Stop what?' }, { s: 'fennimore', t: 'You know. You did it before the fish, and you did it before the hat. I’d only just got the hat.' },
+    { s: 'fennimore', t: 'I’m not cross. I’ve kept a list of the good days, that’s all, and it’s the same day, forty times.' }, { s: 'fennimore', t: 'It was a very good day. You were in it. All right. Go on, then. One more.' },
+  ] },
+  pip_alone: { id: 'pip_alone', who: 'pip', lines: [
+    { s: 'narr', t: 'There are two cups out. One’s got a saucer on top, to keep it warm.' }, { s: 'pip', t: 'Morning! We were just saying, weren’t we, that the left wing wants looking at.' }, { s: 'narr', t: 'He waits, as you’d wait for somebody to finish. Then he laughs.' }, { s: 'pip', t: 'She says you’re not to fly in that wind without a scarf. I’m only passing it on.' },
+  ] },
 };
