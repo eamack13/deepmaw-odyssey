@@ -7,6 +7,8 @@ import { N, CELL, HALF, normalAt, type Terrain } from './terrain';
 
 export const GRAVITY = G;
 
+/** bridge railings hold a tank on the bridge, but a shell goes through them as if they were not there */
+const RAIL = 4;
 export class Physics {
   world = new CANNON.World({ gravity: new CANNON.Vec3(0, -GRAVITY, 0) });
   ground: CANNON.Body;
@@ -28,7 +30,7 @@ export class Physics {
   }
   /** a static box: houses, walls, rocks, bridge decks */
   box(x: number, y: number, z: number, w: number, h: number, d: number, rotY = 0, tag = 'static') {
-    const b = new CANNON.Body({ mass: 0, collisionFilterGroup: 1 });
+    const b = new CANNON.Body({ mass: 0, collisionFilterGroup: tag === 'rail' ? RAIL : 1 });
     b.addShape(new CANNON.Box(new CANNON.Vec3(w / 2, h / 2, d / 2)));
     b.position.set(x, y, z); b.quaternion.setFromEuler(0, rotY, 0);
     (b as CANNON.Body & { tag?: string }).tag = tag;
@@ -39,12 +41,12 @@ export class Physics {
   /** the first thing a segment hits (terrain, statics, tanks) */
   ray(from: CANNON.Vec3, to: CANNON.Vec3, skip?: CANNON.Body) {
     const r = new CANNON.RaycastResult();
-    this.world.raycastClosest(from, to, { skipBackfaces: true, collisionFilterMask: -1 }, r);
+    this.world.raycastClosest(from, to, { skipBackfaces: true, collisionFilterMask: ~RAIL }, r);
     if (r.hasHit && skip && r.body === skip) {
       // step past our own body
       const dir = to.vsub(from); dir.normalize();
       const f2 = r.hitPointWorld.vadd(dir.scale(0.05)); const r2 = new CANNON.RaycastResult();
-      this.world.raycastClosest(f2, to, { skipBackfaces: true }, r2); return r2;
+      this.world.raycastClosest(f2, to, { skipBackfaces: true, collisionFilterMask: ~RAIL }, r2); return r2;
     }
     return r;
   }
@@ -67,7 +69,7 @@ const LEAN = 0.42;
 export class TankBody {
   vehicle: CANNON.RaycastVehicle;
   chassis: CANNON.Body;
-  flippedT = 0;
+  flippedT = 0; private hung = 0;
   yawRate = 0;
   constructor(public P: Physics, public spec: TankSpec, x: number, y: number, z: number, heading: number) {
     const { len, wid, hgt, mass } = spec;
@@ -110,14 +112,17 @@ export class TankBody {
       this.vehicle.applyEngineForce(-force, i);
       this.vehicle.setBrake(throttle === 0 && steer === 0 ? m * 0.9 / wheels : 0, i);
     }
+    // beached: the belly is on a bank and the wheels hang in the air. Real tracks would still claw at it, so the hull is
+    // hauled along (enough to beat the ground's drag on the belly), and it can still turn.
+    let grip = contact; if (contact < 0.75 && (throttle !== 0 || steer !== 0) && this.up().y > 0.5 && this.bellied()) { grip = Math.max(contact, 0.6); if (throttle !== 0 && Math.abs(want - v) > 0.3) { const a = Math.sign(want - v) * (s.accel * mods.accel * (1 - contact) + 6 + Math.abs(fw.y) * GRAVITY * 0.7) * dt, q = this.chassis.velocity; q.x += fw.x * a; q.z += fw.z * a; q.y += Math.max(0, fw.y * Math.sign(throttle)) * Math.abs(a) + 2.5 * dt; if (Math.abs(v) > 0.8) this.hung = 0; else if ((this.hung += dt) > 0.7) { this.hung = 0.25; q.y = Math.max(q.y, 1.9); q.x += fw.x * Math.sign(throttle) * 1.5; q.z += fw.z * Math.sign(throttle) * 1.5; } /* (hung up for good: the engine heaves her over it) */ } }
     // Steering. A raycast vehicle's wheels enforce "no sideways slip" as a hard constraint, which a long tank hull
     // can't overcome, so the hull turns by a yaw rate with inertia (it builds up and runs down: weighty), applied to
     // the hull's orientation and carried into its velocity. Everything else (suspension, slopes, collisions,
     // tipping) stays physical. Slower when moving fast; reversed steering when reversing, like a tank.
     const yawWant = -steer * s.turn * (1 - Math.min(0.45, Math.abs(v) / (vmax * 2.2))) * (v < -0.5 ? -1 : 1);
     this.yawRate += (yawWant - this.yawRate) * Math.min(1, dt * 2.8);
-    if (contact > 0.3 && Math.abs(this.yawRate) > 1e-4) {
-      const upv = this.up(), q = new CANNON.Quaternion(); q.setFromAxisAngle(upv, this.yawRate * dt * contact);
+    if (grip > 0.3 && Math.abs(this.yawRate) > 1e-4) {
+      const upv = this.up(), q = new CANNON.Quaternion(); q.setFromAxisAngle(upv, this.yawRate * dt * grip);
       this.chassis.quaternion = q.mult(this.chassis.quaternion); this.chassis.quaternion.normalize();
       const vel = this.chassis.velocity, rv = q.vmult(vel); vel.copy(rv);
     }
@@ -141,6 +146,8 @@ export class TankBody {
     const spin = w.dot(ax), want = Math.min(1.9, (lean - LEAN) * 3.2 + 0.25), add = Math.max(0, Math.min((want - spin) * 8, 22)) * dt; // a steady roll back, never a snap
     w.x += ax.x * add; w.y += ax.y * add; w.z += ax.z * add;
   }
+  /** is the hull itself lying on the ground? */
+  private bellied() { for (const c of this.P.world.contacts) if ((c.bi === this.chassis && c.bj === this.P.ground) || (c.bj === this.chassis && c.bi === this.P.ground)) return true; return false; }
   right() {
     const h = this.heading, p = this.chassis.position;
     this.chassis.quaternion.setFromEuler(0, h, 0); this.chassis.position.set(p.x, p.y + 2.5, p.z);

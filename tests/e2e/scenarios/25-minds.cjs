@@ -1,0 +1,15 @@
+// The enemy's driving, eyes and gunnery, measured in a real battle (docs/iron-tide-combat.md 11.8, the first half of the table).
+const { assert } = require('../lib.cjs'); const s = require('./22-ballistics.cjs');
+module.exports = { name: '25-minds', options: s.options, async run(g) {
+  await s.battle(g, 4); await g.eval(() => { window.__odyssey.renderEvery = 1e6; });
+  await g.eval(() => { const b = window.__odyssey.current.debug.battle, M = (window.__m = { drive: 0, crawl: 0, jam: 0, close: 0, all: 0, shots: 0, hits: 0, friend: 0, blind: 0, ms: 0, n: 0 }), J = new Map(), want = new Map();
+    const fire = b.fire.bind(b), hit = b.hitTank.bind(b), ai = b.ai.bind(b); b.ai = (u, dt) => { const t = performance.now(); ai(u, dt); M.ms += performance.now() - t; };
+    b.fire = (u) => { const r = fire(u); if (r && !u.player && u.st.role !== 'flak') { M.shots++; b.shells[b.shells.length - 1].ai1 = 1; const t = u.ai.target, B = t && b.minds.board[u.team].get(t.id); if (t && !u.ai.mark && !u.ai.mem.get(t.id) && !B) M.blind++; } return r; };
+    b.hitTank = (u, q, p, n) => { if (q.ai1) { q.ai1 = 0; if (u.team === q.team) M.friend++; else M.hits++; } return hit(u, q, p, n); };
+    window.__go = (sec) => { for (let k = 0; k < sec * 30 && b.state === 'play'; k++) { b.player.hp = b.player.maxHp; for (const u of b.units) if (!u.w1) { u.w1 = 1; const d = u.body.drive.bind(u.body); u.body.drive = (t, ...r) => { want.set(u, t); return d(t, ...r); }; } b.step(1 / 30, b.botInput()); M.n++; const L = b.units.filter((u) => u.alive && !u.player); for (const u of L) { M.all++; if (Math.abs(want.get(u) ?? 0) > 0.1 && u.tracks <= 0) { M.drive++; if (Math.abs(u.body.speed) < 0.5) { M.crawl++; const j = (J.get(u) ?? 0) + 1 / 30; J.set(u, j); M.jam = Math.max(M.jam, j); } else J.set(u, 0); } else J.set(u, 0); const p = b.unitPos(u); if (L.some((o) => o !== u && o.team === u.team && b.unitPos(o).distanceTo(p) < 12)) M.close++; } } }; });
+  for (let i = 0; i < 9; i++) await g.eval(() => window.__go(10)); const m = await g.eval(() => window.__m), pc = (a, b) => Math.round((1000 * a) / b) / 10;
+  console.log(`    crawling ${pc(m.crawl, m.drive)}%, longest jam ${m.jam.toFixed(1)} s, bunched ${pc(m.close, m.all)}%, ${m.shots} shots, ${pc(m.hits, m.shots)}% hit, ${m.friend} on friends, ${(m.ms / m.n).toFixed(2)} ms a step`);
+  assert(m.crawl / m.drive < 0.12, 'crews that want to drive are moving'); assert(m.jam < 6, 'nobody is jammed for long: ' + m.jam); assert(m.close / m.all < 0.25, 'crews keep room'); assert(m.shots > 25, 'they do fight'); assert(m.hits / m.shots > 0.14, 'and hit something'); assert(m.friend <= 1, 'but not their friends'); assert(m.blind === 0, 'nobody shoots at what nobody has seen');
+  // F4 draws every crew's thoughts without a hitch
+  await g.eval(() => { window.__odyssey.renderEvery = 1; }); await g.page.keyboard.press('F4'); await g.advance(0.1); assert(await g.eval(() => window.__odyssey.current.debug.view.minds), 'F4 shows their minds'); await g.shot('minds'); assert(!g.errors.length, 'no errors');
+} };
