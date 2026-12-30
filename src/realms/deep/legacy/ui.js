@@ -188,15 +188,17 @@ function drawMap(t) {
   if (hit('up') || hit('left')) G.mapSel = Math.max(0, G.mapSel - 1);
   if ((hit('down') || hit('right')) && G.mapSel < SAVE.cleared && G.mapSel < STAGES.length - 1) G.mapSel++;
 }
+/** one line, made smaller when it would run past `w` */
+function fitTxt(s, x, y, w, size, col, font) { ctx.font = `500 ${size}px ${font}`; txt(s, x, y, Math.min(size, size * w / ctx.measureText(s).width), col, 'left', font, 500); }
 function drawLogbook(t) {
   const w = Math.min(620, V.w - 80), h = Math.min(560, V.h - 80), x = V.w / 2 - w / 2, y = V.h / 2 - h / 2;
   ctx.fillStyle = 'rgba(0,6,14,0.6)'; ctx.fillRect(0, 0, V.w, V.h); panel(x, y, w, h, 'rgba(8,26,44,0.97)');
   txt('Logbook', x + 28, y + 38, 28, '#f2fbff', 'left', FONT_T, 800);
   txt(`entry ${String(env.hooks.sessionNumber()).padStart(4, '0')}`, x + w - 30, y + 38, 12, 'rgba(210,235,255,0.35)', 'right', '"IBM Plex Mono", monospace', 400);
   const S = SAVE.stats;
-  txt(`${fmt(S.eaten)} fish eaten · ${fmt(S.kills)} creatures defeated · ${fmt(S.rocks)} rocks broken · ${fmt(S.pearls)} pearls collected · ${S.deaths} deaths`, x + 28, y + 72, 13, 'rgba(210,235,255,0.7)');
+  fitTxt(`${fmt(S.eaten)} fish eaten · ${fmt(S.kills)} creatures defeated · ${fmt(S.rocks)} rocks broken · ${fmt(S.pearls)} pearls collected · ${S.deaths} deaths`, x + 28, y + 72, w - 56, 13, 'rgba(210,235,255,0.7)', FONT_U);
   FEATS.forEach((f, i) => { const yy = y + 110 + i * Math.min(36, (h - 170) / FEATS.length); const done = SAVE.feats[f.id]; txt(done ? '★' : '☆', x + 34, yy, 18, done ? '#ffd06a' : 'rgba(255,255,255,0.3)', 'center'); txt(f.n, x + 56, yy, 15, done ? '#fff4d6' : 'rgba(220,235,250,0.75)', 'left', FONT_U, 700); txt(f.d, x + 210, yy, 13.5, 'rgba(210,235,255,0.65)'); txt('+' + f.r, x + w - 30, yy, 13, '#ffd06a', 'right', FONT_U, 600, done ? 0.4 : 1); });
-  txt("Field note, in a hand that is not yours: “Don't trust the light at the bottom. — D.”", x + 28, y + h - 37, 12.5, 'rgba(255,214,160,0.55)', 'left', FONT_T, 500);
+  fitTxt("Field note, in a hand that is not yours: “Don't trust the light at the bottom. — D.”", x + 28, y + h - 37, w - 176, 12.5, 'rgba(255,214,160,0.7)', FONT_T);
   if (button(x + w - 130, y + h - 56, 100, 38, 'Close', { size: 15 }) || hit('pause')) G.logbook = false;
 }
 const fmtTime = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
@@ -217,19 +219,20 @@ function drawShop(t, dt) {
   const nextEvo = STAGES.findIndex((s, i) => s.evolve > SAVE.form && i >= SAVE.cleared);
   txt(nextEvo >= 0 ? `evolves after defeating ${STAGES[nextEvo].bossName}` : 'fully evolved', lx + lw / 2, ly + 262, 12.5, 'rgba(210,235,255,0.6)', 'center');
   const rows = [['Hearts', null], ['Bite', S.bite.toFixed(2)], ['Speed', Math.round(S.speed)], ['Dash', S.dash ? S.dashCd.toFixed(1) + 's recharge' : '—'], ['Pearl pull', S.magnet]];
-  rows.forEach(([k, v], i) => { const yy = ly + 290 + i * 30; txt(k, lx + 24, yy, 14, 'rgba(210,235,255,0.7)'); if (k === 'Hearts') { for (let h = 0; h < S.hearts; h++) drawHeart(lx + lw - 24 - h * 22, yy, 9, 1); } else txt(String(v), lx + lw - 24, yy, 15, '#f2fbff', 'right', FONT_U, 700); });
+  rows.forEach(([k, v], i) => { const yy = ly + 290 + i * 30; txt(k, lx + 24, yy, 14, 'rgba(210,235,255,0.7)'); if (k === 'Hearts') { const gap = Math.min(22, (lw - 110) / S.hearts); for (let h = 0; h < S.hearts; h++) drawHeart(lx + lw - 24 - h * gap, yy, Math.min(9, gap * 0.46), 1); } else txt(String(v), lx + lw - 24, yy, 15, '#f2fbff', 'right', FONT_U, 700); });
   const abl = ABILITIES.filter(a => SAVE.ab[a.k]); txt('Abilities', lx + 24, ly + 448, 14, 'rgba(210,235,255,0.7)');
   abl.forEach((a, i) => drawIcon(a.icon, lx + 36 + i * 44, ly + 482, 26, a.col)); if (!abl.length) txt('none yet', lx + 24, ly + 478, 13, 'rgba(210,235,255,0.4)');
   if (button(lx + 20, ly + lh - 60, lw - 40, 44, 'Back to the map', { key: 'pause', size: 16 })) { G.state = 'map'; musicSet(MOODS.menu); }
   // right: cards
-  const rx = lx + lw + 24, rw = V.w - rx - 30, cols = rw > 760 ? 3 : 2, cg = 14, cw = (rw - cg * (cols - 1)) / cols, ch = 132;
-  let y = 112; G.tip = null;
+  const rx = lx + lw + 24, rw = V.w - rx - 30, cg = 12, top = 112, room = V.h - 20 - top - 50, rowsOf = (n) => Math.ceil(UPGRADES.length / n) + Math.ceil(ABILITIES.length / n), high = (n) => room / rowsOf(n) - cg;
+  // as many columns as the height needs: both lists are always wholly on the screen, with every card tall enough to read
+  const cols = rw > 760 || high(2) < 104 ? 3 : 2, cw = (rw - cg * (cols - 1)) / cols, ch = Math.min(132, high(cols));
+  let y = top; G.tip = null;
   txt('BODY', rx, y, 14, 'rgba(210,235,255,0.7)', 'left', FONT_U, 800); txt(`upgrades up to tier ${['', 'I', 'II', 'III', 'IV', 'V'][tierCap()]} available`, rx + 60, y, 12.5, 'rgba(210,235,255,0.5)'); y += 18;
   UPGRADES.forEach((u, i) => { const c = i % cols, r = Math.floor(i / cols); upgradeCard(rx + c * (cw + cg), y + r * (ch + cg), cw, ch, u, t); });
   y += Math.ceil(UPGRADES.length / cols) * (ch + cg) + 14;
   txt('ABILITIES', rx, y, 14, 'rgba(210,235,255,0.7)', 'left', FONT_U, 800); y += 18;
-  const ch2 = Math.min(ch, (V.h - 20 - y) / Math.ceil(ABILITIES.length / cols) - cg);
-  ABILITIES.forEach((a, i) => { const c = i % cols, r = Math.floor(i / cols); abilityCard(rx + c * (cw + cg), y + r * (ch2 + cg), cw, ch2, a, t); });
+  ABILITIES.forEach((a, i) => { const c = i % cols, r = Math.floor(i / cols); abilityCard(rx + c * (cw + cg), y + r * (ch + cg), cw, ch, a, t); });
   if (G.tip) { const { x, y, s } = G.tip; ctx.font = `400 14px ${FONT_U}`; const w = Math.min(320, ctx.measureText(s).width + 30); const tx = clamp(x, 10, V.w - w - 10), ty = clamp(y, 10, V.h - 110); panel(tx, ty, w, 96, 'rgba(2,12,22,0.96)', 'rgba(255,230,160,0.4)', 10); wrap(s, tx + 15, ty + 22, w - 30, 14, '#eaf7ff'); }
 }
 function cardBase(x, y, w, h, col, state, t) {
@@ -246,11 +249,11 @@ function upgradeCard(x, y, w, h, u, t) {
   txt(u.n, x + 64, y + 28, 18, '#f2fbff', 'left', FONT_U, 700);
   for (let i = 0; i < 5; i++) { rr(x + 64 + i * 20, y + 44, 16, 6, 3); ctx.fillStyle = i < tier ? u.col : i < tierCap() ? 'rgba(255,255,255,0.18)' : 'rgba(255,255,255,0.06)'; ctx.fill(); }
   if (SAVE.newShop.includes(u.k + tier) && state !== 'max') txt('NEW', x + w - 14, y + 20, 11, '#ffd06a', 'right', FONT_U, 800);
-  txt(max ? 'Fully upgraded' : u.eff(tier), x + 18, y + 76, 13.5, max ? 'rgba(210,235,255,0.6)' : '#bfe9ff', 'left', FONT_U, 500);
-  const by = y + h - 42;
-  if (max) txt('MAX', x + w - 20, by + 16, 15, u.col, 'right', FONT_U, 800);
-  else if (capped) txt(`Tier ${['I', 'II', 'III', 'IV', 'V'][tier]} after ${stageName(tier - 1) || 'the next stage'}`, x + 18, by + 16, 12.5, 'rgba(210,235,255,0.5)');
-  else { if (cardBuy(x + w - 128, by, 112, 32, cost, afford)) { SAVE.pearls -= cost; SAVE.up[u.k]++; bought(u.k + tier, x + w / 2, y + h / 2, u.col); } if (!afford) txt(`need ${fmt(cost - SAVE.pearls)} more`, x + 18, by + 16, 12.5, '#ff9a8a'); }
+  txt(max ? 'Fully upgraded' : u.eff(tier), x + 18, y + Math.min(76, h * 0.6), 13.5, max ? 'rgba(210,235,255,0.6)' : '#bfe9ff', 'left', FONT_U, 500);
+  const bh = Math.min(32, h * 0.28), by = y + h - bh - 10;
+  if (max) txt('MAX', x + w - 20, by + bh / 2, 15, u.col, 'right', FONT_U, 800);
+  else if (capped) txt(`Tier ${['I', 'II', 'III', 'IV', 'V'][tier]} after ${stageName(tier - 1) || 'the next stage'}`, x + 18, by + bh / 2, 12.5, 'rgba(210,235,255,0.5)');
+  else { if (cardBuy(x + w - 128, by, 112, bh, cost, afford)) { SAVE.pearls -= cost; SAVE.up[u.k]++; bought(u.k + tier, x + w / 2, y + h / 2, u.col); } if (!afford) txt(`need ${fmt(cost - SAVE.pearls)} more`, x + 18, by + bh / 2, 12.5, '#ff9a8a'); }
   if (hov) G.tip = { x: x + 20, y: y + h + 6, s: u.desc };
 }
 function abilityCard(x, y, w, h, a, t) {
@@ -259,11 +262,11 @@ function abilityCard(x, y, w, h, a, t) {
   const hov = cardBase(x, y, w, h, a.col, state, t);
   drawIcon(locked ? 'lock' : a.icon, x + 34, y + h / 2 - 8, 34, locked ? 'rgba(160,180,200,0.4)' : a.col);
   txt(locked ? '???' : a.n, x + 64, y + 26, 18, locked ? 'rgba(200,215,230,0.5)' : '#f2fbff', 'left', FONT_U, 700);
-  txt(locked ? `Discovered after ${stageName(a.need - 1)}` : a.tag, x + 64, y + 50, 12.5, locked ? 'rgba(210,235,255,0.45)' : '#bfe9ff');
+  wrap(locked ? `Discovered after ${stageName(a.need - 1)}` : a.tag, x + 64, y + 48, w - 74, 12.5, locked ? 'rgba(210,235,255,0.45)' : '#bfe9ff', 1.2);
   if (!locked && !owned && SAVE.newShop.includes(a.k)) txt('NEW', x + w - 14, y + 20, 11, '#ffd06a', 'right', FONT_U, 800);
-  const by = y + h - 42;
-  if (owned) txt('OWNED', x + w - 20, by + 16, 15, a.col, 'right', FONT_U, 800);
-  else if (!locked) { if (cardBuy(x + w - 128, by, 112, 32, a.cost, afford)) { SAVE.pearls -= a.cost; SAVE.ab[a.k] = true; bought(a.k, x + w / 2, y + h / 2, a.col); } if (!afford) txt(`need ${fmt(a.cost - SAVE.pearls)} more`, x + 18, by + 16, 12.5, '#ff9a8a'); }
+  const bh = Math.min(32, h * 0.28), by = y + h - bh - 10;
+  if (owned) txt('OWNED', x + w - 20, by + bh / 2, 15, a.col, 'right', FONT_U, 800);
+  else if (!locked) { if (cardBuy(x + w - 128, by, 112, bh, a.cost, afford)) { SAVE.pearls -= a.cost; SAVE.ab[a.k] = true; bought(a.k, x + w / 2, y + h / 2, a.col); } if (!afford) txt(`need ${fmt(a.cost - SAVE.pearls)} more`, x + 18, by + bh / 2, 12.5, '#ff9a8a'); }
   if (hov && !locked) G.tip = { x: x + 20, y: y + h + 6, s: a.desc };
 }
 function cardBuy(x, y, w, h, cost, afford) {
