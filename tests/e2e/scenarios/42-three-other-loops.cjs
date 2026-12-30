@@ -10,7 +10,7 @@ exports.run = async (g) => {
   const near = (x, z) => R(`const p=d.aims.free(${x},${z});d.body.place(p.x,p.z,p.y);return 1`);
   await R("G.renderEvery=1e6;const s=S.odyssey;S.settings.quality='low';Object.assign(s,{revealed:true,name:'Ada',lampsLit:0});Object.assign(s.flags,{arrived:true,metWren:true,metCass:true,metCassius:true,metPainter:true,stairWren:true,lensSeen:true});S.rel.cassius.met=S.rel.wren.met=true;S.loops=2;return 1");
   const facet = async (frame, verb, an = '') => { await R(`Object.assign(S.refraction,{aim:false,told:[],recognised:2,plan:{n:3,seed:1,frame:'${frame}',verb:'${verb}',missing:'moon',muts:[],atmos:{weather:'snow'},chunks:{},bends:['mortimer-mayor','fennimore-fish','wren-pretends'],anomaly:'${an}'}});S.odyssey.quests={['q_'+'${frame}']:'active'};return 1`); };
-  await facet('night', 'hush'); await R("G.travel('nexus3d');return 1"); await until("r.id==='nexus3d'&&d.pz&&d.pz.diver&&d.pz.diver.ready"); await g.advance(1);
+  await facet('night', 'hush'); await R("G.travel('nexus3d');return 1"); await until("r.id==='nexus3d'&&d.pz&&d.pz.diverModel&&d.pz.diverModel.ready"); await g.advance(1);
 
   // a flame, five cold lamps
   const st = await R('return d.aims.stands.map(q=>[q.group.position.x,q.group.position.z])'); assert(st.length === 6, 'five cold lamps and one to light them from'); await near(st[5][0] + 1, st[5][1]); await g.advance(0.4); assert((await R('d.aims.flame')) > 20, 'the flame is in your hands');

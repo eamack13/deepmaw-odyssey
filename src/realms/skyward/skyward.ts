@@ -29,9 +29,11 @@ import { FlightRun } from './flight';
 import { DefenseView, seenKey } from './defenseView';
 import { botTurn } from './defenseSim';
 import { FACETS } from '../../story/facets';
+import { ISLAND_SCENES, mayGoHome } from '../../story/island';
+import { IslandFlight } from './island';
 import { drawPenguin, drawCraft, drawPilot, cloud, feltPanel, puffButton, type PenguinKind } from './art';
 
-type Mode = 'nest' | 'flight' | 'results' | 'defense';
+type Mode = 'nest' | 'flight' | 'results' | 'defense' | 'island';
 type Panel = null | 'zones' | 'hangar' | 'maps' | 'creatures' | 'menu';
 const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI'];
 const BUOY_LORE = ['BUOY-I', 'BUOY-II', 'BUOY-III', 'BUOY-IV', 'BUOY-V', 'BUOY-VI'];
@@ -58,13 +60,14 @@ export function skywardRealm(game: Game): Realm {
   /** he can’t get over the stranger and the ladder */
   const owed = () => (s.odyssey.flags.pipOwes ? 0.5 : 1);
 
-  function startScene(id: string) { dlg = new DialogueRunner(s, FACETS[id] ? FACETS : CHAPTER2, id); reported = 0; }
+  function startScene(id: string) { dlg = new DialogueRunner(s, FACETS[id] ? FACETS : ISLAND_SCENES[id] ? ISLAND_SCENES : CHAPTER2, id); reported = 0; }
   function flush() {
     if (!dlg) return;
     const m = dlg.report.messages;
     for (; reported < m.length; reported++) say(m[reported].text, darker(m[reported].col));
   }
-  function closeDialogue() { flush(); if (dlg?.scene.id === 'bramble_morning') s.refraction.told.push('morning'); dlg = null; game.markDirty(); game.save(); }
+  /** the glider with two seats */ let island: IslandFlight | null = null;
+  function closeDialogue() { flush(); const ev = dlg?.report.events ?? []; if (ev.includes('island')) { island = new IslandFlight(D, s); mode = 'island'; D.audio.musicSet(ODYSSEY_MOODS.launch); dlg = null; return; } if (ev.includes('islandHome')) { island?.dispose(); island = null; mode = 'nest'; arriveT = 0; music(); queue.push('island_back'); } if (dlg?.scene.id === 'bramble_morning') s.refraction.told.push('morning'); dlg = null; game.markDirty(); game.save(); }
   const darker = (c: string) => (c === '#fff4d6' || c === '#fff' || c === '#ffffff' ? '#3a2a4a' : c);
 
   function music() {
@@ -95,6 +98,8 @@ export function skywardRealm(game: Game): Realm {
     if (id === 'bramble' && bent('bramble-forgets', 'b')) return 'bramble_morning';
     if (id === 'fennimore' && f.metFennimore && !r.told.includes('fennimore_knows') && bent('fennimore-knows', 'f')) { r.told.push('fennimore_knows'); return 'fennimore_knows'; }
     if (id === 'pip' && bent('pip-alone', 'p')) return 'pip_alone';
+    if (id === 'pip' && mayGoHome(s)) return 'island_ask';
+    if ((id === 'pip' || id === 'bramble') && f.islandDone && !told.has(id + 'home')) { told.add(id + 'home'); return id + '_after_home'; }
     switch (id) {
       case 'pip': return 'pip_idle';
       case 'bramble': return 'bramble_idle';
@@ -173,7 +178,7 @@ export function skywardRealm(game: Game): Realm {
     if (three) {
       nest3 ??= new NestScene3D(s.settings.quality);
       const sp = dlg?.line && !dlg.choosing ? dlg.line.s : null, on = sp === 'you' ? 'hero' : sp && ['pip', 'bramble', 'fennimore'].includes(sp) ? sp : null;
-      nest3.render({ Vw: V.w, Vh: V.h, t, dt: Math.min(0.05, Math.max(0, t - nestT)), tier: craftTier(sky()), up: sky().up, morph: morphStage(sky()), goals: sky().goal, keep: (s.odyssey.flags.nestPhoto ? 'p' : '') + (s.odyssey.flags.wayHome ? 'w' : ''), spots: spots(), speaker: on, talking: !!dlg && dlg.shown < dlg.text().length, hover: !dlg && !panel ? hoverSpot()?.id ?? null : null, quality: s.settings.quality });
+      nest3.render({ Vw: V.w, Vh: V.h, t, dt: Math.min(0.05, Math.max(0, t - nestT)), tier: craftTier(sky()), up: sky().up, morph: morphStage(sky()), goals: sky().goal, keep: (s.odyssey.flags.nestPhoto ? 'p' : '') + (s.odyssey.flags.wayHome ? 'w' : '') + (s.odyssey.flags.islandDone ? 'i' : ''), spots: spots(), speaker: on, talking: !!dlg && dlg.shown < dlg.text().length, hover: !dlg && !panel ? hoverSpot()?.id ?? null : null, quality: s.settings.quality });
       nestT = t; clear2D(ctx);
     } else { showGL(false);
     // sky: cotton-candy blue into cream haze, a huge soft sun, slow god rays (docs/art-direction.md: Skyward)
@@ -517,11 +522,12 @@ export function skywardRealm(game: Game): Realm {
       applyEffects(s, { lore: ['SKY-1'] });
       checkStory();
     },
-    get holdToasts() { return mode === 'flight' || mode === 'defense' || panel !== null; }, // a card and rings are up there: news waits until you are down
+    get holdToasts() { return mode === 'flight' || mode === 'defense' || mode === 'island' || panel !== null; }, // a card and rings are up there: news waits until you are down
     update(dt) {
       t += dt; arriveT += dt;
       if (dlg) { dlg.tick(dt); flush(); }
       if (mode === 'flight' && flight) { flight.update(dt); if (flight.phase === 'done' && flight.outcome) endFlight(); }
+      else if (mode === 'island' && island) { if (!dlg) island.update(dt); if (island.done && !dlg) startScene('island_there'); }
       else if (mode === 'defense' && defense) { defense.update(dt); }
       else if (mode === 'nest' && !dlg && arriveT > 2.2) {
         if (queue.length) startScene(queue.shift()!);
@@ -531,6 +537,7 @@ export function skywardRealm(game: Game): Realm {
     render() {
       D.setView();
       if (mode === 'flight' && flight) { flight.render(); return; }
+      if (mode === 'island' && island) { if (dlg?.line) island.speaker = dlg.line.s; island.render(); if (dlg) dialogueBox(); return; }
       if (mode === 'defense' && defense) { defense.render(); if (defense.done) endDefense(); return; }
       if (mode === 'results' && results) { resultsRender(); return; }
       nestRender();
@@ -543,7 +550,7 @@ export function skywardRealm(game: Game): Realm {
         default: nestInput();
       }
     },
-    exit(): RealmResult { dlg = null; panel = null; flight?.dispose(); flight = null; defense?.dispose(); defense = null; nest3?.dispose(); nest3 = null; return { data: { light: skyLight(s.sky) } }; },
+    exit(): RealmResult { dlg = null; panel = null; flight?.dispose(); flight = null; island?.dispose(); island = null; defense?.dispose(); defense = null; nest3?.dispose(); nest3 = null; return { data: { light: skyLight(s.sky) } }; },
     debug: null,
   };
   function nestInput() {
@@ -555,7 +562,7 @@ export function skywardRealm(game: Game): Realm {
   }
 
   realm.debug = {
-    get mode() { return mode; }, get panel() { return panel; }, set panel(p: Panel) { panel = p; }, get dlg() { return dlg; }, get flight() { return flight; }, get defense() { return defense; }, get results() { return results; },
+    get mode() { return mode; }, get panel() { return panel; }, set panel(p: Panel) { panel = p; }, get dlg() { return dlg; }, get flight() { return flight; }, get island() { return island; }, get defense() { return defense; }, get results() { return results; },
     launch, startDefense, startScene, sceneFor, checkStory, get queue() { return queue; },
     bot() { if (defense && !defense.done) botTurn(defense.g); },
     finishResults() { if (mode === 'results') { results = null; mode = 'nest'; checkStory(); } },

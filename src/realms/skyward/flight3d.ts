@@ -66,6 +66,7 @@ export class FlightScene3D {
   readonly scene = new THREE.Scene(); readonly cam = new THREE.PerspectiveCamera(FOV, 1.6, 1, 60000); readonly L: AirLook;
   private sky: ReturnType<typeof makeSky>; private sea: Sea; private section: SeaSection; private clouds: Clouds; private pieces: Piece[]; private env: THREE.WebGLRenderTarget; private lights: ReturnType<typeof skyLights>;
   private hold = new THREE.Group(); private craft: Craft | null = null; private craftKey = ''; private shadow: THREE.Mesh; private buoys: THREE.Group[] = []; private lh: THREE.Group; private beam: THREE.Mesh; private lamp: THREE.PointLight;
+  /** nothing of the coast's own stands between here and here */ bare: [number, number] | null = null;
   readonly parts: Particles; private trails: Trails; private wakes: Wakes; private terns: Birds; private flash = 0; private nextFlash = 5; private bolt: THREE.Mesh | null = null; private shake = 0; private roll = 0; private beamX = 0; private wind = 0; private skim = 0; private rays: THREE.Mesh | null = null;
   private popped: { x: number; y: number; t: number; lure: boolean }[] = [];
   constructor(readonly Z: ZoneDef, rampH: number, goals: number[], readonly quality: Quality) {
@@ -230,7 +231,7 @@ export class FlightScene3D {
     this.clouds.update(o.t, c.position, fl); const top = cy + (o.horizon / o.ppm); this.front?.update(o.t, c.position, fl, Math.max(70, top - 26)); for (const q of this.rain) { q.m.scale.y = Math.max(90, top) + 20; q.m.position.y = q.m.scale.y / 2; }
     this.draftU.uT.value = o.t; if (this.rays) { const sun = new THREE.Vector3(...L.sun).normalize(); this.rays.position.copy(c.position).addScaledVector(sun, 2600); }
     // the coast slides by; each piece returns only once it has left the screen
-    const shores: [number, number, number, number][] = [[HOME.cx, HOME.cz, HOME.rx * 0.97, HOME.rz * 0.97]]; for (const p of this.pieces) { const x = p.x + p.span * Math.floor((cx - p.x) / p.span + 0.5); p.o.position.x = x; p.o.visible = x + p.span > cx && Math.abs(x - cx) < (o.Vw / o.ppm / 2) * ((D - p.z) / D) + 260 + (p.foot?.[0] ?? 80); if (p.o.visible && p.foot) shores.push([x, p.z, p.foot[0], p.foot[1]]); }
+    const shores: [number, number, number, number][] = [[HOME.cx, HOME.cz, HOME.rx * 0.97, HOME.rz * 0.97]]; for (const p of this.pieces) { const x = p.x + p.span * Math.floor((cx - p.x) / p.span + 0.5); p.o.position.x = x; p.o.visible = !(this.bare && x > this.bare[0] && x < this.bare[1]) && x + p.span > cx && Math.abs(x - cx) < (o.Vw / o.ppm / 2) * ((D - p.z) / D) + 260 + (p.foot?.[0] ?? 80); if (p.o.visible && p.foot) shores.push([x, p.z, p.foot[0], p.foot[1]]); }
     if (cx - o.Vw / o.ppm > HOME.cx + HOME.rx + 200) shores.shift(); const far = shores.slice(0, MAX_SHORES); this.sea.shores.forEach((v, i) => (far[i] ? v.set(...far[i]) : v.set(0, 0, 0, 0)));
     // the thing below keeps pace with you, sometimes sinking out of sight
     { const u = this.sea.u, at = u.uBossAt.value as THREE.Vector4, big = at.z; at.x += (cx + Math.sin(o.t * 0.13) * o.Vw / o.ppm * 0.3 - at.x) * Math.min(1, dt * 0.5) + dt * 3; if (Math.abs(at.x - cx) > 900) at.x = cx - 200; at.y = -big * 0.1 - 12 - Math.sin(o.t * 0.11) * 6; u.uBossK.value = 0.86 * THREE.MathUtils.smoothstep(Math.sin(o.t * 0.21 - 0.9) + (this.Z.boss === 'leviathan' ? 0.7 : 0.35), -0.3, 0.5); }
