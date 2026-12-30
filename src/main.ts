@@ -10,6 +10,7 @@ import { grottoRealm, pickDream, type SleptSummary } from './realms/grotto/grott
 import { irontideRealm } from './realms/irontide/irontide';
 import { rushRealm } from './realms/rush/rush';
 import { armadaRealm } from './realms/armada/armada';
+import { undertowRealm } from './realms/undertow/undertow';
 import { smallworldRealm } from './realms/smallworld/smallworld';
 import { refractionRealm } from './realms/refraction/refraction';
 import { tick as grottoTick, offlineEarnings, earn, checkAchievements, grottoLight } from './systems/grotto';
@@ -30,6 +31,7 @@ game.register(grottoRealm);
 game.register(irontideRealm);
 game.register(rushRealm);
 game.register(armadaRealm);
+game.register(undertowRealm);
 game.register(smallworldRealm);
 game.register(refractionRealm);
 

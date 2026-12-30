@@ -5,6 +5,7 @@ import { freshIron, type IronState } from '../systems/irontide';
 import { freshWardrobe, type WardrobeState } from '../systems/wardrobe';
 import { freshRush, type RushState } from '../systems/rush/state';
 import { freshArmada, type ArmadaState } from '../systems/armada/state';
+import { freshUnder, type UnderState } from '../systems/undertow/state';
 import { freshSmall, type SmallState } from '../systems/smallworld/state';
 import { freshRefraction, type RefractionState } from '../refraction/state';
 import { freshAccount, type AccountState } from '../systems/account';
@@ -64,6 +65,7 @@ export interface GameState {
   iron: IronState;
   rush: RushState;
   armada: ArmadaState;
+  under: UnderState;
   small: SmallState;
   refraction: RefractionState;
   /** names signed in the Ledger, one per Facet: it survives everything */
@@ -134,6 +136,7 @@ export function freshState(now = Date.now(), seed = (Math.random() * 2 ** 31) | 
     iron: freshIron(),
     rush: freshRush(),
     armada: freshArmada(),
+    under: freshUnder(),
     small: freshSmall(),
     refraction: freshRefraction(),
     ledger: [],

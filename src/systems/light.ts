@@ -6,6 +6,7 @@ import { grottoLight } from './grotto';
 import { ironLight } from './irontide';
 
 import { armadaLight } from './armada/state';
+import { underLight } from './undertow/state';
 import { smallLight } from './smallworld/state';
 export interface LampDef { n: number; world: WorldId | 'refraction' | 'none'; need: number; chapter: string; opens: string }
 
@@ -33,7 +34,7 @@ export function totalStars(s: GameState) { let n = 0; for (const k in s.deep.sta
 /** Light contributed by each world. The Deep: one per boss beaten, half per relic, a quarter per star. */
 export function worldLight(s: GameState, w: WorldId): number {
   switch (w) {
-    case 'deep': return s.deep.cleared + totalRelics(s) * 0.5 + totalStars(s) * 0.25 + ((s.odyssey.flags.deepLightBonus as number) || 0);
+    case 'deep': return s.deep.cleared + totalRelics(s) * 0.5 + totalStars(s) * 0.25 + underLight(s.under) + ((s.odyssey.flags.deepLightBonus as number) || 0);
     case 'skyward': return skyLight(s.sky);
     case 'grotto': return grottoLight(s.grotto);
     case 'irontide': return ironLight(s.iron);
