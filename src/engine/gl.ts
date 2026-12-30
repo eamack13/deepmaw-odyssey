@@ -1,6 +1,6 @@
 // One WebGL canvas and renderer for every 3D view (the Nexus in 3D, Iron Tide…), under the 2D canvas.
 // The 2D canvas stays on top as a transparent layer for the HUD, dialogue and panels.
-import { common } from './pace';
+import { begin, common } from './pace';
 import * as THREE from 'three';
 
 // Every pixel asked every lamp for its light, even lamps too far off to reach it. A lamp out of range now costs one comparison.
@@ -18,6 +18,8 @@ export function getGL() {
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.05;
   shared = { canvas, renderer };
+  // a graphics chip inside the processor: begin a step down, and let the pace find out whether it can do more
+  if (/intel|iris|uhd graphics|radeon\(tm\) graphics|vega \d|adreno|mali/i.test(gpu().name)) begin(0.85, 1); else if (gpu().none) begin(0.5, 2);
   return shared;
 }
 /** the graphics card's name, and whether the browser is doing without one (then every 3D world crawls, whatever we do) */
@@ -44,14 +46,28 @@ export function greyPass(scene: THREE.Scene, cam: THREE.Camera, keep: (THREE.Obj
   cam.layers.mask = mask; scene.background = bg; R.autoClear = ac; R.shadowMap.autoUpdate = sm;
 }
 export function showGL(on: boolean) { getGL().canvas.style.display = on ? 'block' : 'none'; }
+/**
+ * How many pixels are drawn for each one of the window's, one way. What a laptop's graphics chip can fill does not grow with the
+ * window, so there is a most: 0.9, 1.7 and 5 million pixels a frame on Low, Medium and High. A big window is drawn a little softer, not slower.
+ */
+export function density(quality: 'low' | 'medium' | 'high', w: number, h: number, dpr: number, scale = 1) {
+  const most = Math.sqrt((quality === 'low' ? 0.9e6 : quality === 'high' ? 5e6 : 1.7e6) / Math.max(1, w * h));
+  return Math.min(most, quality === 'low' ? Math.max(0.6, 0.5 / scale) : quality === 'high' ? Math.min(2, dpr) : Math.min(1.25, dpr));
+}
 /** Size the renderer to the window at the quality's pixel ratio; returns the aspect ratio. */
 export function sizeGL(quality: 'low' | 'medium' | 'high', scale = common.scale): number {
   const { renderer } = getGL();
-  const pr = scale * (quality === 'low' ? Math.max(0.6, 0.5 / scale) : quality === 'high' ? Math.min(2, devicePixelRatio || 1) : Math.min(1.25, devicePixelRatio || 1));
+  const pr = scale * density(quality, innerWidth, innerHeight, devicePixelRatio || 1, scale);
   if (Math.abs(renderer.getPixelRatio() - pr) > 1e-4) renderer.setPixelRatio(pr);
   const w = innerWidth, h = innerHeight, size = renderer.getSize(new THREE.Vector2());
   if (size.x !== w || size.y !== h) renderer.setSize(w, h, false);
   return w / h;
+}
+/** Draw a scene whose shadows are redrawn every second frame only (every fourth on a machine that cannot keep up): nobody sees a shadow lag by a sixtieth of a second, and it is up to half the work */
+const turn = new WeakMap<THREE.Scene, number>();
+export function drawHalfShade(scene: THREE.Scene, cam: THREE.Camera, sun: THREE.DirectionalLight | THREE.SpotLight, p = common) {
+  const R = getGL().renderer, sm = R.shadowMap, n = (turn.get(scene) ?? 0) + 1; turn.set(scene, n); sm.autoUpdate = false; if (n < 4 || !sun.shadow.map || n % (p.ease ? 4 : 2) === 0) sm.needsUpdate = true;
+  R.render(scene, cam); sm.autoUpdate = true;
 }
 /** Clear the 2D canvas so the 3D view shows through it. */
 export function clear2D(ctx: CanvasRenderingContext2D) { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height); ctx.restore(); }

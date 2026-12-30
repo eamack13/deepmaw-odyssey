@@ -2,7 +2,7 @@
 // The camera is orthographic and tilted, and world depth is stretched by 1/sin(tilt), so the ground lands exactly on
 // the 2D layer's layout coordinates: screen = (ox + x·k, oy + y·k). Clicks, menus, range rings and text need no change.
 import * as THREE from 'three';
-import { getGL, showGL, sizeGL } from '../../engine/gl';
+import { drawHalfShade, getGL, showGL, sizeGL } from '../../engine/gl';
 import { instanceKit } from '../../engine/kit';
 import { mulberry32 } from '../../engine/rng';
 import { WIND, type Defense, type Enemy, type Tower } from './defenseSim';
@@ -210,7 +210,7 @@ export class DefenseScene3D {
     // the paper strike: your craft crossing overhead, its shadow running along the sand
     if (o.plane && !this.plane) { this.plane = buildCraft(0, o.morph).g; this.plane.scale.setScalar(105); this.plane.traverse((q) => { q.castShadow = true; }); this.scene.add(this.plane); }
     if (this.plane) { this.plane.visible = !!o.plane; if (o.plane) { this.plane.position.set(o.plane.x, 105, Z(o.plane.y) + 60); this.plane.rotation.set(0.2 + Math.sin(t * 5) * 0.06, 0, -0.06); scarfT.value = t; (this.plane.userData.rig as Rig | undefined)?.update(dt); } }
-    renderer.render(this.scene, c);
+    drawHalfShade(this.scene, c, this.sun);
   }
   private tower(tw: Tower, t: number, dt: number) {
     const [x, y] = this.g.map.spots[tw.spot], name = tw.type + (tw.branch >= 0 ? 'AB'[tw.branch] : tw.lvl); let k = this.kicks.get(tw.spot);

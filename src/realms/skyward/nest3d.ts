@@ -3,7 +3,7 @@
 // positions onto the ground, so the spots, buttons and dialogue of skyward.ts need no change at any window size.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { getGL, showGL, sizeGL } from '../../engine/gl';
+import { drawHalfShade, getGL, showGL, sizeGL } from '../../engine/gl';
 import { instanceKit } from '../../engine/kit';
 import { mulberry32 } from '../../engine/rng';
 import { Clouds, makeSky, Sea, seaHeight, skyPuffs } from './air';
@@ -162,7 +162,7 @@ export class NestScene3D {
     this.close += ((sp && sp.rig ? 1 : 0) - this.close) * Math.min(1, o.dt * 3.2); const k = this.close * this.close * (3 - 2 * this.close), c = this.cam;
     c.position.set(this.focus.x * k + 0.35 * k, EYE + (0.98 - EYE) * k, (this.focus.z + 3.1) * k); c.rotation.set(-0.115 * k, 0.05 * k, 0); c.aspect = aspect; c.updateProjectionMatrix();
     c.updateMatrixWorld(true); this.sky.mesh.position.copy(c.position); this.sky.u.uT.value = o.t; this.clouds.update(o.t, c.position); this.stair?.update(o.t, c.position); this.sea.update({ t: o.t, cam: c.position }, c); this.beam.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), new THREE.Vector3(Math.cos(o.t * 0.3), -0.06, 0.35 + Math.sin(o.t * 0.3) * 0.5).normalize());
-    renderer.render(this.scene, c);
+    drawHalfShade(this.scene, c, this.sun);
   }
   dispose() { showGL(false); this.sun.shadow.map?.dispose(); this.env.dispose(); }
 }

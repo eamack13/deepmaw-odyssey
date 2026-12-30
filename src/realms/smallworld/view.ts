@@ -1,7 +1,7 @@
 // What you see: the ball, whoever is on it, whatever is over it, and a camera whose "up" is the ground's.
 import * as THREE from 'three';
 import type { GameState } from '../../state/gamestate';
-import { getGL } from '../../engine/gl';
+import { drawHalfShade, getGL } from '../../engine/gl';
 import { DiverModel, diverLook } from '../nexus/diverModel';
 import { LOOKS, PersonModel } from '../nexus/personModel';
 import { Frame, ground, R, type Walker } from '../../systems/smallworld/ball';
@@ -78,7 +78,7 @@ export class View {
   screen(p: THREE.Vector3) { const v = p.clone().project(this.cam), d = p.clone().sub(this.cam.position).dot(this.cam.getWorldDirection(new THREE.Vector3())); return { x: v.x * 0.5 + 0.5, y: 0.5 - v.y * 0.5, front: d > 0.1 }; }
   /** is that hidden by the curve of the planet? */
   over(p: THREE.Vector3) { const o = this.cam.position, d = p.clone().sub(o), l = d.length(); d.divideScalar(l); const b = o.dot(d), c = o.lengthSq() - (R - 0.5) * (R - 0.5), q = b * b - c; return q > 0 && -b - Math.sqrt(q) > 0 && -b - Math.sqrt(q) < l - 1; }
-  render(aspect: number) { if (Math.abs(this.cam.aspect - aspect) > 1e-3) { this.cam.aspect = aspect; this.cam.updateProjectionMatrix(); } const r = getGL().renderer; r.shadowMap.enabled = true; r.setRenderTarget(null); r.render(this.scene, this.cam); }
+  render(aspect: number) { if (Math.abs(this.cam.aspect - aspect) > 1e-3) { this.cam.aspect = aspect; this.cam.updateProjectionMatrix(); } const r = getGL().renderer; r.shadowMap.enabled = true; r.setRenderTarget(null); drawHalfShade(this.scene, this.cam, this.sun); }
   dispose() { this.stopFly(); this.globe.dispose(); this.scene.clear(); }
 }
 export type { Flyer, Raider };

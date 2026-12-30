@@ -2,7 +2,7 @@
 // strings of lamps, a crowd that jumps, the sea fog underneath and the Lighthouse behind it all.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { getGL, showGL, sizeGL } from '../../engine/gl';
+import { drawHalfShade, getGL, showGL, sizeGL } from '../../engine/gl';
 import { mulberry32 } from '../../engine/rng';
 import { stoneMat, texBox } from '../../engine/kit';
 import { Sky, Sea } from '../nexus/sky';
@@ -148,7 +148,7 @@ export class Fair {
   render(o: FrameOpt) {
     const { renderer } = getGL(); showGL(true); const asp = sizeGL(o.quality); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05; this.key.castShadow = o.quality !== 'low'; this.h = renderer.domElement.height; this.uT.value = o.t;
     this.shake = Math.max(0, this.shake - o.dt * 6); const j = o.still ? 0 : this.shake; this.cam.position.copy(this.pos); if (j > 0) this.cam.position.add(new THREE.Vector3(Math.sin(o.t * 91), Math.sin(o.t * 73), 0).multiplyScalar(j * 0.12)); this.cam.lookAt(this.look); this.cam.fov = asp < 1.5 ? 2 * Math.atan((Math.tan((this.fov * Math.PI) / 360) * 1.5) / asp) * (180 / Math.PI) : this.fov; this.cam.aspect = asp; this.cam.updateProjectionMatrix();
-    this.sky.update(o.t, 0, this.cam.position); this.sea.update(o.t, 0); this.wheel.update(o.t, this.h); this.glow.update(o.t, this.h); this.beam.rotation.y = o.t * 0.3; this.bits.update(o.dt); renderer.render(this.scene, this.cam);
+    this.sky.update(o.t, 0, this.cam.position); this.sea.update(o.t, 0); this.wheel.update(o.t, this.h); this.glow.update(o.t, this.h); this.beam.rotation.y = o.t * 0.3; this.bits.update(o.dt); drawHalfShade(this.scene, this.cam, this.key);
   }
   /** where something in the scene is on the 2D layer (Vw × Vh), or null when it's behind you */
   project(p: THREE.Vector3, Vw: number, Vh: number): { x: number; y: number } | null { const q = p.clone().project(this.cam); return q.z > 1 ? null : { x: (q.x * 0.5 + 0.5) * Vw, y: (0.5 - q.y * 0.5) * Vh }; }

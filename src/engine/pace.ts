@@ -22,9 +22,11 @@ export class Pace {
 }
 /** what this computer could manage last time, so that every battle does not begin with ten bad seconds. Off in the browser tests, which draw in software */
 const KEY = 'deepmaw.pace', real = typeof navigator !== 'undefined' && typeof localStorage !== 'undefined' && !navigator.webdriver;
+let first: [number, number] = [1, 0];
+export function begin(scale: number, ease: number) { if (!real) return; first = [scale, ease]; try { if (localStorage.getItem(KEY)) return; } catch { /* not allowed */ } common.scale = scale; common.ease = ease; }
 export function remembered(p = new Pace()): Pace {
   if (!real) return p;
-  try { const [a, b] = JSON.parse(localStorage.getItem(KEY) || '[1,0]') as number[]; if (a >= 0.5 && a <= 1) p.scale = a; if (b >= 0 && b <= 2) p.ease = Math.round(b); } catch { /* nothing kept */ }
+  try { const [a, b] = JSON.parse(localStorage.getItem(KEY) || JSON.stringify(first)) as number[]; if (a >= 0.5 && a <= 1) p.scale = a; if (b >= 0 && b <= 2) p.ease = Math.round(b); } catch { /* nothing kept */ }
   const tick = p.tick.bind(p); p.tick = (ms) => { const c = tick(ms); if (c) try { localStorage.setItem(KEY, JSON.stringify([p.scale, p.ease])); } catch { /* full, or not allowed */ } return c; }; return p;
 }
 /** the one the worlds without their own share (the city, the sky, the fair); the game's loop feeds it */

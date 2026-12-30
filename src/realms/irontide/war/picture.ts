@@ -83,7 +83,7 @@ export class Picture {
   /** 0, 1 or 2 steps down on a machine that cannot keep up: no edge smoothing, then no closed-in shading */ ease = 0; private drawn = 0; private samples: number;
   /** what the last frame's scene cost */
   readonly cost = { calls: 0, triangles: 0 };
-  constructor(quality: 'low' | 'medium' | 'high', curve: Curve = 'agx') { this.high = quality === 'high'; this.samples = quality === 'low' ? 2 : 4; this.mF = final(curve); this.mF.uniforms.gain.value = 1.32; if (quality === 'low') this.mF.uniforms.sharp.value = 0.3; else this.mA = crease(); }
+  constructor(quality: 'low' | 'medium' | 'high', curve: Curve = 'agx') { this.high = quality === 'high'; this.samples = quality === 'high' ? 4 : 2; this.mF = final(curve); this.mF.uniforms.gain.value = 1.32; if (quality === 'low') this.mF.uniforms.sharp.value = 0.3; else this.mA = crease(); }
   setCurve(c: Curve) { this.mF.dispose(); const u = this.mF.uniforms; this.mF = final(c); for (const k in u) this.mF.uniforms[k].value = u[k].value; }
   get look() { return this.mF.uniforms; }
   /** a big blast: the view dips by about a seventh for a fifth of a second */
