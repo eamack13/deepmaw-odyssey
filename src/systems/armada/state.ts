@@ -1,9 +1,9 @@
 // The Grey Armada: what the save remembers (docs/worlds/armada.md, section 11). Keyed by mission id, never by index.
 export interface ArmadaState {
   won: Record<string, boolean>; mark: Record<string, boolean>; best: Record<string, number>;
-  names: string[]; up: Record<string, number>; landings: number; mercies: number; sunk: number; patrols: number; wrecks: string[];
+  names: string[]; up: Record<string, number>; landings: number; mercies: number; sunk: number; patrols: number; wrecks: string[]; /** how good the enemy's gunners are */ level: 'calm' | 'easy' | 'normal' | 'hard'; wins: Record<string, number>;
 }
-export function freshArmada(): ArmadaState { return { won: {}, mark: {}, best: {}, names: [], up: {}, landings: 0, mercies: 0, sunk: 0, patrols: 0, wrecks: [] }; }
+export function freshArmada(): ArmadaState { return { won: {}, mark: {}, best: {}, names: [], up: {}, landings: 0, mercies: 0, sunk: 0, patrols: 0, wrecks: [], level: 'normal', wins: {} }; }
 const LIT = ['first_watch', 'milk_run', 'lanterns', 'paper_over_steel', 'quiet_below', 'harrows_hour', 'the_line', 'mourning_flagship'];
 /** Light from the Armada, for Lamps IX (8) and X (20): 2 a mission, a half for its mark, 1 a name brought home, 1 each for the first landing and the First Bell's wreck. 28 at most. */
 export function armadaLight(a: ArmadaState): number {
