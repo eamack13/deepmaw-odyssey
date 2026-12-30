@@ -31,6 +31,8 @@ export interface TankModel {
   run: [number, number]; roll(): void;
   /** how far the camera is: past 60 m the links are left out (a dark belt stands in for them), past 140 m the wheels too */
   far(metres: number): void;
+  /** its turret is about to fly off: it is not to be left out of the picture because its hull is */
+  apart(): void;
   /** 0 = in service, 1 = burnt out */
   burn(v: number): void;
   /** a shell struck here: a hole with a hot rim if it went through, a bright gouge along `dir` if it skated off */
@@ -324,8 +326,12 @@ export function makeTank(kind: TankKind, cargo = false): TankModel {
     }
   }
   // --- assemble
-  const own: THREE.BufferGeometry[] = [], mesh = (s: Shop, to: THREE.Object3D) => { const g = s.bake(); own.push(g); const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; to.add(m); };
-  mesh(H, hull); mesh(back, hull); const belts = hull.children[1]; turret.position.set(0, ty, tz); hull.add(turret); if (!isCase && !cargo) mesh(T, turret); gun.position.set(0, gy, gz); turret.add(gun); if (!cargo) { mesh(G, gun); mesh(BR, barrel); } gun.add(barrel); muzzle.position.set(0, 0, L + 0.2); gun.add(muzzle);
+  // one drawing for the whole tank: hull, belts, turret, gun and barrel are the bones of a single skin, each corner belonging to one of them
+  const base = new THREE.Object3D(), belts = new THREE.Object3D(), bones: THREE.Object3D[] = [base, belts, turret, gun, barrel], skins: THREE.BufferGeometry[] = [];
+  const mesh = (s: Shop, to: THREE.Object3D) => { const g = s.bake(), n = g.getAttribute('position').count, I = new Uint16Array(n * 4), W = new Float32Array(n * 4), b = bones.indexOf(to); for (let i = 0; i < n; i++) { I[i * 4] = b; W[i * 4] = 1; } g.setAttribute('skinIndex', new THREE.BufferAttribute(I, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(W, 4)); skins.push(g); };
+  hull.add(base, belts); mesh(H, base); mesh(back, belts); turret.position.set(0, ty, tz); hull.add(turret); if (!isCase && !cargo) mesh(T, turret); gun.position.set(0, gy, gz); turret.add(gun); if (!cargo) { mesh(G, gun); mesh(BR, barrel); } gun.add(barrel); muzzle.position.set(0, 0, L + 0.2); gun.add(muzzle);
+  const whole = mergeGeometries(skins)!; skins.forEach((g) => g.dispose()); const skin = new THREE.SkinnedMesh(whole, mat), bonesT = new THREE.Skeleton(bones as THREE.Bone[], bones.map(() => new THREE.Matrix4())); skin.bind(bonesT, new THREE.Matrix4()); skin.castShadow = skin.receiveShadow = true; skin.name = 'tank';
+  const round = Math.hypot(len / 2, 2) + L; skin.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1, 0), round); hull.add(skin);
   for (const im of [links, wheels]) { im.receiveShadow = true; im.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1, 0), len * 0.75); im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); hull.add(im); }
   const run: [number, number] = [Math.random() * 3, Math.random() * 3], last = [NaN, NaN];
   const roll = () => {
@@ -351,5 +357,5 @@ export function makeTank(kind: TankKind, cargo = false): TankModel {
     const d = dir.clone().transformDirection(on.matrixWorld.clone().invert()), i = next++ % SCARS; U.uScar.value[i].set(p.x, p.y, p.z, size); hot[i] = through ? 1 : -1; U.uGash.value[i].set(d.x, d.y, d.z, hot[i]); U.uN.value = Math.min(SCARS, next);
   };
   const age = (dt: number) => { U.uWear.value.set(wear.mud, wear.dust, wear.wet, wear.soot); U.uWhip.value.x = wear.whip[0]; U.uWhip.value.y = wear.whip[1]; for (let i = 0; i < U.uN.value; i++) if (hot[i] > 0) { hot[i] = Math.max(0.0001, hot[i] - dt / 9); U.uGash.value[i].w = hot[i]; } };
-  return { armour, scar, wear, age, low: low - 0.03, far: (d) => { const cast = d < 240; if (cast !== casts) { casts = cast; group.traverse((o) => { if ((o as THREE.InstancedMesh).isMesh && !(o as THREE.InstancedMesh).isInstancedMesh) o.castShadow = cast; }); } links.visible = d < 60; wheels.visible = d < 140; belts.scale.x = d < 60 ? 1 : 1.06; }, group, hull, turret, gun, barrel, muzzle, run, roll, burn: (v) => { mat.userData.u.uBurn.value = v; }, dispose: () => { own.forEach((g) => g.dispose()); mat.dispose(); links.dispose(); wheels.dispose(); } };
+  return { apart: () => { skin.boundingSphere!.radius = 45; }, armour, scar, wear, age, low: low - 0.03, far: (d) => { const cast = d < 240; if (cast !== casts) { casts = skin.castShadow = cast; } links.visible = d < 60; wheels.visible = d < 140; belts.scale.x = d < 60 ? 1 : 1.06; }, group, hull, turret, gun, barrel, muzzle, run, roll, burn: (v) => { mat.userData.u.uBurn.value = v; }, dispose: () => { whole.dispose(); bonesT.dispose(); mat.dispose(); links.dispose(); wheels.dispose(); } };
 }
