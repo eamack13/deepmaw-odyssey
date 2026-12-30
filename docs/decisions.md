@@ -501,3 +501,13 @@ for 3 s and measures kit triangles (20,604 today, 15,000 required), and prints w
 219. **The waiting room keeps real time** (2026-12-30): it's behind the Archive's shelves at fourteen minutes past any hour. Once you're in, you can stay as long as you like.
 220. **Easier to see and to hold** (2026-12-30): three sizes of print, three sets of colours, and every key can be moved. A moved key swaps places with the one it lands on, so nothing is ever lost, and prompts in every world show the new letter. It works underneath the worlds, so none of them needed changing.
 221. **Farmland in Iron Tide** (2026-12-30): furrows run the way their field lies, up to three pastures a map are orchards, and houses still lived in have a yard with a fence, hay, logs or a cart. A tank flattens all of it. Shells that land in the river stand the water up.
+
+## 222. Doing less, for the same picture
+The owner found the game slow, in the tank battles and elsewhere. What was done, and the rule for later work: nothing is drawn that could not be made out.
+- Iron Tide: walls, hedges and boulders (`war/herd.ts`) are drawn in full near you, as a simple stand-in further off, and not at all out of view: 3.4 M triangles a frame became 1.6 M on Medium, 1.3 M became 0.75 M on Low. The grass is pictures of whole clumps on crossed cards, a third of the work of single blades and thicker. It lies flat under the tanks.
+- Shaders were built for the bare screen and then again for the picture on the first frame, and six more when the plane was called. `Picture.prepare` builds them behind the loading card.
+- `engine/pace.ts`: every 3D world draws a smaller picture when frames come late, Iron Tide also gives up grass, far shadows and edge smoothing in two steps, and the machine's level is remembered (`deepmaw.pace` in local storage).
+- The city is merged by squares of 22 m with shared corners, small things only within 24 to 60 m: 1.53 M became 1.13 M triangles.
+- Lamps out of range cost one comparison per pixel in every world.
+- A browser drawing without the graphics card says so once, in plain words.
+Measured by counting, and by software drawing here; not on the owner's computer.
