@@ -15,6 +15,7 @@ import skinNUrl from '../../assets/textures/char/skin_f_normal.jpg?url';
 import hair1Url from '../../assets/textures/char/hair.jpg?url';
 import hair2Url from '../../assets/textures/char/hair2.jpg?url';
 import eyeUrl from '../../assets/textures/char/eye.jpg?url';
+import { softTex } from './kit3d';
 import { canvasTex, smoothSuit, brassRough } from './diverModel';
 
 export interface PersonSpec {
@@ -61,12 +62,21 @@ function woolTex() {
   }, 21);
 }
 
+/** how far forward a coat's front stands at (x, y) in the bind pose: flat across, rounding away to the arms and up to the throat */
+export function chestFront(x: number, y: number) {
+  if (y < 1.12 || y > 1.46 || Math.abs(x) > 0.17) return Infinity; // the arms are held out at this height in the bind pose: leave them alone
+  const c = y < 1.3 ? 0.1 : 0.1 - ((y - 1.3) / 0.16) ** 1.6 * 0.062;
+  return c - (Math.abs(x) / 0.17) ** 2.4 * 0.05;
+}
+
 export class PersonModel {
   readonly group = new THREE.Group();
   ready = false;
   readonly loaded: Promise<void>;
   private mixer!: THREE.AnimationMixer;
   private idle!: THREE.AnimationAction; private talk!: THREE.AnimationAction; private talking = false;
+  private hanging: THREE.Object3D[] = []; private still: [THREE.Object3D, THREE.Quaternion][] = [];
+  private posture: { b: THREE.Object3D; rest: THREE.Quaternion; raw: THREE.Quaternion }[] = [];
   private lanternFlame: THREE.Sprite | null = null; private claw: THREE.Group | null = null;
   private t = Math.random() * 10;
   constructor(readonly spec: PersonSpec, readonly id: string) { this.loaded = this.build(); }
@@ -100,6 +110,8 @@ export class PersonModel {
         region[i] = /Head|hand|index|middle|ring|pinky|thumb/.test(bn) || (bn === 'neck_01' && pos.getY(i) > 1.5) ? 0 : /foot|ball|calf/.test(bn) ? 2 : sp.trousers && /thigh/.test(bn) ? 3 : 1;
       }
       // cloth: smoothed and loosened a little (no sculpted muscle reading through a wool coat)
+      // a modest, tailored front (Feedback #6): the base sculpt's chest is drawn in to one plane, as heavy wool wears it
+      for (let i = 0; i < pos.count; i++) { if (region[i] !== 1) continue; const z = pos.getZ(i), f = chestFront(pos.getX(i), pos.getY(i)); if (z > f) pos.setZ(i, f + (z - f) * 0.15); }
       smoothSuit(g, (i) => region[i] !== 0, 12);
       for (let i = 0; i < pos.count; i++) if (region[i] !== 0) { const puff = region[i] === 2 ? 0.008 : 0.014; pos.setXYZ(i, pos.getX(i) + nor.getX(i) * puff, pos.getY(i) + nor.getY(i) * puff, pos.getZ(i) + nor.getZ(i) * puff); }
       pos.needsUpdate = true;
@@ -124,12 +136,19 @@ export class PersonModel {
     // attachments, placed in the bind pose (world) and carried by their bones
     const attach = (b: THREE.Object3D, o: THREE.Object3D, w: THREE.Matrix4) => { b.updateMatrixWorld(true); b.matrixWorld.clone().invert().multiply(w).decompose(o.position, o.quaternion, o.scale); b.add(o); o.traverse((c) => { if ((c as THREE.Mesh).isMesh) (c as THREE.Mesh).castShadow = true; }); };
     const W = (x: number, y: number, z: number, rx = 0, ry = 0, rz = 0) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(1, 1, 1));
+    const held: [THREE.Object3D, string, number, number][] = []; // carried things: [object, hand, how far it hangs below the hand, turn]
     const trim = new THREE.MeshStandardMaterial({ color: sp.coatTrim, roughness: 0.4, metalness: 0.6, envMapIntensity: 1.6 });
     if (sp.skirt) { // the long coat below the waist: an open, flared skirt hung from the hips, with a trim hem
       const gap = sp.skirt.open ?? 0, th0 = gap / 2, thL = Math.PI * 2 - gap; // three.js measures theta from +z: the gap faces front
-      const sk = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17 + sp.skirt.flare, sp.skirt.length, 28, 4, true, th0, thL), new THREE.MeshStandardMaterial({ map: wool, color: sp.skirt.color ?? sp.coat, roughness: 0.88, side: THREE.DoubleSide }));
+      const sk = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17 + sp.skirt.flare, sp.skirt.length, 36, 10, true, th0, thL), new THREE.MeshStandardMaterial({ map: wool, color: sp.skirt.color ?? sp.coat, roughness: 0.88, side: THREE.DoubleSide }));
+      { const sp0 = sk.geometry.getAttribute('position') as THREE.BufferAttribute; // room for the hips, or they show through at the sides
+        for (let k = 0; k < sp0.count; k++) { const x = sp0.getX(k), z = sp0.getZ(k), d = (0.5 - sp0.getY(k) / sp.skirt.length) * sp.skirt.length, R0 = Math.hypot(x, z), side = (x / R0) ** 2, add = 0.05 * side * Math.exp(-(((d - 0.12) / 0.1) ** 2)); sp0.setXYZ(k, x * (1 + add / R0), sp0.getY(k), z * (1 + add / R0)); }
+        sk.geometry.computeVertexNormals(); }
       sk.scale.set(1, 1, 0.82); const hem = new THREE.Mesh(new THREE.TorusGeometry(0.17 + sp.skirt.flare, 0.012, 6, 32, thL), trim); hem.rotation.set(Math.PI / 2, 0, Math.PI / 2 + th0); hem.position.y = -sp.skirt.length / 2; sk.add(hem);
-      if (gap) for (const sgn of [-1, 1]) { const a = sgn * th0, edge = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, sp.skirt.length, 6), trim); const rm = 0.17 + sp.skirt.flare / 2; edge.position.set(Math.sin(a) * rm, 0, Math.cos(a) * rm); edge.rotation.set(Math.cos(a) * Math.atan(sp.skirt.flare / sp.skirt.length), 0, -Math.sin(a) * Math.atan(sp.skirt.flare / sp.skirt.length)); sk.add(edge); }
+      if (gap) for (const sgn of [-1, 1]) { // the open edges, trimmed: from waist to hem along the flare
+        const a = sgn * th0, h = sp.skirt.length / 2, A = new THREE.Vector3(Math.sin(a) * 0.17, h, Math.cos(a) * 0.17), B = new THREE.Vector3(Math.sin(a) * (0.17 + sp.skirt.flare), -h, Math.cos(a) * (0.17 + sp.skirt.flare));
+        const edge = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, A.distanceTo(B), 6), trim); edge.position.copy(A).add(B).multiplyScalar(0.5); edge.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), A.clone().sub(B).normalize()); sk.add(edge);
+      }
       attach(bone('pelvis'), sk, W(0, 1.0 - sp.skirt.length / 2, -0.005));
     }
     if (sp.belt) { // a leather belt at the waist with a brass buckle
@@ -150,7 +169,7 @@ export class PersonModel {
     }
     if (sp.cape) {
       const cape = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.34, 1.05, 24, 2, true, Math.PI * 0.62, Math.PI * 0.76), new THREE.MeshStandardMaterial({ map: wool, color: sp.cape, roughness: 0.9, side: THREE.DoubleSide }));
-      attach(bone('spine_03'), cape, W(0, 0.98, -0.02));
+      const cg = new THREE.Group(); cape.position.set(0, -0.5, 0.05); cg.add(cape); attach(bone('spine_03'), cg, W(0, 1.47, -0.07)); this.hanging.push(cg); // cloth hangs straight, however the back bends
     }
     if (sp.helmetUnderArm) { // her own brass helmet: polished, never dented
       const brass = new THREE.MeshStandardMaterial({ color: 0xd6dde8, metalness: 1, roughness: 0.22, roughnessMap: brassRough(), envMapIntensity: 2.4 });
@@ -158,7 +177,8 @@ export class PersonModel {
       const port = new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.012, 8, 24), new THREE.MeshStandardMaterial({ color: 0x9fb4ff, metalness: 1, roughness: 0.25 })); port.position.z = 0.145; hg.add(port);
       const glass = new THREE.Mesh(new THREE.CircleGeometry(0.072, 20), new THREE.MeshStandardMaterial({ color: 0x1a2a3a, metalness: 0.4, roughness: 0.05 })); glass.position.z = 0.142; hg.add(glass);
       const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.11, 0.05, 20), brass); collar.position.y = -0.14; hg.add(collar);
-      attach(bone('lowerarm_l'), hg, W(0.27, 1.02, 0.1, 0, 0.6, 0));
+      const loop = new THREE.Mesh(new THREE.TorusGeometry(0.045, 0.008, 8, 20), brass); loop.position.y = 0.175; hg.add(loop);
+      held.push([hg, 'hand_l', 0.215, 0.35]);
     }
     if (sp.lantern) { // Wren's lantern: brass frame, glass, a living flame
       const lg = new THREE.Group(), brass = new THREE.MeshStandardMaterial({ color: 0xc9a24a, metalness: 1, roughness: 0.35, envMapIntensity: 2 });
@@ -167,8 +187,8 @@ export class PersonModel {
       const capM = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.06, 8), brass); capM.position.y = 0.1; lg.add(capM);
       const base = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.06, 0.02, 8), brass); base.position.y = -0.08; lg.add(base);
       const handle = new THREE.Mesh(new THREE.TorusGeometry(0.04, 0.005, 6, 16, Math.PI), brass); handle.position.y = 0.13; lg.add(handle);
-      this.lanternFlame = new THREE.Sprite(new THREE.SpriteMaterial({ color: 0xffb050, transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending })); this.lanternFlame.scale.set(0.22, 0.26, 1); lg.add(this.lanternFlame);
-      attach(bone('hand_r'), lg, W(-0.27, 0.7, 0.05));
+      this.lanternFlame = new THREE.Sprite(new THREE.SpriteMaterial({ map: softTex('glow'), color: 0xffb050, transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending })); this.lanternFlame.scale.set(0.22, 0.26, 1); lg.add(this.lanternFlame);
+      held.push([lg, 'hand_r', 0.22, 0]);
     }
     if (sp.wideHat) {
       const hm = new THREE.MeshStandardMaterial({ color: sp.wideHat, roughness: 0.8 }), hat = new THREE.Group();
@@ -180,7 +200,7 @@ export class PersonModel {
       const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.006, 0.26, 6), wood); bg.add(handle);
       const ferrule = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.009, 0.03, 8), new THREE.MeshStandardMaterial({ color: 0xc8c8d0, metalness: 1, roughness: 0.3 })); ferrule.position.y = 0.14; bg.add(ferrule);
       const tip = new THREE.Mesh(new THREE.ConeGeometry(0.012, 0.05, 8), new THREE.MeshStandardMaterial({ color: sp.smudge ?? 0xe86aa0, emissive: sp.smudge ?? 0xe86aa0, emissiveIntensity: 0.25 })); tip.position.y = 0.18; bg.add(tip);
-      attach(bone('hand_r'), bg, W(-0.3, 0.78, 0.08, 0.3, 0, -0.5));
+      held.push([bg, 'hand_r', 0.02, 0]);
     }
     if (sp.smudge) { // a smear of paint across the face: never quite a face
       const sm = new THREE.Mesh(new THREE.PlaneGeometry(0.13, 0.08), new THREE.MeshStandardMaterial({ map: canvasTex(64, 64, (g, R) => { g.clearRect(0, 0, 64, 64); for (let i = 0; i < 9; i++) { g.strokeStyle = `rgba(${200 + R() * 55},${70 + R() * 40},${130 + R() * 40},${0.6 + R() * 0.4})`; g.lineWidth = 5 + R() * 8; g.lineCap = 'round'; g.beginPath(); g.moveTo(4 + R() * 10, 10 + R() * 44); g.lineTo(50 + R() * 10, 12 + R() * 40); g.stroke(); } }, 3), transparent: true, alphaTest: 0.1, roughness: 0.4 }));
@@ -206,11 +226,20 @@ export class PersonModel {
     }
     // a hit-box for clicks and the talk prompt
     const hit = new THREE.Mesh(new THREE.BoxGeometry(0.8, 1.9, 0.8), new THREE.MeshBasicMaterial({ visible: false })); hit.position.y = 0.95; Object.assign(hit.userData, { kind: 'npc', id: this.id }); this.group.add(hit);
+    for (const n of ['pelvis', 'spine_01', 'spine_02', 'spine_03', 'thigh_l', 'thigh_r', 'calf_l', 'calf_r']) { const b = bone(n); if (b) this.posture.push({ b, rest: b.quaternion.clone(), raw: b.quaternion.clone() }); }
     // animation: a slow idle, a livelier one while talking
     this.mixer = new THREE.AnimationMixer(root);
     const clip = (n: string) => sh.clips.find((c) => c.name === n)!;
     this.idle = this.mixer.clipAction(clip('Idle_Loop')); this.talk = this.mixer.clipAction(clip('Idle_Talking_Loop'));
     this.idle.play(); this.idle.time = Math.random() * 3; this.talk.setEffectiveWeight(0).play();
+    // what a hand carries is placed once the arms are down (the bind pose holds them straight out), hanging from the fingers
+    this.mixer.update(0); root.updateMatrixWorld(true);
+    for (const [o, h, drop, turn] of held) {
+      const hb = bone(h), hp = new THREE.Vector3().setFromMatrixPosition(hb.matrixWorld), fp = new THREE.Vector3().setFromMatrixPosition((bone(h.replace('hand', 'middle_02')) ?? hb).matrixWorld);
+      const w = new THREE.Group(); w.add(o); o.position.y = -drop; o.rotation.set(o === held[0]?.[0] && sp.brush ? 0.4 : 0, turn, sp.brush ? -0.3 : 0); hb.add(w);
+      w.position.copy(hb.worldToLocal(fp.lerp(hp, 0.15))); if (!sp.brush) this.hanging.push(w); else w.quaternion.copy(hb.getWorldQuaternion(new THREE.Quaternion()).invert());
+    }
+    if (sp.helmetUnderArm) for (const n of ['clavicle_l', 'upperarm_l', 'lowerarm_l', 'hand_l']) { const b = bone(n); if (b) this.still.push([b, b.quaternion.clone()]); } // the arm that carries the helmet doesn't gesture with it
     root.scale.setScalar(sp.scale ?? 1); root.scale.x *= sp.girth ?? 1; root.scale.z *= sp.girth ?? 1;
     this.group.add(root);
     this.ready = true;
@@ -221,7 +250,11 @@ export class PersonModel {
     if (!this.ready) return;
     this.t += dt;
     if (talking !== this.talking) { this.talking = talking; const [a, b] = talking ? [this.idle, this.talk] : [this.talk, this.idle]; b.enabled = true; /* a faded-out action switches itself off: without this nobody drives the skeleton, and it snaps to a T-pose */ b.setEffectiveTimeScale(1).setEffectiveWeight(1); a.crossFadeTo(b, 0.35, false); }
+    for (const p of this.posture) p.b.quaternion.copy(p.raw);
     this.mixer.update(dt);
+    for (const p of this.posture) { p.raw.copy(p.b.quaternion); p.b.quaternion.slerp(p.rest, 0.5); } // the library's fighter's crouch, stood up straight
+    for (const [b, q] of this.still) b.quaternion.copy(q);
+    if (this.hanging.length) { this.group.updateMatrixWorld(true); const up = this.group.getWorldQuaternion(new THREE.Quaternion()); for (const h of this.hanging) h.quaternion.copy(h.parent!.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(up)); } // a lantern hangs straight down
     if (this.claw) { const k = (this.t % 7) / 1.1; this.claw.rotation.z = k < 1 ? Math.sin(k * Math.PI * 4) * 0.35 * (1 - k) : 0; } // Mortimer snips at the air now and then
     if (this.lanternFlame) { const k = 0.8 + 0.2 * Math.sin(this.t * 13) * Math.sin(this.t * 7); this.lanternFlame.scale.set(0.22 * k, 0.26 * k, 1); }
   }
@@ -229,7 +262,7 @@ export class PersonModel {
 
 /** the looks, from docs/story.md */
 export const LOOKS: Record<string, PersonSpec> = {
-  cass: { hair: 'simpleparted', hairColor: '#2a2630', coat: '#2a2e3a', coatTrim: '#9fb4ff', boots: '#18161c', skirt: { length: 0.44, flare: 0.07, open: 0.9 }, trousers: '#3a3c4c', belt: '#5a3a26', buttons: true, scarf: '#6a1f2e', helmetUnderArm: true, scale: 1.03 },
+  cass: { hair: 'long', hairColor: '#2a2630', coat: '#2a2e3a', coatTrim: '#9fb4ff', boots: '#18161c', skirt: { length: 0.44, flare: 0.07, open: 0.9 }, trousers: '#3a3c4c', belt: '#5a3a26', buttons: true, scarf: '#6a1f2e', helmetUnderArm: true, scale: 1.03 },
   painter: { hair: 'long', hairColor: '#0a0608', coat: '#2a1420', coatTrim: '#e86aa0', boots: '#120c10', skirt: { length: 0.98, flare: 0.3, color: '#241018' }, wideHat: '#141016', brush: true, smudge: '#e86aa0', scale: 1.08 },
   brine: { hair: 'buns', hairColor: '#cfc8bc', coat: '#3a4a3a', coatTrim: '#8a6a3a', boots: '#241a16', skirt: { length: 0.92, flare: 0.26, color: '#2e3a34' }, shawls: ['#6a5a3a', '#4a5a6a', '#6a3a4a', '#3f5a44'], crab: true, scale: 0.93, girth: 1.14 },
   mara: { hair: 'long', hairColor: '#4a6a68', coat: '#27484a', coatTrim: '#8ad0d8', boots: '#1a2224', skirt: { length: 0.98, flare: 0.24, color: '#1e3a3e' }, shawls: ['#3a6a6a', '#2c5254'], scale: 1.0 },

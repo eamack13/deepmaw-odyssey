@@ -170,7 +170,7 @@ export class Plaza {
     water.rotation.x = -Math.PI / 2; water.position.y = -0.2; water.receiveShadow = true; water.name = 'water'; S.add(water);
     // ---------- the plaza island, the Salt Steps, puddles, seaweed
     this.cobbleMat = A.alleyCobble();
-    const shape = new THREE.Shape(); ISLAND.forEach(([x, z], i) => (i ? shape.lineTo(x, -z) : shape.moveTo(x, -z)));
+    const shape = new THREE.Shape(); ISLAND.filter(([, z]) => z < 17).forEach(/* the ground ends at the top of the Salt Steps: it used to run on over them, and you waded down through it */ ([x, z], i) => (i ? shape.lineTo(x, -z) : shape.moveTo(x, -z)));
     const slabG = new THREE.ExtrudeGeometry(shape, { depth: 2.4, bevelEnabled: true, bevelSize: 0.3, bevelThickness: 0.2, bevelSegments: 1 });
     { const u = slabG.getAttribute('uv') as THREE.BufferAttribute; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) / 1.8, u.getY(i) / 1.8); } // brick at its real size (Feedback #4: no flat walls)
     const slab = new THREE.Mesh(slabG, stoneMat('Brick', 0xb8b0c4));
