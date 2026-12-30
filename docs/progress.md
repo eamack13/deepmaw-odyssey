@@ -48,7 +48,8 @@ Reference while working on any area: [polish-notes.md](polish-notes.md) (the own
 - [ ] Section 11.3: AI choosing positions (cover, hull-down, peek and shoot, angling, falling back): built and measured; still to be watched by an outside eye
 - [ ] Section 11.5: AI teamwork (commander, base of fire, flankers, reserve, attack limits, radio lines): built; flankers reach a side in 6 of 13 attacks (target 40%), crawling 3.7%, bunched 10.7% (target under 10% everywhere; the convoy is 21%), 5 hits on friends in 660 shots; outside eye still to come
 - [ ] Section 11.6: a personality for each enemy (crab, squid, eel and Gallow done), allies on the same brain (done), fighters that use height (done: climb, dive, a short burst, up and away; dodge or lead you over their flak when followed)
-- [ ] Sections 11.7 and 11.8: fair difficulty, F4 view of their minds, 20-seed battle test of every target
+- [x] Section 11.7: fair difficulty: reaction times, a glint and a tone, the first shell lands beside you, and enemies that do fight you (`warfair.test.ts`)
+- [ ] Section 11.8: 20-seed battle test of every target (`node tests/e2e/battles.cjs`; five missions, three seeds: crawling 3.4%, longest jam 4.1 s, bunched 9.6%, 43% hits on a still target, no friendly hits, flankers 15 of 22)
 - [x] Owner: planes must not be turned round at the edge of the map; the land has to carry on past it
 - [x] Found on the way: a Maus could be caught for good on a bridge’s end post; village windmills were a pair of sails lying in the grass with an unseen block round them (now real windmills that turn); convoy, lantern and the first missions retuned for the better enemy
 - [x] Section 12.4: ground, road, grass, mud, rock, river bank (`docs/shots/it-road.png`, `it-river.png`; ruts are shaded, decision 164)
@@ -61,10 +62,11 @@ Reference while working on any area: [polish-notes.md](polish-notes.md) (the own
 - [ ] Section 7 + bugs 4, 5: the real wing, the helper, point-to-fly, buffet and stall, the camera, launching and landing. Done: the wing (every row of the handling table is a test), the helper, point-to-fly, buffet, stall warning, wingtip streaks, the camera, a landing strip in every battlefield that mends and rearms (L lands by itself: 60 of 60 approaches), C to look at the nearest enemy, wing damage above 160 m/s, engine and wind sound. To do: a launch run as an extra
 - [x] Section 8 + bug 10: guns that meet at 350 m, one lit round in four, too hot after 5 s; bombs with a marker that knows houses and trees (300 drops, worst miss 1 cm), a 1.2 s fuse, a string by holding B, deadly to 16 m and hurting to 30; missiles that run out of breath and can be beaten by flares or a late hard turn; flak that shoves
 - [x] Section 12.7: two hazes, clouds you can fly into, wingtip streaks, a mood per mission (`it-haze.png`, `it-cloud.png`)
-- [ ] Section 12.7 leftover: sun shafts on High
+- [x] Section 12.7 leftover: sun shafts on High (`it-sun-shafts.png`); found on the way: the quality setting never reached the picture, so Low and High both ran Medium's
 - [x] Section 9 + bug 11: deaths with a cause: thrown turrets, burnt-out hulls, crews that run for it, and a scene with a card when the Maus is lost (`it-deaths.png`, `it-maus-lost.png`, `wardeath.test.ts`). Planes: engine, wings and tail hurt separately; a wing or the tail breaks off, the rest falls burning, hits what is under it and stays as a wreck; the camera stays with yours for 2.5 s
 - [ ] Seen on the way: the river breaks into puddles in the valleys past the edge of the map
-- [ ] Section 12.9: quality levels, draws under 250 in all nine shots, F3 overlay, no per-frame garbage
+- [x] Section 12.9: quality levels, draws under 250 in the nine shots (180 / 115 / 209 / 122 …), F3 overlay, shaders compiled behind an orders card, the picture shrinks before the game slows (`pace.test.ts`)
+- [ ] Section 12.9 leftover: fewer new objects made each frame in the battle loop
 - [ ] Section 14: every listed test, the new-player play-through, an outside reviewer, and the plain-English summary
 
 **Feedback #5 (from chat; `docs/feedback.md`)**

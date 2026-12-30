@@ -444,3 +444,9 @@ for 3 s and measures kit triangles (20,604 today, 15,000 required), and prints w
 168. **Sounds and strengths live in `war/feel.ts`** (2026-12-30): layers per sound, everything outside arrives at 340 m/s, the air takes the high notes first, 24 voices at most.
 169. **Houses are one batch per material** (2026-12-30): about 180 draws became about 12; a broken house swaps its own piece of the batch.
 170. **A card with the orders stands before each battle** (2026-12-30) until every shader is compiled, instead of a black first frame.
+171. **You are warned, then fought** (2026-12-30): a crew that lays its gun on you shows a glint and a tone for 0.6 s, and the first shell of a crew you had not noticed lands
+    beside you. In exchange the enemy now really does fight you: two, three or four at a time, picked from those who have seen you.
+172. **A tank is one skin, the far land one batch** (2026-12-30): hull, belts, turret, gun and barrel are bones of a single mesh, so Medium draws about 247 things, not 369.
+173. **The picture shrinks before the game slows** (2026-12-30): in Iron Tide, late frames lower the render size in tenths (never under 65%); it recovers slowly and backs off
+    when a step up does not hold. It is off in browser tests, which draw in software.
+174. **The 6:15 stops three times for water on normal** (2026-12-30), and one gun fewer aims at you there: the better enemy had made the train slip by.
