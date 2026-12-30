@@ -251,7 +251,7 @@ export class Plaza {
     const wood = A.planks();
     this.solid(-27, -20.6, 2, 15.2, -0.2, 0.5, wood);
     this.solid(-8.5, -29.1, 39, 1.8, -0.2, 0.5, wood);
-    this.solid(9.6, -20.4, 1.8, 15.6, -0.2, 0.5, wood); this.solid(-14, -33.7, 5.5, 7.3, -0.2, 0.5, wood); this.world.box(-14, -35.2, 4.4, 4.4, 0, 5); // and the Observatory's own boards
+    this.solid(9.6, -20.4, 1.8, 15.6, -0.2, 0.5, wood); this.solid(-14, -33.7, 5.5, 7.3, -0.2, 0.5, wood); this.world.box(-14, -35.2, 5.6, 4.4, 0, 5); // and the Observatory's own boards
     for (let i = 0; i < 24; i++) { const [px, pz] = i < 8 ? [-27.9, -14 - i * 2] : i < 20 ? [-26 + (i - 8) * 3, -30.1] : [10.5, -28 + (i - 20) * 4]; const p = K.box(0.22, 1.8, 0.22, wood); p.position.set(px, -0.6, pz); S.add(p); }
     for (const [x, z, w, d] of [[-22.35, -30.05, 11.3, 0.06], [-0.15, -30.05, 22.3, 0.06], [-16.72, -33.6, 0.06, 7.1], [-11.28, -33.6, 0.06, 7.1], [10.55, -21.3, 0.06, 17.4]] as [number, number, number, number][]) { const rope = K.box(w, 0.05, d, K.M.flat(0x7a6a4a)); rope.position.set(x, 1.3, z); S.add(rope); this.world.box(x, z, w, d, 0, 1.4); }
 
