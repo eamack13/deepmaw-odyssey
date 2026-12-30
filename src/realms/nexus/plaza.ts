@@ -93,10 +93,10 @@ export class Plaza {
   private pickables: THREE.Object3D[] = [];
   private signs: THREE.Object3D[] = [];
   private flames: THREE.Sprite[] = [];
-  private seaweeds: THREE.Object3D[] = [];
   private mist: THREE.Mesh[] = [];
   private ripples!: THREE.InstancedMesh;
   private rippleState: { x: number; z: number; t: number }[] = [];
+  private swayT = { value: 0 };
   private sky!: Sky; private sea!: Sea;
   private rainMat!: THREE.ShaderMaterial;
   private hemi!: THREE.HemisphereLight; private moon!: THREE.DirectionalLight;
@@ -175,7 +175,7 @@ export class Plaza {
     for (const [x, z, sx, sz] of [[-4, 5.2, 3.2, 2], [-8.5, -4, 2, 1.4], [2, 7.9, 1.8, 1.2], [9, 4.4, 2.6, 1.5], [-1.5, -10.6, 2, 1.1], [-24, -3.7, 1.6, 0.8], [-32, 1, 2.2, 1.4]] as [number, number, number, number][]) {
       const p = new THREE.Mesh(new THREE.CircleGeometry(1, 10), pudMat); p.scale.set(sx, sz, 1); p.rotation.x = -Math.PI / 2; p.position.set(x, GROUND_Y + 0.02, z); S.add(p); this.puddles.push(p);
     }
-    for (let i = 0; i < 18; i++) { const [x, z] = ISLAND[i % ISLAND.length]; const w = K.seaweed(6, i); w.position.set(x * 0.98, GROUND_Y - 0.2, z * 0.98); S.add(w); this.seaweeds.push(w); }
+    S.add(K.seaweedRim(Array.from({ length: 18 }, (_, i) => { const [x, z] = ISLAND[i % ISLAND.length]; return [x * 0.98, GROUND_Y - 0.2, z * 0.98] as [number, number, number]; }), this.swayT));
 
     // ---------- the Golden Fountain: the plaza's signature landmark (docs/design.md, Landmarks)
     this.fountain = goldenDinoFountain(); this.fountain.group.position.set(0, GROUND_Y + DAIS, -2.8); S.add(this.fountain.group); // on the plaza's axis, raised on its dais (districts.ts plazaCore)
@@ -330,8 +330,8 @@ export class Plaza {
     const keep = new Set<THREE.Object3D>();
     const keepTree = (o: THREE.Object3D | null | undefined) => o?.traverse((c) => keep.add(c));
     // only what moves or is clicked stays separate; material *property* changes (lamps kindling) survive merging
-    [...this.people.map((p) => p.model.group), this.lh.beam, this.lh.group.getObjectByName('vane'), ...this.fountain.jets.flatMap((j) => j.drops), ...this.fountain.splashes, this.gate, this.skyStair, this.wren.group, this.painter.group, this.cassius.group, this.brine.group, this.diver.group, this.diverModel?.group, this.beamPool, this.ripples, ...this.signs, ...this.seaweeds, ...this.mist, ...this.pickups.map((p) => p.obj)].forEach(keepTree);
-    this.pickables.forEach((o) => keep.add(o));
+    [...this.people.map((p) => p.model.group), this.lh.beam, this.lh.group.getObjectByName('vane'), ...this.fountain.splashes, this.gate, this.skyStair, this.wren.group, this.painter.group, this.cassius.group, this.brine.group, this.diver.group, this.diverModel?.group, this.beamPool, this.ripples, ...this.signs, ...this.mist, ...this.pickups.map((p) => p.obj)].forEach(keepTree);
+    const click = new Set(this.pickables); this.pickables.forEach((o) => { if (o.userData.kind !== 'ground') keep.add(o); }); // floors merge like anything else: the click still finds the original, which is no longer drawn
     // meshes whose own material changes individually (lamp glass, the Lighthouse's lamp row and lantern)
     for (const p of this.lampPosts) keepTree(p.userData.glass as THREE.Object3D);
     this.lh.lamps.forEach(keepTree); keepTree(this.lh.lantern);
@@ -355,10 +355,13 @@ export class Plaza {
     let before = 0, after = 0;
     for (const b of buckets.values()) {
       if (b.meshes.length < 2) continue;
-      const geo = mergeGeometries(b.geos, false); if (!geo) continue;
-      before += b.meshes.length; after++;
-      for (const m of b.meshes) m.parent?.remove(m);
-      const merged = new THREE.Mesh(geo, b.mat); merged.castShadow = b.cast; merged.receiveShadow = true; merged.name = 'merged'; this.scene.add(merged);
+      before += b.meshes.length;
+      for (const m of b.meshes) if (click.has(m)) m.visible = false; else m.parent?.remove(m);
+      // the heavy ones in three pieces, west, middle and east: what is behind you is not drawn
+      const tris = b.geos.reduce((a, g) => a + g.getAttribute('position').count / 3, 0), side = (g: THREE.BufferGeometry) => { g.computeBoundingBox(); const x = (g.boundingBox!.min.x + g.boundingBox!.max.x) / 2; return x < -17 ? 0 : x < 19 ? 1 : 2; };
+      const sets = tris > 40000 ? [0, 1, 2].map((k) => b.geos.filter((g) => side(g) === k)) : [b.geos];
+      for (const set of sets) { if (!set.length) continue; const geo = mergeGeometries(set, false); if (!geo) continue; after++;
+        const merged = new THREE.Mesh(geo, b.mat); merged.castShadow = b.cast; merged.receiveShadow = true; merged.name = 'merged'; this.scene.add(merged); }
     }
     this.mergedStats = { before, after };
   }
@@ -373,7 +376,7 @@ export class Plaza {
     [[24.5, -8.6], [40.5, -8.6], [40.8, -16], [40.6, -21], [38, -25], [38, -35.5], [41.5, -35.5], [42.4, -21], [43, -16], [43, -8], [55, -8], [55, -6.4], [24.5, -6.4]],
     [[54, -9.2], [26, -9.2], [26, -7.4], [54, -7.4]],
     [[-8.6, 5.4], [-9.6, -3.6], [-8.6, -10.6], [-9.8, -3.4], [-9.4, 4.6], [0.6, 6.6], [6.6, 5.2], [0.4, 5.6]],
-    [[31, 11], [44, 11.5], [46, 14.5], [33, 15]],
+    [[31, 10.6], [44, 10.6], [44, 11.8], [31, 11.8]],
   ];
   /** every lamp that stands by the water lays its light across it */
   private lightSea() {
@@ -569,7 +572,7 @@ export class Plaza {
     this.hemi.intensity = 0.95 + o.flash * 2.5; this.moon.intensity = 0.6 + o.flash * 1.6;
     this.signs.forEach((sg, i) => { const sw = sg.userData.swing as THREE.Object3D; sw.rotation.x = Math.sin(t * 1.3 + i) * 0.12 + Math.sin(t * 3.1 + i) * 0.03; });
     this.flames.forEach((f, i) => { const k = 0.75 + 0.25 * Math.sin(t * 11 + i * 2.3) * Math.sin(t * 7.3 + i); f.scale.set(0.22 * k, 0.36 * k, 1); (f.material as THREE.SpriteMaterial).opacity = 0.7 + 0.3 * k; });
-    this.seaweeds.forEach((w, i) => w.children.forEach((c, k) => { c.rotation.x = Math.sin(t * 1.1 + i + k) * 0.25; }));
+    this.swayT.value = t;
     this.mist.forEach((m) => { const mp = (m.material as THREE.MeshBasicMaterial).map!; mp.offset.x += (m.userData.speed as number) * dt; });
     const portal = this.gate.userData.portal as THREE.Mesh, ptex = (portal.material as THREE.MeshBasicMaterial).map!; ptex.center.set(0.5, 0.5); ptex.rotation = t * 0.2;
     this.sea.mesh.position.y = -0.2 + Math.sin(t * 0.6) * 0.05; this.sea.update(t, o.flash); this.sky.update(t, o.flash, this.camPos);
@@ -591,7 +594,7 @@ export class Plaza {
     const lookAt = (f: K.Figure, base: number) => { const p = f.group.position; const d = Math.hypot(me.x - p.x, me.z - p.z); const want = d < 7 ? Math.atan2(me.x - p.x, me.z - p.z) : base; f.group.rotation.y += (((want - f.group.rotation.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI) * Math.min(1, dt * 3); };
     for (const [f, base, i] of [[this.wren, 0.5, 0], [this.painter, -1.2, 1], [this.cassius, 0.4, 2], [this.brine, Math.PI, 3]] as [K.Figure, number, number][]) { f.parts.coat.scale.y = 1 + Math.sin(t * 1.4 + i) * 0.012; f.parts.head.rotation.z = Math.sin(t * 0.7 + i) * 0.05; f.parts.armL.rotation.x = Math.sin(t * 1.1 + i) * 0.05; lookAt(f, base); }
     this.wren.group.visible = o.npcs.wren; this.painter.group.visible = o.npcs.painter; this.cassius.group.visible = o.npcs.cassius;
-    for (const p of this.people) { const f = p.fig().group, g = p.model.group; if (!p.model.ready) continue; g.visible = f.visible; g.position.set(f.position.x, GROUND_Y, f.position.z); g.rotation.y = f.rotation.y; p.model.update(dt, o.camMode === 'talk' && o.talkWho === p.id); }
+    for (const p of this.people) { const f = p.fig().group, g = p.model.group; if (!p.model.ready) continue; g.visible = f.visible && (o.camMode === 'talk' || this.inView(f.position, 1.6)); g.position.set(f.position.x, GROUND_Y, f.position.z); g.rotation.y = f.rotation.y; if (g.visible) p.model.update(dt, o.camMode === 'talk' && o.talkWho === p.id); }
     if (this.wren.parts.lantern) { this.wren.parts.lantern.rotation.z = Math.sin(t * 1.6) * 0.12; const k = 0.8 + 0.2 * Math.sin(t * 13) * Math.sin(t * 7); this.wren.parts.flame!.scale.set(0.9 * k, 0.9 * k, 1); }
     const dv = this.diver;
     dv.group.position.set(o.px, o.py + this.feetOf(dv.group), o.pz); dv.group.rotation.y = o.heading;
@@ -634,6 +637,9 @@ export class Plaza {
     this.rainMat.uniforms.uT.value = t; this.rainMat.uniforms.uC.value.copy(this.camPos);
     this.renderer.render(this.scene, this.camera);
   }
+  /** near enough and in front of the camera (last frame's): people outside it are neither posed nor drawn */
+  private inView(p: THREE.Vector3, r: number) { const c = this.camera, d = p.clone().sub(c.position), k = d.length(); if (k < 5) return true; if (k > 70) return false; c.getWorldDirection(this.fwd); return d.dot(this.fwd) > k * 0.45 - r; }
+  private fwd = new THREE.Vector3();
   private talkFor = ''; private talkAt = new THREE.Vector3();
   /** where a conversation is filmed from: the first of these angles with nothing between the camera and the two of you (chosen once per talk) */
   private talkSpot(look: THREE.Vector3, who: string, px: number, pz: number): THREE.Vector3 {

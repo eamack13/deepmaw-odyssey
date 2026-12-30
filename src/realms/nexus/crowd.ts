@@ -36,8 +36,7 @@ export function stepSoul(s: Soul, dt: number, px: number, pz: number, free: (x: 
 }
 
 export class Crowd {
-  mesh: THREE.Mesh | null = null; blobs!: THREE.InstancedMesh; readonly souls: Soul[] = [];
-  private geo!: THREE.InstancedBufferGeometry; private A!: THREE.InstancedBufferAttribute; private B!: THREE.InstancedBufferAttribute; private T!: THREE.InstancedBufferAttribute;
+  mesh: THREE.Mesh | null = null; far!: THREE.Mesh; blobs!: THREE.InstancedMesh; readonly souls: Soul[] = [];
   constructor(private max = 64) {}
   add(...s: Soul[]) { this.souls.push(...s.slice(0, this.max - this.souls.length)); }
   async load(scene: THREE.Scene) {
@@ -58,15 +57,15 @@ export class Crowd {
     }
     const tp = new THREE.DataTexture(P, W, H, THREE.RGBAFormat, THREE.FloatType); tp.needsUpdate = true;
     const tn = new THREE.DataTexture(N, W, H, THREE.RGBAFormat, THREE.ByteType); tn.internalFormat = 'RGBA8_SNORM'; tn.needsUpdate = true;
-    const g = this.geo = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(b.pos.slice(0, b.nv * 3), 3)); g.setAttribute('uv', new THREE.BufferAttribute(b.uv, 2)); g.setAttribute('aCol', new THREE.BufferAttribute(b.col, 3)); g.setAttribute('aK', new THREE.BufferAttribute(b.kind, 1)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(b.nv * 3), 3)); g.setIndex(b.index);
-    this.A = new THREE.InstancedBufferAttribute(new Float32Array(this.max * 4), 4); this.B = new THREE.InstancedBufferAttribute(new Float32Array(this.max * 3), 3); this.T = new THREE.InstancedBufferAttribute(new Float32Array(this.max * 3), 3);
-    for (const a of [this.A, this.B, this.T]) a.setUsage(THREE.DynamicDrawUsage); g.setAttribute('iA', this.A); g.setAttribute('iB', this.B); g.setAttribute('iT', this.T); g.instanceCount = 0;
+    const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(b.pos.slice(0, b.nv * 3), 3)); g.setAttribute('uv', new THREE.BufferAttribute(b.uv, 2)); g.setAttribute('aCol', new THREE.BufferAttribute(b.col, 3)); g.setAttribute('aK', new THREE.BufferAttribute(b.kind, 1)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(b.nv * 3), 3)); g.setAttribute('aId', new THREE.BufferAttribute(Float32Array.from({ length: b.nv }, (_, i) => i), 1)); g.setIndex(b.index);
+    const own = (q: THREE.InstancedBufferGeometry) => { for (const [n, k] of [['iA', 4], ['iB', 3], ['iT', 3]] as [string, number][]) { const a = new THREE.InstancedBufferAttribute(new Float32Array(this.max * k), k); a.setUsage(THREE.DynamicDrawUsage); q.setAttribute(n, a); } q.instanceCount = 0; return q; };
+    own(g);
     const mat = new THREE.MeshStandardMaterial({ map: b.skinMap, roughness: 0.82, side: THREE.DoubleSide }); mat.name = 'crowd';
     mat.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, { tP: { value: tp }, tN: { value: tn } });
       sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
-        uniform highp sampler2D tP; uniform highp sampler2D tN; attribute vec4 iA; attribute vec3 iB; attribute vec3 iT; attribute vec3 aCol; attribute float aK; varying vec3 vC; varying float vK;
-        ivec2 at(float f) { int i = int(f) * ${b.nv} + gl_VertexID; return ivec2(i % ${W}, i / ${W}); }
+        uniform highp sampler2D tP; uniform highp sampler2D tN; attribute vec4 iA; attribute vec3 iB; attribute vec3 iT; attribute vec3 aCol; attribute float aK; attribute float aId; varying vec3 vC; varying float vK;
+        ivec2 at(float f) { int i = int(f) * ${b.nv} + int(aId + 0.5); return ivec2(i % ${W}, i / ${W}); }
         vec3 rec(highp sampler2D t, float ph, float walk) { // the recording, between its frames, between standing and walking
           float a = ph * ${IDLE_F}.0, b = ph * ${WALK_F}.0, a0 = floor(a), b0 = floor(b);
           vec3 s = walk < 0.999 ? mix(texelFetch(t, at(mod(a0, ${IDLE_F}.0)), 0).xyz, texelFetch(t, at(mod(a0 + 1.0, ${IDLE_F}.0)), 0).xyz, a - a0) : vec3(0.0);
@@ -78,6 +77,8 @@ export class Crowd {
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vC; varying float vK;').replace('#include <map_fragment>', 'diffuseColor.rgb = vC * (vK > 0.5 && vK < 1.5 ? texture2D(map, vMapUv).rgb : vec3(1.0));');
     };
     this.mesh = new THREE.Mesh(g, mat); this.mesh.frustumCulled = false; this.mesh.name = 'crowd'; this.mesh.receiveShadow = true; scene.add(this.mesh);
+    const lg = new THREE.InstancedBufferGeometry(); for (const n of ['position', 'uv', 'aCol', 'aK', 'normal', 'aId']) lg.setAttribute(n, g.getAttribute(n)); lg.setIndex(coarse(b.pos, b.kind, b.uv, b.col, b.index)); own(lg);
+    this.far = new THREE.Mesh(lg, mat); this.far.frustumCulled = false; this.far.name = 'crowdFar'; this.far.receiveShadow = true; scene.add(this.far);
     const bg = new THREE.PlaneGeometry(1, 1); bg.rotateX(-Math.PI / 2);
     this.blobs = new THREE.InstancedMesh(bg, new THREE.MeshBasicMaterial({ map: K.softTex('glow'), color: 0x000000, transparent: true, opacity: 0.6, depthWrite: false }), this.max); this.blobs.frustumCulled = false; this.blobs.name = 'crowdShade'; this.blobs.count = 0; scene.add(this.blobs);
   }
@@ -85,12 +86,18 @@ export class Crowd {
     for (const s of this.souls) if (s.path) s.hold = this.souls.some((o) => { if (o === s || o.path !== s.path) return false; const dx = o.x - s.x, dz = o.z - s.z, d = Math.hypot(dx, dz); return d < 1.3 && Math.abs(wrap(Math.atan2(dx, dz) - s.h)) < 0.9 && Math.abs(wrap(o.h - s.h)) < 1.2; }); // nobody walks up the back of the one in front
     for (const s of this.souls) stepSoul(s, dt, px, pz, free);
     if (!this.mesh) return;
-    const f = new THREE.Vector3(); cam.getWorldDirection(f); const c = new THREE.Color(), m = new THREE.Matrix4(); let n = 0;
+    const f = new THREE.Vector3(); cam.getWorldDirection(f); const c = new THREE.Color(), m = new THREE.Matrix4(), n = [0, 0], G = [this.mesh, this.far].map((q) => q.geometry as THREE.InstancedBufferGeometry); let all = 0;
     for (const s of this.souls) { // only the people in front of the camera and near enough to be people
       const dx = s.x - cam.position.x, dz = s.z - cam.position.z, d = Math.hypot(dx, dz); if (d > 62 || (d > 4 && dx * f.x + dz * f.z < d * 0.2 * Math.hypot(f.x, f.z))) continue;
-      this.A.setXYZW(n, s.x, s.y, s.z, s.h); this.B.setXYZ(n, s.phase, s.walk < 0.02 ? 0 : s.walk, s.size); c.setHex(s.tint); this.T.setXYZ(n, c.r, c.g, c.b);
-      this.blobs.setMatrixAt(n, m.makeScale(1.15, 1, 1.15).setPosition(s.x, s.y + 0.03, s.z)); n++;
+      const L = d < 8 ? 0 : 1, g = G[L], i = n[L]++; (g.getAttribute('iA') as THREE.BufferAttribute).setXYZW(i, s.x, s.y, s.z, s.h); (g.getAttribute('iB') as THREE.BufferAttribute).setXYZ(i, s.phase, s.walk < 0.02 ? 0 : s.walk, s.size); c.setHex(s.tint); (g.getAttribute('iT') as THREE.BufferAttribute).setXYZ(i, c.r, c.g, c.b);
+      this.blobs.setMatrixAt(all++, m.makeScale(1.15, 1, 1.15).setPosition(s.x, s.y + 0.03, s.z));
     }
-    this.geo.instanceCount = n; this.mesh.visible = n > 0; this.blobs.count = n; this.blobs.instanceMatrix.needsUpdate = true; for (const a of [this.A, this.B, this.T]) a.needsUpdate = true;
+    G.forEach((g, L) => { g.instanceCount = n[L]; for (const a of ['iA', 'iB', 'iT']) g.getAttribute(a).needsUpdate = true; }); this.mesh.visible = n[0] > 0; this.far.visible = n[1] > 0;
+    this.blobs.count = all; this.blobs.instanceMatrix.needsUpdate = true;
   }
+}
+/** the figure with far fewer triangles, for people across the street: vertices that stand close together become one */
+export function coarse(pos: Float32Array, kind: Float32Array, uv: Float32Array, col: Float32Array, index: number[]) {
+  const at = new Map<string, number>(), to = (v: number) => { const y = pos[v * 3 + 1], c = y > 1.45 ? 0.022 : 0.05, k = kind[v], q = (x: number) => Math.floor(x / c + 0.5); const key = `${k}|${q(pos[v * 3])},${q(y)},${q(pos[v * 3 + 2])}|${k === 1 ? Math.floor(uv[v * 2] * 8) + ',' + Math.floor(uv[v * 2 + 1] * 8) : Math.round(col[v * 3] * 20)}`; let r = at.get(key); if (r === undefined) { r = v; at.set(key, v); } return r; };
+  const out: number[] = []; for (let i = 0; i < index.length; i += 3) { const a = to(index[i]), b = to(index[i + 1]), c = to(index[i + 2]); if (a !== b && b !== c && a !== c) out.push(a, b, c); } return out;
 }

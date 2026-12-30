@@ -112,7 +112,12 @@ export function smoothSuit(geo: THREE.BufferGeometry, movable: (i: number) => bo
 }
 
 /** merge a rigid attachment's opaque meshes per material, in the group's own space (dozens of bolts → a few draw calls) */
-function mergeInto(group: THREE.Object3D, skip: Set<THREE.Object3D>) {
+/** everything rigid that hangs from one bone, in one mesh per material (what moves by itself, `skip`, stays separate) */
+export function mergePerBone(root: THREE.Object3D, skip: Set<THREE.Object3D>) {
+  const bones: THREE.Object3D[] = []; root.traverse((o) => { if ((o as THREE.Bone).isBone) bones.push(o); });
+  for (const b of bones) { const own = b.children.filter((c) => !(c as THREE.Bone).isBone && !skip.has(c) && c.visible); if (own.length < 2) continue; const h = new THREE.Group(); b.add(h); own.forEach((c) => h.add(c)); h.updateMatrixWorld(true); mergeInto(h, skip); }
+}
+export function mergeInto(group: THREE.Object3D, skip: Set<THREE.Object3D>) {
   group.updateMatrixWorld(true);
   const inv = group.matrixWorld.clone().invert(), buckets = new Map<THREE.Material, { geos: THREE.BufferGeometry[]; meshes: THREE.Mesh[] }>();
   group.traverse((o) => {
@@ -264,15 +269,16 @@ export class DiverModel {
     const fMat = new THREE.MeshStandardMaterial({ map: featherTex(), alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.8 });
     const R = mulberry32(31);
     for (let i = 0; i < 48; i++) { // feathers: a mantle down the back from the corselet's rim, a short tail under the belt, a plume on the crown
-      const big = i % 4 === 3, f = new THREE.Mesh(new THREE.PlaneGeometry(big ? 0.08 : 0.065, big ? 0.34 : 0.26), fMat); f.geometry.translate(0, -0.12, 0);
+      const big = i % 4 === 3, f = new THREE.Object3D(); // drawn all together (feathersMesh); each keeps its own place and sway
       const spot = i % 3, a = Math.PI * (1.08 + 0.84 * (((i * 7) % 48) / 47)), out = new THREE.Vector3(Math.cos(a), 0, Math.sin(a));
       const face = Math.atan2(out.x, out.z);
       if (spot === 0) attach(chest, f, W(out.x * 0.24, 1.42, out.z * 0.235, 0, face, 0).multiply(new THREE.Matrix4().makeRotationX(-0.1 - R() * 0.12)));
       else if (spot === 1) attach(pelvis, f, W(out.x * 0.2, 1.01, out.z * 0.185, 0, face, 0).multiply(new THREE.Matrix4().makeRotationX(-0.22 - R() * 0.12)));
       else if (i % 9 === 2) attach(chest, f, W((R() - 0.5) * 0.06, 1.88, -0.04 - R() * 0.06, Math.PI - 0.5 - R() * 0.6, (R() - 0.5) * 0.8, 0));
       else attach(chest, f, W(out.x * 0.23, 1.34, out.z * 0.22, 0, face, 0).multiply(new THREE.Matrix4().makeRotationX(-0.06 - R() * 0.1))); // a second, lower row
-      f.userData.k = R(); this.layers.feathers.push(f);
+      f.userData.k = R(); if (big) f.scale.set(1.23, 1.3, 1); this.layers.feathers.push(f);
     }
+    { const fg = new THREE.PlaneGeometry(0.065, 0.26); fg.translate(0, -0.11, 0); this.plumage = new THREE.InstancedMesh(fg, fMat, 48); this.plumage.frustumCulled = false; this.plumage.castShadow = true; this.group.add(this.plumage); }
     const rust = new THREE.MeshStandardMaterial({ color: 0x5a3a2a, metalness: 0.6, roughness: 0.8 });
     for (const s of [-1, 1]) { // iron: riveted pauldrons on the shoulders and a plate over the shin
       const p = new THREE.Group();
@@ -297,6 +303,7 @@ export class DiverModel {
     mergeInto(cors, new Set());
     root.traverse((o) => { if (o !== helm && o !== cors && (o as THREE.Group).isGroup && o.parent && (o.parent as THREE.Bone).isBone && !this.layers.feathers.includes(o) && !this.layers.moss.includes(o)) mergeInto(o, new Set<THREE.Object3D>(this.soles)); }); // the soles stay: the ground fit reads them
     for (const [n, idle, run] of [['pelvis', 0.4, 0.55], ['spine_01', 0.5, 0.7], ['spine_02', 0.5, 0.7], ['spine_03', 0.5, 0.7], ['thigh_l', 0.35, 0.3], ['thigh_r', 0.35, 0.3], ['calf_l', 0.35, 0.25], ['calf_r', 0.35, 0.25]] as [string, number, number][]) { const b = bone(n); if (b) this.posture.push({ b, rest: b.quaternion.clone(), raw: b.quaternion.clone(), idle, run }); }
+    mergePerBone(root, new Set<THREE.Object3D>([helm, ...this.soles.map((q) => q.parent!), ...this.layers.feathers, ...this.layers.iron, ...this.layers.moss]));
     // ---- animation
     this.mixer = new THREE.AnimationMixer(root);
     for (const clip of anims.animations) {
@@ -310,6 +317,7 @@ export class DiverModel {
     this.ready = true;
   }
 
+  private plumage!: THREE.InstancedMesh;
   private posture: { b: THREE.Object3D; rest: THREE.Quaternion; raw: THREE.Quaternion; idle: number; run: number }[] = []; private stride = 0;
   private play(n: ClipName, fade = 0.22, speed = 1) {
     const a = this.actions.get(n); if (!a) return;
@@ -372,7 +380,9 @@ export class DiverModel {
     (f.userData.tail as THREE.Object3D).rotation.y = Math.sin(t * 9 * k) * 0.45;
     f.children.forEach((c) => { if (c.name === 'pec') c.rotation.z = Math.sin(t * 6) * 0.3; });
     for (const b of this.bubbles) { b.userData.t = ((b.userData.t as number) + dt * 0.35 * k) % 1; const p = b.userData.t as number; b.position.set(Math.sin(p * 9 + b.id) * 0.04 + 0.05, -0.12 + p * 0.26, 0.05 + Math.cos(p * 7 + b.id) * 0.03); (b.material as THREE.SpriteMaterial).opacity = Math.sin(p * Math.PI); }
-    for (const fe of this.layers.feathers) if (fe.visible) { const u = fe.userData as { k: number; q?: THREE.Quaternion }; u.q ??= fe.quaternion.clone(); fe.quaternion.copy(u.q); fe.rotateZ(Math.sin(t * 2 + u.k * 9) * 0.06); } // sway about where it was pinned, never instead of it
+    const inv = this.group.matrixWorld.clone().invert(), fm = new THREE.Matrix4(); let nf = 0;
+    for (const fe of this.layers.feathers) if (fe.visible) { const u = fe.userData as { k: number; q?: THREE.Quaternion }; u.q ??= fe.quaternion.clone(); fe.quaternion.copy(u.q); fe.rotateZ(Math.sin(t * 2 + u.k * 9) * 0.06); fe.updateMatrix(); this.plumage.setMatrixAt(nf++, fm.copy(inv).multiply(fe.parent!.matrixWorld).multiply(fe.matrix)); } // sway about where it was pinned, never instead of it
+    this.plumage.count = nf; this.plumage.visible = nf > 0; this.plumage.instanceMatrix.needsUpdate = true;
   }
 }
 

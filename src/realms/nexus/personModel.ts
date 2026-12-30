@@ -16,7 +16,7 @@ import hair1Url from '../../assets/textures/char/hair.jpg?url';
 import hair2Url from '../../assets/textures/char/hair2.jpg?url';
 import eyeUrl from '../../assets/textures/char/eye.jpg?url';
 import { softTex } from './kit3d';
-import { canvasTex, smoothSuit, brassRough } from './diverModel';
+import { canvasTex, smoothSuit, brassRough, mergePerBone } from './diverModel';
 
 export interface PersonSpec {
   hair: 'simpleparted' | 'long' | 'buns';
@@ -255,6 +255,8 @@ export class PersonModel {
     if (sp.helmetUnderArm) for (const n of ['clavicle_l', 'upperarm_l', 'lowerarm_l', 'hand_l']) { const b = bone(n); if (b) this.still.push([b, b.quaternion.clone()]); } // the arm that carries the helmet doesn't gesture with it
     root.scale.setScalar(sp.scale ?? 1); root.scale.x *= sp.girth ?? 1; root.scale.z *= sp.girth ?? 1;
     this.group.add(root);
+    { const own = new Set<THREE.Object3D>([...held.map((h) => h[0]), ...this.hanging, ...this.still.map((q) => q[0])]); if (this.claw) { let a: THREE.Object3D | null = this.claw; while (a && !(a as THREE.Bone).isBone) { own.add(a); a = a.parent; } } if (this.lanternFlame) own.add(this.lanternFlame);
+      this.group.updateMatrixWorld(true); mergePerBone(this.group, own); }
     this.ready = true;
   }
   get hitBox() { return this.group.children.find((c) => c.userData.kind === 'npc') as THREE.Mesh | undefined; }
