@@ -613,7 +613,7 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
   }
 
   realm.debug = {
-    get sign() { return sign; }, get room() { return room; },
+    get sign() { return sign; }, set sign(v: number) { sign = v; dlg = null; }, get room() { return room; }, enterRoom,
     /** is the floor you see the floor you stand on, everywhere? (floorAudit.ts) */
     audit() { const z = P3(), o = z.diver?.group ? [z.diver.group] : [], d = (z.diverModel as { group?: THREE.Object3D } | undefined)?.group; return auditFloors(z.renderer, z.scene, z.world, walkable(z.world, 0, 6), [...o, ...(d ? [d] : []), ...z.people.map((q) => q.model.group), ...z.people.map((q) => q.fig().group)]); },
     get P() { return P; }, get dlg() { return dlg; }, get panel() { return panel; }, set panel(p: Panel) { panel = p; }, get cine() { return cine; },

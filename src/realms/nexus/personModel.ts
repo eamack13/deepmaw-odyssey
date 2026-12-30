@@ -178,8 +178,8 @@ export class PersonModel {
       attach(bone('neck_01'), wrap, W(0, 1.52, 0.0));
     }
     if (sp.cape) {
-      const cape = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.34, 1.05, 24, 2, true, Math.PI * 0.62, Math.PI * 0.76), new THREE.MeshStandardMaterial({ map: wool, color: sp.cape, roughness: 0.9, side: THREE.DoubleSide }));
-      const cg = new THREE.Group(); cape.position.set(0, -0.5, 0.05); cg.add(cape); attach(bone('spine_03'), cg, W(0, 1.47, -0.07)); this.hanging.push(cg); // cloth hangs straight, however the back bends
+      const cape = new THREE.Mesh(capeCloth(), new THREE.MeshStandardMaterial({ map: wool, color: sp.cape, roughness: 0.9, side: THREE.DoubleSide }));
+      const cg = new THREE.Group(); cape.position.set(0, 0.03, 0.05); cg.add(cape); attach(bone('spine_03'), cg, W(0, 1.47, -0.07)); this.hanging.push(cg); // cloth hangs straight, however the back bends
     }
     if (sp.helmetUnderArm) { // her own brass helmet: polished, never dented
       const brass = new THREE.MeshStandardMaterial({ color: 0xd6dde8, metalness: 1, roughness: 0.22, roughnessMap: brassRough(), envMapIntensity: 2.4 });
@@ -323,6 +323,10 @@ export class PersonModel {
   }
 }
 
+/** a cape that sits on the shoulders and hangs in folds from them, open down the front */
+function capeCloth() {
+  const g = new THREE.PlaneGeometry(1, 1, 56, 18), a = g.attributes.position as THREE.BufferAttribute; for (let i = 0; i < a.count; i++) { const u = a.getX(i) + 0.5, v = 0.5 - a.getY(i), sh = Math.min(1, v / 0.14), fall = Math.max(0, (v - 0.14) / 0.86), open = 0.36 + 0.2 * Math.min(1, v * 2.2), th = Math.PI * (open + u * (2 - 2 * open)), r = 0.075 + 0.118 * Math.sin((sh * Math.PI) / 2) + fall * 0.115 + Math.sin(th * 11 + Math.sin(th * 3) * 1.2) * 0.02 * fall ** 0.7, y = -0.075 * sh * sh - fall * 0.98 + Math.cos(th * 11) * 0.006 * fall; a.setXYZ(i, Math.sin(th) * r * 1.18, y, Math.cos(th) * r * 0.86 - 0.015 * sh); } g.computeVertexNormals(); return g;
+}
 /** the looks, from docs/story.md */
 export const LOOKS: Record<string, PersonSpec> = {
   cass: { hair: 'long', hairColor: '#2a2630', coat: '#2a2e3a', coatTrim: '#9fb4ff', boots: '#18161c', skirt: { length: 0.44, flare: 0.07, open: 0.9 }, trousers: '#3a3c4c', belt: '#5a3a26', buttons: true, scarf: '#6a1f2e', helmetUnderArm: true, scale: 1.03 },

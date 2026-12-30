@@ -126,4 +126,4 @@ export const CHAPTER12: Record<string, Scene> = {
 
 /** the names in the book: those already signed first, then the ones she wrote for you */
 export const NAMES_BEFORE = ['Tam Orrell', 'E. Finch', 'the one with the cough', 'Ada (two d’s, she said, then one)', 'Marrow', 'Jonquil Reyes', 'no name given, liked the stairs', 'Ansel', 'D.'];
-export function ledgerNames(s: GameState): string[] { const signed = s.ledger ?? []; return [...NAMES_BEFORE.slice(0, Math.max(0, 9 - signed.length)), ...signed]; }
+export function ledgerNames(s: GameState, butLast = false): string[] { const signed = (s.ledger ?? []).slice(0, butLast ? -1 : undefined); return [...NAMES_BEFORE.slice(0, Math.max(0, 9 - signed.length)), ...signed]; }

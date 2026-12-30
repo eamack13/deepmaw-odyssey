@@ -109,7 +109,7 @@ export function skyLight(sky: SkyState): number {
 // ---------------------------------------------------------------- flight physics
 export interface PlaneStats { v0: number; rampH: number; liftK: number; cd0: number; k: number; stall: number; pitchRate: number; thrust: number; fuel: number; boosts: number; kick: number; relicBonus: number }
 
-export function planeStats(sky: SkyState, relics = 0): PlaneStats {
+export function planeStats(sky: SkyState, relics = 0, /** the Horizon Fold, learnt from the paper walls of the Small World */ fold = false): PlaneStats {
   const u = sky.up, L = (id: UpId) => u[id] || 0;
   const relicBonus = Math.min(0.18, relics * 0.01); // the Deep's relic tablets are also blueprints
   return {
@@ -117,7 +117,7 @@ export function planeStats(sky: SkyState, relics = 0): PlaneStats {
     rampH: 18 + 3 * L('ramp'),
     liftK: (0.058 + 0.0095 * L('wings')) * (1 + relicBonus),
     cd0: 0.004 * (1 - 0.1 * L('body')),
-    k: 0.016 * (1 - 0.1 * L('glider')),
+    k: 0.016 * (1 - 0.1 * L('glider')) * (fold ? 0.94 : 1),
     stall: 0.32 + 0.04 * L('glider'),
     pitchRate: 1.9 + 0.25 * L('glider'),
     thrust: L('rocket') ? 6 + 3 * L('rocket') : 0,

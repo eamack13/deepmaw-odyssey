@@ -347,7 +347,7 @@ export function skywardRealm(game: Game): Realm {
     const m = morphStage(sk), nextM = MORPH[m + 1];
     D.ui.txt(`You: ${MORPH[m].name}`, x + 30 + lw / 2, y + 340, 15, '#5a4a6a', 'center', D.util.FONT_U, 700);
     if (nextM) D.ui.txt(`next change at ${nextM.at} upgrades (${totalUpLevels(sk)} now)`, x + 30 + lw / 2, y + 362, 12, '#8a7a8a', 'center', D.util.FONT_U, 600);
-    const st = planeStats(sk, totalRelics(s));
+    const st = planeStats(sk, totalRelics(s), !!s.small.days.walls);
     let yy = y + 400;
     for (const l of [`launch ${st.v0.toFixed(0)} m/s off a ${st.rampH} m ramp`, `lift ×${(st.liftK / 0.05).toFixed(2)}  ·  drag ×${(st.cd0 / 0.004).toFixed(2)}`, st.thrust ? `rocket ${st.fuel.toFixed(1)} s of thrust` : 'no rocket yet', st.boosts ? `${st.boosts} booster${st.boosts > 1 ? 's' : ''}` : 'no boosters yet', st.relicBonus ? `Deep relics as blueprints: +${Math.round(st.relicBonus * 100)}% lift` : 'Deep relics would add lift (as blueprints)']) { D.ui.txt(l, x + 50, yy, 12.5, '#3a2a4a', 'left', D.util.FONT_U, 600); yy += 22; }
     // upgrades
