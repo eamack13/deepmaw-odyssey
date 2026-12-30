@@ -36,8 +36,11 @@ export function sideMap(T: Terrain) {
 /** two maps in one picture for the graphics card: red the road, green the crops (wheat bright, plough dark, pasture none) */
 export function landMap(T: Terrain) {
   const M = roadMap(T), out = new Uint8Array(ROAD * ROAD * 4), px = SIZE / ROAD; for (let i = 0; i < M.length; i++) out[i * 4] = M[i];
+  // a field isn't a rectangle of paint: its edge wanders, the corners are cut where the plough turns, a strip round it goes unsown, and
+  // you can see from the air which way it's worked
+  const wob = (x: number, z: number) => Math.sin(x * 0.31 + Math.sin(z * 0.17) * 2) * 0.9 + Math.sin(z * 0.43 + x * 0.12) * 0.8 + Math.sin(x * 1.1 - z * 0.9) * 0.45;
   for (const p of T.plots) if (p.crop !== 'pasture') { const r = Math.hypot(p.w, p.d) + 2, lo = (v: number) => Math.max(0, Math.floor((v - r + HALF) / px)), hi = (v: number) => Math.min(ROAD - 1, Math.ceil((v + r + HALF) / px));
-    for (let j = lo(p.z); j <= hi(p.z); j++) for (let k = lo(p.x); k <= hi(p.x); k++) { const [u, v] = inPlot(p, (k + 0.5) * px - HALF, (j + 0.5) * px - HALF), e = Math.min(p.w - Math.abs(u), p.d - Math.abs(v)), q = Math.max(0, Math.min(1, (e - 1.2) / 2.5)); if (q > 0) out[(j * ROAD + k) * 4 + (p.crop === 'wheat' ? 1 : 2)] = Math.round(q * 255); } }
+    for (let j = lo(p.z); j <= hi(p.z); j++) for (let k = lo(p.x); k <= hi(p.x); k++) { const [u, v] = inPlot(p, (k + 0.5) * px - HALF, (j + 0.5) * px - HALF), U = p.w - Math.abs(u), V = p.d - Math.abs(v), e = Math.min(U, V, (U + V) * 0.72 - 1.5) + wob(u + p.x, v + p.z), head = Math.min(1, Math.max(0, (U - 7) / 2)), row = p.crop === 'wheat' ? (Math.abs((((v + 60) % 14) + 14) % 14 - 7) < 1.3 && head > 0.5 ? 0.45 : 1) : 0.82 + 0.18 * Math.cos((v * Math.PI * 2) / 8.5) * head, q = Math.max(0, Math.min(1, (e - 1.8) / 3.2)) * row; if (q > 0) out[(j * ROAD + k) * 4 + (p.crop === 'wheat' ? 1 : 2)] = Math.round(q * 255); } }
   return out;
 }
 /** how much grass grows at a height sample, 0..1 (the road is cut out separately) */
