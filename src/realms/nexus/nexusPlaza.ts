@@ -132,7 +132,7 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
   let drawnAt = 0; // when the city was last drawn: its motion follows real time, whatever the screen's refresh rate
   let t = 0, dlg: DialogueRunner | null = null, reported = 0, panel: Panel = null, afterDlg: string[] = [];
   let cine: { kind: 'wake' | 'kindle'; t: number } | null = null, card: { title: string; sub: string; t: number; dur: number } | null = null;
-  let jarCount = 0, litShown = 0, kindled = 1, showPortrait = 0; const archive = new ArchiveRoom();
+  let jarCount = 0, litShown = 0, kindled = 1, showPortrait = 0; const archive = new ArchiveRoom(() => panel === 'archive');
   const sky = { next: 7, flash: 0 };
   const P3 = () => plaza ??= new Plaza(D);
   portraitOf('wren'); // have the portraits ready before the first conversation
@@ -670,7 +670,7 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
   }
 
   realm.debug = {
-    aims, odd, eve, startWait, get archiveBox() { return archive.box; }, get sitting() { return sitting; }, get pz() { return P3(); }, get sign() { return sign; }, set sign(v: number) { sign = v; dlg = null; }, get room() { return room; }, enterRoom,
+    aims, odd, eve, startWait, get archiveBox() { return archive.box; }, get archiveAsking() { return archive.asking; }, get sitting() { return sitting; }, get pz() { return P3(); }, get sign() { return sign; }, set sign(v: number) { sign = v; dlg = null; }, get room() { return room; }, enterRoom,
     /** is the floor you see the floor you stand on, everywhere? (floorAudit.ts) */
     audit() { const z = P3(), o = z.diver?.group ? [z.diver.group] : [], d = (z.diverModel as { group?: THREE.Object3D } | undefined)?.group; return auditFloors(z.renderer, z.scene, z.world, walkable(z.world, 0, 6), [...o, ...(d ? [d] : []), ...z.people.map((q) => q.model.group), ...z.people.map((q) => q.fig().group)]); },
     get P() { return P; }, get dlg() { return dlg; }, get panel() { return panel; }, set panel(p: Panel) { panel = p; }, get cine() { return cine; },
