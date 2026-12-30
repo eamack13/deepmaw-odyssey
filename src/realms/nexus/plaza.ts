@@ -174,7 +174,7 @@ export class Plaza {
     const slabG = new THREE.ExtrudeGeometry(shape, { depth: 2.4, bevelEnabled: true, bevelSize: 0.3, bevelThickness: 0.2, bevelSegments: 1 });
     { const u = slabG.getAttribute('uv') as THREE.BufferAttribute; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) / 1.8, u.getY(i) / 1.8); } // brick at its real size (Feedback #4: no flat walls)
     const slab = new THREE.Mesh(slabG, stoneMat('Brick', 0xb8b0c4));
-    slab.rotation.x = -Math.PI / 2; slab.position.y = GROUND_Y - 2.4; slab.receiveShadow = true; S.add(slab);
+    slab.rotation.x = -Math.PI / 2; slab.position.y = GROUND_Y - 2.62; /* the bevel adds 0.2 above the depth: the slab's top stays just under the cobbles */ slab.receiveShadow = true; S.add(slab);
     const topG = new THREE.ShapeGeometry(shape); const uv = topG.getAttribute('uv') as THREE.BufferAttribute, pp = topG.getAttribute('position') as THREE.BufferAttribute;
     for (let i = 0; i < uv.count; i++) uv.setXY(i, pp.getX(i) / 4.2, pp.getY(i) / 4.2);
     const ground = new THREE.Mesh(topG, A.plazaCobble());
@@ -183,7 +183,7 @@ export class Plaza {
     for (let k = 0; k < 8; k++) { const st = texBox(7.2, 0.5, 0.95, stoneMat('RockTrim', 0xb8b0c8), { per: 1.6, band: [0.34, 0.57] }); st.position.set(0, GROUND_Y - 0.25 - k * 0.16, 11.5 + k * 0.85); st.receiveShadow = true; st.userData.kind = 'ground'; S.add(st); this.pickables.push(st); }
     // the Salt Steps' side walls, with a gap each side where the harbour piers meet the steps
     for (const x of [-3.9, 3.9]) for (const [z0, z1] of [[10.35, 13.9], [16.1, 18.85]]) { const wall = texBox(0.6, 1.1, z1 - z0, stoneMat('Brick', 0xd0c8dc), { per: 1.6 }); wall.position.set(x, GROUND_Y - 0.3, (z0 + z1) / 2); S.add(wall);
-      const cope = texBox(0.75, 0.12, z1 - z0, stoneMat('RockTrim', 0xd0c8dc), { per: 1.5, band: [0.34, 0.57] }); cope.position.set(x, GROUND_Y + 0.31, (z0 + z1) / 2); S.add(cope); this.world.box(x, (z0 + z1) / 2, 0.6, z1 - z0, -1, GROUND_Y + 0.25); }
+      const cope = texBox(0.75, 0.12, z1 - z0, stoneMat('RockTrim', 0xd0c8dc), { per: 1.5, band: [0.34, 0.57] }); cope.position.set(x, GROUND_Y + 0.31, (z0 + z1) / 2); S.add(cope); this.world.box(x, (z0 + z1) / 2, 0.75, z1 - z0, -1, GROUND_Y + 0.37); }
     const pudMat = PUDDLE; // a glossy film, not a black mirror (Owner Playtest Feedback #4)
     for (const [x, z, sx, sz] of [[-4, 5.2, 3.2, 2], [-8.5, -4, 2, 1.4], [2, 7.9, 1.8, 1.2], [9, 4.4, 2.6, 1.5], [-1.5, -10.6, 2, 1.1], [-24, -3.7, 1.6, 0.8], [-32, 1, 2.2, 1.4]] as [number, number, number, number][]) {
       const p = new THREE.Mesh(new THREE.CircleGeometry(1, 10), pudMat); p.scale.set(sx, sz, 1); p.rotation.x = -Math.PI / 2; p.position.set(x, GROUND_Y + 0.02, z); S.add(p); this.puddles.push(p);

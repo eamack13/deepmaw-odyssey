@@ -30,12 +30,11 @@ export function auditFloors(R: THREE.WebGLRenderer, scene: THREE.Scene, world: W
     const [tx, tz, ty] = k.split(',').map(Number), cx = tx * 60 + 30, cz = tz * 60 + 30, top = ty * 0.2 + DOWN; cam.position.set(cx, top, cz); cam.updateMatrixWorld(true);
     R.setRenderTarget(rt); R.clear(); R.render(scene, cam); R.readRenderTargetPixels(rt, 0, 0, N, N, px);
     for (const [x, y, z] of list) {
-      // the best match within a hand's width: a crack between two stones is not a hole
-      let best: number | null = null; for (const [ox, oz] of [[0, 0], [0.12, 0], [-0.12, 0], [0, 0.12], [0, -0.12]]) {
-        const u = Math.floor(((x + ox - cx) / SPAN + 0.5) * N), v = Math.floor((0.5 - (z + oz - cz) / SPAN) * N), i = (v * N + u) * 4, d = px[i] / 255 + px[i + 1] / 255 / 256 + px[i + 2] / 255 / 65536; if (d >= 0.999) continue;
-        const seen = top - d * 4; if (best === null || Math.abs(seen - y) < Math.abs(best - y)) best = seen;
-      }
-      if (best === null || Math.abs(best - y) > 0.07) bad.push({ x: +x.toFixed(2), z: +z.toFixed(2), stand: +y.toFixed(2), seen: best === null ? null : +best.toFixed(2) });
+      const at = (ox: number, oz: number) => { const u = Math.floor(((x + ox - cx) / SPAN + 0.5) * N), v = Math.floor((0.5 - (z + oz - cz) / SPAN) * N), i = (v * N + u) * 4, d = px[i] / 255 + px[i + 1] / 255 / 256 + px[i + 2] / 255 / 65536; return d >= 0.999 ? null : top - d * 4; };
+      // you stand on the highest thing under your footprint: something there must really be at that height
+      const near: number[] = [], under: number[] = []; for (const r of [0, 0.12, 0.26, 0.4]) for (let a = 0; a < (r ? 8 : 1); a++) { const h = at(Math.cos(a * 0.785) * r, Math.sin(a * 0.785) * r); if (h === null) continue; under.push(h); if (r < 0.2) near.push(h); }
+      const best = under.length ? under.reduce((p, q) => (Math.abs(q - y) < Math.abs(p - y) ? q : p)) : null, sunk = near.length ? Math.min(...near) : -9; // sunk: everything right under you is above your soles
+      if (best === null || Math.abs(best - y) > 0.07 || sunk > y + 0.07) bad.push({ x: +x.toFixed(2), z: +z.toFixed(2), stand: +y.toFixed(2), seen: best === null ? null : +(sunk > y + 0.07 ? sunk : best).toFixed(2) });
     }
   }
   R.setRenderTarget(null); scene.overrideMaterial = null; scene.background = bg; scene.fog = fog; R.setClearColor(cc, ca); R.shadowMap.enabled = sh; hidden.forEach((o) => { o.visible = true; }); rt.dispose(); mat.dispose();

@@ -69,6 +69,10 @@ kit page, and `License.txt` in each zip). Processed by `tools/assets/process.py`
 | `concrete_*` | https://ambientcg.com/view?id=Concrete034 | bridges |
 | `moss_*` | https://ambientcg.com/view?id=Ground037 (its own colours, 2026-12-27) | mossy patches between the grass |
 | `sky.webp` | https://ambientcg.com/view?id=DaySkyHDRI057B (upper half of the 4K tone-mapped picture, 2048 × 512, 2026-12-27) | the battle sky, and the light it casts on metal and mud |
+| `iron/sky_dawn.webp` | https://ambientcg.com/view?id=MorningSkyHDRI013B (CC0; matched to the original on 2026-12-30; upper half, 2048 × 512) | the misty and early battles |
+| `iron/sky_dusk.webp` | https://ambientcg.com/view?id=EveningSkyHDRI046B (CC0; matched to the original on 2026-12-30; upper half, 2048 × 512) | the evening battles, Mercy among them |
+| `iron/sky_night.webp` | https://ambientcg.com/view?id=NightSkyHDRI008 (CC0; matched to the original on 2026-12-30; upper half, 2048 × 512) | Low Lantern |
+| `iron/sky_storm.webp` | https://ambientcg.com/view?id=DaySkyHDRI068B (CC0; matched to the original on 2026-12-30; upper half, 2048 × 512) | the rain battles |
 
 ### Models (`src/assets/models/<pack>/`), Kenney, CC0 1.0: geometry unchanged, colours remapped per world
 | Pack (source page) | Models | Recolour | Used for |
