@@ -34,16 +34,18 @@ import { Dressing } from './dressing';
 import { Wilds } from './wilds';
 
 const L = new THREE.TextureLoader();
-function tex(url: string, srgb: boolean) { const t = L.load(url); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; }
+/** every picture made for this battle: those that only a rewritten shader reads can be found nowhere else when it is over */
+let hands: THREE.Texture[] = [];
+function tex(url: string, srgb: boolean) { const t = L.load(url); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; hands.push(t); return t; }
 /** several tiling pictures of one size in one texture: a graphics card may refuse a shader that reads more than sixteen */
 function stack(urls: string[], n = 512) {
   const data = new Uint8Array(n * n * 4 * urls.length); for (let i = 0; i < data.length; i += 4) { data[i] = data[i + 1] = 128; data[i + 2] = data[i + 3] = 255; }
-  const t = new THREE.DataArrayTexture(data, n, n, urls.length); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true;
+  const t = new THREE.DataArrayTexture(data, n, n, urls.length); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; hands.push(t);
   void Promise.all(urls.map((u, k) => new Promise<void>((done) => { const im = new Image(); im.onerror = () => done(); im.onload = () => { const c = document.createElement('canvas'); c.width = c.height = n; const x = c.getContext('2d', { willReadFrequently: true })!; x.translate(0, n); x.scale(1, -1); x.drawImage(im, 0, 0, n, n); data.set(x.getImageData(0, 0, n, n).data, k * n * n * 4); done(); }; im.src = u; }))).then(() => { t.needsUpdate = true; }); return t;
 }
 
 export type { Tree } from './trees';
-export interface House { x: number; z: number; w: number; d: number; h: number; rot: number; obj: Building; body: import('cannon-es').Body; hp: number; ruined: boolean; kind: number }
+export interface House { x: number; z: number; w: number; d: number; h: number; rot: number; obj: Building; body: import('cannon-es').Body; hp: number; ruined: boolean; /** its rubble ground flat by something heavy */ flat?: boolean; kind: number }
 
 /** a boulder about a metre across: a rough ball split along a dozen flat faces, as rock breaks */
 function boulder(seed: number) {
@@ -107,9 +109,19 @@ export class BattleWorld {
   }
   private sky!: THREE.Mesh; private wilds!: Wilds;
   private lamp: THREE.PointLight | null = null; private shells: THREE.PointLight[] = []; private glow: THREE.Sprite | null = null;
+  private envRT: THREE.WebGLRenderTarget | null = null;
+  /** give back everything the graphics card holds for this battle (what is shared with the next one is simply sent again) */
+  dispose() {
+    this.envRT?.dispose(); this.forest?.dispose(); const seen = new Set<unknown>(), tex = (v: unknown) => { if (v && (v as THREE.Texture).isTexture && !seen.has(v)) { seen.add(v); (v as THREE.Texture).dispose(); } };
+    this.scene.traverse((o) => {
+      const m = o as THREE.SkinnedMesh; m.geometry?.dispose(); m.skeleton?.dispose(); if ((o as THREE.InstancedMesh).isInstancedMesh || (o as unknown as { _matricesTexture?: unknown })._matricesTexture) (o as THREE.InstancedMesh).dispose(); (o as THREE.DirectionalLight).shadow?.dispose();
+      for (const q of [m.material, m.customDepthMaterial].flat()) if (q) { for (const v of Object.values(q)) tex(v); const u = (q as THREE.ShaderMaterial).uniforms; if (u) for (const k in u) tex(u[k]?.value); }
+    });
+    tex(this.waterNormal); hands.forEach(tex); hands = [];
+  }
   /** the lantern at p: the light it throws, and its glow in the haze */
   beacon(p: THREE.Vector3) {
-    this.lamp?.position.copy(p); const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d')!, g = x.createRadialGradient(32, 32, 1, 32, 32, 32); g.addColorStop(0, 'rgba(255,214,140,0.9)'); g.addColorStop(0.25, 'rgba(255,180,90,0.32)'); g.addColorStop(1, 'rgba(255,150,60,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64);
+    this.lamp?.position.copy(p); const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d')!, g = x.createRadialGradient(32, 32, 1, 32, 32, 32); for (let i = 0; i <= 16; i++) { const k = i / 16; g.addColorStop(k, `rgba(255,${Math.round(214 - 60 * k)},${Math.round(140 - 80 * k)},${(0.75 * Math.exp(-k * 7) * (1 - k) ** 2).toFixed(4)})`); } x.fillStyle = g; x.fillRect(0, 0, 64, 64);
     this.glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); this.glow.position.copy(p); this.glow.scale.setScalar(26); this.scene.add(this.glow); this.beaconPower(1);
   }
   /** the smoke and dust are lit by this mission's sun and sky */
@@ -125,7 +137,7 @@ export class BattleWorld {
   /** the sky lights the metal, the mud and the shade: the same picture, with the field below it, as image-based light */
   private lightFrom(sky: THREE.Mesh) {
     const m = (sky.material as THREE.ShaderMaterial).clone(), pm = new THREE.PMREMGenerator(getGL().renderer), s = new THREE.Scene(); m.uniforms.ground.value = 1; m.toneMapped = false;
-    s.add(new THREE.Mesh(new THREE.SphereGeometry(50, 32, 16), m)); this.scene.environment = pm.fromScene(s, 0.02, 0.1, 100).texture; this.scene.environmentIntensity = this.mood.env; m.dispose(); pm.dispose();
+    s.add(new THREE.Mesh(new THREE.SphereGeometry(50, 32, 16), m)); this.envRT = pm.fromScene(s, 0.02, 0.1, 100); this.scene.environment = this.envRT.texture; this.scene.environmentIntensity = this.mood.env; m.dispose(); pm.dispose();
   }
 
   private buildTerrain() {
@@ -135,7 +147,7 @@ export class BattleWorld {
     geo.setAttribute('splat', new THREE.Float32BufferAttribute(T.splat, 4));
     geo.computeVertexNormals();
     const low = this.quality === 'low', mat = new THREE.MeshStandardMaterial({ map: tex(grassC, true), roughness: 1, metalness: 0 });
-    const side = new THREE.DataTexture(sideMap(T), ROAD, ROAD, THREE.RedFormat); side.magFilter = side.minFilter = THREE.LinearFilter; side.unpackAlignment = 1; side.needsUpdate = true;
+    const side = new THREE.DataTexture(sideMap(T), ROAD, ROAD, THREE.RedFormat); side.magFilter = side.minFilter = THREE.LinearFilter; side.unpackAlignment = 1; side.needsUpdate = true; hands.push(side);
     const u: Record<string, THREE.IUniform> = { tDirt: { value: tex(dirtC, true) }, tMud: { value: tex(mudC, true) }, tRock: { value: tex(rockC, true) }, tGravel: { value: tex(gravelC, true) }, tMoss: { value: tex(mossC, true) }, tRoad: { value: this.road }, tSide: { value: side }, uWet: { value: this.mood.wet } };
     if (!low) u.nAll = { value: stack([grassN, dirtN, mudN, rockN, gravelN, mossN]) }; // (one texture, not six: seventeen in this shader was one more than a Mac allows, and the ground was not drawn at all)
     mat.onBeforeCompile = (sh) => {
