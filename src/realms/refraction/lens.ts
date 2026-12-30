@@ -75,7 +75,7 @@ export class Lens extends Place {
     const dp = new Float32Array(240 * 3); for (let i = 0; i < 240; i++) dp.set([Math.cos(i * 2.4) * ((i * 0.618) % 1) * 6, ((i * 0.377) % 1) * 7, Math.sin(i * 2.4) * ((i * 0.618) % 1) * 6], i * 3); const dg = new THREE.BufferGeometry(); dg.setAttribute('position', new THREE.BufferAttribute(dp, 3)); this.dust = new THREE.Points(dg, new THREE.PointsMaterial({ map: softTex('glow'), size: 0.045, color: '#ffeccc', transparent: true, opacity: 0.6, depthWrite: false })); S.add(this.dust);
     const l = new THREE.DirectionalLight('#cfd8ff', 1.5); l.position.set(1, 6, -7); S.add(l);
     this.spots.push({ id: 'window', label: 'The Fourteenfold Window', verb: 'look closely', x: 0, z: -4.7, r: 1.9, top: 2.6 }, { id: 'wheel', label: 'The beam’s wheel', verb: 'turn the beam', x: 0, z: 4.7, r: 1.5, top: 2.3 }, { id: 'crystal', label: 'The crystal', verb: 'look', x: 0, z: 1.5, r: 1.2, top: 3.6 }, { id: 'down', label: 'The stair', verb: 'go down', x: -4.0, z: 1.5, r: 1.1, top: 1.6 });
-    this.start(-3.1, 2.2, 2.73); this.cam.pitch = 0.12; this.cam.dist = 6.2; this.hang(s.refraction.hung);
+    this.round = WR - 0.75; this.start(-2.4, 1.6, 2.85); this.cam.pitch = 0.12; this.cam.dist = 6.2; this.hang(s.refraction.hung);
   }
   ready() { return Promise.all([super.ready(), this.street.loaded]); }
   setPlans(p: FacetPlan[] | null) { this.plans = p; this.snapped = 0; }
@@ -84,7 +84,7 @@ export class Lens extends Place {
   /** the three things you have hung on the hooks, as labels on string */
   hang(ids: string[]) { this.hung.clear(); ids.slice(0, 3).forEach((id, i) => { const a = Math.PI / 2 + (i - 1) * 0.62, m = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.2), new THREE.MeshBasicMaterial({ map: paint(256, 122, (g) => { g.fillStyle = '#e8dcc0'; g.beginPath(); g.moveTo(30, 4); g.lineTo(226, 4); g.lineTo(252, 61); g.lineTo(226, 118); g.lineTo(30, 118); g.lineTo(4, 61); g.fill(); g.fillStyle = '#2a2028'; g.font = '600 25px Georgia, serif'; g.textAlign = 'center'; const w = (HEIRLOOMS[id]?.name ?? id).split(' '), k = Math.ceil(w.length / 2); g.fillText(w.slice(0, k).join(' '), 128, 54, 210); g.fillText(w.slice(k).join(' '), 128, 88, 210); }), side: THREE.DoubleSide })); m.position.set(Math.cos(a) * 0.72, 0.9, Math.sin(a) * 0.72); m.rotation.y = -a + Math.PI / 2; this.hung.add(m); }); }
   /** the camera square on to the window */
-  readonly atWindow = { pos: new THREE.Vector3(0, 3.35, 0.05), look: new THREE.Vector3(0, WY - 0.35, WZ), fov: 58, k: 3.2 };
+  readonly atWindow = { pos: new THREE.Vector3(0, 3.3, -1.5), look: new THREE.Vector3(0, WY - 0.42, WZ), fov: 76, k: 3.2 };
   /** the middle of pane `i`, in the world */
   mid(i: number) { const a = angleOf(i), r = (HOLE + RIM) * 0.53; return new THREE.Vector3(Math.cos(a) * r, WY + Math.sin(a) * r, WZ); }
   pick(i: number) { this.glowed = i; }
