@@ -45,7 +45,7 @@ describe('the Account (spec 2.16)', () => {
   it('writes challenges in plain words', () => { expect(taskText('lore', false)).toBe('Find 1 lore fragment'); expect(taskText('lore', true)).toBe('Find 6 lore fragments'); expect(taskText('dist', true)).toContain('18,000'); });
   it('older saves get an account and the new settings', () => {
     const s = state() as any; delete s.account; s.settings = { quality: 'high', reducedMotion: true }; const m = migrate(JSON.parse(JSON.stringify(s)));
-    expect(m.settings).toEqual({ quality: 'high', reducedMotion: true, music: 1, sound: 1, shake: 1, flash: 1 }); expect(() => watch(m, day(1))).not.toThrow(); expect(skillOf(m, 'heart').n).toBeGreaterThanOrEqual(0);
+    expect(m.settings).toEqual({ quality: 'high', reducedMotion: true, music: 1, sound: 1, shake: 1, flash: 1, textSize: 0, colours: 'full', keys: {} }); expect(() => watch(m, day(1))).not.toThrow(); expect(skillOf(m, 'heart').n).toBeGreaterThanOrEqual(0);
   });
 
   it('a skill gives one percent more for each of its levels, and nothing at level 0', () => {
