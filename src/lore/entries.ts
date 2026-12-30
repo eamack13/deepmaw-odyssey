@@ -122,6 +122,8 @@ export const LORE: LoreEntry[] = [
     text: 'Square rooms, a door in the middle of each wall, all of it under water. A man goes from door to door with a lantern and a notebook. In the notebook there are only two words, over and over: “not here.” On the last page it says “nearly.”' },
   { id: 'HYMN-7:1', title: 'Lamplighters’ Hymn, verse 8', src: 'carved on the seventh lamp', where: 'lighting the seventh lamp', cites: ['HYMN-5:1', 'TIDE-1'],
     text: 'Seven lit is half the stair. / The sea sits down and does not leave. / Keep them burning, keep them fair, / and do not ask the sea to grieve.' },
+  { id: 'HYMN-8:1', title: 'Lamplighters’ Hymn, verse 9', src: 'carved on the eighth lamp, on the underside', where: 'lighting the eighth lamp', cites: ['HYMN-6:1', 'DREAM-8'],
+    text: 'The eighth is lit for those below. / It isn’t much. It’s all we’ve got. / If you can read by it, then so / can we, and we would rather not.' },
   { id: 'HYMN-5:1', title: 'Lamplighters’ Hymn, verse 6', src: 'carved on the fifth lamp', where: 'lighting the fifth lamp', cites: ['HYMN-4:1', 'IRON-2'],
     text: 'The fifth lamp smells of oil and rust. / It burns the hottest, burns the most. / What it was made for, it forgets. / What it lights, it keeps.' },
   { id: 'HYMN-9:1', title: 'Lamplighters’ Hymn, verse 10', src: 'hummed by a ship with nobody in it', where: 'keeping your place in the line (the Grey Armada)', cites: ['HYMN-7:1', 'ARM-LOG-03'],

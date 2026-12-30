@@ -477,6 +477,7 @@ export class Plaza {
     const ig = new THREE.Sprite(K.M.glow(0xff8a4a, 0)); ig.scale.set(5, 5, 1); ig.position.set(0, 1.6, -0.6); gate.add(ig); this.portalGlows.push({ id: 'irongate', s: ig, col: 0xff8a4a });
     for (const sx of [-1.6, 1.6]) { const w = new THREE.Vector3(sx, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), -0.65); this.world.box(13.6 + w.x, 6.2 + w.z, 1, 1, 0, Y + 3.4); }
     this.spots.push({ id: 'rush', kind: 'lm', pos: new THREE.Vector3(RUSH_DOOR.x - 1.3, Y, RUSH_DOOR.z), r: 2, label: 'The Rush' });
+    this.spots.push({ id: 'drain', kind: 'lm', pos: new THREE.Vector3(-36.1, Y, -2.2), r: 1.6, label: 'The Drain' });
     this.spots.push({ id: 'pier', kind: 'lm', pos: new THREE.Vector3(ARMADA_PIER.x + 0.5, 0.05, ARMADA_PIER.z), r: 1.7, label: 'The Armada Pier' });
     this.spots.push({ id: 'irongate', kind: 'lm', pos: new THREE.Vector3(12.6, Y, 4.9), r: 1.8, label: 'The Iron Gate' });
   }

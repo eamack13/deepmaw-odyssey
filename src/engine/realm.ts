@@ -1,7 +1,7 @@
 // The realm interface (spec 2.18). Every world and every view implements it.
 import type { GameState } from '../state/gamestate';
 
-export type RealmId = 'deep' | 'reveal' | 'nexus2d' | 'nexus3d' | 'skyward' | 'irontide' | 'grotto' | 'armada' | 'smallworld' | 'rush' | 'refraction';
+export type RealmId = 'deep' | 'reveal' | 'nexus2d' | 'nexus3d' | 'skyward' | 'irontide' | 'grotto' | 'armada' | 'smallworld' | 'rush' | 'undertow' | 'refraction';
 
 export interface RealmResult {
   /** where the player should go next (if the realm decided) */

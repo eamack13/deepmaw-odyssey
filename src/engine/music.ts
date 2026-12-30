@@ -20,6 +20,7 @@ export const ARRANGEMENTS: Record<string, Arrangement> = {
   irontide: { root: 41, scale: 'minor', bpm: 92, wave: 'sawtooth', filt: 700, octave: 0, vol: 0.045 },
   grotto: { root: 57, scale: 'lydian', bpm: 60, wave: 'sine', filt: 2400, octave: 12, vol: 0.05 },
   armada: { root: 43, scale: 'dorian', bpm: 58, wave: 'sawtooth', filt: 900, octave: 0, vol: 0.04 },
+  undertow: { root: 57, scale: 'dorian', bpm: 104, wave: 'square', filt: 3600, octave: 12, vol: 0.03 },
   smallworld: { root: 62, scale: 'lydian', bpm: 84, wave: 'triangle', filt: 2600, octave: 12, vol: 0.05 },
   rush: { root: 62, scale: 'major', bpm: 132, wave: 'square', filt: 1800, octave: 12, vol: 0.035 },
   reveal: { root: 38, scale: 'phryg', bpm: 50, wave: 'sine', filt: 900, octave: 0, vol: 0.05 },

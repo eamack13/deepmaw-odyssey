@@ -11,7 +11,7 @@ import { drawForm, type Form } from './forms';
 const easeIn = (x: number) => x * x * x;
 
 export interface SeamStyle {
-  kind: 'ink' | 'crack' | 'rise' | 'fold' | 'drown' | 'tear' | 'crumple' | 'rivet' | 'unbolt' | 'melt' | 'bloom';
+  kind: 'ink' | 'crack' | 'rise' | 'fold' | 'drown' | 'tear' | 'crumple' | 'rivet' | 'unbolt' | 'melt' | 'bloom' | 'pixel';
   /** the Diver's silhouette holds through the crossing and transforms from the first form to the second */
   forms?: [Form, Form];
   /** the rim light around the silhouette */
@@ -29,7 +29,7 @@ export interface SeamStyle {
 export class Seam {
   readonly game: Game;
   readonly style: SeamStyle;
-  readonly snap: HTMLCanvasElement;
+  readonly snap: HTMLCanvasElement; private small: HTMLCanvasElement | null = null;
   private mask: HTMLCanvasElement;
   private t = 0;
   readonly dur: number;
@@ -127,6 +127,10 @@ export class Seam {
       if (freeze > 0) { ctx.strokeStyle = `rgba(200,210,240,${0.6 * freeze})`; ctx.lineWidth = 1.2; for (const m of this.motes) { const x = m.u * W, y = m.v * 4 * H; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - 2, y + 14); ctx.stroke(); } }
       // ...and turns to golden motes rising
       if (k > 0.25) { ctx.globalCompositeOperation = 'lighter'; for (const m of this.motes) { const q = (k - 0.25) / 0.75, x = m.u * W, y = m.v * 4 * H - q * H * 0.5 * m.s; const g = ctx.createRadialGradient(x, y, 0, x, y, 8); g.addColorStop(0, `rgba(255,226,122,${0.8 * (1 - q)})`); g.addColorStop(1, 'rgba(255,226,122,0)'); ctx.fillStyle = g; ctx.fillRect(x - 8, y - 8, 16, 16); } ctx.globalCompositeOperation = 'source-over'; }
+    } else if (kind === 'pixel') {
+      // the Dithering: the world is drawn in bigger and bigger squares, and then the squares go out, in no hurry
+      const q = Math.min(1, k / 0.5), px = Math.max(1, Math.round(2 ** (q * 5.6))), w = Math.max(8, Math.round(W / px)), h = Math.max(6, Math.round(H / px)); this.small ??= document.createElement('canvas'); const sm = this.small; if (sm.width !== w || sm.height !== h) { sm.width = w; sm.height = h; } const sg = sm.getContext('2d')!; sg.drawImage(snap, 0, 0, w, h);
+      if (k > 0.5) { const out = (k - 0.5) / 0.5, B = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5]; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if ((B[(y % 4) * 4 + (x % 4)] + 0.5) / 16 < out * 1.05) sg.clearRect(x, y, 1, 1); } ctx.imageSmoothingEnabled = false; ctx.drawImage(sm, 0, 0, w, h, 0, 0, W, H); ctx.imageSmoothingEnabled = true;
     } else if (kind === 'crumple') {
       // the Crumple: the bright page balls up, creasing, and drops away into the rain
       const q = easeIn(Math.min(1, k / 0.75)), sc = 1 - q * 0.92, cx = W / 2, cy = H / 2 + q * q * H * 0.7;
