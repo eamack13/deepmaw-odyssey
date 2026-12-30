@@ -5,6 +5,7 @@ import type { Realm, RealmResult } from '../../engine/realm';
 import type { GameState } from '../../state/gamestate';
 import { clear2D, showGL, sizeGL } from '../../engine/gl';
 import { ODYSSEY_MOODS } from '../../engine/music';
+import { Pace } from '../../engine/pace';
 import { DialogueRunner, type Scene } from '../../story/dialogue';
 import { drawDialogue } from '../../story/dialogueView';
 import { CHAPTER9, cassDeck, harrowIdle } from '../../story/chapter9';
@@ -30,7 +31,9 @@ export function armadaRealm(game: Game): Realm {
   const D = game.deep; let s: GameState = game.state, mode: Mode = 'board', t = 0, last = 0;
   let deck: OnDeck | null = null, battle: Battle | null = null, view: SeaView | null = null, helm: Helm | null = null, hud: Hud | null = null, bot: Bot | null = null; const pilot = new Bot(), panels = new Panels(D), ear = new SeaSound(D);
   let panel: PanelId | null = null, dlg: DialogueRunner | null = null, reported = 0, queue: string[] = [], load: { t: number; frames: number; built: boolean; ready: boolean; def: MissionDef | null } = { t: 0, frames: 0, built: false, ready: false, def: null };
-  let acc = 0, paused = false, haul: Haul | null = null, overT = 0, resT = 0, card = 0, sel = 0, tickT = 0, quit = false, shaken = 0; let bye: { t: number; n: number; of: number; counting: boolean; held: number; told: boolean; out: number } | null = null; const taught = new Set<string>();
+  let acc = 0, paused = false, haul: Haul | null = null, overT = 0, resT = 0, card = 0, sel = 0, tickT = 0, quit = false, shaken = 0; let bye: { t: number; n: number; of: number; counting: boolean; held: number; told: boolean; out: number } | null = null; const taught = new Set<string>(); const pace = new Pace(); let lastAt = 0; pace.on = !navigator.webdriver;
+  /** the picture gets a little smaller by itself when the machine can't keep sixty */
+  const fit = () => { const n = performance.now(); pace.tick(lastAt ? n - lastAt : 0); lastAt = n; return sizeGL(s.settings.quality, pace.scale); };
   const say = (x: string, c = '#d8e4ee') => D.ui.showToast(x, c), won = (id: string) => !!s.armada.won[id], f = () => s.odyssey.flags;
 
   function startScene(id: string, extra?: Scene) { dlg = new DialogueRunner(s, { ...CHAPTER9, ...CHAPTER10, ...(extra ? { [id]: extra } : {}) }, id); reported = 0; if (deck && dlg.scene.who && mode === 'deck') deck.face(dlg.scene.who); }
@@ -74,7 +77,7 @@ export function armadaRealm(game: Game): Realm {
     const d = deck!; if (!dlg && !panel && queue.length && card < 0.35) { const id = queue.shift()!; f()['arm_' + id] = true; startScene(id); } if (!dlg && !panel && D.hit('pause')) { paused = !paused; D.Input.pressed = {}; } const free = !dlg && !panel && !paused, u = d.update(dt, dlg?.scene.who === 'ilse' && dlg.line?.s === 'ilse' ? 'ilse' : dlg?.line?.s === 'cassius' ? 'cassius' : null, free); if (u) use(u); ear.bedding(dt, true, 0.45, 0.5, 0, dlg ? 0.6 : 1);
   }
   function deckHud(dt: number) {
-    const d = deck!, { ctx, V } = D; d.render(dt, sizeGL(s.settings.quality)); clear2D(ctx); D.setView(); ctx.textBaseline = 'middle';
+    const d = deck!, { ctx, V } = D; d.render(dt, fit()); clear2D(ctx); D.setView(); ctx.textBaseline = 'middle';
     if (dlg) { if (drawDialogue(D, s, dlg, t) === 'done') closeScene(); else flush(); return; }
     if (panel) { const r = panel === 'chart' ? panels.chart(s) : panel === 'stores' ? panels.stores(s) : panels.names(s); if (r === 'close') { panel = null; D.Input.pressed = {}; game.save(); } else if (r === 'bought') { D.audio.tone(90, 0.3, 'triangle', 0.1, 0.8); D.audio.noise(0.12, 0.08, 2400, 1.4, 'bandpass'); game.markDirty(); game.save(); } else if (typeof r === 'number') castOff(r); D.Input.clicks.length = 0; return; }
     if (paused) { pausePanel(); return; }
@@ -104,7 +107,7 @@ export function armadaRealm(game: Game): Realm {
     const b = battle!; if (quit) b.over = 'lost'; haul = recordSea(s, b); resT = 0; mode = 'results'; bye = null; const A = armadaLight(s.armada); if (haul.first && b.def.id === 'paper_over_steel' && A >= LAMPS[8].need) s.odyssey.quests.q_lamp9 = 'active'; game.markDirty(); game.save(true);
   }
   function battleHud(dt: number) {
-    const v = view!; v.update(paused ? 0 : dt, acc / STEP, sizeGL(s.settings.quality)); v.render(paused ? 0 : dt); clear2D(D.ctx); D.setView(); D.ctx.textBaseline = 'middle'; if (dlg) { if (drawDialogue(D, s, dlg, t) === 'done') closeScene(); else flush(); return; } if (paused) { pausePanel(); return; } if (mode === 'battle') { hud!.draw(dt); if (battle!.over) ending(); }
+    const v = view!; v.update(paused ? 0 : dt, acc / STEP, fit()); v.render(paused ? 0 : dt); clear2D(D.ctx); D.setView(); D.ctx.textBaseline = 'middle'; if (dlg) { if (drawDialogue(D, s, dlg, t) === 'done') closeScene(); else flush(); return; } if (paused) { pausePanel(); return; } if (mode === 'battle') { hud!.draw(dt); if (battle!.over) ending(); }
   }
   function ending() { const b = battle!, a = Math.min(1, overT / 1.2), V = D.V; D.ctx.save(); D.ctx.globalAlpha = a; D.ctx.shadowColor = 'rgba(8,12,16,0.9)'; D.ctx.shadowBlur = 16; D.ui.txt(b.over === 'won' ? b.def.name : 'Going down', V.w / 2, V.h * 0.36, 52, PALE, 'center', D.util.FONT_T, 700); D.ui.txt(b.over === 'won' ? 'Brought home' : 'The boats are out. Everyone is in them', V.w / 2, V.h * 0.36 + 44, 18, '#d8e4ee', 'center', D.util.FONT_U, 600); D.ctx.restore(); }
 
