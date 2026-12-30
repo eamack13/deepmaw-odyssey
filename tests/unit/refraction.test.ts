@@ -33,7 +33,7 @@ describe('newFacet: the exact table of what stays and what goes', () => {
     const all = Object.keys(freshState(0)), named = [...STAYS, ...HALF] as string[], goes = all.filter((k) => !named.includes(k));
     console.log('a new Facet keeps:', STAYS.join(', '), '\nkeeps in part:', HALF.join(', '), '\nlets go:', goes.join(', '));
     expect(named.filter((k) => !all.includes(k))).toEqual([]); expect(new Set(named).size).toBe(named.length);
-    expect(goes).toEqual(['sky', 'iron', 'rush', 'armada', 'small']); // a new part of the save lands here until somebody decides otherwise
+    expect(goes).toEqual(['sky', 'iron', 'rush', 'armada', 'under', 'small']); // a new part of the save lands here until somebody decides otherwise
   });
   it('what stays is untouched', () => {
     const s = lived(), before = structuredClone(s), n = turn(s);
@@ -44,7 +44,7 @@ describe('newFacet: the exact table of what stays and what goes', () => {
   });
   it('what goes is as on the first day', () => {
     const n = turn(lived()), f = freshState(2000, 77);
-    expect({ ...n.deep, muted: false }).toEqual(f.deep); for (const k of ['sky', 'iron', 'rush', 'armada', 'small'] as const) expect(n[k], k).toEqual(f[k]);
+    expect({ ...n.deep, muted: false }).toEqual(f.deep); for (const k of ['sky', 'iron', 'rush', 'armada', 'under', 'small'] as const) expect(n[k], k).toEqual(f[k]);
     expect(n.odyssey.quests).toEqual({}); expect(n.odyssey.lampsLit).toBe(0); expect(n.odyssey.chapter).toBe(0); expect(n.refraction.eras).toEqual({}); expect(n.refraction.told).toEqual([]);
     expect(n.odyssey.flags).toEqual({ metWren: true, metCass: true, hint_swim: 2, cos_lantern: true, arrived: true });
   });
