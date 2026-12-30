@@ -284,7 +284,7 @@ export class Plaza {
     }
     for (const [x, z] of [[-12, 7.5], [11.5, 7.4]] as [number, number][]) { const b = K.bollard(); b.position.set(x, GROUND_Y, z); S.add(b); this.world.box(x, z, 0.4, 0.4, 0, GROUND_Y + 1); }
     this.prop('Crate_Wooden', -11.4, GROUND_Y, 5.6, 0.3, 0.85, 0.8); this.solid(-11.4, 5.6, 0.85, 0.85, 0, GROUND_Y + 0.8, null);
-    const rc = K.ropeCoil(); rc.position.set(2.6, GROUND_Y - 0.48, 13.8); S.add(rc);
+    const rc = K.ropeCoil(); rc.scale.setScalar(0.72); rc.rotation.y = 1.25; rc.position.set(2.6, GROUND_Y - 0.48, 13.98); S.add(rc);
     const note = K.stoneNote(); note.position.set(1.8, GROUND_Y, 9.6); note.name = 'note'; S.add(note);
     this.spots.push({ id: 'note', kind: 'lm', pos: new THREE.Vector3(1.8, GROUND_Y, 9.6), r: 1.4, label: 'A note under a stone', obj: note });
     for (const n of NOTES) { const o = n.id === 'note:lane' ? K.noteGlow(0xc8b8ff) : K.stoneNote(0xc8b8ff); if (n.id === 'note:lane') o.position.set(-33.25, GROUND_Y + 1.25, -7.1); else o.position.set(n.pos[0], n.pos[1], n.pos[2]); o.name = n.id; S.add(o); this.spots.push({ id: n.id, kind: 'lm', pos: new THREE.Vector3(...n.pos), r: 1.2, label: n.label, obj: o }); }
@@ -700,7 +700,7 @@ export class Plaza {
     this.camPos.lerp(want, Math.min(1, dt * kp)); this.camLook.lerp(look, Math.min(1, dt * (kp + 1)));
     this.camera.position.copy(this.camPos); this.camera.lookAt(this.camLook);
     // never look out from inside the Diver: when walls pull the camera right in, the Diver steps out of the shot
-    if (this.diverModel?.ready) this.diverModel.group.visible = this.camPos.distanceTo(new THREE.Vector3(o.px, o.py + 1.5, o.pz)) > 0.85;
+    if (this.diverModel?.ready) this.diverModel.group.visible = this.camPos.distanceTo(new THREE.Vector3(o.px, o.py + 1.5, o.pz)) > (o.camMode ? 0.85 : 1.35);
     this.crowd.update(dt, o.px, o.pz, this.camera, (x, z) => !this.world.blocked(x, z, GROUND_Y) && this.world.groundAt(x, z, GROUND_Y + 0.3) !== null, this.footShade(o.px, o.py, o.pz));
     this.rainMat.uniforms.uT.value = t; this.rainMat.uniforms.uC.value.copy(this.camPos);
     const sm = this.renderer.shadowMap; sm.autoUpdate = false; { const k = this.shadeDue > 0 ? 99 : [1, 0.75, 0.5][common.ease] * (this.quality === 'high' ? 1.5 : this.quality === 'low' ? 0.8 : 1); for (const q of this.smalls) q.m.visible = q.c.distanceTo(this.camPos) < q.far * k; } if (this.shadeDue > 0) { this.shadeDue--; sm.needsUpdate = true; }

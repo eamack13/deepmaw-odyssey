@@ -345,7 +345,13 @@ export function hangingSign(kind: 'studio' | 'keeper') {
 export function bollard() { return lathe([[0.22, 0], [0.24, 0.15], [0.2, 0.8], [0.26, 0.9], [0.18, 1.0], [0.01, 1.05]], 6, M.iron()); }
 export function crate() { const b = box(0.8, 0.8, 0.8, M.wood(), 0.8); b.position.y = 0.4; return b; }
 export function barrel() { const g = new THREE.Group(); const b = lathe([[0.32, 0], [0.4, 0.45], [0.32, 0.9], [0.01, 0.9]], 10, M.wood()); g.add(b); for (const y of [0.15, 0.75]) { const r = new THREE.Mesh(new THREE.TorusGeometry(0.37, 0.025, 4, 12), M.iron()); r.rotation.x = Math.PI / 2; r.position.y = y; g.add(r); } return g; }
-export function ropeCoil() { const g = new THREE.Group(); for (let i = 0; i < 4; i++) { const t = new THREE.Mesh(new THREE.TorusGeometry(0.35 - i * 0.05, 0.05, 5, 14), M.flat(0x7a6a4a)); t.rotation.x = Math.PI / 2; t.position.y = 0.05 + i * 0.07; g.add(t); } return g; }
+export function ropeCoil() { // one rope laid round on itself: a flat coil two layers deep, its end left lying, with the lay of the strands painted on
+  const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d')!; x.fillStyle = '#8a7650'; x.fillRect(0, 0, 64, 64); x.lineWidth = 7; for (let i = -64; i < 128; i += 21) { x.strokeStyle = 'rgba(40,28,14,0.75)'; x.beginPath(); x.moveTo(i, 64); x.lineTo(i + 64, 0); x.stroke(); x.strokeStyle = 'rgba(226,200,146,0.35)'; x.beginPath(); x.moveTo(i + 9, 64); x.lineTo(i + 73, 0); x.stroke(); }
+  const map = new THREE.CanvasTexture(c); map.wrapS = map.wrapT = THREE.RepeatWrapping; map.colorSpace = THREE.SRGBColorSpace; map.repeat.set(110, 1); map.anisotropy = 4;
+  const P: THREE.Vector3[] = [], W = 0.032; for (let k = 0; k <= 150; k++) { const u = k / 150, turns = u * 9, up = turns > 5.2 ? 1 : 0, r = up ? 0.17 + (turns - 5.2) * 0.062 : 0.42 - turns * 0.056, a = turns * Math.PI * 2; P.push(new THREE.Vector3(Math.cos(a) * r * 1.06, W + up * W * 1.75 + Math.sin(a * 0.7) * 0.004, Math.sin(a) * r)); }
+  const l = P[P.length - 1]; P.push(new THREE.Vector3(l.x + 0.1, W * 1.6, l.z + 0.16), new THREE.Vector3(l.x + 0.16, W, l.z + 0.3), new THREE.Vector3(l.x + 0.1, W, l.z + 0.44));
+  const g = new THREE.Group(), m = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(P), 420, W, 6), new THREE.MeshStandardMaterial({ map, roughness: 0.95 })); m.castShadow = m.receiveShadow = true; g.add(m); return g;
+}
 /** Candles on a ledge: wax drips, flames that flicker (animated by the scene). */
 export function candles(n = 4, seed = 1) {
   const g = new THREE.Group(), R = mulberry32(seed), flames: THREE.Sprite[] = [];
