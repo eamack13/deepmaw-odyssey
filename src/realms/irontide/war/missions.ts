@@ -8,7 +8,7 @@ import { HALF, distToPolyline } from './terrain';
 import { makeCar, makeDump, makeFlag, makeLantern, type CarKind } from './models';
 import { railY, walk } from './dressing';
 
-export type MissionKind = 'assault' | 'breakthrough' | 'air' | 'bridge' | 'convoy' | 'works' | 'night' | 'train' | 'aces' | 'mercy';
+export type MissionKind = 'assault' | 'breakthrough' | 'air' | 'bridge' | 'convoy' | 'works' | 'night' | 'train' | 'aces' | 'mercy' | 'range';
 export interface MissionDef { i: number; name: string; sub: string; kind: MissionKind; seed: number; mood: MoodId; brief: string; tip: string; heroic: string; map: [number, number]; rail?: boolean }
 export const MISSIONS: MissionDef[] = [
   { i: 0, name: 'Kelpford', sub: 'take the villages', kind: 'assault', seed: 3, mood: 'day', map: [0.1, 0.72], brief: 'Capture and hold the three villages. Holding more of them drains the enemy’s reserves. Sergeant Gallow is somewhere north of the river.', tip: 'Stand in a village ring to take it.', heroic: 'Gallow is on the field from the first minute.' },
@@ -50,7 +50,7 @@ const wave = (b: Battle3D, kinds: TankKind[], at: THREE.Vector3, spread = 80) =>
 const pick = (b: Battle3D, ...k: [TankKind, number][]) => { let r = b.rnd() * k.reduce((s, x) => s + x[1], 0); for (const [n, w] of k) if ((r -= w) <= 0) return n; return k[0][0]; };
 const clock = (s: number) => { const t = Math.max(0, Math.ceil(s)); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
 
-export const SCRIPTS: Record<MissionKind, Script> = {
+export const SCRIPTS: Record<Exclude<MissionKind, 'range'>, Script> = {
   assault: {
     setup(b) {
       const W = b.T.villages;

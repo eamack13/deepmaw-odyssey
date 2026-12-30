@@ -2,9 +2,12 @@
 // shells of a real battle (not against the sums that predict them).
 const { assert, runDialogue } = require('../lib.cjs');
 module.exports.options = require('./10-irontide.cjs').options;
-module.exports.battle = async (g, i = 0) => { // straight into a battle, no story
+module.exports.camp = async (g) => { // the map, with the story's first scene behind us
   await g.eval(() => { window.__odyssey.renderEvery = 6; }); await g.advance(0.3);
   await g.eval(() => { window.__odyssey.travel('irontide'); }); await g.advance(1.2); await runDialogue(g, [1]); await g.advance(0.2);
+};
+module.exports.battle = async (g, i = 0) => { // straight into a battle
+  await module.exports.camp(g);
   await g.eval((k) => { const c = window.__odyssey.current.debug.camp; c.sel = k; }, i); await g.page.keyboard.press('Enter'); await g.advance(0.3);
   await g.eval(() => { window.__odyssey.renderEvery = 1e6; });
 };

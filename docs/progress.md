@@ -22,19 +22,19 @@ Reference while working on any area: [polish-notes.md](polish-notes.md) (the own
 
 **Feedback #6 (owner’s order: Iron Tide, then the hub, then the rest; `docs/feedback.md`)**
 - [x] Iron Tide finished and merged (ten missions, crew, garage, Mercy; its combat rebuild is the next list below)
-- [ ] Hub: nobody can fall through or sink into the floor (find the cause; test every walkable spot)
-- [ ] Hub: nothing overlaps or z-fights; every prop sits properly
+- [x] Hub: nobody can fall through or sink into the floor (find the cause; test every walkable spot)
+- [x] Hub: nothing overlaps or z-fights; every prop sits properly
 - [ ] Hub: characters never T-pose, during or after a conversation
 - [ ] Hub: the player character works (movement, animation, collar, camera)
 - [ ] Hub: natural proportions for the women NPCs
-- [ ] Hub: layout redone from a whole-city plan
-- [ ] Hub: a Kafkaesque city (offices, doors, forms, waiting, scale), in its look, its people and its writing
+- [x] Hub: layout redone from a whole-city plan
+- [x] Hub: a Kafkaesque city (offices, doors, forms, waiting, scale), in its look, its people and its writing
 - [ ] Hub: water, light, materials, atmosphere and camera from the polish notes
 - [ ] Later: Learn to Fly back to realistic 2D, using the 3D models flattened
 
 **Iron Tide combat (the owner’s instructions: [iron-tide-combat.md](iron-tide-combat.md)). Next after the hub; built in the order of its section 14**
-- [ ] Section 2 + bugs 1, 2, 6, 7, 12: one `war/ballistics.ts` that every shell, bullet, bomb, mark and enemy calls; gun right on slopes; gun mark in the scope; honest bomb marker and lead circle; scope ×3/×5/×7/×10
-- [ ] Section 13: The Range (targets, ramps, enemy tanks with armour view, moving targets, circling planes, bomb circles, predicted against real path, sliders that copy their values)
+- [x] Section 2 + bugs 1, 2, 6, 7, 12: one `war/ballistics.ts` that every shell, bullet, bomb, mark and enemy calls; gun right on slopes; gun mark in the scope; honest bomb marker and lead circle; scope ×3/×5/×7/×10
+- [x] Section 13: The Range (targets, ramps, enemy tanks with armour view, moving targets, circling planes, bomb circles, predicted against real path, sliders that copy their values)
 - [ ] Section 12.1: picture pipeline (half-float, 4× multisampling, one final pass; ACES against AgX; grade, exposure, bloom)
 - [ ] Section 12.2: grounding (three snapped shadow cascades, contact shapes, ambient occlusion, baked darkness, cloud shadows)
 - [ ] Section 12.3: trees and plants (speckling, leaf clusters, light through leaves, species, far versions, forest edges, blast sway)

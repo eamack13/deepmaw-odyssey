@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
 import type { DeepAPI } from '../../deep/types';
 import { getGL, sizeGL } from '../../../engine/gl';
+import { RangeTools } from './range';
 import { BATTLE_SIGHT, bearing, dropMarks, sightFov, sightPoint, ZOOMS } from './scope';
 import { groundHit, heightAt, N, HALF, SIZE } from './terrain';
 import { Battle3D, type BattleInput, type Unit } from './battle';
@@ -36,6 +37,11 @@ export class BattleView3D {
   private arm = 17; private fov = 58; private kick = 0;
   /** what the crosshair is on: the tank, and what a shell from here would do to it */
   read: { u: Unit; plate: number; eff: number; ang: number; what: 'pierce' | 'maybe' | 'stop' | 'bounce' } | null = null; private snap: Unit | null = null;
+  /** the range's measuring tools, only on the range */
+  tools: RangeTools | null = null;
+  /** F3: numbers to read out: milliseconds spent on each part of a frame, over the last second */
+  meter = { on: false, phys: 0, draw: 0, last: 0, n: 0, worst: 0, since: 0, p: 0, d: 0, line: ['measuring…'] };
+  private onF3 = (e: KeyboardEvent) => { if (e.code === 'F3') { e.preventDefault(); this.meter.on = !this.meter.on; } };
   constructor(public D: DeepAPI, public b: Battle3D, public opts: { mouse: boolean; assist: boolean } = { mouse: false, assist: true }) {
     this.yaw = b.player.body.heading + Math.PI;
     this.mm = this.minimap();
@@ -45,10 +51,11 @@ export class BattleView3D {
     this.onUp = () => { if (this.drag?.moved) this.lastDrag = true; this.drag = null; if (this.b.plane) { /* free look springs back */ } };
     this.onWheel = (e: WheelEvent) => { if (e.ctrlKey) e.preventDefault(); if (this.b.scope) this.notch(e); else this.dist = Math.max(7, Math.min(60, this.dist * (1 + e.deltaY * 0.0012))); };
     cv.addEventListener('pointerdown', this.onDown); addEventListener('pointermove', this.onMove); addEventListener('pointerup', this.onUp); cv.addEventListener('wheel', this.onWheel, { passive: false });
-    b.sound = (k, at, size) => this.sound(k, at, size);
+    b.sound = (k, at, size) => this.sound(k, at, size); addEventListener('keydown', this.onF3);
+    if (b.def.kind === 'range') { this.tools = new RangeTools(D, b); b.after = (dt) => this.tools!.step(dt); }
   }
   private onDown: (e: PointerEvent) => void; private onMove: (e: PointerEvent) => void; private onUp: () => void; private onWheel: (e: WheelEvent) => void;
-  dispose() { const cv = this.D.cv; cv.removeEventListener('pointerdown', this.onDown); removeEventListener('pointermove', this.onMove); removeEventListener('pointerup', this.onUp); cv.removeEventListener('wheel', this.onWheel); }
+  dispose() { const cv = this.D.cv; removeEventListener('keydown', this.onF3); cv.removeEventListener('pointerdown', this.onDown); removeEventListener('pointermove', this.onMove); removeEventListener('pointerup', this.onUp); cv.removeEventListener('wheel', this.onWheel); }
   /** a trackpad sends a stream of small scrolls: gather them into one step of the glass at a time */
   private notch(e: WheelEvent) {
     const t = e.timeStamp; if (t - this.wheelAt > 250) this.wheel = 0; this.wheelAt = t; this.wheel += e.deltaY; if (Math.abs(this.wheel) < 40) return;
@@ -105,8 +112,9 @@ export class BattleView3D {
     out.aim = this.laid(); out.fire = !!P['Space'] || (b.play.reload < 0.5 && (!!K['Space'] || (I.mdown && I.my < this.D.V.h - 140 && !this.drag?.moved)));
     // a click that isn't a drag (and wasn't used by a HUD button) fires
     this.pending.push(...I.clicks.splice(0));
+    this.tools?.input(P as Record<string, boolean>);
     if (!I.mdown) { if (!this.lastDrag && this.pending.length) out.fire = true; this.pending = []; this.lastDrag = false; }
-    return out;
+    this.tools?.guard(out); return out;
   }
   /** the stick, from where the pointer is: the plane turns toward it, measured from the gun cross, so resting it on the cross flies straight on */
   private pointer(yaw: number) {
@@ -214,6 +222,13 @@ const eye = b.sightEye(u); this.mag += (ZOOMS[this.zoom] - this.mag) * (1 - Math
     this.D.ui.txt(left > 0 ? 'F: drop flares' : pl ? 'no flares left: turn hard across it' : 'no flares left', cx, y + 11, 12, '#ffc8b0', 'center', FONT, 700);
   }
   /** draw calls and triangles in the last frame (for the performance budget) */
+  /** once a frame: gather the numbers, and write them up once a second */
+  private measureFrame() {
+    const M = this.meter, now = performance.now(); if (M.last) { const f = now - M.last; M.worst = Math.max(M.worst, f); M.n++; M.p += M.phys; M.d += M.draw; }
+    M.last = now; if (!M.since) M.since = now; const T = now - M.since; if (T < 1000) return;
+    const i = this.info(); M.line = [`${Math.round((M.n * 1000) / T)} fps   slowest ${M.worst.toFixed(1)} ms`, `${i.calls} draws   ${(i.triangles / 1e6).toFixed(2)} M triangles`, `graphics ${(M.d / M.n).toFixed(1)} ms   physics ${(M.p / M.n).toFixed(1)} ms`, `${this.quality}   ${Math.round(innerWidth)}×${Math.round(innerHeight)} at ×${devicePixelRatio}`]; M.n = M.worst = M.p = M.d = 0; M.since = now;
+  }
+  private meterHud() { const { ctx, V, ui } = this.D, L = this.meter.line, w = 264, x = V.w - w - 14, y = this.b.scope && !this.b.plane ? 14 : 292; ctx.shadowColor = 'transparent'; ctx.fillStyle = 'rgba(0,0,0,0.75)'; ui.rr(x, y, w, L.length * 18 + 14, 6); ctx.fill(); L.forEach((s, i) => ui.txt(s, x + 12, y + 17 + i * 18, 12.5, '#c8ffc0', 'left', FONT, 700)); }
   info() { const r = getGL().renderer.info.render; return { calls: r.calls, triangles: r.triangles }; }
   project(p: THREE.Vector3) { const q = p.clone().project(this.camera), V = this.D.V; return { x: (q.x * 0.5 + 0.5) * V.w, y: (-q.y * 0.5 + 0.5) * V.h, vis: q.z < 1 && q.z > -1 }; }
 
@@ -273,7 +288,7 @@ const eye = b.sightEye(u); this.mag += (ZOOMS[this.zoom] - this.mag) * (1 - Math
     txt(bad.length ? bad.join('  ·  ') : rl > 0 ? `reloading ${u.reload.toFixed(1)} s` : 'ready', 104, V.h - 48, 12, bad.length ? '#ff8a6a' : rl > 0 ? '#ffb070' : '#9fe8a0', 'left', 800);
     const N = b.now, on = [N.brace > 0 ? `braced ${Math.ceil(N.brace)}` : '', N.puff > 0 ? `inflated ${Math.ceil(N.puff)}` : '', N.boost > 0 ? `steam ${Math.ceil(N.boost)}` : '', N.steady > 0 ? `steady ${Math.ceil(N.steady)}` : '', N.rack > 0 ? `rack ${N.rack}` : '', N.charge ? 'charged shell' : ''].filter(Boolean).join('  ·  '); txt(on || 'Esc: pause and controls', 104, V.h - 28, on ? 12 : 10.5, on ? '#9ff8e8' : 'rgba(232,220,192,0.45)', 'left', on ? 800 : 500);
     if (!u.alive && b.lives > 0) txt(`Bailing water… back in ${Math.ceil(b.respawnT)}`, V.w / 2, V.h / 2 + 60, 24, '#ffd8a0', 'center', 800);
-    if (sighting) return;
+    this.measureFrame(); if (this.meter.on) this.meterHud(); this.tools?.draw(); if (sighting) return;
     // bottom right: buttons for everything (trackpad-friendly)
     const btns: [string, string, boolean, () => void][] = b.plane ? [
       ['Guns', 'Space', true, () => b.planeGuns(b.plane!.a)], ['Bomb', `B · ${b.plane.a.bombs}`, b.plane.a.bombs > 0, () => b.planeBomb(b.plane!.a)], ['Missile', `R · ${b.plane.a.missiles}`, b.plane.a.missiles > 0, () => b.planeMissile(b.plane!.a, b.lockTarget())],
