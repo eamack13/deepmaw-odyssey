@@ -226,7 +226,8 @@ export async function harbour(c: DistrictCtx) {
   for (let i = 0; i < 3; i++) c.solid(22.4 + 0.267 + i * 0.533, 15, 0.533, 2.2, -0.4, DECK + 0.14 * (i + 1), K.M.darkStone());
   // the west pier: out to a T-head with a harbour cannon, crates, a lamp and moored boats
   pier(c, -17.4, -3.6, 13.9, 16.1, [[-17.4, 13.75, -4.2, 13.75], [-17.4, 16.25, -4.2, 16.25]]);
-  pier(c, -21.4, -17.4, 12.3, 17.7, [[-21.55, 12.3, -21.55, 17.7], [-21.4, 12.15, -17.4, 12.15], [-21.4, 17.85, -17.4, 17.85], [-17.25, 12.15, -17.25, 13.75], [-17.25, 16.25, -17.25, 17.85]]);
+  pier(c, -21.4, -17.4, 12.3, 17.7, [[-21.55, 12.3, -21.55, 13.75], [-21.55, 16.05, -21.55, 17.7], [-21.4, 12.15, -17.4, 12.15], [-21.4, 17.85, -17.4, 17.85], [-17.25, 12.15, -17.25, 13.75], [-17.25, 16.25, -17.25, 17.85]]);
+  c.world.box(-21.55, 14.9, 0.3, 2.4, -1, DECK + 1.55); // the gate to the launch (armadaPier.ts): you go through it by asking
   placeKit(c.scene, 'qp', 'Chest_Wood', 'nexus', -20.5, DECK, 16.9, Math.PI / 2); c.world.box(-20.5, 16.9, 0.9, 1.4, 0, DECK + 0.75);
   placeKit(c.scene, 'qp', 'Chain_Coil', 'nexus', -18.4, DECK, 17.1, 0.4);
   placeKit(c.scene, 'pirate', 'crate', 'nexus', -20.6, DECK, 13.2, 0.3, 1.1); c.world.box(-20.6, 13.2, 1.1, 1.1, 0, DECK + 1.0);
