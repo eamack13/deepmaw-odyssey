@@ -4,6 +4,7 @@
 // - Out of the sight a light aim assist settles the gun on a tank near the crosshair (off in the pause panel).
 // - Shift (or right-click, or the Scope button) is a sniper scope: zoom, a range finder, gravity-drop marks.
 // - In the air: keys, or (if switched on) the plane follows the pointer; a chase camera with free look (drag), a CCIP bomb pipper, lead circles, a lock box.
+import { drawMinds } from './ai/minds';
 import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
 import type { DeepAPI } from '../../deep/types';
@@ -44,7 +45,9 @@ export class BattleView3D {
   tools: RangeTools | null = null;
   /** F3: numbers to read out: milliseconds spent on each part of a frame, over the last second */
   meter = { on: false, phys: 0, draw: 0, last: 0, n: 0, worst: 0, since: 0, p: 0, d: 0, line: ['measuring…'] };
-  private onF3 = (e: KeyboardEvent) => { if (e.code === 'F3') { e.preventDefault(); this.meter.on = !this.meter.on; } };
+  private onF3 = (e: KeyboardEvent) => { if (e.code === 'F3') { e.preventDefault(); this.meter.on = !this.meter.on; } if (e.code === 'F4') { e.preventDefault(); this.minds = !this.minds; } };
+  /** F4: every crew's thoughts drawn over the battle */
+  minds = false;
   constructor(public D: DeepAPI, public b: Battle3D, public opts: { mouse: boolean; assist: boolean } = { mouse: false, assist: true }) {
     this.yaw = b.player.body.heading + Math.PI;
     this.mm = this.minimap();
@@ -298,7 +301,7 @@ const eye = b.sightEye(u); this.mag += (ZOOMS[this.zoom] - this.mag) * (1 - Math
     txt(bad.length ? bad.join('  ·  ') : rl > 0 ? `reloading ${u.reload.toFixed(1)} s` : 'ready', 104, V.h - 48, 12, bad.length ? '#ff8a6a' : rl > 0 ? '#ffb070' : '#9fe8a0', 'left', 800);
     const N = b.now, on = [N.brace > 0 ? `braced ${Math.ceil(N.brace)}` : '', N.puff > 0 ? `inflated ${Math.ceil(N.puff)}` : '', N.boost > 0 ? `steam ${Math.ceil(N.boost)}` : '', N.steady > 0 ? `steady ${Math.ceil(N.steady)}` : '', N.rack > 0 ? `rack ${N.rack}` : '', N.charge ? 'charged shell' : ''].filter(Boolean).join('  ·  '); txt(on || 'Esc: pause and controls', 104, V.h - 28, on ? 12 : 10.5, on ? '#9ff8e8' : 'rgba(232,220,192,0.45)', 'left', on ? 800 : 500);
     if (!u.alive && b.lives > 0) txt(`Bailing water… back in ${Math.ceil(b.respawnT)}`, V.w / 2, V.h / 2 + 60, 24, '#ffd8a0', 'center', 800);
-    this.measureFrame(); if (this.meter.on) this.meterHud(); this.tools?.draw(); if (sighting) return;
+    this.measureFrame(); if (this.minds) drawMinds(this.D, this.b, (p) => this.project(p)); if (this.meter.on) this.meterHud(); this.tools?.draw(); if (sighting) return;
     // bottom right: buttons for everything (trackpad-friendly)
     const btns: [string, string, boolean, () => void][] = b.plane ? [
       ['Guns', 'Space', true, () => b.planeGuns(b.plane!.a)], ['Bomb', `B · ${b.plane.a.bombs}`, b.plane.a.bombs > 0, () => b.planeBomb(b.plane!.a)], ['Missile', `R · ${b.plane.a.missiles}`, b.plane.a.missiles > 0, () => b.planeMissile(b.plane!.a, b.lockTarget())],
