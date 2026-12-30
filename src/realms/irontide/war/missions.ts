@@ -99,7 +99,7 @@ export const SCRIPTS: Record<Exclude<MissionKind, 'range'>, Script> = {
     step(b, dt) {
       b.capture(dt); const o = b.objectives[0]; if (o.owner === 1) { b.enemyHoldT += dt; if (b.enemyHoldT > 30) b.end(false); } else b.enemyHoldT = Math.max(0, b.enemyHoldT - dt * 0.5);
       b.clock -= dt; if (b.clock <= 0) b.end(true);
-      b.waveT -= dt; if (b.waveT <= 0) { b.waveT = 45 - Math.min(20, b.wave * 3); b.wave++; wave(b, Array.from({ length: 3 + Math.min(3, b.wave) + (b.heroic ? 2 : 0) }, () => pick(b, ['eel', 4], ['squid', 3], ['crab', 3])), b.roadAt(0.04), 100); b.reinforce(3); }
+      b.waveT -= dt; if (b.waveT <= 0) { b.waveT = 45 - Math.min(20, b.wave * 3); b.wave++; const room = (b.heroic ? 14 : 10) - foes(b).length; if (room > 0) wave(b, Array.from({ length: Math.min(room, 3 + Math.min(3, b.wave) + (b.heroic ? 2 : 0)) }, () => pick(b, ['eel', 4], ['squid', 3], ['crab', 3])), b.roadAt(0.04), 100); b.reinforce(3); }
     },
     goal: (b) => b.objectives[0].pos,
     status: (b) => `hold ${clock(b.clock)}${b.enemyHoldT > 0 ? `  ·  ENEMY ON THE BRIDGE ${Math.ceil(30 - b.enemyHoldT)}` : ''}`,

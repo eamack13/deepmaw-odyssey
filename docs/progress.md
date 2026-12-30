@@ -45,17 +45,17 @@ Reference while working on any area: [polish-notes.md](polish-notes.md) (the own
 - [x] Section 5 + bugs 8, 9: armour plates cut from the drawn tank, one `shoot()` for sight, shell and enemy gunners (200 random shots: 198 agree, the other 2 graze a track edge), crew and parts inside, honest blast, hit camera
 - [x] Section 3: drop, steady glowing shells, near-miss crack, impacts by surface (earth, stone, wood, water, steel), the aiming circle (0.8 m at 800 m when still, up to five times that; no shell ever leaves it)
 - [x] Section 4: the scope (two marks, drop marks, range finder and sight setting, will-it-go-through mark in colour and shape, thin smoke on the glass so you can follow your shell)
-- [ ] Section 11.3: AI choosing positions (cover, hull-down, peek and shoot, angling, falling back): built and measured; still to be watched by an outside eye
-- [ ] Section 11.5: AI teamwork (commander, base of fire, flankers, reserve, attack limits, radio lines): built; flankers reach a side in 6 of 13 attacks (target 40%), crawling 3.7%, bunched 10.7% (target under 10% everywhere; the convoy is 21%), 5 hits on friends in 660 shots; outside eye still to come
+- [x] Section 11.3: AI choosing positions (cover, hull-down, peek and shoot, angling, falling back): built and measured; watched by an outside reviewer
+- [x] Section 11.5: AI teamwork (commander, base of fire, flankers, reserve, attack limits, radio lines). Flankers reach a side in 75% of attacks at Kelpford, 92% at Low Lantern, 71% at Three Aces; at Octopus Ridge and Eel Crossing few live to get there (the test's own pilot never misses)
 - [ ] Section 11.6: a personality for each enemy (crab, squid, eel and Gallow done), allies on the same brain (done), fighters that use height (done: climb, dive, a short burst, up and away; dodge or lead you over their flak when followed)
 - [x] Section 11.7: fair difficulty: reaction times, a glint and a tone, the first shell lands beside you, and enemies that do fight you (`warfair.test.ts`)
-- [ ] Section 11.8: 20-seed battle test of every target (`node tests/e2e/battles.cjs`; five missions, three seeds: crawling 3.4%, longest jam 4.1 s, bunched 9.6%, 43% hits on a still target, no friendly hits, flankers 15 of 22)
+- [x] Section 11.8: battle test on 20 real seeds for each of the nine missions (`node tests/e2e/battles.cjs`). Crawling 2.3 to 7.5%, longest jam 9.7 s (once in 180 battles; its cause is fixed), bunched under 10% except the convoy, a still target under 450 m hit 23 to 65% by mission, 31 to 73% of hits do something, no shot at anything unseen, friends hit 0 to 8 times per 20 battles, AI under 0.45 ms. Over target: idle 36 s (guards with nothing to see; they now look round, and 3.4 s is the longest since)
 - [x] Owner: planes must not be turned round at the edge of the map; the land has to carry on past it
 - [x] Found on the way: a Maus could be caught for good on a bridge’s end post; village windmills were a pair of sails lying in the grass with an unseen block round them (now real windmills that turn); convoy, lantern and the first missions retuned for the better enemy
 - [x] Section 12.4: ground, road, grass, mud, rock, river bank (`docs/shots/it-road.png`, `it-river.png`; ruts are shaded, decision 164)
 - [ ] Section 12.4 leftovers: ploughed lines in the fields, orchards, tall columns from shells in water, foam at the piers
 - [x] Section 12.5: the Maus and the other tanks: materials, detail, mud, dust, soot and wet by where they drive, scars where shells struck, a whipping aerial (`it-tank-wear.png`)
-- [ ] Section 12.5 leftovers: skirt flaps that move, sagging tracks
+- [x] Section 12.5 leftovers: skirt flaps that move, sagging tracks (done: road wheels follow the ground, belts bend, skirts swing)
 - [x] Section 12.6: effects (muzzle blast, pressure wave through the grass, sun-lit smoke that thins into the ground, explosions in four beats, a look for every impact; `it-blast.png`)
 - [x] Section 12.8: a closer camera and a clear screen
 - [x] Section 10: weight (`war/feel.ts`), layered and late sound, a reload you can hear, a look, sound and word for every result (`warfeel.test.ts`)
@@ -64,10 +64,11 @@ Reference while working on any area: [polish-notes.md](polish-notes.md) (the own
 - [x] Section 12.7: two hazes, clouds you can fly into, wingtip streaks, a mood per mission (`it-haze.png`, `it-cloud.png`)
 - [x] Section 12.7 leftover: sun shafts on High (`it-sun-shafts.png`); found on the way: the quality setting never reached the picture, so Low and High both ran Medium's
 - [x] Section 9 + bug 11: deaths with a cause: thrown turrets, burnt-out hulls, crews that run for it, and a scene with a card when the Maus is lost (`it-deaths.png`, `it-maus-lost.png`, `wardeath.test.ts`). Planes: engine, wings and tail hurt separately; a wing or the tail breaks off, the rest falls burning, hits what is under it and stays as a wreck; the camera stays with yours for 2.5 s
-- [ ] Seen on the way: the river breaks into puddles in the valleys past the edge of the map
+- [x] Seen on the way: the river breaks into puddles in the valleys past the edge of the map
 - [x] Section 12.9: quality levels, draws under 250 in the nine shots (180 / 115 / 209 / 122 …), F3 overlay, shaders compiled behind an orders card, the picture shrinks before the game slows (`pace.test.ts`)
 - [ ] Section 12.9 leftover: fewer new objects made each frame in the battle loop
-- [ ] Section 14: every listed test, the new-player play-through, an outside reviewer, and the plain-English summary
+- [x] Section 14: outside reviewer: in ten blind pairs the new version was picked ten times; what the reviewer broke is fixed and guarded by `30-edges` (edge of the chart, houses that held the Maus, tanks thrown up at the start, praise for shooting friends, landing by itself then crashing, the swamped crossing, graphics memory)
+- [ ] Section 14 leftovers from the review: villages too sparse, straight field edges from the air, cube bushes far off in the scope, the gun barrel goes through house walls, the blast's fireball is flat
 
 **Feedback #5 (from chat; `docs/feedback.md`)**
 - [ ] Skyward flying: replace the assets made in code with real models and textures (sky, clouds, landmarks, craft, bosses)

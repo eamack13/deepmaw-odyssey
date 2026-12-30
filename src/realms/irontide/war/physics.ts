@@ -31,6 +31,8 @@ export class Physics {
     this.ground.quaternion.set(-0.5, -0.5, -0.5, 0.5);
     this.ground.position.set(-HALF, 0, -HALF);
     this.world.addBody(this.ground);
+    // the edge of the chart: tanks stop at it (shells and planes go on out)
+    for (const [x, z] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) this.box(x * (HALF - 4), 100, z * (HALF - 4), x ? 20 : HALF * 2, 1200, z ? 20 : HALF * 2, 0, 'rail');
   }
   /** a static box: houses, walls, rocks, bridge decks */
   box(x: number, y: number, z: number, w: number, h: number, d: number, rotY = 0, tag = 'static') {
@@ -105,7 +107,8 @@ export class TankBody {
   get heading() { const f = this.forward(); return Math.atan2(f.x, f.z); }
   grounded() { return this.vehicle.wheelInfos.some((w) => w.isInContact); }
   /** which way it was last told to go, how long it has waited to change direction, how fast this ground lets it go */
-  private stiff: number; private pause = 0; /** seconds it still skids, pushed by something much heavier */ shoved = 0; private told = 0; private turned = false; private idle = true; going = 1; /** speed along the hull before the last step, for what it runs into */ last = 0; /** the moment the driver opened it up from a standstill, for the puff of exhaust */ opened = false;
+  private stiff: number; private pause = 0; /** seconds it still skids, pushed by something much heavier */ shoved = 0; /** which way the engine is pushing just now */ get pushing() { return this.idle ? 0 : this.told; }
+  private told = 0; private turned = false; private idle = true; going = 1; /** speed along the hull before the last step, for what it runs into */ last = 0; /** the moment the driver opened it up from a standstill, for the puff of exhaust */ opened = false;
   /**
    * throttle -1..1 (W/S), steer -1..1 (A/D). Heavy but not sluggish: it answers at once and takes time to change. Off the
    * throttle it rolls on; the other way brakes hard, waits a breath and then backs up.
@@ -121,6 +124,7 @@ export class TankBody {
     }
   }
   drive(throttle: number, steer: number, dt: number, mods = { accel: 1, vmax: 1 }) {
+    if (this.chassis.velocity.y > 9) this.chassis.velocity.y = 9; // whatever it was caught in, a tank is not thrown over the hills
     const s = this.spec, m = this.chassis.mass, wheels = this.vehicle.wheelInfos.length, c = this.chassis, vel = c.velocity;
     const v = this.speed, fw = this.forward(), climb = fw.y * (v < -0.3 ? -1 : v > 0.3 ? 1 : Math.sign(throttle)), tilt = Math.asin(Math.min(1, Math.abs(fw.y))); this.last = v; this.going += (going(this.P.T, c.position.x, c.position.y, c.position.z) - this.going) * Math.min(1, dt * 4);
     this.opened = throttle !== 0 && this.idle; this.idle = throttle === 0;

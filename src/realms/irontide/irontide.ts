@@ -155,7 +155,7 @@ export function irontideRealm(game: Game): Realm {
       if (dlg) { D.setView(); if (drawDialogue(D, s, dlg, t) === 'done') closeScene(); else flush(); }
     },
     exit(): RealmResult { camp.close(); view?.dispose(); battle?.dispose(); battle = null; view = null; dlg = null; return { data: { light: ironLight(s.iron) } }; },
-    get holdToasts() { return (mode === 'battle' && !paused) || mode === 'orders'; },
+    get holdToasts() { return mode === 'battle' || mode === 'orders'; },
     debug: null,
   };
   realm.debug = {
