@@ -11,12 +11,13 @@ export function drawPortrait(ctx: CanvasRenderingContext2D, w: number, h: number
 let cache: { key: string; cv: HTMLCanvasElement } | null = null;
 /** A cached high-resolution render of the current portrait (redrawn only when the spec changes). */
 export function portraitCanvas(s: GameState, w = 440, h = 560): HTMLCanvasElement {
-  const spec = portraitSpec(s);
-  const key = JSON.stringify([spec.seed, spec.weights, spec.traits, spec.cracks.length, spec.form, spec.pal.accent, w, h, spec.name]);
+  // once you've been finished (src/story/sitting.ts) it's the picture of whoever you were that day, whatever you do since
+  const done = s.odyssey.flags.painterDone, thumb = !!s.odyssey.flags.painterThumb; let spec = portraitSpec(s); if (typeof done === 'string') try { spec = JSON.parse(done) as PortraitSpec; } catch { /* a spoiled snapshot: the living one will do */ }
+  const key = JSON.stringify([done ? 1 : 0, thumb, spec.seed, spec.weights, spec.traits, spec.cracks.length, spec.form, spec.pal.accent, w, h, spec.name]);
   if (cache && cache.key === key) return cache.cv;
   const cv = document.createElement('canvas');
   cv.width = w; cv.height = h;
-  paintSpec(cv.getContext('2d')!, w, h, spec, 0);
+  const pc = cv.getContext('2d')!; paintSpec(pc, w, h, spec, 0); if (done) varnish(pc, w, h); else if (thumb) thumbMark(pc, w * 0.82, h * 0.86, w * 0.045);
   cache = { key, cv };
   return cv;
 }
@@ -226,4 +227,15 @@ export function exportPortraitPNG(s: GameState) {
   a.download = `portrait-${(s.odyssey.name || 'diver').replace(/[^a-z0-9]+/gi, '-').toLowerCase()}.png`;
   a.href = cv.toDataURL('image/png');
   document.body.appendChild(a); a.click(); a.remove();
+}
+
+/** finished: browner, stiller, with a shine across it and a net of fine cracks */
+export function varnish(c: CanvasRenderingContext2D, w: number, h: number) {
+  let q = 11; const rnd = () => (q = (q * 16807) % 2147483647) / 2147483647, k = w / 440; c.save(); c.globalCompositeOperation = 'saturation'; c.fillStyle = 'rgba(120,110,90,0.55)'; c.fillRect(0, 0, w, h); c.globalCompositeOperation = 'multiply'; c.fillStyle = '#ecd8a8'; c.fillRect(0, 0, w, h); c.globalCompositeOperation = 'source-over';
+  const g = c.createLinearGradient(0, 0, w, h); g.addColorStop(0.2, 'rgba(255,250,230,0)'); g.addColorStop(0.42, 'rgba(255,250,230,0.2)'); g.addColorStop(0.5, 'rgba(255,250,230,0)'); c.fillStyle = g; c.fillRect(0, 0, w, h);
+  c.strokeStyle = 'rgba(40,24,10,0.3)'; c.lineWidth = 0.8 * k; for (let i = 0; i < 90; i++) { let x = rnd() * w, y = rnd() * h, a = rnd() * 6.3; c.beginPath(); c.moveTo(x, y); for (let j = 0; j < 6; j++) { a += (rnd() - 0.5) * 1.6; x += Math.cos(a) * 11 * k; y += Math.sin(a) * 11 * k; c.lineTo(x, y); } c.stroke(); } c.restore();
+}
+/** where a signature goes */
+export function thumbMark(c: CanvasRenderingContext2D, x: number, y: number, r: number) {
+  c.save(); c.translate(x, y); c.rotate(0.3); c.fillStyle = 'rgba(232,160,200,0.55)'; c.beginPath(); c.ellipse(0, 0, r * 0.74, r, 0, 0, 7); c.fill(); c.strokeStyle = 'rgba(120,40,80,0.75)'; c.lineWidth = r * 0.075; for (let i = 1; i < 6; i++) { c.beginPath(); c.ellipse(0, r * 0.12, r * 0.12 * i, r * 0.155 * i, 0, i * 0.4, 5.6 + i * 0.3); c.stroke(); } c.restore();
 }
