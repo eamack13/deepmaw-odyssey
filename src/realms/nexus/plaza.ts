@@ -638,7 +638,7 @@ export class Plaza {
       for (let k = 1.2; k < 3.6; k += 0.2) if (this.world.blocked(o.px + f.x * k, o.pz + f.z * k, o.py + 0.3, undefined, 'barrier')) { d = Math.max(1.4, k - 0.4); break; }
       want = new THREE.Vector3(o.px + f.x * d, o.py + 1.35, o.pz + f.z * d); look.set(o.px, o.py + 1.0, o.pz).addScaledVector(side, 0.27 * d);
     }
-    if (o.camMode === 'supper') { const a = this.calm ? 0 : Math.sin(t * 0.09) * 0.7; want = new THREE.Vector3(TABLE.x + 0.4 + a, GROUND_Y + 2.15, TABLE.z + 5.3); look.set(TABLE.x + 0.1, GROUND_Y + 0.62, TABLE.z - 0.2); }
+    if (o.camMode === 'supper') { const a = this.calm ? 0 : Math.sin(t * 0.09) * 0.7; want = new THREE.Vector3(TABLE.x + 0.3 + a, GROUND_Y + 2.3, TABLE.z + 4.6); look.set(TABLE.x + 0.1, GROUND_Y + 0.5, TABLE.z - 0.3); }
     if (o.camMode === 'kindle') want = new THREE.Vector3(-9, 6, 0);
     if (o.camMode === 'lamp') { const a = 2.2 + t * 0.05; want = new THREE.Vector3(Math.sin(a) * 9.5, 33.5, -19.5 + Math.cos(a) * 9.5); look.set(-1.5 + Math.cos(a) * 2, 31.2, -19.5 - Math.sin(a) * 2); }
     if (!o.camMode && o.camHigh <= 0) {

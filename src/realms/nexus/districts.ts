@@ -338,8 +338,8 @@ export async function plazaCore(c: DistrictCtx, DAIS: number) {
   // ---- vignettes
   // the dock edge: by the south-west parapet, where the quay meets the sea: barrels, a crate of bottles, rope, a capstan-bollard
   const dock: [string, string, number, number, number, number, number, number][] = [
-    ['pirate', 'barrel', -9.55, 8.0, 0, 1.3, 0.9, 1.0], ['pirate', 'barrel', -7.95, 8.15, 0.6, 1.3, 0.9, 1.0], ['pirate', 'crate-bottles', -10.4, 7.85, 0.2, 1.2, 1.0, 0.9],
-    ['qp', 'Rope_3', -6.7, 8.2, 1.1, 1.3, 0, 0], ['qp', 'Bucket_Wooden_1', -8.9, 7.3, 0, 1.2, 0, 0],
+    ['pirate', 'barrel', -4.5, 9.25, 0, 1.3, 0.9, 1.0], ['pirate', 'barrel', 5.0, 9.25, 0.6, 1.3, 0.9, 1.0], ['pirate', 'crate-bottles', 5.95, 8.95, 0.2, 1.2, 1.0, 0.9],
+    ['qp', 'Rope_3', -5.55, 9.0, 1.1, 1.3, 0, 0], ['qp', 'Bucket_Wooden_1', -3.7, 9.2, 0, 1.2, 0, 0],
   ];
   // the flower seller: by the Iron Gate, a green-roofed stall with its cart and pots of flowers
   const flowers: [string, string, number, number, number, number, number, number][] = [
