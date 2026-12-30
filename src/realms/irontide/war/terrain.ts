@@ -47,6 +47,8 @@ export interface Terrain {
   rail: [number, number][];
   /** the land past the edge of the map, as far as anyone flies: the same hills and the same river, carried on */
   beyond(x: number, z: number): number;
+  /** where the river's middle crosses this line of z, and how much wider it is measured along x, for running across it aslant */
+  crossing(z: number): [number, number];
   /** the river's centre line, 20 km each way */
   riverOn: [number, number][];
 }
@@ -169,7 +171,7 @@ export function generate(seed: number, rails = false): Terrain {
   // the railway: 82 m from the river's middle, where the valley floor is level; trees are cleared off the line
   const rail: [number, number][] = [];
   if (rails) for (let i = 2; i <= 46; i++) { const [ax, az] = river[i - 1], [bx, bz] = river[i + 1], L = Math.hypot(bx - ax, bz - az); rail.push([river[i][0] + ((bz - az) / L) * 82, river[i][1] - ((bx - ax) / L) * 82]); }
-  const T: Terrain = { seed, h, river, waterY, road: rd, villages, bridges, forest, splat, plots: [], rail, beyond: (x, z) => base(x, z).y, riverOn: Array.from({ length: 789 }, (_, i) => reach(i - 370)) };
+  const T: Terrain = { seed, h, river, waterY, road: rd, villages, bridges, forest, splat, plots: [], rail, beyond: (x, z) => base(x, z).y, crossing: (z) => { const at = (q: number) => reach(((q + HALF + 100) / (SIZE + 200)) * 48)[0], d = (at(z + 1) - at(z - 1)) / 2; return [at(z), Math.hypot(1, d)]; }, riverOn: Array.from({ length: 789 }, (_, i) => reach(i - 370)) };
   // fields: round each village and along the road, wherever a rectangle of ground is dry, open and nearly level
   const RP = mulberry(seed * 57 + 9), crops: Plot['crop'][] = ['wheat', 'plough', 'pasture'], edges: Plot['edge'][] = ['hedge', 'wall', 'fence'];
   const corners = (p: Plot, m = 0): [number, number][] => [-1, 0, 1].flatMap((a) => [-1, 0, 1].map((b) => { const u = a * (p.w + m), v = b * (p.d + m); return [p.x + u * Math.cos(p.rot) + v * Math.sin(p.rot), p.z - u * Math.sin(p.rot) + v * Math.cos(p.rot)] as [number, number]; }));

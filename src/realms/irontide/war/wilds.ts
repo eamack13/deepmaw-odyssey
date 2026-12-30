@@ -8,7 +8,7 @@ const REACH = 3, SKIRT = 70; // squares each way; how far each square's edge han
 interface Square { i: number; j: number; mesh: (number | null)[] }
 /** a square's corners and triangles, skirt included, with n cells a side */
 const corners = (n: number) => (n + 3) ** 2, points = (n: number) => (n + 2) ** 2 * 6, COARSE = 24, FINE = 64, SLOTS = (2 * REACH + 3) ** 2, NEAR = 9;
-interface Job { q: Square; fine: number; n: number; h: Float32Array; at: number }
+interface Job { q: Square; fine: number; n: number; h: Float32Array; x: Float32Array; at: number }
 export class Wilds {
   /** every square in one drawing: a square is a piece of it that can be put in, hidden and taken out */
   readonly all: THREE.BatchedMesh; readonly group = new THREE.Group(); private squares = new Map<string, Square>(); private jobs: Job[] = []; private ci = 1e9; private cj = 1e9;
@@ -35,15 +35,21 @@ export class Wilds {
     want.sort((a, b) => Math.hypot(a.i - ci, a.j - cj) - Math.hypot(b.i - ci, b.j - cj)); for (const q of want) this.lay(q, 0);
     for (const [k, q] of this.squares) if (Math.max(Math.abs(q.i - ci), Math.abs(q.j - cj)) > REACH + 1) { this.take(q, 0); this.take(q, 1); this.squares.delete(k); this.jobs = this.jobs.filter((b) => b.q !== q); }
   }
-  private lay(q: Square, fine: number) { const n = fine ? FINE : COARSE; this.jobs.push({ q, fine, n, h: new Float32Array((n + 3) ** 2), at: 0 }); }
+  private cx = 0; private ck = 1; private cc = 0;
+  private lay(q: Square, fine: number) { const n = fine ? FINE : COARSE; this.jobs.push({ q, fine, n, h: new Float32Array((n + 3) ** 2), x: new Float32Array((n + 3) ** 2), at: 0 }); }
   /** heights first (with one row to spare all round, for the slopes), then the square itself */
   private work(budget: number) {
     while (budget > 0 && this.jobs.length) {
       const b = this.jobs[0], w = b.n + 3, step = SIZE / b.n, x0 = b.q.i * SIZE - HALF, z0 = b.q.j * SIZE - HALF;
-      while (b.at < w * w && budget-- > 0) { b.h[b.at] = this.T.beyond(x0 + (b.at % w - 1) * step, z0 + (Math.floor(b.at / w) - 1) * step); b.at++; }
-      if (b.at < w * w) return; this.jobs.shift(); const P: number[] = [], N: number[] = [], I: number[] = [], H = (i: number, j: number) => b.h[(j + 1) * w + i + 1], v = new THREE.Vector3();
-      for (let j = -1; j <= b.n + 1; j++) for (let i = -1; i <= b.n + 1; i++) { const a = Math.max(0, Math.min(b.n, i)), c = Math.max(0, Math.min(b.n, j)), out = a !== i || c !== j; P.push(x0 + a * step, H(a, c) - (out ? SKIRT : 0), z0 + c * step); v.set(H(a - 1, c) - H(a + 1, c), 2 * step, H(a, c - 1) - H(a, c + 1)).normalize(); N.push(v.x, v.y, v.z); }
-      for (let j = 0; j < b.n + 2; j++) for (let i = 0; i < b.n + 2; i++) { const o = j * w + i; I.push(o, o + w, o + 1, o + 1, o + w, o + w + 1); }
+      // the squares are far coarser than the river is wide, so the five columns nearest to it are drawn in: one down its middle, one at each water's edge, one on each bank
+      while (b.at < w * w && budget-- > 0) {
+        const i = b.at % w - 1, z = z0 + (Math.floor(b.at / w) - 1) * step; let x = x0 + i * step; if (i === -1) { const [cx, k] = this.T.crossing(z); this.cx = cx; this.ck = k; this.cc = Math.round((cx - x0) / step); }
+        const o = i - this.cc; if (Math.abs(o) <= 2) x = this.cx + [0, 24, 50][Math.abs(o)] * Math.sign(o) * this.ck; b.x[b.at] = x; b.h[b.at] = this.T.beyond(x, z); b.at++;
+      }
+      if (b.at < w * w) return; this.jobs.shift(); const P: number[] = [], N: number[] = [], I: number[] = [], H = (i: number, j: number) => b.h[(j + 1) * w + i + 1], X = (i: number, j: number) => b.x[(j + 1) * w + i + 1], v = new THREE.Vector3();
+      for (let j = -1; j <= b.n + 1; j++) for (let i = -1; i <= b.n + 1; i++) { const a = Math.max(0, Math.min(b.n, i)), c = Math.max(0, Math.min(b.n, j)), out = a !== i || c !== j; P.push(X(a, c), H(a, c) - (out ? SKIRT : 0), z0 + c * step); v.set((H(a - 1, c) - H(a + 1, c)) / Math.max(8, X(a + 1, c) - X(a - 1, c)), 1, (H(a, c - 1) - H(a, c + 1)) / (2 * step)).normalize(); N.push(v.x, v.y, v.z); }
+      // each cell is folded along its lower diagonal, so a slanting river is never dammed
+      for (let j = 0; j < b.n + 2; j++) for (let i = 0; i < b.n + 2; i++) { const o = j * w + i, y = (q: number) => P[q * 3 + 1]; if (y(o) + y(o + w + 1) < y(o + 1) + y(o + w)) I.push(o, o + w, o + w + 1, o, o + w + 1, o + 1); else I.push(o, o + w, o + 1, o + 1, o + w, o + w + 1); }
       const g = this.shape(P, I, N);
       if (b.fine && !this.free[1].length && this.slotsFine >= NEAR) { let far: Square | null = null, fd = -1; for (const q of this.squares.values()) { const d = Math.hypot(q.i - this.ci, q.j - this.cj); if (q.mesh[1] !== null && d > fd) { fd = d; far = q; } } if (far) this.take(far, 1); }
       let id = this.free[b.fine].pop(); if (id === undefined) { id = this.all.addGeometry(g); const at = this.all.addInstance(id); this.all.setMatrixAt(at, this.one); this.slot.set(id, at); if (b.fine) this.slotsFine++; } else this.all.setGeometryAt(id, g);
