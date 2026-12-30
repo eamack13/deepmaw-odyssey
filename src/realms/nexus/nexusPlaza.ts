@@ -164,7 +164,7 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
   function flush() { if (!dlg) return; const m = dlg.report.messages; for (; reported < m.length; reported++) say(m[reported].text, m[reported].col); if (dlg.report.events.includes('showPortrait')) showPortrait = Math.max(showPortrait, 0.001); }
   // ---------------- the Ledger Room: a small scene of its own, shown instead of the plaza
   let room: LedgerRoom | null = null, roomT = 0, leaving = 0, sign = -1, scratch = 0;
-  function enterRoom(kind: 'shut' | 'open' | 'alone') { room = new LedgerRoom(s, kind); roomT = 0; leaving = 0; sign = -1; roomKind = kind; D.audio.musicSet(null); D.audio.noise(0.3, 0.12, 320, 0.8, 'lowpass'); D.audio.tone(180, 0.2, 'triangle', 0.05, 0.6, 0.1); }
+  function enterRoom(kind: 'shut' | 'open' | 'alone') { room = new LedgerRoom(s, kind, P3().scene.environment); roomT = 0; leaving = 0; sign = -1; roomKind = kind; D.audio.musicSet(null); D.audio.noise(0.3, 0.12, 320, 0.8, 'lowpass'); D.audio.tone(180, 0.2, 'triangle', 0.05, 0.6, 0.1); }
   let roomKind: 'shut' | 'open' | 'alone' = 'shut';
   function roomStep(dt: number) {
     const R = room!; const before = roomT; if (R.ready) roomT += dt; if (before < 0.9 && roomT >= 0.9) startScene(roomKind === 'shut' ? 'ledger_door' : roomKind === 'open' ? 'wren_ledger' : 'ledger_read'); if (dlg || roomT < 1) return;
