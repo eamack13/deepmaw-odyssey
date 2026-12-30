@@ -18,10 +18,10 @@ export function getGL() {
 }
 export function showGL(on: boolean) { getGL().canvas.style.display = on ? 'block' : 'none'; }
 /** Size the renderer to the window at the quality's pixel ratio; returns the aspect ratio. */
-export function sizeGL(quality: 'low' | 'medium' | 'high'): number {
+export function sizeGL(quality: 'low' | 'medium' | 'high', scale = 1): number {
   const { renderer } = getGL();
-  const pr = quality === 'low' ? 0.6 : quality === 'high' ? Math.min(2, devicePixelRatio || 1) : Math.min(1.25, devicePixelRatio || 1);
-  if (renderer.getPixelRatio() !== pr) renderer.setPixelRatio(pr);
+  const pr = scale * (quality === 'low' ? Math.max(0.6, 0.5 / scale) : quality === 'high' ? Math.min(2, devicePixelRatio || 1) : Math.min(1.25, devicePixelRatio || 1));
+  if (Math.abs(renderer.getPixelRatio() - pr) > 1e-4) renderer.setPixelRatio(pr);
   const w = innerWidth, h = innerHeight, size = renderer.getSize(new THREE.Vector2());
   if (size.x !== w || size.y !== h) renderer.setSize(w, h, false);
   return w / h;

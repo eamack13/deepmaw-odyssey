@@ -9,6 +9,7 @@ import { drawMinds } from './ai/minds';
 import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
 import type { DeepAPI } from '../../deep/types';
+import { Pace } from '../../../engine/pace';
 import { getGL, sizeGL } from '../../../engine/gl';
 import { RangeTools } from './range';
 import { Picture } from './picture';
@@ -38,7 +39,7 @@ export class BattleView3D {
   private drag: { x: number; y: number; moved: boolean } | null = null; private lastDrag = false; private pending: { x: number; y: number }[] = [];
   private mm: HTMLCanvasElement;
   private camPos = new THREE.Vector3(); private shake = 0; private shakeT = 0; calm = false; /** the shake slider, 0..1 */ shakeAmt = 1;
-  quality: 'low' | 'medium' | 'high' = 'medium';
+  quality: 'low' | 'medium' | 'high' = 'medium'; /** draws the picture smaller while the machine cannot keep up (not in the browser tests, which draw in software) */ readonly pace = Object.assign(new Pace(), { on: !navigator.webdriver }); private lastAt = 0;
   /** the arm the camera hangs on: it pulls in at once when something is in the way, and eases out again */
   private arm = 17; private fov = 58; private kick = 0; private lift = 0; /** which step of the reload has been heard, and when the gun last went off */ private stage = 9; private shotAt = -9;
   /** what the crosshair is on: the tank, and what a shell from here would do to it */
@@ -183,7 +184,7 @@ export class BattleView3D {
   /** for photographs: put the camera here instead (tests and docs/shots only) */
   free: { at: [number, number, number]; to: [number, number, number]; fov?: number } | null = null;
   render(dt: number) {
-    const b = this.b, aspect = sizeGL(this.quality), R = getGL().renderer;
+    const now = performance.now(); this.pace.tick(this.lastAt ? now - this.lastAt : 0); this.lastAt = now; const b = this.b, aspect = sizeGL(this.quality, this.pace.scale), R = getGL().renderer;
     if (this.camera.aspect !== aspect) { this.camera.aspect = aspect; this.camera.updateProjectionMatrix(); }
     const cam = this.camera;
     this.hear();
@@ -292,7 +293,7 @@ const eye = b.sightEye(u); this.mag += (ZOOMS[this.zoom] - this.mag) * (1 - Math
   private measureFrame() {
     const M = this.meter, now = performance.now(); if (M.last) { const f = now - M.last; M.worst = Math.max(M.worst, f); M.n++; M.p += M.phys; M.d += M.draw; }
     M.last = now; if (!M.since) M.since = now; const T = now - M.since; if (T < 1000) return;
-    const i = this.info(); M.line = [`${Math.round((M.n * 1000) / T)} fps   slowest ${M.worst.toFixed(1)} ms`, `${i.calls} draws   ${(i.triangles / 1e6).toFixed(2)} M triangles`, `graphics ${(M.d / M.n).toFixed(1)} ms   physics ${(M.p / M.n).toFixed(1)} ms`, `${this.quality}   ${Math.round(innerWidth)}×${Math.round(innerHeight)} at ×${devicePixelRatio}`]; M.n = M.worst = M.p = M.d = 0; M.since = now;
+    const i = this.info(); M.line = [`${Math.round((M.n * 1000) / T)} fps   slowest ${M.worst.toFixed(1)} ms`, `${i.calls} draws   ${(i.triangles / 1e6).toFixed(2)} M triangles   size ${Math.round(this.pace.scale * 100)}%`, `graphics ${(M.d / M.n).toFixed(1)} ms   physics ${(M.p / M.n).toFixed(1)} ms`, `${this.quality}   ${Math.round(innerWidth)}×${Math.round(innerHeight)} at ×${devicePixelRatio}`]; M.n = M.worst = M.p = M.d = 0; M.since = now;
   }
   private meterHud() { const { ctx, V, ui } = this.D, L = this.meter.line, w = 264, x = V.w - w - 14, y = this.b.scope && !this.b.plane ? 14 : 176; ctx.shadowColor = 'transparent'; ctx.fillStyle = 'rgba(0,0,0,0.75)'; ui.rr(x, y, w, L.length * 18 + 14, 6); ctx.fill(); L.forEach((s, i) => ui.txt(s, x + 12, y + 17 + i * 18, 12.5, '#c8ffc0', 'left', FONT, 700)); }
   /** how bright the eye takes the scene to be */
