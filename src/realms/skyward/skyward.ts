@@ -28,6 +28,7 @@ import { nestPortrait, nestShadow } from './nestPortrait';
 import { FlightRun } from './flight';
 import { DefenseView, seenKey } from './defenseView';
 import { botTurn } from './defenseSim';
+import { FACETS } from '../../story/facets';
 import { drawPenguin, drawCraft, drawPilot, cloud, feltPanel, puffButton, type PenguinKind } from './art';
 
 type Mode = 'nest' | 'flight' | 'results' | 'defense';
@@ -57,13 +58,13 @@ export function skywardRealm(game: Game): Realm {
   /** he can’t get over the stranger and the ladder */
   const owed = () => (s.odyssey.flags.pipOwes ? 0.5 : 1);
 
-  function startScene(id: string) { dlg = new DialogueRunner(s, CHAPTER2, id); reported = 0; }
+  function startScene(id: string) { dlg = new DialogueRunner(s, FACETS[id] ? FACETS : CHAPTER2, id); reported = 0; }
   function flush() {
     if (!dlg) return;
     const m = dlg.report.messages;
     for (; reported < m.length; reported++) say(m[reported].text, darker(m[reported].col));
   }
-  function closeDialogue() { flush(); dlg = null; game.markDirty(); game.save(); }
+  function closeDialogue() { flush(); if (dlg?.scene.id === 'bramble_morning') s.refraction.told.push('morning'); dlg = null; game.markDirty(); game.save(); }
   const darker = (c: string) => (c === '#fff4d6' || c === '#fff' || c === '#ffffff' ? '#3a2a4a' : c);
 
   function music() {
@@ -87,8 +88,13 @@ export function skywardRealm(game: Game): Realm {
     if (s.odyssey.lampsLit === 2 && L >= LAMPS[2].need && !f.lamp3Told) { f.lamp3Told = true; say('Enough light for Lamp III. Wren is waiting.', '#c9a24a'); }
     if (sk.goal[0]) s.odyssey.quests.q_fly = 'done';
   }
+  /** once each time you come up here; and the morning is counted once she's let him in */
+  const told = new Set<string>();
   function sceneFor(id: string): string {
-    const f = s.odyssey.flags;
+    const f = s.odyssey.flags, r = s.refraction, bent = (b: string, k: string) => { if (s.loops < 1 || !r.plan?.bends.includes(b) || told.has(k)) return false; told.add(k); return true; };
+    if (id === 'bramble' && bent('bramble-forgets', 'b')) return 'bramble_morning';
+    if (id === 'fennimore' && f.metFennimore && !r.told.includes('fennimore_knows') && bent('fennimore-knows', 'f')) { r.told.push('fennimore_knows'); return 'fennimore_knows'; }
+    if (id === 'pip' && bent('pip-alone', 'p')) return 'pip_alone';
     switch (id) {
       case 'pip': return 'pip_idle';
       case 'bramble': return 'bramble_idle';
@@ -502,7 +508,7 @@ export function skywardRealm(game: Game): Realm {
     id: 'skyward', dim: '2d', world: 'skyward',
     enter(state, from) {
       void loadNest('pilot'); void loadSky('fish'); // ready before the first launch
-      s = state; t = 0; mode = 'nest'; panel = null; dlg = null; flight?.dispose(); flight = null; defense?.dispose(); defense = null; results = null; queue.length = 0;
+      s = state; told.clear(); t = 0; mode = 'nest'; panel = null; dlg = null; flight?.dispose(); flight = null; defense?.dispose(); defense = null; results = null; queue.length = 0;
       document.title = 'Deepmaw: Odyssey — Skyward';
       arriveT = from === 'nexus2d' || from === 'nexus3d' ? 0 : 99;
       s.odyssey.chapter = Math.max(s.odyssey.chapter, 2);
