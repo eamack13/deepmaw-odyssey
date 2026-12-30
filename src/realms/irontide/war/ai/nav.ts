@@ -17,7 +17,9 @@ export class Nav {
       const [x, z] = this.at(j * G + i), h = heightAt(T, x, z), s = Math.max(Math.abs(heightAt(T, x + 7, z) - heightAt(T, x - 7, z)), Math.abs(heightAt(T, x, z + 7) - heightAt(T, x, z - 7))) / 14;
       const rd = distToPolyline(x, z, T.road).d; let c = 1 + s * 5 + (s > 0.4 ? 5 : 0);
       if (rd < 8) road[j * G + i] = 1;
-      if (s > 0.64 || Math.max(Math.abs(x), Math.abs(z)) > HALF - 60) c = SHUT; else if (rd < 9) c = 0.62; else { c += forestAt(T, x, z) * 2; if (h < T.waterY + 0.6) c += 6; }
+      // a bank can climb five metres inside one square and hardly show at its middle: look at its four quarters as well
+      let bank = 0; if (rd >= 9) for (const [ox, oz] of [[-3, -3], [3, -3], [-3, 3], [3, 3]]) bank = Math.max(bank, Math.hypot(heightAt(T, x + ox + 2.5, z + oz) - heightAt(T, x + ox - 2.5, z + oz), heightAt(T, x + ox, z + oz + 2.5) - heightAt(T, x + ox, z + oz - 2.5)) / 5);
+      if (bank > 0.45) c += 4; if (bank > 0.72) c = SHUT; if (s > 0.64 || Math.max(Math.abs(x), Math.abs(z)) > HALF - 60) c = SHUT; else if (c === SHUT) { /* the bank */ } else if (rd < 9) c = 0.62; else { c += forestAt(T, x, z) * 2; if (h < T.waterY + 0.6) c += 6; }
       this.cost[j * G + i] = c;
     }
     // a bridge is a corridor one tank wide: open down its middle, shut either side (its ends stay open)
@@ -32,7 +34,7 @@ export class Nav {
   /** on a bridge (or right at its end)? */
   onBridge(x: number, z: number) { return this.T.bridges.some((b) => { const [a, o] = this.along(b, x, z); return Math.abs(o) < 7 && Math.abs(a) < b.len / 2 + 14; }); }
   /** a place only a bridge can trap a tank in: underneath it by the water (the way out is sideways), or on the bank against the outside of its railing (back to the road). Null anywhere else. */
-  under(x: number, y: number, z: number): { x: number; z: number } | null { for (const b of this.T.bridges) { const [a, o] = this.along(b, x, z); if (Math.abs(o) < 9 && Math.abs(a) < b.len / 2 + 8 && y < b.y - 0.5) { const s = (o >= 0 ? 1 : -1) * 24; return { x: b.x + Math.sin(b.rot) * a + Math.cos(b.rot) * s, z: b.z + Math.cos(b.rot) * a - Math.sin(b.rot) * s }; } const e = b.len / 2; if (Math.abs(o) > 3.2 && Math.abs(o) < 11 && Math.abs(a) > e - 18 && Math.abs(a) < e + 9) { const q = Math.sign(a) * (e + 20), s = o * 1.4; return { x: b.x + Math.sin(b.rot) * q + Math.cos(b.rot) * s, z: b.z + Math.cos(b.rot) * q - Math.sin(b.rot) * s }; } } return null; }
+  under(x: number, y: number, z: number): { x: number; z: number } | null { for (const b of this.T.bridges) { const [a, o] = this.along(b, x, z); if (Math.abs(a) < b.len / 2 + 8 && ((Math.abs(o) < 9 && y < b.y - 0.5) || (Math.abs(o) < 18 && y < b.y - 2))) { const s = (o >= 0 ? 1 : -1) * 27; /* (in the water close beside it as well: the abutment is a wall) */ return { x: b.x + Math.sin(b.rot) * a + Math.cos(b.rot) * s, z: b.z + Math.cos(b.rot) * a - Math.sin(b.rot) * s }; } const e = b.len / 2; if (Math.abs(o) > 3.2 && Math.abs(o) < 11 && Math.abs(a) > e - 18 && Math.abs(a) < e + 9) { const q = Math.sign(a) * (e + 20), s = o * 1.4; return { x: b.x + Math.sin(b.rot) * q + Math.cos(b.rot) * s, z: b.z + Math.cos(b.rot) * q - Math.sin(b.rot) * s }; } } return null; }
   private disc(x: number, z: number, r: number, f: (k: number) => void) { const n = Math.ceil(r / STEP), c = this.cell(x, z), ci = c % G, cj = Math.floor(c / G); for (let j = Math.max(0, cj - n); j <= Math.min(G - 1, cj + n); j++) for (let i = Math.max(0, ci - n); i <= Math.min(G - 1, ci + n); i++) { const k = j * G + i, [a, b] = this.at(k); if (Math.hypot(a - x, b - z) < Math.max(r, STEP * 0.5)) f(k); } }
   cell(x: number, z: number) { const q = (v: number) => Math.max(0, Math.min(G - 1, Math.floor((v + HALF) / STEP))); return q(z) * G + q(x); }
   at(k: number): [number, number] { return [-HALF + ((k % G) + 0.5) * STEP, -HALF + (Math.floor(k / G) + 0.5) * STEP]; }

@@ -163,7 +163,7 @@ export class TankBody {
     if (this.shoved <= 0 && contact > 0.5 && tilt < 0.44 && this.up().y > 0.88) { const side = vel.dot(rt), k = Math.min(1, dt * 14); vel.x -= rt.x * side * k; vel.z -= rt.z * side * k; }
     this.level(dt);
     // still on its back after all that (wedged against something): the crew rights it (no soft-locks)
-    if (this.up().y < 0.2) { this.flippedT += dt; if (this.flippedT > 4) this.right(); } else this.flippedT = 0;
+    if (this.up().y < 0.45) { this.flippedT += dt; if (this.flippedT > 4) this.right(); } else this.flippedT = 0;
   }
   /**
    * Tanks are bottom-heavy: a real one digs in long before it goes over. Leaning past what the slope under it asks for,

@@ -59,7 +59,7 @@ const MAX_HIT = 0.35;
 export interface Shell { pos: THREE.Vector3; vel: THREE.Vector3; team: 0 | 1; dmg: number; pen: number; splash: number; owner: Unit | Aircraft | null; life: number; kind: 'ap' | 'he' | 'bullet' | 'bomb' | 'flak'; bounced: number; /** it has been heard going by */ passed?: boolean; /** its width, mm, and how far it has flown */ cal?: number; far?: number }
 export interface Mine { pos: THREE.Vector3; team: 0 | 1; obj: THREE.Mesh; armed: number }
 export interface Flare { pos: THREE.Vector3; vel: THREE.Vector3; team: 0 | 1; life: number }
-export interface Ev { kind: 'hit' | 'ricochet' | 'nopen' | 'kill' | 'module' | 'cap' | 'info' | 'mine' | 'flare' | 'planedown'; pos: THREE.Vector3; text: string; t: number; mine?: boolean }
+export interface Ev { kind: 'hit' | 'ricochet' | 'nopen' | 'kill' | 'module' | 'cap' | 'info' | 'mine' | 'flare' | 'planedown' | 'shout'; pos: THREE.Vector3; text: string; t: number; mine?: boolean }
 export interface Objective { name: string; pos: THREE.Vector3; r: number; owner: number; cap: number; kind: 'point' | 'battery' | 'site' | 'bridge' | 'destination' | 'search' | 'ace'; unit?: Unit; prop?: Prop }
 
 export { MISSIONS, type MissionDef } from './missions';
@@ -173,6 +173,9 @@ export class Battle3D {
   // ---------------------------------------------------------------- what is known, and what is said
   say(who: string, text: string) { this.radio.push({ who, text, t: 0 }); if (this.radio.length > 5) this.radio.splice(1, 1); }
   /** the crew remarks on something, if nobody has spoken for a while */
+  private shoutT = [0, 0];
+  /** a crew calls out, over its own tank: only near enough to hear, only one you can see, and not all at once */
+  shout(u: Unit, text: string) { if (!this.player || this.t < this.shoutT[u.team] || (u.team === 1 && !u.spotted) || this.unitPos(u).distanceTo(this.unitPos(this.player)) > 420) return; this.shoutT[u.team] = this.t + 7; this.event('shout', this.unitPos(u), text, true); }
   bark(k: keyof typeof BARKS) { if (this.barkCd > 0 || this.radio.length) return; this.barkCd = 9; const [w, t] = BARKS[k][Math.floor(Math.random() * BARKS[k].length)]; this.say(w, t); }
   /** where the player is looking from: the plane, or the tank */
   scoutPos() { return this.plane ? this.plane.a.pos : this.unitPos(this.player); }
