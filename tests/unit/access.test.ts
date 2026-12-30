@@ -10,7 +10,7 @@ describe('easier to see and to hold', () => {
     expect(moveKey({}, 'KeyE', 'Escape')).toEqual({}); expect(moveKey(moveKey({}, 'KeyE', 'KeyF'), 'KeyE', 'KeyE')).toEqual({});
   });
   it('writes the player’s own keys in the prompts, and leaves ordinary words alone', () => {
-    const k = moveKey({}, 'KeyE', 'KeyT'); expect(relabel('E  talk to Wren', k)).toBe('T  talk to Wren'); expect(relabel('A D  walk    ·    E  go in', k)).toBe('A D  walk    ·    T  go in'); expect(relabel('E', k)).toBe('T'); expect(relabel('A letter to E. Harrow', k)).toBe('A letter to E. Harrow'); expect(relabel('W  S', moveKey({}, 'KeyW', 'KeyI'))).toBe('I  S');
+    const k = moveKey({}, 'KeyE', 'KeyT'); expect(relabel('E  talk to Wren', k)).toBe('T  talk to Wren'); expect(relabel('A D  walk    ·    E  go in', k)).toBe('A D  walk    ·    T  go in'); expect(relabel('E', k)).toBe('T'); expect(relabel('Space: jump  ·  E or Enter: interact', k)).toBe('Space: jump  ·  T or Enter: interact'); expect(relabel('WASD: walk', moveKey({}, 'KeyW', 'KeyI'))).toBe('IASD: walk'); expect(relabel('A letter to E. Harrow', k)).toBe('A letter to E. Harrow'); expect(relabel('W  S', moveKey({}, 'KeyW', 'KeyI'))).toBe('I  S');
   });
   it('makes small print larger and leaves headlines', () => { expect(grow(11, 0)).toBe(11); expect(grow(11, 1)).toBeCloseTo(13.6); expect(grow(12, 2)).toBeCloseTo(17.2); expect(grow(34, 2)).toBe(34); let last = 0; for (let p = 8; p < 40; p += 0.5) { expect(grow(p, 2)).toBeGreaterThanOrEqual(last); last = grow(p, 2); } });
   it('keeps greys grey, and pulls apart a red and a green that look the same', () => {

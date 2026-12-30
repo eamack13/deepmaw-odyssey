@@ -148,14 +148,14 @@ export class BattleWorld {
     geo.computeVertexNormals();
     const low = this.quality === 'low', mat = new THREE.MeshStandardMaterial({ map: tex(grassC, true), roughness: 1, metalness: 0 });
     const side = new THREE.DataTexture(sideMap(T), ROAD, ROAD, THREE.RedFormat); side.magFilter = side.minFilter = THREE.LinearFilter; side.unpackAlignment = 1; side.needsUpdate = true; hands.push(side);
-    const u: Record<string, THREE.IUniform> = { tDirt: { value: tex(dirtC, true) }, tMud: { value: tex(mudC, true) }, tRock: { value: tex(rockC, true) }, tGravel: { value: tex(gravelC, true) }, tMoss: { value: tex(mossC, true) }, tRoad: { value: this.road }, tSide: { value: side }, uWet: { value: this.mood.wet } };
+    const u: Record<string, THREE.IUniform> = { tDirt: { value: tex(dirtC, true) }, tMud: { value: tex(mudC, true) }, tRock: { value: tex(rockC, true) }, tGravel: { value: tex(gravelC, true) }, tMoss: { value: tex(mossC, true) }, tRoad: { value: this.road }, tSide: { value: side }, uWet: { value: this.mood.wet }, uPlot: { value: Array.from({ length: 18 }, (_, i) => { const p = T.plots[i]; return p ? new THREE.Vector4(p.x, p.z, p.rot, Math.hypot(p.w, p.d) + 3) : new THREE.Vector4(0, 0, 0, -1); }) } };
     if (!low) u.nAll = { value: stack([grassN, dirtN, mudN, rockN, gravelN, mossN]) }; // (one texture, not six: seventeen in this shader was one more than a Mac allows, and the ground was not drawn at all)
     mat.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, u);
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 splat; varying vec4 vSplat; varying vec3 vWP; varying vec3 vWN;')
         .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvSplat = splat; vWP = (modelMatrix * vec4(transformed, 1.0)).xyz; vWN = normalize(mat3(modelMatrix) * objectNormal);');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-uniform sampler2D tDirt; uniform sampler2D tMud; uniform sampler2D tRock; uniform sampler2D tGravel; uniform sampler2D tMoss; uniform sampler2D tRoad; uniform sampler2D tSide; uniform float uWet;
+uniform sampler2D tDirt; uniform sampler2D tMud; uniform sampler2D tRock; uniform sampler2D tGravel; uniform sampler2D tMoss; uniform sampler2D tRoad; uniform sampler2D tSide; uniform float uWet; uniform vec4 uPlot[18];
 float offRoad(vec2 p){ return (texture2D(tSide, p / ${SIZE.toFixed(1)} + 0.5).r * 255.0 - 128.0) / 14.0; }
 // the road across its width: worn down where the wheels go, high in the middle, a shallow ditch outside
 float ridge(float s, float w){ float a = abs(s); return -0.16 * exp(-pow((a - 1.55 - w) / 0.42, 2.0)) - 0.20 * exp(-pow((a - 6.3 - w * 2.0) / 0.8, 2.0)) + 0.05 * exp(-pow((a - 3.6) / 0.7, 2.0)); }
@@ -181,7 +181,8 @@ rw = pow(abs(vWN), vec3(4.0)); rw /= rw.x + rw.y + rw.z; vec3 rock = texture2D(t
 rock = mix(rock, (texture2D(tRock, vWP.zy / 61.0).rgb * rw.x + texture2D(tRock, wp / 61.0).rgb * rw.y + texture2D(tRock, vWP.xy / 61.0).rgb * rw.z), 0.25 + big * 0.35) * mix(vec3(0.72, 0.68, 0.62), vec3(1.05, 1.0, 0.95), mv);
 float kd = clamp(vSplat.x * 0.9 + (mv - 0.5) * 0.7, 0.0, 1.0); kDirt = mix(meet(kd, lum(dirt) * 2.2, under), smoothstep(0.1, 0.9, kd), big); col = mix(col, dirt, kDirt);
 // ploughed land: brown, in furrows you can see from close by
-float fur = 0.5 + 0.5 * sin((wp.x + vn(wp / 9.0) * 0.8) * 5.2); col = mix(col, dirt * vec3(0.78, 0.68, 0.6) * mix(1.0, 0.62 + 0.6 * fur, 1.0 - smoothstep(25.0, 110.0, away)), plot.z * (1.0 - plot.x)); kDirt = max(kDirt, plot.z);
+// (they run the way this field lies)
+float fur = 0.5; if (plot.z > 0.01 && away < 120.0) for (int i = 0; i < 18; i++) { vec2 q = wp - uPlot[i].xy; if (dot(q, q) < uPlot[i].w * abs(uPlot[i].w)) { fur = 0.5 + 0.5 * sin((q.x * sin(uPlot[i].z) + q.y * cos(uPlot[i].z) + vn(wp / 9.0) * 0.5) * 5.2); break; } } col = mix(col, dirt * vec3(0.78, 0.68, 0.6) * mix(1.0, 0.62 + 0.6 * fur, 1.0 - smoothstep(25.0, 110.0, away)), plot.z * (1.0 - plot.x)); kDirt = max(kDirt, plot.z);
 float dry = vWP.y - RIVER, shore = smoothstep(4.6, 1.6, dry + (mv - 0.5) * 3.0); kMud = meet(clamp(vSplat.w * 1.15 * shore + (mv - 0.5) * 0.4, 0.0, 1.0), lum(mud) * 2.0, under);
 // the bank: grey silt, a belt of washed gravel, and a dark wet line where the water has just been
 mud = mix(vec3(lum(mud)), mud, 0.6) * vec3(0.86, 0.83, 0.76); float peb = smoothstep(0.35, 0.62, vn(wp / 5.0) * 0.6 + vn(wp / 1.3) * 0.4 + 0.16 * smoothstep(1.6, 0.3, dry)) * smoothstep(2.6, 1.0, dry); mud = mix(mud, gravel * vec3(0.80, 0.79, 0.76), peb); col = mix(col, mud, kMud);
@@ -317,6 +318,10 @@ vec3 wcol = mix(vec3(0.115, 0.10, 0.052), vec3(0.018, 0.042, 0.036), smoothstep(
         const age = Math.min(1, 0.35 + (f - 0.25) * 1.5); plant(type, q[0], q[1], q[2], KINDS[type].tall * age * (0.72 + R() * 0.5));
       }
     }
+    // orchards: rows of small round trees, eight metres apart, with one missing here and there
+    const O = mulberry(T.seed * 211 + 3); for (const p of T.plots) if (p.orchard) { const c = Math.cos(p.rot), s = Math.sin(p.rot); for (let u = -p.w + 6; u <= p.w - 5; u += 8) for (let v = -p.d + 6; v <= p.d - 5; v += 7) { if (O() < 0.09) continue; const a = u + (O() - 0.5) * 0.9, b = v + (O() - 0.5) * 0.9, x = p.x + a * c + b * s, z = p.z - a * s + b * c, y = heightAt(T, x, z); if (y > T.waterY + 1) plant(3, x, z, y, 4.6 + O() * 1.5); } }
+    // and a tree or two by most of the houses
+    for (const v of T.villages) for (const h of v.houses) for (let k = 0; k < 2; k++) { if (O() < 0.35) continue; const a = O() * 6.28, d = Math.hypot(h.w, h.d) / 2 + 3 + O() * 5, x = h.x + Math.cos(a) * d, z = h.z + Math.sin(a) * d, y = heightAt(T, x, z); if (y < T.waterY + 1 || distToPolyline(x, z, T.road).d < 9 || (T.rail.length && distToPolyline(x, z, T.rail).d < 9) || v.houses.some((q) => q !== h && Math.hypot(q.x - x, q.z - z) < Math.hypot(q.w, q.d) / 2 + 2)) continue; plant(O() < 0.3 ? 4 : 3, x, z, y, 6 + O() * 5); }
     this.forest = new Forest(this.trees, this.quality); this.scene.add(this.forest.group);
   }
   private treeMatrix(t: Tree) {

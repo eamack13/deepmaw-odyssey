@@ -53,7 +53,7 @@ export interface Terrain {
   riverOn: [number, number][];
 }
 /** a field: its centre, half-sizes, which way it lies, what grows there and what stands round it */
-export interface Plot { x: number; z: number; w: number; d: number; rot: number; crop: 'wheat' | 'plough' | 'pasture'; edge: 'hedge' | 'wall' | 'fence' }
+export interface Plot { x: number; z: number; w: number; d: number; rot: number; crop: 'wheat' | 'plough' | 'pasture'; edge: 'hedge' | 'wall' | 'fence'; /** fruit trees in rows, on what would be pasture */ orchard?: boolean }
 
 const smooth = (a: number, b: number, x: number) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 function distToPolyline(x: number, z: number, pl: [number, number][]) {
@@ -181,6 +181,7 @@ export function generate(seed: number, rails = false): Terrain {
     if (Math.max(...hs) - Math.min(...hs) > 9 || Math.min(...hs) < waterY + 2.5) continue;
     if (C.some(([x, z]) => Math.max(Math.abs(x), Math.abs(z)) > HALF * 0.8 || distToPolyline(x, z, rd).d < 14 || (rails && distToPolyline(x, z, rail).d < 24) || forestAt(T, x, z) > 0.45 || villages.some((q) => Math.hypot(q.x - x, q.z - z) < q.r + 8))) continue;
     if (T.plots.some((q) => Math.hypot(q.x - p.x, q.z - p.z) < Math.hypot(q.w, q.d) + Math.hypot(p.w, p.d) + 4)) continue;
+    if (p.crop === 'pasture' && T.plots.filter((q) => q.orchard).length < 3) p.orchard = true;
     T.plots.push(p);
   }
   for (let iz = 0; iz < N; iz++) for (let ix = 0; ix < N; ix++) {
