@@ -44,7 +44,13 @@ void main() {
     vec4 t = texture2D(map, vUv2); float a = t.a * vCol.a; if (a < 0.004) discard;
   #endif
   #ifdef GLOWS
-    gl_FragColor = vec4(t.rgb * vCol.rgb * 3.4, a);
+    if (vUv2.x < 0.5 && vUv2.y < 0.5) { // a ball of fire isn't a picture of one: it's hottest in the middle, it boils, and it burns away from the outside, red last
+      vec2 c0 = floor(vUv2 * vec2(4.0, 2.0)) / vec2(4.0, 2.0), i0 = vUv2 - c0, st = texture2D(map, c0 + clamp(vec2(i0.y * 0.5, i0.x * 2.0) * 0.6 + vec2(0.04, 0.09), vec2(0.005), vec2(0.245, 0.495))).ra - 0.5;
+      t = texture2D(map, c0 + clamp(i0 + st * vec2(0.035, 0.07) * (0.3 + vAge.x), vec2(0.003), vec2(0.247, 0.497)));
+      float r2 = min(1.0, dot(vP, vP)), lump = dot(t.rgb, vec3(0.3, 0.5, 0.2)), h = t.a * (0.25 + 0.75 * lump) + 0.42 * (1.0 - r2) + 0.35 * st.x, gone = 0.10 + vAge.x * 0.85, hot = clamp((h - gone) * 1.7, 0.0, 1.0);
+      a = smoothstep(gone, gone + 0.22, h) * t.a * min(1.0, vCol.a * 1.5); if (a < 0.004) discard;
+      gl_FragColor = vec4(mix(mix(vec3(0.42, 0.035, 0.004), vec3(1.0, 0.30, 0.035), smoothstep(0.0, 0.4, hot)), vec3(1.0, 0.80, 0.42), smoothstep(0.35, 0.95, hot)) * (0.7 + hot * 3.0), a);
+    } else gl_FragColor = vec4(t.rgb * vCol.rgb * 3.4, a);
     #ifdef USE_FOG
       gl_FragColor.a *= exp(-fogDensity * fogDensity * vFogDepth * vFogDepth); // light fades into haze, it doesn't turn into it
     #endif
@@ -132,6 +138,7 @@ export class Fx {
     for (let i = 0; i < 4; i++) { const l = new THREE.PointLight(0xffc080, 0, 40, 2); scene.add(l); this.lights.push({ l, life: 0 }); }
   }
   /** how much is alive (tests and the performance budget) */
+  columns = true; // (the fleet has its own, larger ones)
   get load() { return { smoke: this.smokes.count, glow: this.glows.count }; }
   spawn(cell: number, pos: THREE.Vector3, v: THREE.Vector3, life: number, size: number, grow: number, col0: number, col1: number, rise = 0, alpha = 1, heat = 0) {
     const p = (cell >= FIRE ? this.glows : this.smokes).add();
@@ -227,7 +234,9 @@ export class Fx {
   impact(what: 'earth' | 'stone' | 'wood' | 'water' | 'steel', pos: THREE.Vector3, n: THREE.Vector3, size = 1) {
     const out = (up: number, side: number) => new THREE.Vector3(n.x * up * 0.6 + rnd(-side, side), up * (0.35 + 0.65 * Math.max(0, n.y)), n.z * up * 0.6 + rnd(-side, side)), at = tv.copy(pos).addScaledVector(n, 0.2);
     if (what === 'steel') { this.spark(pos, 14); this.spawn(GLOW, at, V0, 0.08, 2.4 * size, 6, 0xffe0b0, 0xff8030); return; }
-    if (what === 'water') { for (let i = 0; i < 16; i++) this.spawn(this.puff(), tv.set(pos.x + rnd(-0.5, 0.5) * size, pos.y, pos.z + rnd(-0.5, 0.5) * size), new THREE.Vector3(rnd(-0.7, 0.7), rnd(4, 15) * Math.sqrt(size), rnd(-0.7, 0.7)), rnd(0.9, 1.7), 0.9 * size, 1.5 * size, 0xe8f0f0, 0xb8c8cc, -7, 0.75); for (let i = 0; i < 9; i++) { const a = i * 0.7, q = rnd(2, 4) * size; this.spawn(this.puff(), pos, new THREE.Vector3(Math.cos(a) * q, 0.6, Math.sin(a) * q), 1, 0.7 * size, 1.6 * size, 0xe0ecec, 0xc0d0d4, -1, 0.5); } return; }
+    if (what === 'water') { // a big shell stands a column up out of the river: a core that goes highest, a collar round its foot, and rain when it comes down
+      if (size > 0.8 && this.columns) { const q = Math.sqrt(size); for (let i = 0; i < 12; i++) { const f = i / 11; this.spawn(this.puff(), tv.set(pos.x + rnd(-0.35, 0.35) * size, pos.y + f * 1.5, pos.z + rnd(-0.35, 0.35) * size), new THREE.Vector3(rnd(-0.35, 0.35), (9 + 17 * f) * q, rnd(-0.35, 0.35)), 1.5 + f * 0.7, (1.5 - f * 0.8) * size, (0.5 + f * 0.9) * size, 0xf2f8f8, 0xb4c4c8, -12, 0.92); } for (let i = 0; i < 14; i++) { const a = Math.random() * 6.28, w = rnd(1.5, 4.5) * q; this.spawn(SPARK, tv.set(pos.x, pos.y + 0.4, pos.z), new THREE.Vector3(Math.cos(a) * w, rnd(8, 17) * q, Math.sin(a) * w), rnd(1, 1.7), 0.3, 0, 0x9fb4bc, 0x6a7c84, -17, 0.5); } }
+      for (let i = 0; i < 16; i++) this.spawn(this.puff(), tv.set(pos.x + rnd(-0.5, 0.5) * size, pos.y, pos.z + rnd(-0.5, 0.5) * size), new THREE.Vector3(rnd(-0.7, 0.7), rnd(4, 15) * Math.sqrt(size), rnd(-0.7, 0.7)), rnd(0.9, 1.7), 0.9 * size, 1.5 * size, 0xe8f0f0, 0xb8c8cc, -7, 0.75); for (let i = 0; i < 9; i++) { const a = i * 0.7, q = rnd(2, 4) * size; this.spawn(this.puff(), pos, new THREE.Vector3(Math.cos(a) * q, 0.6, Math.sin(a) * q), 1, 0.7 * size, 1.6 * size, 0xe0ecec, 0xc0d0d4, -1, 0.5); } return; }
     const [c0, c1, n0, up] = what === 'earth' ? [0x4a3a28, 0x8a7a62, 12, 13] : what === 'stone' ? [0xb8b0a2, 0xd0cabe, 11, 7] : [0x8a7050, 0xb09a78, 7, 8];
     for (let i = 0; i < n0; i++) this.spawn(this.puff(), at, out(rnd(up * 0.25, up) * Math.sqrt(size), 1.6), rnd(1.1, 2.6), 0.8 * size, 1.9 * size, c0, c1, what === 'earth' ? -5 : -0.6, 0.72);
     if (what === 'stone') this.spark(pos, 5);

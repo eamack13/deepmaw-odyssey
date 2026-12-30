@@ -36,7 +36,7 @@ export class SeaView {
     this.water = new Water(w, Math.min(1, fog * 1.15), q !== 'low', b.def.swell ?? 1, (dome) => this.lightFrom(dome)); S.add(this.water.mesh, this.water.dome);
     this.sun = new THREE.DirectionalLight(w.sunC, w.sunI * 1.5); this.sun.position.set(...w.sun).normalize().multiplyScalar(240); this.sun.castShadow = q !== 'low'; this.sun.shadow.mapSize.setScalar(q === 'high' ? 2048 : 1024); Object.assign(this.sun.shadow.camera, { left: -52, right: 52, top: 52, bottom: -52, near: 20, far: 480 }); this.sun.shadow.bias = -0.0006; this.sun.shadow.normalBias = 0.08; S.add(this.sun, this.sun.target);
     this.hemi = new THREE.HemisphereLight(w.hemi[0], w.hemi[1], w.hemi[2]); S.add(this.hemi); S.environmentIntensity = w.env;
-    this.fx = new Fx(S, flatland()); this.fx.light(this.sun.position.clone().normalize(), new THREE.Color(w.sunC).multiplyScalar(w.sunI * 0.32), new THREE.Color(w.hemi[0]).multiplyScalar(w.hemi[2] * (this.night ? 0.35 : 0.62)));
+    this.fx = new Fx(S, flatland()); this.fx.columns = false; this.fx.light(this.sun.position.clone().normalize(), new THREE.Color(w.sunC).multiplyScalar(w.sunI * 0.32), new THREE.Color(w.hemi[0]).multiplyScalar(w.hemi[2] * (this.night ? 0.35 : 0.62)));
     this.wakes = new Wakes(this.water); this.plumes = new Plumes(this.water); this.lamps = new Lamps(haloTex()); S.add(this.wakes.mesh, this.plumes.mesh, this.lamps.mesh);
     this.pic = q === 'low' ? null : new Picture(q, 'agx'); if (this.pic) { this.pic.aoK = 0.65; }
     this.plane = makePlane(false); this.plane.group.visible = false; S.add(this.plane.group);

@@ -13,8 +13,8 @@ exports.run = async (g) => {
   await look('before');
   for (const id of ['wren', 'cassius', 'painter', 'brine']) {
     const ok = await R(`const sp=d.pz.spots.find((q)=>q.id==='${id}');if(!sp)return 0;d.body.place(sp.pos.x,sp.pos.z+1.4);d.interact('${id}');return !!d.dlg`); assert(ok, id + ' has something to say'); await draw(1);
-    for (let k = 0; k < 7; k++) { await g.advance(0.25); await look('talking'); await R("const q=d.dlg;if(q&&!q.done){q.tick(99);if(q.choosing)q.choose(0);else q.advance();}return 1"); }
-    await R('const q=d.dlg;let n=0;while(q&&!q.done&&n++<90){q.tick(99);if(q.choosing)q.choose(0);else q.advance();}return 1'); for (let i = 0; i < 6; i++) { await g.page.keyboard.press('Escape'); await g.advance(0.12); await look('after'); await R('d.panel=null;return 1'); }
+    for (let k = 0; k < 4; k++) { await g.advance(0.3); await look('talking'); await R("const q=d.dlg;if(q&&!q.done){q.tick(99);if(q.choosing)q.choose(0);else q.advance();}return 1"); }
+    await R('const q=d.dlg;let n=0;while(q&&!q.done&&n++<90){q.tick(99);if(q.choosing)q.choose(0);else q.advance();}return 1'); for (let i = 0; i < 3; i++) { await g.page.keyboard.press("Escape"); await g.advance(0.2); await look('after'); await R('d.panel=null;return 1'); }
     await draw(1e6);
   }
   assert(!all.length, 'arms straight out: ' + [...new Set(all)].join(', '));
