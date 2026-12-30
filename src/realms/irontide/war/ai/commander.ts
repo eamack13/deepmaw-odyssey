@@ -13,7 +13,8 @@ export function handOut(H: Hand[]): Map<number, Job> {
   const out = new Map<number, Job>(), free = H.filter((h) => { if (h.holds) out.set(h.id, 'hold'); return !h.holds; }).sort((a, b) => a.d - b.d), near = free.filter((h) => h.d < 520); for (const h of free) if (h.d >= 520) out.set(h.id, 'reserve');
   if (near.length < 2) { for (const h of near) out.set(h.id, 'base'); return out; }
   const set = H.some((h) => h.ready && h.job !== 'flank'), many = near.length < 3 ? 1 : Math.min(2, Math.floor(near.length / 2)); // nobody goes round until somebody is shooting
-  if (set) for (const h of [...near].sort((a, b) => (b.job === 'flank' ? 1 : 0) - (a.job === 'flank' ? 1 : 0) || FLANKS.indexOf(a.kind) - FLANKS.indexOf(b.kind))) if ([...out.values()].filter((j) => j === 'flank').length < many && FLANKS.includes(h.kind) && !h.hurt) out.set(h.id, 'flank');
+  for (const h of near) if (h.job === 'flank' && !h.hurt && [...out.values()].filter((j) => j === 'flank').length < 2) out.set(h.id, 'flank'); // one already on its way round goes on
+  if (set) for (const h of [...near].sort((a, b) => (b.job === 'flank' ? 1 : 0) - (a.job === 'flank' ? 1 : 0) || FLANKS.indexOf(a.kind) - FLANKS.indexOf(b.kind))) if (!out.has(h.id) && [...out.values()].filter((j) => j === 'flank').length < many && FLANKS.includes(h.kind) && !h.hurt) out.set(h.id, 'flank');
   const rest = near.filter((h) => !out.has(h.id)).sort((a, b) => BASE.indexOf(a.kind) - BASE.indexOf(b.kind)); rest.forEach((h, i) => out.set(h.id, i < 3 ? 'base' : 'reserve')); return out;
 }
 export class Commander {

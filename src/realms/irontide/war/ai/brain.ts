@@ -16,11 +16,11 @@ export interface Mind {
   /** where the order was to go, before this crew was given its own place around it */
   raw: THREE.Vector3 | null; mem: Map<number, Contact>; looked: number; drv: Drive; gun: Gun; /** what it is about, in one word */ state: string;
   /** the shell would hit something else: seconds of that; where to go for a clear line; a goal somewhere else after getting stuck */
-  masked: number; aside: THREE.Vector3 | null; asideT: number; /** a carrier's health when it stopped to wait, and seconds left of pulling back from fire */ held?: number; backT?: number; /** one shot at a place an enemy vanished from */ guessed: number; clearT: number; /** only the top of it shows over the crest: aim there */ high: boolean; canPierce: boolean;
+  masked: number; aside: THREE.Vector3 | null; asideT: number; asideWhy: string; /** a carrier's health when it stopped to wait, and seconds left of pulling back from fire */ held?: number; backT?: number; /** one shot at a place an enemy vanished from */ guessed: number; clearT: number; /** only the top of it shows over the crest: aim there */ high: boolean; canPierce: boolean;
   /** what the commander gave it to do; the place it fights from, and when it took it; it has just fired and is backing into cover */
   job: Job; spot: Spot | null; spotT: number; tuck: boolean; flankT: number; /** falling back until; not again before; places it was hit at; two shots from one place are enough for some */ backUntil: number; bold: number; sore: { x: number; z: number; t: number }[]; fired: number; /** how this crew is made: 0.8 to 1.2 */ nerve: number; helped: number;
 }
-export const newMind = (R: () => number): Mind => ({ goal: null, target: null, mark: null, think: R() * 0.4, mineT: 20 + R() * 40, lane: 1 + Math.floor(R() * 6), move: null, shots: 0, raw: null, mem: new Map(), looked: 0, drv: newDrive(), gun: newGun(), state: 'wait', masked: 0, aside: null, asideT: 0, guessed: -99, clearT: 0, high: false, canPierce: true, job: 'reserve', spot: null, spotT: -99, tuck: false, flankT: -99, backUntil: -99, bold: 0, sore: [], fired: 0, nerve: 0.8 + R() * 0.4, helped: 0 });
+export const newMind = (R: () => number): Mind => ({ goal: null, target: null, mark: null, think: R() * 0.4, mineT: 20 + R() * 40, lane: 1 + Math.floor(R() * 6), move: null, shots: 0, raw: null, mem: new Map(), looked: 0, drv: newDrive(), gun: newGun(), state: 'wait', masked: 0, aside: null, asideT: 0, asideWhy: '', guessed: -99, clearT: 0, high: false, canPierce: true, job: 'reserve', spot: null, spotT: -99, tuck: false, flankT: -99, backUntil: -99, bold: 0, sore: [], fired: 0, nerve: 0.8 + R() * 0.4, helped: 0 });
 /** what a side has been told: who was seen, where, and when the word went out */
 export interface Report { pos: THREE.Vector3; vel: THREE.Vector3; t: number; first: number }
 /** things all crews share, kept once a step */
@@ -119,7 +119,7 @@ function decide(b: Battle3D, u: Unit, me: THREE.Vector3) {
   let raw: THREE.Vector3 | null, state = 'travel'; const own = (p: THREE.Vector3) => { raw = p; return p; }; raw = null; let goal: THREE.Vector3 | null = null;
   if (u.truck) { const dest = b.objectives[0]; const at = b.roadProgress(me); goal = own(u.arrived ? dest.pos : b.roadAt(Math.max(0, at - 0.025))); if (!u.arrived && b.player && at < b.roadProgress(b.unitPos(b.player)) + 0.03 && at > 0.08) { goal = null; state = 'wait for escort'; if (u.hp < (A.held ?? u.hp) - 40) A.backT = 9; A.held = u.hp; if ((A.backT ?? 0) > 0) { goal = own(b.roadAt(Math.min(0.97, at + 0.045))); state = 'pull back'; } } else A.held = undefined; } // under fire while it waits, it does not sit there
   // (they keep behind the Maus, never out in front)
-  else if (A.asideT > 0 && A.aside) { goal = own(A.aside); state = 'shift'; }
+  else if (A.asideT > 0 && A.aside) { goal = own(A.aside); state = A.asideWhy; }
   else if (A.hold && !(u.kind === 'octopus' && A.move)) { raw = A.hold; const p = place(b, u, raw); goal = Math.hypot(p.x - me.x, p.z - me.z) > 14 ? p : null; state = goal ? 'take position' : 'hold'; if (T?.vis && A.masked > 1.5 && !far) { goal = T.pos.clone(); state = 'clear the crest'; } if (T && !far && bd < 620 && b.t > 3) { const g = fight(b, u, me, T, A.hold, 50); if (g) { goal = g.goal; state = g.state; } } }
   else if (u.st.role === 'sniper' && T?.vis && T.pierce && bd < 750 && !A.move && A.masked < 1.5) state = 'snipe';
   else if (b.minds.boss[u.team].regroup > b.t && T && bd < 500 && !far && !flak && !u.ace && u.st.role !== 'boss' && !A.move) { if (A.backUntil < b.t) A.spot = null; A.backUntil = Math.max(A.backUntil, b.minds.boss[u.team].regroup); const g = fight(b, u, me, T, null, 0); goal = g?.goal ?? null; state = g?.state ?? 'fall back'; }
@@ -132,7 +132,7 @@ function decide(b: Battle3D, u: Unit, me: THREE.Vector3) {
     if (goal && !A.move && A.mark && A.mark.pos.distanceTo(me) < 210 && A.masked < 1 && !far) { goal = null; state = 'fight'; }
   }
   // standing in a friend's lap: the younger crew moves off
-  if (!goal && !u.truck && !u.tame && !u.ace) for (const o of b.units) if (o !== u && o.alive && o.team === u.team && (o.id < u.id || o.player)) { const p = b.unitPos(o), d = p.distanceTo(me); if (d < 15) { const a = Math.atan2(me.x - p.x, me.z - p.z) + (b.rnd() - 0.5), [x, z] = b.nav.openNear(me.x + Math.sin(a) * 18, me.z + Math.cos(a) * 18); A.aside = new THREE.Vector3(x, heightAt(b.T, x, z), z); A.asideT = 6; goal = A.aside; state = 'shift'; break; } }
+  if (!goal && !u.truck && !u.tame && !u.ace) for (const o of b.units) if (o !== u && o.alive && o.team === u.team && (o.id < u.id || o.player)) { const p = b.unitPos(o), d = p.distanceTo(me); if (d < 15) { const a = Math.atan2(me.x - p.x, me.z - p.z) + (b.rnd() - 0.5), [x, z] = b.nav.openNear(me.x + Math.sin(a) * 18, me.z + Math.cos(a) * 18); A.aside = new THREE.Vector3(x, heightAt(b.T, x, z), z); A.asideT = 6; goal = A.aside; state = A.asideWhy = 'make room'; break; } }
   A.raw = raw; A.goal = goal; A.state = state; if (A.move && !u.tame && A.move.distanceTo(me) < 16) A.move = null;
   // lay a mine on the road now and then (crab crews); squids ink when someone is looking at them
   A.mineT -= 0.4; if (A.mineT <= 0 && u.mines > 0 && b.roadProgress(me) > 0 && distToPolyline(me.x, me.z, b.T.road).d < 8) { A.mineT = 40 + b.rnd() * 40; b.layMine(u); }
@@ -151,7 +151,7 @@ export function crewStep(b: Battle3D, u: Unit, dt: number) {
   if (u.tracks <= 0) {
     const near = b.minds.others.filter((o) => o.id !== u.id && Math.abs(o.x - me.x) < 27 && Math.abs(o.z - me.z) < 27); for (const o of near) o.mate = o.team === u.team;
     const r = drive(A.drv, { id: u.id, x: me.x, y: me.y, z: me.z, fx: f.x, fz: f.z, speed: u.body.speed, mass: u.st.spec.mass, lane: u.truck ? 0 : A.lane, team: u.team }, A.goal, b.nav, near, b.t, dt, know?.pos ?? null, () => touching(b, u), u.truck || A.tuck ? 5 : A.move ? 12 : 8);
-    throttle = r.throttle; steer = r.steer; if (r.lost && !u.truck) { const a = b.rnd() * 6.283, [x, z] = b.nav.openNear(me.x + Math.cos(a) * 45, me.z + Math.sin(a) * 45); if (Math.max(Math.abs(x), Math.abs(z)) < HALF * 0.9) { A.aside = new THREE.Vector3(x, heightAt(b.T, x, z), z); A.asideT = 7; A.think = 0; } }
+    throttle = r.throttle; steer = r.steer; if (r.lost && !u.truck) { const a = b.rnd() * 6.283, [x, z] = b.nav.openNear(me.x + Math.cos(a) * 45, me.z + Math.sin(a) * 45); if (Math.max(Math.abs(x), Math.abs(z)) < HALF * 0.9) { A.aside = new THREE.Vector3(x, heightAt(b.T, x, z), z); A.asideT = 7; A.asideWhy = 'try another way'; A.think = 0; } }
   } else A.drv.why = 'tracks off';
   // standing still with somebody shooting at it, a tank with a turret turns its bows a little off the enemy: the shells glance
   if (u.kind !== 'eel' && know?.vis && throttle === 0 && steer === 0 && u.st.role !== 'flak' && !u.st.lob) { let d = Math.atan2(know.pos.x - me.x, know.pos.z - me.z) - Math.atan2(f.x, f.z); d -= Math.round(d / 6.2832) * 6.2832; const w = d - Math.sign(d || 1) * 0.5; if (Math.abs(w) > 0.2) steer = clamp1(-w * 1.6); }
@@ -178,7 +178,7 @@ function gunner(b: Battle3D, u: Unit, me: THREE.Vector3, tgt: Unit | null, know:
   } else { A.masked = 0; A.high = false; return; }
   const d = at.distanceTo(me), lead = b.leadPos(u, at, v, lob ? 0.7 : 1), e = errorAt(g, d), nx = (at.z - me.z) / (d || 1), nz = -(at.x - me.x) / (d || 1); lead.x += nx * e.across; lead.z += nz * e.across; lead.y += lob ? 0 : e.up;
   const off = b.aimAt(u, lead, dt), need = Math.max(0.003, Math.min(0.03, (wide * 0.6) / Math.max(30, d))); g.settle = off < need ? g.settle + dt : 0;
-  if (off < 0.06 && A.clearT <= 0) { A.clearT = 0.35; const l = lane(b, u, at, tgt, useMark); if (l === 'clear') A.masked = 0; else { A.masked += 0.35; if (l === 'wall') A.high = !A.high; if (l === 'friend' && A.asideT <= 0) { const s = b.rnd() < 0.5 ? 1 : -1, [x, z] = b.nav.openNear(me.x + nx * s * 15, me.z + nz * s * 15); A.aside = new THREE.Vector3(x, heightAt(b.T, x, z), z); A.asideT = 5; A.think = 0; } } }
+  if (off < 0.06 && A.clearT <= 0) { A.clearT = 0.35; const l = lane(b, u, at, tgt, useMark); if (l === 'clear') A.masked = 0; else { A.masked += 0.35; if (l === 'wall') A.high = !A.high; if (l === 'friend' && A.asideT <= 0) { const s = b.rnd() < 0.5 ? 1 : -1, [x, z] = b.nav.openNear(me.x + nx * s * 15, me.z + nz * s * 15); A.aside = new THREE.Vector3(x, heightAt(b.T, x, z), z); A.asideT = 5; A.asideWhy = 'clear a line'; A.think = 0; } } }
   if (d > 760 && u.st.role !== 'sniper' && !lob) return; // too far for a gun like this: close in first
   if (!lob && u.kind !== 'puffer' && Math.tan(u.spread) * d > wide * 2.6) return; // let the gun steady first
   if (u.reload > 0 || g.settle < [0.6, 0.4, 0.25][grade] || A.masked > 0 || u.stop) return;
