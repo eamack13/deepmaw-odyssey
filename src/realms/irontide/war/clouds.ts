@@ -11,7 +11,7 @@ interface Heap { x: number; y: number; z: number; r: number; d: number; puffs: {
 export class Clouds {
   readonly mesh: THREE.Mesh; readonly heaps: Heap[] = []; private at4: THREE.InstancedBufferAttribute; private at3: THREE.InstancedBufferAttribute; private t = 0;
   constructor(seed: number, mood: Mood, quality: 'low' | 'medium' | 'high') {
-    const R = mulberry(seed * 389 + 17), n = Math.round((quality === 'high' ? 24 : quality === 'medium' ? 18 : 9) * (mood.fog > 0.002 ? 0.3 : 1) * (mood.glare === 0 ? 1.3 : 1));
+    const R = mulberry(seed * 389 + 17), n = Math.round((quality === 'high' ? 24 : quality === 'medium' ? 18 : 9) * (mood.fog > 0.003 ? 0.12 : mood.fog > 0.002 ? 0.3 : 1) * (mood.glare === 0 ? 1.3 : 1));
     for (let i = 0; i < n; i++) {
       const r = 110 + R() * R() * 230, puffs = Array.from({ length: PUFFS }, (_, k) => { const a = R() * 6.283, d = Math.sqrt(R()) * r * 1.15, h = R(); return { x: Math.cos(a) * d * 1.35, y: k < 4 ? 0 : h * r * 0.62 * (1 - d / r / 1.5), z: Math.sin(a) * d, s: r * (0.40 + R() * 0.42) * (1.15 - 0.45 * d / r), c: Math.floor(R() * 4), q: R() * 6.283 }; });
       this.heaps.push({ x: (R() - 0.5) * SPAN, y: 620 + R() * 520, z: (R() - 0.5) * SPAN, r, d: 0, puffs });

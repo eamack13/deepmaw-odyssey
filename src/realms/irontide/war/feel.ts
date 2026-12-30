@@ -33,6 +33,8 @@ export const SOUNDS: Record<string, Layer[]> = {
   flak: [N('lowpass', 0.35, 0.22, 260, 0.6, 0.4), T('sine', 0.3, 0.2, 62, 0.5)],
   whistle: [T('sine', 1.1, 0.035, 1500, 0.3)],
   flare: [N('highpass', 0.6, 0.06, 2600, 0.5, 0.5)],
+  // a sight that catches the light: two thin notes, a warning
+  glint: [T('sine', 0.16, 0.05, 2093, 1), T('sine', 0.3, 0.045, 2794, 1, { after: 0.1 })],
   // inside your own tank: the breech opens, a round is lifted, rammed home, the breech shuts; and "ready"
   case: [T('triangle', 0.16, 0.05, 1240, 0.8), T('triangle', 0.1, 0.03, 1650, 0.8, { after: 0.14 }), T('triangle', 0.08, 0.018, 1490, 0.8, { after: 0.25 })],
   load0: [N('bandpass', 0.09, 0.08, 1100, 1.4), T('square', 0.07, 0.018, 220, 0.7, { after: 0.05 })],
@@ -42,7 +44,7 @@ export const SOUNDS: Record<string, Layer[]> = {
   ready: [T('square', 0.05, 0.04, 330, 0.8, { cut: 1500 }), T('sine', 0.14, 0.14, 118, 0.6), T('triangle', 0.1, 0.035, 700, 1, { after: 0.06 })],
 };
 /** heard inside the tank, wherever the eye is: not late, not thinned by the air */
-const INSIDE = new Set(['case', 'load0', 'load1', 'load2', 'load3', 'ready', 'whip']);
+const INSIDE = new Set(['case', 'load0', 'load1', 'load2', 'load3', 'ready', 'whip', 'glint']);
 
 interface AudioLike { AC: AudioContext | null; tone(f: number, dur: number, type?: OscillatorType, vol?: number, slide?: number, delay?: number, filt?: number): void; noise(dur: number, vol: number, f: number, q?: number, type?: BiquadFilterType, delay?: number, sweep?: number): void }
 /** what the air leaves of a layer at a distance: high notes go first */
@@ -55,7 +57,7 @@ export class Ears {
     const S = SOUNDS[kind === 'fire' && size < 0.5 ? 'small' : kind]; if (!S) return; const own = INSIDE.has(kind), big = Math.min(1.6, size), far = own ? 1 : Math.max(0, 1 - d / WEIGHT.reach) ** 2 * Math.min(1.4, size); if (far < 0.01) return;
     const late = own ? 0 : d / WEIGHT.sound, q = 0.94 + Math.random() * 0.12, near = Math.max(0, 1 - d / 260), now = this.A.AC?.currentTime ?? 0; this.live = this.live.filter((v) => v.end > now);
     for (const L of S) {
-      let vol = L.vol * far * (L.near ? near : 1) * (own ? 1 : carried(L.f, d)); if (own && kind !== 'whip') vol *= shut ? 1.5 : 0.75; else if (shut) vol *= L.f > 900 ? 0.35 : 0.75; if (vol < 0.0015) continue;
+      let vol = L.vol * far * (L.near ? near : 1) * (own ? 1 : carried(L.f, d)); if (own && kind !== 'whip' && kind !== 'glint') vol *= shut ? 1.5 : 0.75; else if (shut) vol *= L.f > 900 ? 0.35 : 0.75; if (vol < 0.0015) continue;
       if (this.live.length >= WEIGHT.voices) { const low = this.live.reduce((a, b) => (b.vol < a.vol ? b : a)); if (low.vol >= vol) { this.dropped++; continue; } this.live.splice(this.live.indexOf(low), 1); }
       const [times, over] = L.times ?? [1, 0]; this.live.push({ end: now + late + (L.after ?? 0) + over + L.dur, vol });
       for (let i = 0; i < times; i++) { const j = L.times ? 0.75 + Math.random() * 0.5 : 1, at = late + (L.after ?? 0) + (L.times ? Math.random() * over : 0), f = (L.f * q * j) / (L.f < 80 && kind === 'fire' ? Math.sqrt(big) : 1); if (L.n) this.A.noise(L.dur, vol, f, L.q ?? 1, L.n, at, L.slide ?? 0); else this.A.tone(f, L.dur, L.tone ?? 'sine', vol, L.slide ?? 0, at, L.cut ?? 0); }

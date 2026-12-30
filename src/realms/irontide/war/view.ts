@@ -413,6 +413,7 @@ const eye = b.sightEye(u); this.mag += (ZOOMS[this.zoom] - this.mag) * (1 - Math
   /** being hit: the edges of the screen say how bad it is */
   private hurtHud() {
     const { ctx, V } = this.D, b = this.b, f = new THREE.Vector3(0, 0, -1).applyQuaternion(this.camera.quaternion), me = b.plane ? b.plane.a.pos : b.unitPos(b.player), r = Math.min(V.w, V.h) * (b.scope && !b.plane ? 0.37 : 0.235);
+    for (const g of b.glints) { const p = b.muzzlePos(g.u); p.y += 0.5; const q = this.project(p), k = (b.t - g.t) / 0.9, s = Math.sin(Math.PI * Math.min(1, k)) * (0.75 + 0.25 * Math.sin(k * 26)); if (!q.vis) continue; ctx.save(); ctx.translate(q.x, q.y); ctx.shadowColor = '#ffffff'; ctx.shadowBlur = 10; ctx.fillStyle = `rgba(255,252,236,${s})`; for (const [L, w, a] of [[30, 2.2, 0], [22, 2.2, Math.PI / 2], [9, 1.6, Math.PI / 4], [9, 1.6, -Math.PI / 4]]) { ctx.save(); ctx.rotate(a); ctx.beginPath(); ctx.moveTo(-L * s, 0); ctx.lineTo(0, -w); ctx.lineTo(L * s, 0); ctx.lineTo(0, w); ctx.fill(); ctx.restore(); } ctx.restore(); }
     for (const h of b.hurts) {
       if (!h.felt) { h.felt = true; this.shake = Math.min(1, this.shake + 0.25 + h.amt * 0.6); }
       const a = bearing(f, me, h.from) - Math.PI / 2, k = Math.min(1, (2.4 - h.t) / 1.2), half = 0.2 + h.amt * 0.22, w = 7 + h.amt * 9;

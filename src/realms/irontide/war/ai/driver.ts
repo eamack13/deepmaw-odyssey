@@ -3,9 +3,9 @@
 // when it is stuck backs away from what it touched, remembers the place and goes another way. No drawing; no physics.
 import type { Nav } from './nav';
 
-export interface Drive { path: [number, number][]; to: [number, number] | null; plan: number; stuck: number; tries: number; free: number; out: number; thr: number; str: number; wait: number; back: boolean; /** what it is doing, for the F4 view */ why: string }
-export const newDrive = (): Drive => ({ path: [], to: null, plan: 0, stuck: 0, tries: 0, free: 0, out: 0, thr: 0, str: 0, wait: 0, back: false, why: '' });
-export interface Me { id: number; x: number; y: number; z: number; fx: number; fz: number; speed: number; mass: number; lane: number; team: 0 | 1 }
+export interface Drive { path: [number, number][]; to: [number, number] | null; plan: number; stuck: number; turning: number; tries: number; free: number; out: number; thr: number; str: number; wait: number; back: boolean; /** what it is doing, for the F4 view */ why: string }
+export const newDrive = (): Drive => ({ path: [], to: null, plan: 0, stuck: 0, turning: 0, tries: 0, free: 0, out: 0, thr: 0, str: 0, wait: 0, back: false, why: '' });
+export interface Me { id: number; x: number; y: number; z: number; fx: number; fz: number; speed: number; mass: number; lane: number; team: 0 | 1; /** metres more to keep behind the one in front (trucks on the road) */ gap?: number }
 export interface Other { id: number; x: number; z: number; vx: number; vz: number; mass: number; team: 0 | 1; mate: boolean; dead: boolean }
 const turnTo = (fx: number, fz: number, x: number, z: number) => { let d = Math.atan2(x, z) - Math.atan2(fx, fz); d -= Math.round(d / 6.28318) * 6.28318; return d; }, clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 /**
@@ -36,7 +36,7 @@ export function drive(D: Drive, me: Me, goal: { x: number; z: number } | null, n
   let dx = px - me.x, dz = pz - me.z; const L = Math.hypot(dx, dz) || 1, ux = dx / L, uz = dz / L; let side = 0, cap = 1, block = false;
   for (const o of others) {
     const rx = o.x - me.x, rz = o.z - me.z, d = Math.hypot(rx, rz); if (d > 26 || d < 0.1) continue; const on = rx * ux + rz * uz, off = rx * uz - rz * ux; // off > 0: it is on the side +heading turns to
-    if (on > 1 && on < 24 && Math.abs(off) < 6.5) { side -= (off === 0 || Math.abs(off) < 0.6 ? (me.id > o.id ? 1 : -1) : Math.sign(off)) * (6.5 - Math.abs(off)) * (1 - on / 32); if (!o.dead && o.mate && on < 19 && Math.abs(off) < 4.6) { const slow = o.vx * ux + o.vz * uz; if (o.mass > me.mass || (o.mass === me.mass && o.id < me.id) || slow > 1) { cap = Math.min(cap, on < 11 ? 0 : 0.45); block = true; } } }
+    if (on > 1 && on < 24 && Math.abs(off) < 6.5) { side -= (off === 0 || Math.abs(off) < 0.6 ? (me.id > o.id ? 1 : -1) : Math.sign(off)) * (6.5 - Math.abs(off)) * (1 - on / 32); if (!o.dead && o.mate && on < 19 + (me.gap ?? 0) && Math.abs(off) < 4.6) { const slow = o.vx * ux + o.vz * uz; if (o.mass > me.mass || (o.mass === me.mass && o.id < me.id) || slow > 1) { cap = Math.min(cap, on < 11 + (me.gap ?? 0) ? 0 : 0.45); block = true; } } }
     else if (o.mate && !o.dead && d < 20) side -= Math.sign(off || 1) * (20 - d) * 0.6;
   }
   if (block && cap === 0) { D.wait += dt; if (D.wait > 2.2) { cap = 0.6; if (D.wait > 4.5) D.wait = 0; } } else if (!block) D.wait = Math.max(0, D.wait - dt);
@@ -48,6 +48,8 @@ export function drive(D: Drive, me: Me, goal: { x: number; z: number } | null, n
   throttle = clamp(throttle, -1, Math.min(cap, far < 24 ? Math.max(0.3, far / 28) : 1)); D.back = back; D.why = back ? 'back up' : cap === 0 ? 'give way' : 'drive';
   // stuck: away from what it touched, another lean each time, and somewhere else to go after the second
   let lost = false; if (Math.abs(throttle) > 0.2 && Math.abs(me.speed) < 0.5) D.stuck += dt; else D.stuck = Math.max(0, D.stuck - dt * 2);
+  // turning on the spot and getting nowhere (a track against a wall) is being stuck as well
+  if (cap > 0 && Math.abs(d) > 0.9 && Math.abs(me.speed) < 0.5) { D.turning += dt; if (D.turning > 4) { D.turning = 0; D.stuck = 2; } } else D.turning = 0;
   if (Math.abs(me.speed) > 2) { D.free += dt; if (D.free > 8) D.tries = 0; } else D.free = 0;
   if (D.stuck > 1.5) {
     const t = touch(), w = t ? t[0] * me.fx + t[1] * me.fz : -Math.sign(throttle); D.tries++; D.stuck = 0; let s = w >= 0.15 ? 1 : w <= -0.15 ? -1 : -Math.sign(throttle); if (D.tries > 2 && D.tries % 2) s = -s;

@@ -469,6 +469,8 @@ export class Battle3D {
   /** who did it, for the card and the radio */
   nameOf(o: NonNullable<Shell['owner']>) { return 'model' in o ? o.name ?? KIND[o.kind] : o === this.plane?.a ? 'Your own bomb' : 'A fighter'; }
   /** seconds of slow time left after your tank is lost; who lost it for you; the crews that got out */
+  /** sights that caught the light: a crew is laying its gun on you (the view draws a star and sounds a note) */
+  glints: { u: Unit; t: number }[] = []; glint(u: Unit) { if (!this.plane && this.player.alive) { this.glints.push({ u, t: this.t }); this.sound?.('glint', this.unitPos(u), 1); } }
   /** your own gun went off */ onFire?: () => void;
   dream = 0; killer: Unit | null = null; crews!: Crews;
   shake(at: THREE.Vector3, k: number) { this.fx.onBlast?.(at, k, false); }
@@ -638,7 +640,7 @@ export class Battle3D {
       if (r === 'crash' && a.alive) { this.planeWhy = 'You flew into the ground'; this.planeDown(a, null); }
     }
     if (this.lastFlight && ((this.lastFlight.t += dt) > 2.5 || (this.lastFlight.t > 0.35 && input.skip))) this.land('down');
-    this.minds.tick(); this.crews.step(dt);
+    this.minds.tick(); this.crews.step(dt); if (this.glints.length) this.glints = this.glints.filter((g) => this.t - g.t < 0.9 && g.u.alive);
     for (const u of this.units) {
       if (!u.alive) { u.wreckT += dt; if (u.end) linger(this, u, u.end, dt); u.body.drive(0, 0, dt); continue; }
       this.settle(u, dt); u.reload = Math.max(0, u.reload - dt * (u.loader > 0 ? 0.6 : 1)); for (const k of ['loader', 'gunner', 'driver'] as const) u[k] = Math.max(0, u[k] - dt); if (u.fire > 0) this.burn(u, dt); u.tracks = Math.max(0, u.tracks - dt); u.jam = Math.max(0, u.jam - dt); u.flareCd = Math.max(0, u.flareCd - dt); u.repairCd = Math.max(0, u.repairCd - dt); u.engine = Math.max(0, u.engine - dt); u.breech = Math.max(0, u.breech - dt); u.shown = Math.max(0, u.shown - dt); u.inkCd = Math.max(0, u.inkCd - dt);

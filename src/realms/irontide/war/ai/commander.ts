@@ -30,7 +30,7 @@ export class Commander {
     // half of them gone: the rest pull back once, gather, and come on again
     if (this.most >= 4 && L.length <= this.most / 2 && b.t > this.quiet) { this.regroup = b.t + 14; this.quiet = b.t + 60; this.most = L.length; const u = L.find((x) => x.ai.target); if (u) b.shout(u, 'Back! Back to the others!'); }
     if (this.team === 1 && b.player) { // the nearest few that can see you may fire; the others move, or find something else to shoot at
-      const most = GUNS_ON_PLAYER[L.length ? Math.max(...L.map((u) => b.grade(u))) : 1], on = L.filter((u) => u.ai.target?.player).sort((x, y) => (this.allowed.has(y.id) ? 60 : 0) - (this.allowed.has(x.id) ? 60 : 0) + b.unitPos(x).distanceTo(b.unitPos(b.player)) - b.unitPos(y).distanceTo(b.unitPos(b.player))); this.allowed = new Set(on.slice(0, most).map((u) => u.id));
+      const all = GUNS_ON_PLAYER[L.length ? Math.max(...L.map((u) => b.grade(u))) : 1], most = b.def?.kind === 'train' ? all - 1 : all /* you have a train to stop */, on = L.filter((u) => { const m = u.ai.mem.get(b.player.id); return u.ai.target?.player || (!!m && b.t - m.t < 6 && b.unitPos(u).distanceTo(b.unitPos(b.player)) < 800); }).sort((x, y) => (this.allowed.has(y.id) ? 60 : 0) - (this.allowed.has(x.id) ? 60 : 0) + b.unitPos(x).distanceTo(b.unitPos(b.player)) - b.unitPos(y).distanceTo(b.unitPos(b.player))); this.allowed = new Set(on.slice(0, most).map((u) => u.id));
     }
   }
   /** may this crew fire at the player just now? Anyone he drives right up to may */

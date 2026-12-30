@@ -382,7 +382,9 @@ vec3 ms = texture2D(tMoss, vRP.xz / 3.0).rgb; diffuseColor.rgb = mix(rk * 1.25, 
     this.waterT.value += dt; this.sky.position.copy(cam.position); this.wilds.update(cam.position);
     blow(dt); for (const t of this.falling) { t.down = Math.min(1, t.down + dt * (0.6 + t.down * 2.5)); this.treeMatrix(t); this.forest.touch(t); if (t.down >= 1) this.falling.delete(t); }
     this.forest.update(getGL().renderer, cam);
-    for (const m of this.mills) m.rotation.z += dt * 0.32; for (const h of this.houses) h.obj.step(dt);
+    for (const m of this.mills) m.rotation.z += dt * 0.32;
+    // a windmill's shadow is not worth a second drawing from the far side of the valley
+    if (this.quality !== 'low') for (const m of this.mills) { const G = m.parent!, on = Math.hypot(G.position.x - focus.x, G.position.z - focus.z) < 320; if (G.userData.casts !== on) { G.userData.casts = on; G.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = on; }); } } for (const h of this.houses) h.obj.step(dt);
     this.bank?.update(dt, cam.position); this.clouds.update(dt, cam.position); this.grass.update(dt, cam); if (!this.grass.group.visible) this.marks.follow(cam.position.x, cam.position.z);
   }
 }
