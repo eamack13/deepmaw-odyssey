@@ -87,7 +87,7 @@ export function irontideRealm(game: Game): Realm {
   }
 
   const KEYS: [string, string][] = [['W S, A D', 'drive and turn'], ['Move, drag or arrows', 'aim'], ['Click or Space', 'fire'], ['Shift', 'scope (scroll or Z to zoom)'], ['1, 2', 'armour piercing, high explosive'], ['E', 'your tank’s trick'], ['3 to 6', 'the crew’s tricks'], ['M, F, R', 'mine, flares, repair'], ['Q', 'the paper plane'], ['F3, F4', 'game speed, enemy thoughts']];
-  const AIR: [string, string][] = [['Arrows', 'bank, climb and dive'], ['W S', 'throttle'], ['A D', 'rudder'], ['Shift', 'roll freely, pull harder'], ['Space', 'guns'], ['B, R, F', 'bomb, missile, flares'], ['C (hold)', 'look at the nearest enemy'], ['L', 'land, to mend and rearm'], ['V', 'follow the pointer'], ['Q', 'back to the tank']];
+  const AIR: [string, string][] = [['Arrows', 'bank, climb and dive'], ['W S', 'throttle'], ['A D', 'rudder'], ['Shift', 'roll freely, pull harder'], ['Space', 'guns'], ['B', 'bomb (hold for a string)'], ['R, F', 'missile, flares'], ['C (hold)', 'look at the nearest enemy'], ['L', 'land, to mend and rearm'], ['V', 'follow the pointer'], ['Q', 'back to the tank']];
   /** Esc stops the war: the controls, the two ways to aim, and the way out */
   function pausePanel() {
     const V = D.V, ctx = D.ctx, o = s.iron.opts, w = Math.min(620, V.w - 40), h = 526, x = V.w / 2 - w / 2, y = Math.max(10, V.h / 2 - h / 2);

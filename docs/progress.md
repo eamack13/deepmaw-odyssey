@@ -57,7 +57,7 @@ Reference while working on any area: [polish-notes.md](polish-notes.md) (the own
 - [ ] Section 12.8: camera and a clear screen
 - [ ] Section 10: weight, sound layers, late sound, a look, sound and word for every result
 - [ ] Section 7 + bugs 4, 5: the real wing, the helper, point-to-fly, buffet and stall, the camera, launching and landing. Done: the wing (every row of the handling table is a test), the helper, point-to-fly, buffet, stall warning, wingtip streaks, the camera, a landing strip in every battlefield that mends and rearms (L lands by itself: 60 of 60 approaches), C to look at the nearest enemy, wing damage above 160 m/s, engine and wind sound. To do: a launch run as an extra
-- [ ] Section 8 + bug 10: plane guns, bombs, energy-limited missiles, flak that walks
+- [x] Section 8 + bug 10: guns that meet at 350 m, one lit round in four, too hot after 5 s; bombs with a marker that knows houses and trees (300 drops, worst miss 1 cm), a 1.2 s fuse, a string by holding B, deadly to 16 m and hurting to 30; missiles that run out of breath and can be beaten by flares or a late hard turn; flak that shoves
 - [ ] Section 12.7: air and sky (haze layers, real clouds, visible speed, a mood per mission)
 - [ ] Section 9 + bug 11: deaths with a cause (tanks, the Maus). Planes done: engine, wings and tail hurt separately; a wing or the tail breaks off, the rest falls burning, hits what is under it and stays as a wreck; the camera stays with yours for 2.5 s
 - [ ] Seen on the way: the river breaks into puddles in the valleys past the edge of the map

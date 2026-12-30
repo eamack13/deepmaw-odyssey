@@ -15,6 +15,7 @@ const cl = (v: number, m: number) => Math.max(-m, Math.min(m, v)), bankOf = (a: 
 export class Aircraft {
   pos: THREE.Vector3; vel: THREE.Vector3; q = new THREE.Quaternion(); throttle = 0.85;
   hp: number; maxHp: number; alive = true; team: 0 | 1;
+  /** how hot the guns are, 0..1; at 1 they stop until they have cooled */ heat = 0; hot = false; rounds = 0;
   gunCd = 0; missiles: number; bombs: number; flares: number; missileCd = 0; bombCd = 0; flareCd = 0;
   stall = false; landed = false;
   constructor(pos: THREE.Vector3, heading: number, speed: number, team: 0 | 1, o: { hp?: number; missiles?: number; bombs?: number; flares?: number } = {}) {
@@ -33,11 +34,12 @@ export class Aircraft {
   /** damage done at a point: the part nearest to it takes it */
   hurt(dmg: number, at?: THREE.Vector3) { const l = at ? at.clone().sub(this.pos).applyQuaternion(this.q.clone().invert()) : new THREE.Vector3(0, 0, 1), k = Math.abs(l.x) > 1.2 ? (l.x > 0 ? 'left' : 'right') : l.z < -1 ? 'tail' : 'engine'; this.parts[k] = Math.max(0, this.parts[k] - (dmg / this.maxHp) * 1.3); return k; }
   /** out when it is coming in to land: it slows, without gaining speed down the slope */ flaps = 0;
+  private cool(dt: number) { if (this.gunCd <= 0 || this.hot) this.heat = Math.max(0, this.heat - dt / 3); if (this.heat < 0.15) this.hot = false; }
   mend() { this.parts = { engine: 1, left: 1, right: 1, tail: 1 }; }
   /** rolling on its wheels: level, steered by the tail, off again when it is fast enough and told to climb */
   private taxi(dt: number, c: Ctrl, groundY: number) {
     const f = this.forward().setY(0).normalize(), V0 = Math.hypot(this.vel.x, this.vel.z), hold = this.brake || c.throttle < 0.15, V = Math.max(0, V0 + ((this.brake ? 0 : this.throttle * AIR.thrustMax * (0.3 + 0.7 * this.parts.engine)) - 0.4 - (hold ? 11 : 0) - 0.0004 * V0 * V0) * dt);
-    this.throttle += (Math.max(0, Math.min(1, c.throttle)) - this.throttle) * Math.min(1, dt * 1.5);
+    this.gunCd = Math.max(0, this.gunCd - dt); this.cool(dt); this.throttle += (Math.max(0, Math.min(1, c.throttle)) - this.throttle) * Math.min(1, dt * 1.5);
     const h = Math.atan2(f.x, f.z) - cl(c.roll + c.yaw, 1) * 0.7 * Math.min(1, V / 6) * dt, lift = V > 41 && c.g > 1.15; this.q.slerp(new THREE.Quaternion().setFromAxisAngle(Y, h), 1 - Math.exp(-dt * 8)); this.w.x = this.w.y = this.w.z = 0; this.g = 1; this.buffet = 0; this.stall = false;
     this.vel.set(Math.sin(h) * V, 0, Math.cos(h) * V); this.pos.addScaledVector(this.vel, dt); this.pos.y = groundY + 1.6; if (lift) { this.landed = false; this.vel.y = 2.5; this.q.multiply(new THREE.Quaternion().setFromAxisAngle(X, -0.16)); this.pos.y += 0.3; }
     return 'landed' as const;
@@ -63,7 +65,7 @@ export class Aircraft {
     w.x += (pitch - w.x) * (1 - Math.exp(-dt / 0.28)); w.z += (roll - w.z) * (1 - Math.exp(-dt / 0.3)); w.y += (yaw - w.y) * (1 - Math.exp(-dt / 0.3));
     const th = Math.hypot(w.x, w.y, w.z); if (th > 1e-6) this.q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(-w.x, w.y, w.z).divideScalar(th), th * dt)).normalize();
     this.vel.addScaledVector(acc, dt); this.pos.addScaledVector(this.vel, dt);
-    this.gunCd = Math.max(0, this.gunCd - dt); this.missileCd = Math.max(0, this.missileCd - dt); this.bombCd = Math.max(0, this.bombCd - dt); this.flareCd = Math.max(0, this.flareCd - dt);
+    this.gunCd = Math.max(0, this.gunCd - dt); this.cool(dt); this.missileCd = Math.max(0, this.missileCd - dt); this.bombCd = Math.max(0, this.bombCd - dt); this.flareCd = Math.max(0, this.flareCd - dt);
     if (this.pos.y < groundY + 1.6) {
       const gentle = V < (strip ? 75 : 52) && this.up().y > (strip ? 0.8 : 0.9) && this.vel.y > (strip ? -9 : -4.5); // a mown strip forgives more than a field
       this.pos.y = groundY + 1.6;
@@ -111,18 +113,30 @@ export function flyTo(a: Aircraft, want: THREE.Vector3, throttle: number, most =
   const g = (L.length() / G) * Math.max(0, Math.cos(err)); return { g: Math.max(0, Math.min(most, g)), roll: cl(err * 2.4 - a.w.z * 0.4, 1), yaw: 0, throttle };
 }
 
-export interface Missile { pos: THREE.Vector3; vel: THREE.Vector3; team: 0 | 1; target: { pos: THREE.Vector3 } | null; life: number; decoy: boolean; dmg: number }
-/** proportional navigation; flares in range may pull it off (once) */
-export function steerMissile(m: Missile, dt: number, flares: { pos: THREE.Vector3; team: 0 | 1 }[]) {
-  m.life -= dt;
-  if (!m.decoy) for (const f of flares) if (f.team !== m.team && f.pos.distanceTo(m.pos) < 450 && Math.random() < dt * 3.5) { m.target = f; m.decoy = true; break; }
-  const sp = 240;
-  if (m.target) {
-    const to = m.target.pos.clone().sub(m.pos).normalize(), cur = m.vel.clone().normalize();
-    const turn = Math.min(1, 2.2 * dt / Math.max(0.001, cur.angleTo(to)));
-    m.vel.copy(cur.lerp(to, turn).normalize().multiplyScalar(sp));
-  }
-  m.vel.y -= G * 0.15 * dt;
+export interface Missile { pos: THREE.Vector3; vel: THREE.Vector3; team: 0 | 1; target: { pos: THREE.Vector3; vel?: THREE.Vector3 } | null; life: number; decoy: boolean; dmg: number; /** seconds flown */ t?: number; /** where its fins have got to */ a?: THREE.Vector3; /** it can no longer follow */ lost?: boolean; /** how the target flew a moment ago, and the turn it has grown used to */ was?: THREE.Vector3; used?: number }
+/** the missile: motor (m/s² for so many seconds), drag, what turning costs, hardest turn (g), how fast its fins answer, how sudden a turn fools it (g), how long it takes to get used to one (s) */
+export const MISSILE = { push: 95, burn: 2.5, drag: 0.00034, cost: 0.00006, g: 22, lag: 0.3, fool: 1, learn: 1.2 };
+const tM = new THREE.Vector3(), tL = new THREE.Vector3(), tA = new THREE.Vector3();
+/**
+ * Proportional navigation: it turns in proportion to how fast the line to its target swings, up to 22 g. The motor burns for
+ * two and a half seconds, then it coasts, and every turn costs it speed. So three things save you: flares while it is close
+ * enough to be fooled and you are not flying straight away from it; a hard turn across its path at the end, which it did
+ * not see coming; or making it chase until it is out of breath.
+ */
+export function steerMissile(m: Missile, dt: number, flares: { pos: THREE.Vector3; team: 0 | 1 }[], R: () => number = Math.random) {
+  m.life -= dt; m.t = (m.t ?? 0) + dt; m.a ??= new THREE.Vector3(); const M = MISSILE, V = Math.max(1, m.vel.length()), d = tM.copy(m.vel).divideScalar(V);
+  if (m.target && !m.lost) {
+    const to = tL.copy(m.target.pos).sub(m.pos), r = Math.max(1, to.length()), tv = m.target.vel, rv = tA.copy(m.vel).negate(); if (tv) rv.add(tv); const close = Math.max(1, -rv.dot(to) / r), left = r / close;
+    const flat = tv && tv.lengthSq() > 1 ? Math.abs(tv.dot(to)) / (tv.length() * r) : 0; // 1: flying straight away from it, or straight at it
+    if (!m.decoy && r < 750 && left < 2.8 && flat < 0.9) for (const f of flares) if (f.team !== m.team) { const F = f.pos.clone().sub(m.pos), fr = F.length(), ang = F.angleTo(to); if (fr < 800 && ang > 0.025 && ang < 0.4 && R() < dt * 5) { m.target = f; m.decoy = true; break; } } // it has to see the flare beside you: not behind you, not in line
+    const swing = to.clone().cross(rv).divideScalar(r * r); // how fast the line to the target turns
+    if (tv && !m.decoy) { // it leads a steady turn; a sudden hard one at the end takes it by surprise
+      const A = tv.clone().sub(m.was ?? tv).divideScalar(dt); m.was = (m.was ?? new THREE.Vector3()).copy(tv); A.addScaledVector(to, -A.dot(to) / (r * r)); const now = A.length(); m.used = (m.used ?? now) + (now - (m.used ?? now)) * (1 - Math.exp(-dt / M.learn)); if (left < 1.7 && left > 0.3 && now - m.used > M.fool * G) m.lost = true;
+    }
+    const want = swing.cross(d).multiplyScalar(4 * close), most = M.g * G; if (want.length() > most) want.setLength(most); m.a.lerp(want, 1 - Math.exp(-dt / M.lag));
+    if (V < 90) m.lost = true; // out of breath
+  } else m.a.multiplyScalar(Math.exp(-dt / M.lag));
+  const pull = m.a.length() / G; m.vel.addScaledVector(m.a, dt); m.vel.addScaledVector(d.copy(m.vel).normalize(), ((m.t < M.burn ? M.push : 0) - M.drag * V * V - M.cost * pull * pull * V) * dt); if (m.lost) m.vel.y -= G * dt;
   m.pos.addScaledVector(m.vel, dt);
 }
 

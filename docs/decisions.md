@@ -430,3 +430,6 @@ for 3 s and measures kit triangles (20,604 today, 15,000 required), and prints w
 160. **A plane lands itself on L** (2026-12-30): flying a slope by hand on a trackpad is fiddly, so one key (or button) brings the plane in, on every battlefield, and any hand
     on the stick takes it back. The landing strip mends and rearms. Enemies leave you alone when you are low over your own strip.
 161. **The strip is for coming back, not for setting out** (2026-12-30): taking off still puts you at 220 m at once. A run along the strip follows every landing.
+162. **What fools a missile** (2026-12-30): real guidance at 22 g cannot be out-turned by this plane, so its eye is fooled by a turn that starts suddenly in the last second and
+    a half, not by one it has had time to get used to. Flares work from 750 m in, unless it is straight ahead or astern. No dice for the turn: the same turn always works.
+163. **B drops one bomb; held, the rest follow a quarter of a second apart** (2026-12-30), so there is no switch to remember.

@@ -94,6 +94,8 @@ export function facing(A: Armour, armor: readonly number[], pose: Stance, p: THR
   return { d: Math.max(0, d), mm: Number.isFinite(mm) ? mm : armor[3], at };
 }
 /** what a burst does at that distance through that plate */
+/** a bomb: deadly to 16 m, hurts to 30 */
+export const bombBlast = (full: number, d: number, mm: number) => (full * (d < 16 ? 1 : d >= 30 ? 0 : (1 - (d - 16) / 14) ** 2)) / (1 + mm / Math.max(30, full / 5));
 export const blast = (full: number, d: number, radius: number, mm: number) => (d >= radius ? 0 : full * (1 - d / radius) ** 2) / (1 + mm / Math.max(30, full / 5));
 
 /** the best place to aim at from `eye`: through a plate if any gives way, else at the tracks. `at` is in the world. */
