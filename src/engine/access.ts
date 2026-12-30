@@ -18,10 +18,10 @@ export const pressFor = (keys: Record<string, string>, code: string) => Object.k
 export function moveKey(keys: Record<string, string>, code: string, press: string): Record<string, string> {
   if (FIXED.test(press)) return keys; const out = { ...keys }, was = pressFor(keys, code), did = keys[press] ?? press; if (was === press) return out; out[press] = code; out[was] = did; for (const k of Object.keys(out)) if (out[k] === k) delete out[k]; return out;
 }
-const NAMES = 'W|S|A|D|E|Space|Shift|Q|R|F|C|V|B|M', ALONE = new RegExp(`^(?:${NAMES})(?: +(?:${NAMES}))*$`), LEAD = new RegExp(`(^|\\s{2,})((?:${NAMES})(?: (?:${NAMES}))*)(?=\\s{2,})`, 'g'), ONE = new RegExp(`\\b(?:${NAMES})\\b`, 'g');
+const NAMES = 'W|S|A|D|E|Space|Shift|Q|R|F|C|V|B|M', ALONE = new RegExp(`^(?:${NAMES})(?: +(?:${NAMES}))*$`), LEAD = new RegExp(`(^|\\s{2,})((?:${NAMES})(?: (?:${NAMES}))*)(?=\\s{2,})`, 'g'), ONE = new RegExp(`\\b(?:${NAMES})\\b`, 'g'), LIST = new RegExp(`(^|· +)(${NAMES})(?=:| or )`, 'g');
 /** the same prompt, with the player's own keys in it: "E  talk to Wren" */
 export function relabel(t: string, keys: Record<string, string>): string {
-  const own = (l: string) => { const k = KEYS.find((q) => q[1] === l)!; return keyName(pressFor(keys, k[0])); }; if (ALONE.test(t)) return t.replace(ONE, own); return t.replace(LEAD, (_m, a: string, b: string) => a + b.replace(ONE, own));
+  const own = (l: string) => { const k = KEYS.find((q) => q[1] === l)!; return keyName(pressFor(keys, k[0])); }; if (ALONE.test(t)) return t.replace(ONE, own); t = t.replace(/\bWASD\b/, () => { const k = ['W', 'A', 'S', 'D'].map(own); return k.join(k.every((q) => q.length === 1) ? '' : ' '); }).replace(LIST, (_m, a: string, b: string) => a + own(b)); return t.replace(LEAD, (_m, a: string, b: string) => a + b.replace(ONE, own));
 }
 /** small print grows, and headlines don't: they're big enough, and there's no room */
 export const grow = (px: number, big: number) => (big <= 0 || px >= 30 ? px : px + Math.min(1, Math.max(0, (30 - px) / 14)) * 2.6 * big);

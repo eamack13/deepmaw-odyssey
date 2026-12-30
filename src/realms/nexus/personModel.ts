@@ -122,6 +122,8 @@ export class PersonModel {
       for (let i = 0; i < pos.count; i++) { if (region[i] !== 1) continue; const z = pos.getZ(i), f = chestFront(pos.getX(i), pos.getY(i)); if (z > f) pos.setZ(i, f + (z - f) * 0.15); }
       if (sp.box) for (let i = 0; i < pos.count; i++) { const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i); if (region[i] !== 1 || y < 0.9 || y > 1.36 || Math.abs(x) > 0.24) continue;
         const k = Math.min(1, (y - 0.9) / 0.08) * Math.min(1, (1.36 - y) / 0.12), e = Math.hypot(x / 0.172, z / 0.128); if (e > 0.05 && e < 1) { pos.setX(i, x * (1 + (1 / e - 1) * k)); pos.setZ(i, z * (1 + (1 / e - 1) * k)); } }
+      else for (let i = 0; i < pos.count; i++) { const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i); if (region[i] !== 1 || y < 0.92 || y > 1.3 || Math.abs(x) > 0.2) continue; // heavy cloth goes straight across the hollows of a waist
+        const up = Math.min(1, Math.max(0, (y - 1.06) / 0.2)), k = Math.min(1, (y - 0.92) / 0.06) * Math.min(1, (1.3 - y) / 0.1), e = Math.hypot(x / (0.142 + up * 0.014), z / (0.114 + up * 0.008)); if (e > 0.05 && e < 1) { pos.setX(i, x * (1 + (1 / e - 1) * k)); pos.setZ(i, z * (1 + (1 / e - 1) * k)); } }
       smoothSuit(g, (i) => region[i] !== 0, 12);
       for (let i = 0; i < pos.count; i++) if (region[i] !== 0) { const puff = region[i] === 2 ? 0.008 : 0.014; pos.setXYZ(i, pos.getX(i) + nor.getX(i) * puff, pos.getY(i) + nor.getY(i) * puff, pos.getZ(i) + nor.getZ(i) * puff); }
       pos.needsUpdate = true;
@@ -150,15 +152,16 @@ export class PersonModel {
     const trim = new THREE.MeshStandardMaterial({ color: sp.coatTrim, roughness: 0.4, metalness: 0.6, envMapIntensity: 1.6 });
     if (sp.skirt) { // the long coat below the waist: an open, flared skirt hung from the hips, with a trim hem
       const gap = sp.skirt.open ?? 0, th0 = gap / 2, thL = Math.PI * 2 - gap; // three.js measures theta from +z: the gap faces front
-      const sk = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17 + sp.skirt.flare, sp.skirt.length, 36, 10, true, th0, thL), new THREE.MeshStandardMaterial({ map: wool, color: sp.skirt.color ?? sp.coat, roughness: 0.88, side: THREE.DoubleSide, name: sp.skirt.color ? '' : 'coat' }));
-      { const sp0 = sk.geometry.getAttribute('position') as THREE.BufferAttribute; // room for the hips, or they show through at the sides
-        for (let k = 0; k < sp0.count; k++) { const x = sp0.getX(k), z = sp0.getZ(k), d = (0.5 - sp0.getY(k) / sp.skirt.length) * sp.skirt.length, R0 = Math.hypot(x, z), side = (x / R0) ** 2, add = 0.05 * side * Math.exp(-(((d - 0.12) / 0.1) ** 2)); sp0.setXYZ(k, x * (1 + add / R0), sp0.getY(k), z * (1 + add / R0)); }
-        sk.geometry.computeVertexNormals(); }
-      sk.scale.set(1, 1, 0.82); const hem = new THREE.Mesh(new THREE.TorusGeometry(0.17 + sp.skirt.flare, 0.012, 6, 32, thL), trim); hem.rotation.set(Math.PI / 2, 0, Math.PI / 2 + th0); hem.position.y = -sp.skirt.length / 2; sk.add(hem);
-      if (gap) for (const sgn of [-1, 1]) { // the open edges, trimmed: from waist to hem along the flare
-        const a = sgn * th0, h = sp.skirt.length / 2, A = new THREE.Vector3(Math.sin(a) * 0.17, h, Math.cos(a) * 0.17), B = new THREE.Vector3(Math.sin(a) * (0.17 + sp.skirt.flare), -h, Math.cos(a) * (0.17 + sp.skirt.flare));
-        const edge = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, A.distanceTo(B), 6), trim); edge.position.copy(A).add(B).multiplyScalar(0.5); edge.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), A.clone().sub(B).normalize()); sk.add(edge);
-      }
+      // cloth, not a lampshade: it's gathered at the waist, goes out over the hips and hangs in folds that deepen towards the hem
+      const { length: LEN, flare: FL } = sp.skirt, deep = gap ? 0.011 : 0.034, rim = (a: number, u0: number) => { const u = Math.min(1, Math.max(0, u0));
+        const side = Math.sin(a) ** 2, hips = 0.05 * side * Math.exp(-(((u * LEN - 0.12) / 0.1) ** 2)), bell = gap ? u : 0.62 * u + 0.38 * Math.sin((u * Math.PI) / 2), n = Math.cos(a * 11 + 1.1 * Math.sin(a * 2 + 0.6)) * 0.62 + Math.cos(a * 7 + 2.1) * 0.38, edge = gap ? Math.min(1, Math.max(0, Math.min(a - th0, th0 + thL - a) / 0.5)) : 1; return 0.17 + FL * bell + hips + deep * edge * u ** 1.15 * (n > 0 ? n ** 0.75 : n);
+      };
+      const NA = 110, NR = 14, sg = new THREE.CylinderGeometry(1, 1, LEN, NA, NR, true, th0, thL), sp0 = sg.getAttribute('position') as THREE.BufferAttribute; for (let k = 0; k < sp0.count; k++) { const a = th0 + ((k % (NA + 1)) / NA) * thL, u = 0.5 - sp0.getY(k) / LEN, r = rim(a, u); sp0.setXYZ(k, Math.sin(a) * r, sp0.getY(k), Math.cos(a) * r); }
+      sg.computeVertexNormals(); if (!gap) { const N = sg.getAttribute('normal') as THREE.BufferAttribute, v = new THREE.Vector3(), w = new THREE.Vector3(); for (let r = 0; r <= NR; r++) { const a = r * (NA + 1), b = a + NA; v.fromBufferAttribute(N, a).add(w.fromBufferAttribute(N, b)).normalize(); N.setXYZ(a, v.x, v.y, v.z); N.setXYZ(b, v.x, v.y, v.z); } } // no seam down the front
+      const sk = new THREE.Mesh(sg, new THREE.MeshStandardMaterial({ map: wool, color: sp.skirt.color ?? sp.coat, roughness: 0.88, side: THREE.DoubleSide, name: sp.skirt.color ? '' : 'coat' })); sk.scale.set(1, 1, 0.82);
+      const line = (f: (k: number) => THREE.Vector3, n: number, r: number, closed = false) => sk.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(Array.from({ length: n }, (_, k) => f(k / (closed ? n : n - 1))), closed), n * 2, r, 5, closed), trim)), at = (a: number, u: number) => new THREE.Vector3(Math.sin(a) * rim(a, u), LEN * (0.5 - u), Math.cos(a) * rim(a, u));
+      line((k) => at(th0 + k * thL, 1), 84, 0.0095, !gap); if (gap) for (const a of [th0, th0 + thL]) line((k) => at(a, k), 8, 0.009); // the hem, and the open edges
+      else { const band = new THREE.Mesh(new THREE.LatheGeometry([[0.166, 0.05], [0.176, 0.045], [0.181, 0.01], [0.182, -0.03], [0.174, -0.036]].map(([x, y]) => new THREE.Vector2(x, y)), 44), new THREE.MeshStandardMaterial({ map: wool, color: new THREE.Color(sp.coatTrim).lerp(new THREE.Color(sp.coat), 0.72), roughness: 0.7, side: THREE.DoubleSide })); band.position.y = LEN / 2 + 0.005; sk.add(band); }
       attach(bone('pelvis'), sk, W(0, 1.0 - sp.skirt.length / 2, -0.005));
     }
     if (sp.belt) { // a leather belt at the waist with a brass buckle
@@ -330,8 +333,8 @@ function capeCloth() {
 /** the looks, from docs/story.md */
 export const LOOKS: Record<string, PersonSpec> = {
   cass: { hair: 'long', hairColor: '#2a2630', coat: '#2a2e3a', coatTrim: '#9fb4ff', boots: '#18161c', skirt: { length: 0.44, flare: 0.07, open: 0.9 }, trousers: '#3a3c4c', belt: '#5a3a26', buttons: true, scarf: '#6a1f2e', helmetUnderArm: true, scale: 1.03 },
-  painter: { hair: 'long', hairColor: '#0a0608', coat: '#2a1420', coatTrim: '#e86aa0', boots: '#120c10', skirt: { length: 0.98, flare: 0.3, color: '#241018' }, wideHat: '#141016', brush: true, smudge: '#e86aa0', scale: 1.08 },
-  brine: { hair: 'buns', hairColor: '#cfc8bc', coat: '#3a4a3a', coatTrim: '#8a6a3a', boots: '#241a16', skirt: { length: 0.92, flare: 0.26, color: '#2e3a34' }, shawls: ['#6a5a3a', '#4a5a6a', '#6a3a4a', '#3f5a44'], crab: true, scale: 0.93, girth: 1.14 },
+  painter: { hair: 'long', hairColor: '#0a0608', coat: '#2a1420', coatTrim: '#e86aa0', boots: '#120c10', skirt: { length: 0.98, flare: 0.21, color: '#241018' }, wideHat: '#141016', brush: true, smudge: '#e86aa0', scale: 1.08 },
+  brine: { hair: 'buns', hairColor: '#cfc8bc', coat: '#3a4a3a', coatTrim: '#8a6a3a', boots: '#241a16', skirt: { length: 0.92, flare: 0.21, color: '#2e3a34' }, shawls: ['#6a5a3a', '#4a5a6a', '#6a3a4a', '#3f5a44'], crab: true, scale: 0.93, girth: 1.14 },
   mara: { hair: 'long', hairColor: '#4a6a68', coat: '#27484a', coatTrim: '#8ad0d8', boots: '#1a2224', skirt: { length: 0.98, flare: 0.24, color: '#1e3a3e' }, shawls: ['#3a6a6a', '#2c5254'], scale: 1.0 },
   clerk: { hair: 'simpleparted', hairColor: '#1c1a20', coat: '#c8c8d0', coatTrim: '#3a3840', boots: '#14121a', skirt: { length: 0.56, flare: 0.075, open: 0.3 }, trousers: '#24222c', buttons: true, box: true, bowler: '#17151c' },
   // Captain Harrow: a long naval coat kept perfectly, brass where brass should be, grey hair, and one red scarf she has never explained
