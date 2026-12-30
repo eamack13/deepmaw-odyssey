@@ -338,6 +338,6 @@ export const LOOKS: Record<string, PersonSpec> = {
   harrow: { hair: 'buns', hairColor: '#8c8c90', coat: '#26323e', coatTrim: '#a8894a', boots: '#14161a', skirt: { length: 0.62, flare: 0.09, open: 0.7 }, trousers: '#1c232b', belt: '#3a2a20', buttons: true, scarf: '#7a1f2a', cap: '#26323e', scale: 1.04 },
   hand: { hair: 'simpleparted', hairColor: '#3a3028', coat: '#3f4a50', coatTrim: '#59646c', boots: '#1a1a1c', skirt: { length: 0.3, flare: 0.05, open: 0.2 }, trousers: '#2a3036', buttons: true, box: true, lantern: true, scale: 0.99 },
   // Aster Vale: short grey hair, overalls the colour of a clear evening, ink on both hands
-  aster: { hair: 'simpleparted', hairColor: '#a9a9ae', coat: '#5b76a6', coatTrim: '#e2d3ac', boots: '#6a4a34', skirt: { length: 0.3, flare: 0.05, open: 0.2 }, trousers: '#46608c', belt: '#7a5638', buttons: true, scale: 0.97 },
+  aster: { hair: 'simpleparted', hairColor: '#a9a9ae', coat: '#5b76a6', coatTrim: '#e2d3ac', boots: '#2e2622', skirt: { length: 0.3, flare: 0.05, open: 0.2 }, trousers: '#46608c', belt: '#7a5638', buttons: true, scale: 0.97 },
   wren: { hair: 'buns', hairColor: '#1c1418', coat: '#2a2234', coatTrim: '#ffb35a', boots: '#241a16', skirt: { length: 0.78, flare: 0.2, color: '#221c2a' }, cape: '#1a1624', lantern: true, scale: 0.96 },
 };

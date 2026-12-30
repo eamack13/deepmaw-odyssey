@@ -58,7 +58,7 @@ export class FlightRun {
 
   constructor(private D: DeepAPI, private s: GameState, zone: number) {
     this.zone = zone;
-    this.st = planeStats(s.sky, totalRelics(s));
+    this.st = planeStats(s.sky, totalRelics(s), !!s.small.days.walls);
     this.p = launchPlane(this.st);
     this.tier = craftTier(s.sky);
     this.morph = morphStage(s.sky);

@@ -24,6 +24,17 @@ export class View {
     const S = this.sun; S.castShadow = true; S.shadow.mapSize.setScalar(q === 'low' ? 1024 : 2048); S.shadow.bias = -0.0004; S.shadow.normalBias = 0.05; const c = S.shadow.camera; c.near = 10; c.far = 330;
     const ins = (g: THREE.BufferGeometry, col: number, n: number) => { const m = new THREE.InstancedMesh(g, new THREE.MeshBasicMaterial({ color: col }), n); m.frustumCulled = false; m.count = 0; this.scene.add(m); return m; }; this.shots = ins(new THREE.ConeGeometry(0.07, 0.7, 5).rotateX(Math.PI / 2), 0xfff6d8, 90); this.bad = ins(new THREE.OctahedronGeometry(0.24, 0), 0xc9a0ff, 60); this.bits = ins(new THREE.PlaneGeometry(0.2, 0.26), 0xffffff, 260); (this.bits.material as THREE.MeshBasicMaterial).side = THREE.DoubleSide; this.trail = ins(new THREE.BoxGeometry(0.035, 0.035, 0.34), 0xffffff, 46); (this.trail.material as THREE.MeshBasicMaterial).transparent = true; (this.trail.material as THREE.MeshBasicMaterial).opacity = 0.55;
   }
+  /** the Lighthouse, seen from here: a star too low over the ice. Aster walks up behind you to look at it; `null` puts them both back */
+  private home: THREE.Mesh | null = null; homeward: THREE.Vector3 | null = null;
+  lookHome(f: Frame | null) {
+    if (this.home) { this.scene.remove(this.home); this.home.geometry.dispose(); (this.home.material as THREE.Material).dispose(); this.home = null; } const A = this.aster.group; A.removeFromParent(); this.scene.add(A);
+    this.homeward = null; if (!f) { const h = new Frame(SPOT.aster, SPOT.flower); this.seat(A, h, ground(SPOT.aster)); return; }
+    const up = f.up(), base = f.pos(ground(f.up())), side = f.clone().glide(2.1, 0.5), out = new THREE.Vector3(0, 0, 1).applyQuaternion(f.q); this.seat(A, side, ground(side.up()));
+    this.homeward = new THREE.Vector3(-0.9, -0.13, 0.55).applyQuaternion(f.q).normalize(); // the sun has just gone
+    this.home = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uT: U.uT }, vertexShader: 'varying vec2 v; void main(){ v = uv * 2. - 1.; vec4 p = modelViewMatrix * vec4(0., 0., 0., 1.); p.xy += position.xy * 7.; gl_Position = projectionMatrix * p; }',
+      fragmentShader: 'varying vec2 v; uniform float uT; void main(){ float d = length(v), t = mod(uT, 14.), k = 0.42 + 0.9 * (smoothstep(0., .5, t) - smoothstep(.9, 2.4, t)); float c = exp(-d * 16.) * 2.4 + exp(-d * 4.5) * .28 + (exp(-abs(v.x) * 60.) * exp(-abs(v.y) * 5.) + exp(-abs(v.y) * 60.) * exp(-abs(v.x) * 5.)) * .6; gl_FragColor = vec4(vec3(1., .86, .58) * c * k * smoothstep(1., .7, d), 1.); }' }));
+    this.home.position.copy(base).addScaledVector(out, 60).addScaledVector(up, -5.5).add(new THREE.Vector3(12, 0, 0).applyQuaternion(f.q)); this.scene.add(this.home);
+  }
   ready() { return Promise.all([this.aster.loaded, this.diver.loaded]).then(() => { settle(this.aster.group); settle(this.diver.group); }); }
   async warm() { const R3 = getGL().renderer; R3.shadowMap.enabled = true; R3.shadowMap.type = THREE.PCFSoftShadowMap; this.plane.group.visible = true; await R3.compileAsync(this.scene, this.cam); this.plane.group.visible = false; }
   /** a direction for the sun, and how far the moon has got in front of it */
