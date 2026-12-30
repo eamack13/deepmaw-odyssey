@@ -392,3 +392,7 @@ for 3 s and measures kit triangles (20,604 today, 15,000 required), and prints w
     Medium, 90 on Low; up to three times that through the sight), painted cards beyond, from eight sides and from above.
 142. **Planes are never turned round at the edge of the map** (2026-12-30, the owner's request; replaces the pilot who banked for
     home). The same hills and river are carried on past the edge in every direction, laid in squares as you fly.
+143. **The enemy's head is four plain files** (2026-12-30): `ai/nav.ts`, `driver.ts`, `senses.ts`, `gunner.ts`, joined by `ai/brain.ts`. No drawing in
+    any of them. Crews share one report board per side, and a report takes 1.5 s to reach the others. F4 shows it all (`ai/minds.ts`).
+144. **Beached tanks can claw free, and railings do not stop shells** (2026-12-30). A hull lying on a bank with its wheels in the air used to
+    be stuck for good, for the player too; bridges now have earth ramps at both ends, so there is no lip to climb.
