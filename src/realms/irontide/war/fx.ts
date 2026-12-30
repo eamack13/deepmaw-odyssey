@@ -11,7 +11,7 @@ const FIRE = 4, SPARK = 6, GLOW = 7;
 const MAX_SMOKE = 900, MAX_GLOW = 420, MAX_DEBRIS = 160, MAX_TRACERS = 160, MAX_CRATERS = 120;
 
 const VERT = /* glsl */`
-attribute vec4 aPos; attribute vec4 aCol; attribute vec4 aRot; // aPos: centre + size; aRot: angle, atlas cell, age 0..1, heat inside
+attribute vec4 aPos; attribute vec4 aCol; attribute vec4 aRot; attribute float aGnd; varying float vOff; // aPos: centre + size; aRot: angle, atlas cell, age 0..1, heat inside
 uniform vec3 uSun; varying vec4 vCol; varying vec2 vUv2; varying vec2 vP; varying vec3 vSun; varying vec3 vUp; varying vec3 vEye; varying vec3 vAge;
 #include <fog_pars_vertex>
 void main() {
@@ -25,13 +25,13 @@ void main() {
     vCol.a *= smoothstep(1.0, 3.0 + aPos.w, -mvPosition.z);
   #endif
   vP = p * 2.0; vSun = mat3(viewMatrix) * uSun; vUp = mat3(viewMatrix) * vec3(0.0, 1.0, 0.0); vEye = normalize(mvPosition.xyz); vAge = vec3(aRot.z, aRot.w, fract(aPos.w * 0.13 + aRot.x));
-  mvPosition.xy += p * aPos.w;
+  mvPosition.xy += p * aPos.w; vOff = (aPos.y + dot(vec3(p, 0.0), vUp) * aPos.w - aGnd) / (0.12 + aPos.w * 0.3); // how far above the ground, in puffs: it thins into the ground instead of being cut by it
   vec2 cell = vec2(mod(aRot.y, 4.0), 1.0 - floor(aRot.y / 4.0)); vUv2 = (cell + uv) / vec2(4.0, 2.0);
   gl_Position = projectionMatrix * mvPosition;
   #include <fog_vertex>
 }`;
 const FRAG = /* glsl */`
-uniform sampler2D map; uniform vec3 uSunC; uniform vec3 uAmb; varying vec4 vCol; varying vec2 vUv2; varying vec2 vP; varying vec3 vSun; varying vec3 vUp; varying vec3 vEye; varying vec3 vAge;
+uniform sampler2D map; uniform vec3 uSunC; uniform vec3 uAmb; varying vec4 vCol; varying vec2 vUv2; varying vec2 vP; varying vec3 vSun; varying vec3 vUp; varying vec3 vEye; varying vec3 vAge; varying float vOff;
 #include <fog_pars_fragment>
 void main() {
   #ifndef GLOWS
@@ -39,7 +39,7 @@ void main() {
     vec2 cell0 = floor(vUv2 * vec2(4.0, 2.0)) / vec2(4.0, 2.0), in0 = vUv2 - cell0, stir = texture2D(map, cell0 + clamp(vec2(in0.y * 2.0, in0.x * 0.5) * 0.5 + vec2(0.06, 0.12), vec2(0.005), vec2(0.245, 0.495))).ra - 0.5;
     vec4 t = texture2D(map, cell0 + clamp(in0 + stir * vec2(0.030, 0.060) * (0.4 + vAge.x), vec2(0.003), vec2(0.247, 0.497)));
     // it does not fade like a picture: it frays, thin parts first
-    float gone = vAge.x * vAge.x * 0.75, a = smoothstep(gone, gone + 0.95, t.a * (0.8 + 0.4 * t.r)); a = a * (1.25 - 0.25 * a) * vCol.a; if (a < 0.004) discard;
+    float gone = vAge.x * vAge.x * 0.75, a = smoothstep(gone, gone + 0.95, t.a * (0.8 + 0.4 * t.r)); a = a * (1.25 - 0.25 * a) * vCol.a * smoothstep(0.0, 1.0, vOff); if (a < 0.004) discard;
   #else
     vec4 t = texture2D(map, vUv2); float a = t.a * vCol.a; if (a < 0.004) discard;
   #endif
@@ -69,11 +69,11 @@ export const WIND: [number, number] = [1.7, 0.7];
 /** one instanced batch of camera-facing puffs */
 class Puffs {
   readonly mesh: THREE.Mesh; private live: P[] = []; private free: P[] = [];
-  private aPos: THREE.InstancedBufferAttribute; private aCol: THREE.InstancedBufferAttribute; private aRot: THREE.InstancedBufferAttribute; private geo = new THREE.InstancedBufferGeometry();
-  constructor(private max: number, map: THREE.Texture, private glow: boolean) {
+  private aPos: THREE.InstancedBufferAttribute; private aCol: THREE.InstancedBufferAttribute; private aRot: THREE.InstancedBufferAttribute; private aGnd: THREE.InstancedBufferAttribute; private geo = new THREE.InstancedBufferGeometry();
+  constructor(private max: number, map: THREE.Texture, private glow: boolean, private T: Terrain) {
     const q = new THREE.PlaneGeometry(1, 1); this.geo.index = q.index; this.geo.setAttribute('position', q.getAttribute('position')); this.geo.setAttribute('uv', q.getAttribute('uv'));
     const at = (n: number) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(max * n), n); a.setUsage(THREE.DynamicDrawUsage); return a; };
-    this.aPos = at(4); this.aCol = at(4); this.aRot = at(4); this.geo.setAttribute('aPos', this.aPos); this.geo.setAttribute('aCol', this.aCol); this.geo.setAttribute('aRot', this.aRot); this.geo.instanceCount = 0;
+    this.aPos = at(4); this.aCol = at(4); this.aRot = at(4); this.aGnd = at(1); this.geo.setAttribute('aGnd', this.aGnd); this.geo.setAttribute('aPos', this.aPos); this.geo.setAttribute('aCol', this.aCol); this.geo.setAttribute('aRot', this.aRot); this.geo.instanceCount = 0;
     const m = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { map: { value: null }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uSunC: { value: new THREE.Color(0.6, 0.56, 0.48) }, uAmb: { value: new THREE.Color(0.6, 0.64, 0.7) } }]), defines: glow ? { GLOWS: '' } : {}, transparent: true, depthWrite: false, fog: true, blending: glow ? THREE.AdditiveBlending : THREE.NormalBlending });
     m.uniforms.map.value = map; this.mesh = new THREE.Mesh(this.geo, m); this.mesh.frustumCulled = false; this.mesh.renderOrder = glow ? 6 : 5;
   }
@@ -94,18 +94,18 @@ class Puffs {
   draw(eye: THREE.Vector3) {
     let L = this.live;
     if (!this.glow) { for (const p of L) p.d = (p.x - eye.x) ** 2 + (p.y - eye.y) ** 2 + (p.z - eye.z) ** 2; L = [...L].sort((a, b) => b.d - a.d); } // smoke blends, so the farthest goes first
-    const A = this.aPos.array, C = this.aCol.array, R = this.aRot.array;
+    const A = this.aPos.array, C = this.aCol.array, R = this.aRot.array, H = this.aGnd.array;
     L.forEach((p, i) => {
       const k = 1 - p.life / p.max; A[i * 4] = p.x; A[i * 4 + 1] = p.y; A[i * 4 + 2] = p.z; A[i * 4 + 3] = p.size;
       C[i * 4] = p.c0.r + (p.c1.r - p.c0.r) * k; C[i * 4 + 1] = p.c0.g + (p.c1.g - p.c0.g) * k; C[i * 4 + 2] = p.c0.b + (p.c1.b - p.c0.b) * k; C[i * 4 + 3] = p.a * Math.min(1, (1 - k) * (this.glow ? 1.6 : 2.6)) * (this.glow ? 1 : Math.min(1, 0.35 + (p.max - p.life) * 7));
-      R[i * 4] = p.rot; R[i * 4 + 1] = p.cell; R[i * 4 + 2] = k; R[i * 4 + 3] = p.heat;
+      R[i * 4] = p.rot; R[i * 4 + 1] = p.cell; R[i * 4 + 2] = k; R[i * 4 + 3] = p.heat; if (!this.glow) H[i] = p.d < 160000 && p.y < 200 ? heightAt(this.T, p.x, p.z) : -999;
     });
-    this.geo.instanceCount = L.length; this.aPos.needsUpdate = this.aCol.needsUpdate = this.aRot.needsUpdate = true;
+    this.geo.instanceCount = L.length; this.aPos.needsUpdate = this.aCol.needsUpdate = this.aRot.needsUpdate = this.aGnd.needsUpdate = true;
   }
   dispose() { this.geo.dispose(); (this.mesh.material as THREE.Material).dispose(); }
 }
 
-const rnd = (a: number, b: number) => a + Math.random() * (b - a), V0 = new THREE.Vector3(), tv = new THREE.Vector3(), tw = new THREE.Vector3(), tc = new THREE.Color();
+export const rnd = (a: number, b: number) => a + Math.random() * (b - a), V0 = new THREE.Vector3(), tv = new THREE.Vector3(), tw = new THREE.Vector3(), tc = new THREE.Color();
 /** a broken clod or splinter: no two sides alike */
 function shard() { const g = new THREE.IcosahedronGeometry(0.15, 0), P = g.getAttribute('position') as THREE.BufferAttribute; for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), k = 0.75 + 0.5 * Math.abs(Math.sin(x * 71 + y * 53 + z * 37)); P.setXYZ(i, x * k * 1.35, y * k * 0.7, z * k); } g.computeVertexNormals(); return g; }
 const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), SC = new THREE.Vector3(), UP = new THREE.Vector3(0, 0, 1), NONE = new THREE.Matrix4().makeScale(0, 0, 0);
@@ -118,7 +118,7 @@ export class Fx {
   private trMesh: THREE.Mesh;
   constructor(public scene: THREE.Scene, public T: Terrain) {
     this.map = new THREE.TextureLoader().load(puffsUrl); this.map.colorSpace = THREE.SRGBColorSpace;
-    this.smokes = new Puffs(MAX_SMOKE, this.map, false); this.glows = new Puffs(MAX_GLOW, this.map, true);
+    this.smokes = new Puffs(MAX_SMOKE, this.map, false, this.T); this.glows = new Puffs(MAX_GLOW, this.map, true, this.T);
     this.bitMesh = new THREE.InstancedMesh(shard(), new THREE.MeshStandardMaterial({ color: 0x4a3a2c, roughness: 0.95, flatShading: true }), MAX_DEBRIS); this.bitMesh.castShadow = true;
     const cc = document.createElement('canvas'); cc.width = cc.height = 128; const x = cc.getContext('2d')!;
     for (let i = 0; i < 26; i++) { const a = (i / 26) * 6.283, r = 40 + Math.random() * 22; x.strokeStyle = `rgba(34,26,18,${0.12 + Math.random() * 0.2})`; x.lineWidth = 5 + Math.random() * 7; x.lineCap = 'round'; x.beginPath(); x.moveTo(64, 64); x.lineTo(64 + Math.cos(a) * r, 64 + Math.sin(a) * r); x.stroke(); } // thrown earth
@@ -195,6 +195,21 @@ export class Fx {
   smoke(pos: THREE.Vector3, dark: boolean, size = 1) { this.spawn(this.puff(), pos, new THREE.Vector3(rnd(-0.75, 0.75), rnd(3, 5), rnd(-0.75, 0.75)), rnd(4, 7.5), 1.5 * size, 0.95 * size, dark ? 0x2a2622 : 0xc8c0b4, dark ? 0x5a5650 : 0xe0d8d0, 1.2, dark ? 0.62 : 0.5); }
   /** a cloud of ink: thick, dark, slow */
   ink(pos: THREE.Vector3, size: number) { this.spawn(this.puff(), pos, new THREE.Vector3(rnd(-0.6, 0.6), rnd(-0.1, 0.5), rnd(-0.6, 0.6)), rnd(2.4, 3.6), size, size * 0.12, 0x1c1a26, 0x34303c, 0.05, 0.78); }
+  /** through the plate: a white flash, a jet of sparks back out of the hole, and a glow from inside it */
+  pierced(at: THREE.Vector3, dir: THREE.Vector3, n: THREE.Vector3) {
+    const o = tv.copy(at).addScaledVector(n, 0.15).clone(); this.spawn(GLOW, o, V0, 0.09, 3.4, 9, 0xffffff, 0xff8a30); this.spawn(this.fireball(), o, n.clone().multiplyScalar(2), 0.3, 0.8, 1.5, 0xfff0c0, 0xff5010);
+    for (let i = 0; i < 12; i++) this.spawn(SPARK, o, n.clone().multiplyScalar(rnd(5, 13)).add(new THREE.Vector3(rnd(-2.6, 2.6), rnd(-1.5, 3), rnd(-2.6, 2.6))), rnd(0.25, 0.6), 0.32, 0, 0xffffff, 0xff9030, -10); for (let i = 0; i < 4; i++) this.spawn(SPARK, o, dir.clone().multiplyScalar(-rnd(2, 6)).add(new THREE.Vector3(rnd(-1, 1), rnd(0, 2), rnd(-1, 1))), 0.5, 0.26, 0, 0xffe0a0, 0xff6020, -8); this.smoke(o, true, 0.35);
+  }
+  /** skated off: a long streak of sparks the way it went */
+  skid(at: THREE.Vector3, v: THREE.Vector3) { const d = v.clone().normalize(); for (let i = 0; i < 18; i++) this.spawn(SPARK, at, d.clone().multiplyScalar(rnd(10, 38)).add(new THREE.Vector3(rnd(-1.6, 1.6), rnd(-0.8, 2), rnd(-1.6, 1.6))), rnd(0.22, 0.62), rnd(0.2, 0.42), 0, 0xffffff, 0xffb050, -9); this.spawn(GLOW, at, V0, 0.06, 1.8, 6, 0xffe8c0, 0xffa040); }
+  /** stopped: a flat fan along the plate, and a puff of paint */
+  flat(at: THREE.Vector3, n: THREE.Vector3) { const a = new THREE.Vector3(0, 1, 0).cross(n); if (a.lengthSq() < 0.01) a.set(1, 0, 0); a.normalize(); const b = n.clone().cross(a); for (let i = 0; i < 14; i++) { const k = (i / 14) * 6.283 + rnd(-0.2, 0.2), sp = rnd(5, 12); this.spawn(SPARK, at, a.clone().multiplyScalar(Math.cos(k) * sp).addScaledVector(b, Math.sin(k) * sp).addScaledVector(n, rnd(0.4, 1.6)), rnd(0.15, 0.36), 0.28, 0, 0xffe8c0, 0xff9040, -8); } this.spawn(this.puff(), at, n.clone().multiplyScalar(1.6), 0.8, 0.5, 1.1, 0x8a857c, 0x9a958c, 0.2, 0.42); }
+  /** a track gone: links in the air */
+  links(at: THREE.Vector3, n: THREE.Vector3) { for (let i = 0; i < 7; i++) { const b = this.bits[this.nextBit]; this.nextBit = (this.nextBit + 1) % MAX_DEBRIS; b.p.copy(at); b.v.set(n.x * rnd(2, 6) + rnd(-2, 2), rnd(3, 8), n.z * rnd(2, 6) + rnd(-2, 2)); b.w.set(rnd(-12, 12), rnd(-12, 12), rnd(-12, 12)); b.s = rnd(0.35, 0.55); b.life = 4; } this.spark(at, 6); }
+  /** burning powder forced out of a hatch: a roaring upright tongue */
+  jet(pos: THREE.Vector3, k: number) { for (let i = 0; i < 2; i++) this.spawn(this.fireball(), pos, new THREE.Vector3(rnd(-1, 1), rnd(11, 19) * k, rnd(-1, 1)), rnd(0.28, 0.5), 0.7 * k, 2.2 * k, 0xfff2c8, 0xff6a18); if (Math.random() < 0.4) this.spawn(SPARK, pos, new THREE.Vector3(rnd(-3, 3), rnd(14, 24), rnd(-3, 3)), rnd(0.5, 1), 0.35, 0, 0xffffff, 0xffa040, -12); if (Math.random() < 0.3) this.smoke(pos, true, 0.8); }
+  /** plates and hatches, thrown high */
+  shards(pos: THREE.Vector3, size: number) { for (let i = 0; i < 5 + size * 3; i++) { const b = this.bits[this.nextBit]; this.nextBit = (this.nextBit + 1) % MAX_DEBRIS; const a = Math.random() * 6.28, sp = rnd(2, 8); b.p.copy(pos); b.v.set(Math.cos(a) * sp, rnd(8, 16), Math.sin(a) * sp); b.w.set(rnd(-14, 14), rnd(-14, 14), rnd(-14, 14)); b.s = rnd(0.5, 1.2); b.life = 5; } }
   /** a tall column that leans with the wind: something burning a long way off, or a chimney */
   column(pos: THREE.Vector3, size = 1) { this.spawn(this.puff(), pos, new THREE.Vector3(rnd(1.2, 2.2), rnd(5, 7) , rnd(0.2, 0.9)), 11 * Math.sqrt(size), 2.6 * size, 1.5 * size, 0x26221f, 0x6a645e, 0.55, 0.55); }
   /** a missile's trail: thin, white, and it hangs where it was laid */

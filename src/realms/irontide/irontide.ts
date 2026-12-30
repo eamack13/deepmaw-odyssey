@@ -39,7 +39,7 @@ export function irontideRealm(game: Game): Realm {
   function startBattle(i: number, hero = false) {
     bi = i; heroic = hero; quit = false; camp.close(); view?.dispose(); battle?.dispose();
     battle = new Battle3D(i === RANGE_I ? RANGE : MISSIONS[i], { up: s.iron.up, tank: s.iron.tank, crew: s.iron.crew, heroic: hero, assist: s.iron.opts.assist, fate: String(s.odyssey.flags.gallowFate ?? '') }, s.settings.quality, s.settings.reducedMotion);
-    view = new BattleView3D(D, battle, s.iron.opts); view.quality = s.settings.quality; view.calm = s.settings.reducedMotion; view.shakeAmt = shakeOf(game); paused = false;
+    view = new BattleView3D(D, battle, s.iron.opts); view.quality = s.settings.quality; view.calm = battle.still = s.settings.reducedMotion; view.shakeAmt = shakeOf(game); paused = false;
     mode = 'battle'; showGL(true);
     D.audio.musicSet(ODYSSEY_MOODS.ironBattle);
   }
