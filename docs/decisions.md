@@ -402,3 +402,10 @@ for 3 s and measures kit triangles (20,604 today, 15,000 required), and prints w
 146. **Springs by weight** (2026-12-30). The Maus bobs at 1.2 times a second as the document asks; lighter tanks ride stiffer (up to 2.3).
 147. **Ramming** (2026-12-30): damage goes with speed squared and the other's share of the weight, never over 35% of a tank at once, never between
     friends. A tank pushed by one 1.6 times its weight skids instead of holding like a post.
+148. **Armour is cut from the drawn tank, and one function decides every shot** (2026-12-30). `war/armour.ts` takes its plates from the shapes the
+    player sees (within 10 cm), so turrets can be hit and slopes count. The sight, the shell and the enemy gunners all ask the same `shoot()`, so
+    they cannot disagree. There is no random roll. One hit never takes more than 35% of the Maus.
+149. **The hit camera** (2026-12-30): 1.5 s, under the map (or in the dark corner of the sight), can be switched off on the pause card. Drawn only for
+    shots of yours that go through.
+150. **The convoy keeps behind the Maus, and the lantern must be attacked from close by** (2026-12-30). The better enemy won both missions by itself
+    in under 200 s: the carriers drove out in front, and four tanks shelled the lantern from 420 m. Raiders now have to come within 130 m of it.
