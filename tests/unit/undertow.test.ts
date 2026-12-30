@@ -30,3 +30,17 @@ describe('the Undertow’s rooms', () => {
   });
   it('hold no more locked doors than keys', () => { for (const a of Object.values(AREAS)) { const doors = a.rooms.reduce((n, r) => n + Object.values(r.doors).filter((k) => k === 'k').length, 0) / 2, keys = a.rooms.reduce((n, r) => n + Object.values(r.put ?? {}).filter((t) => t.k === 'chest' && t.has === 'key').length, 0); expect(keys, a.id).toBe(doors); } });
 });
+
+import { Under, still } from '../../src/systems/undertow/sim';
+import { everything } from '../../src/systems/undertow/bot';
+import { freshUnder, underLight } from '../../src/systems/undertow/state';
+/** what the realm does with what the rules say */
+export function answer(s: Under) { for (const e of s.ev.splice(0)) { if (e.k === 'stairs' && e.thing?.k === 'stairs') { s.go(e.thing.to, e.thing.room); s.held = false; } else if (e.k === 'home') s.held = false; else if (e.k === 'bell') { s.u.bell = true; s.held = false; } } }
+describe('the Undertow, played', () => {
+  it('can be finished by hand: every tool, weight, chest and the bell', () => {
+    const u = freshUnder(), s = new Under(u), B = everything(s); let n = 0, hurts = 0; const by: Record<string, number> = {};
+    try { for (; n < 60 * 3600; n++) { s.hp = s.max; const p = B.next(); if (p.done) break; s.update(1 / 60, p.value ?? still()); const h = s.ev.filter((e) => e.k === 'hurt').length; if (h) { hurts += h; by[s.room.id] = (by[s.room.id] ?? 0) + h; } answer(s); } } catch (e) { throw new Error(`${(e as Error).message} after ${(n / 60).toFixed(0)}s: tools ${u.tools} keys ${JSON.stringify(u.keys)} foes ${s.foes.map((f) => f.k + '/' + f.mode + '@' + f.x.toFixed() + ',' + f.y.toFixed())} blocks ${s.blocks.map((b) => b.x + ',' + b.y)} me ${s.x.toFixed()},${s.y.toFixed()} ${s.dir} pegs ${s.pegs}`); }
+    console.log('the bell after', (n / 3600).toFixed(1), 'minutes,', hurts, 'knocks', JSON.stringify(by), 'falls', u.falls);
+    expect(u.bell).toBe(true); expect(u.tools).toEqual(['bell', 'anchor', 'lamp']); expect(u.weights.length).toBe(4); expect(u.air).toBe(Object.values(AREAS).flatMap((a) => a.rooms).flatMap((r) => Object.values(r.put ?? {})).filter((t) => t.k === 'chest' && t.has === 'air').length); expect(underLight(u)).toBe(24);
+  });
+});

@@ -24,7 +24,7 @@ export const AREAS: Record<AreaId, AreaDef> = {
     { id: 'kelpgate', at: [0, 0], doors: { e: 'o', s: 'o' }, name: 'THE GREEN DOOR', put: { 1: { k: 'stairs', to: 'kelp', room: 'nave' }, 2: { k: 'chalk', text: 'NOT THIS ONE.' } }, plan: [
       '"".####1####."".', '"..#...2...#..".', '...#.......#....', '................', '.".........."...', '"..*..""..*...".', '""............""'] },
     { id: 'garden', at: [1, 0], doors: { w: 'o', e: 'o' }, name: 'THE DROWNED GARDEN', needs: 'anchor', plan: [
-      '""..~~~~~~~~..""', '"...~~~~~~~~...m', '....~~~~~~~~....', '..P.~~~~~~~~.P..', '....~~~~~~~~....', '"m..~~~~~~~~..."', '""..~~~~~~~~..""'] },
+      '""...~~~~~....""', '"....~~~~~....m.', '.....~~~~~......', '...P.~~~~~.P....', '.....~~~~~......', '"m...~~~~~....."', '""...~~~~~....""'] },
     { id: 'drain', at: [2, 0], doors: { w: 'o', e: 'o', s: 'o' }, name: 'UNDER THE DRAIN', put: { 1: { k: 'home' }, 2: { k: 'sign', text: 'NO ENTRY. NO EXIT. OTHERWISE, WELCOME. OFFICE OF DRAINS, SOUTH AND WEST.' } }, plan: [
       '#......11......#', '................', '..2..........*..', '................', '..,..........,..', '"..............*', '#"............"#'] },
     { id: 'baths', at: [3, 0], doors: { w: 'o', e: 'o' }, name: 'THE OLD BATHS', plan: [
@@ -84,7 +84,7 @@ export const AREAS: Record<AreaId, AreaDef> = {
     { id: 'gap', at: [2, 1], doors: { w: 'o', e: 'K', n: 'o', s: 'o' }, name: 'THE GAP', needs: 'anchor', plan: [
       '...~~~....~~~...', '...~~~....~~~...', '...~~~....~~~...', '.P.~~~.PP.~~~.P.', '...~~~....~~~...', '...~~~....~~~...', '...~~~....~~~...'] },
     { id: 'pegs', at: [2, 0], doors: { s: 'o' }, name: 'UP AND DOWN', put: { 1: { k: 'chest', has: 'bigkey' } }, plan: [
-      '....l....r......', '....l....r......', '.S..l....r....1.', '....l....r......', '....l....r...###', '....l....r......', '....l....r......'] },
+      '*...r....r..l...', '*...r....r..l...', '..S.r.S..rS.l.1.', '....r....r..l...', '....r....r..l...', '*...r....r..l..S', '*...r....r..l...'] },
     { id: 'iron', at: [2, 2], doors: { n: 'o' }, name: 'THE SCALES', solve: 'plates', needs: 'anchor', put: { 1: { k: 'chest', has: 'air', when: 'solved' }, 2: { k: 'chalk', text: 'IRON COMES IF YOU PULL. DOORS DO NOT.' } }, plan: [
       '................', '..2.............', '................', '..........~~~~~.', '..._......~H..~.', '..........~~~~~.', '.......1........'] },
     { id: 'stalls', at: [3, 1], doors: { w: 'K' }, name: 'THE CHOIR', solve: 'boss', put: { 1: { k: 'boss', who: 'choir' }, 2: { k: 'weight' } }, plan: [
