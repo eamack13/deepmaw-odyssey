@@ -13,6 +13,8 @@ import { Fx } from './fx';
 import { Nav } from './ai/nav';
 import { crewStep, felt, newMind, Minds, type Mind, lane } from './ai/brain';
 import { MOODS } from './moods';
+import { Canteen, SOUP_TALK } from './canteen';
+import { cast } from '../../../story/cast';
 import { BARKS, SCRIPTS, cutLine, type MissionDef, type Script } from './missions';
 import { blast, bombBlast, facing, mmOf, shoot, weakSpot, type ModuleId, type Shot, type Stance } from './armour';
 import { LOOSE, PROJ, alongPath, fallTo, gunAngles, intercept, layOn, looseness, steady, steadyOf, stray, solveCharge, solveElevation, stepBallistic, shotResult, toward, G, type Round } from './ballistics';
@@ -70,7 +72,7 @@ export interface Objective { name: string; pos: THREE.Vector3; r: number; owner:
 
 export { MISSIONS, type MissionDef } from './missions';
 /** what you bring to a battle: the tank, its modules, the crew's ranks, and whether it is the heroic version */
-export interface Loadout { up: Record<string, number>; tank: string; crew: Record<string, number>; heroic: boolean; assist?: boolean; fate?: string; /** a throw of the dice: the ground is always the mission's own, but no two tries go the same way (0: always the same, for tests) */ dice?: number }
+export interface Loadout { up: Record<string, number>; tank: string; crew: Record<string, number>; heroic: boolean; assist?: boolean; fate?: string; /** what the Refraction has left lying about */ kept?: { canteen: boolean; medal: boolean }; /** a throw of the dice: the ground is always the mission's own, but no two tries go the same way (0: always the same, for tests) */ dice?: number }
 export const MAX_LIVES = 3, PLANE_CD = 30, STEP = 1 / 60;
 /** no single hit takes more than this share of your plane: one missile hurts, two leave you limping, three kill */
 export const PLANE_MAX_HIT = 0.4;
@@ -79,6 +81,7 @@ interface Pose { p: THREE.Vector3; q: THREE.Quaternion; yaw: number; pitch: numb
 
 let nextId = 1;
 export class Battle3D {
+  canteen: Canteen | null = null; private kept?: Loadout['kept']; private soupT = 24; private soupN = 0;
   T: Terrain; P: Physics; W: BattleWorld; fx: Fx; scene: THREE.Scene;
   units: Unit[] = []; shells: Shell[] = []; mines: Mine[] = []; flares: Flare[] = []; missiles: Missile[] = [];
   planes: { a: Aircraft; model: PlaneModel; respawn: number; mind?: Fighter; /** on the range: flies this circle, whatever happens */ ring?: { x: number; z: number; r: number; alt: number; v: number } }[] = [];
@@ -116,7 +119,7 @@ export class Battle3D {
   /** the crew's tricks: seconds until each is ready again, and what is running now */
   cds: Record<string, number> = {}; now = { boost: 0, fast: 1.5, brace: 0, puff: 0, steady: 0, rack: 0, charge: false }; private falling: { at: THREE.Vector3; t: number }[] = [];
   constructor(def: MissionDef, L: Loadout, quality: 'low' | 'medium' | 'high', calm = false) {
-    this.def = def; this.script = def.kind === 'range' ? RANGE_SCRIPT : SCRIPTS[def.kind]; this.play = tankDef(L.tank); this.heroic = L.heroic; this.crew = L.crew; this.up = L.up; this.assist = L.assist ?? true; this.fate = L.fate ?? '';
+    this.def = def; this.script = def.kind === 'range' ? RANGE_SCRIPT : SCRIPTS[def.kind]; this.play = tankDef(L.tank); this.heroic = L.heroic; this.crew = L.crew; this.up = L.up; this.assist = L.assist ?? true; this.fate = L.fate ?? ''; this.kept = L.kept;
     this.R = mulberry(def.seed * 97 + 5 + (L.heroic ? 1 : 0) + (L.dice ?? 0) * 7919);
     this.T = generate(def.seed, def.rail); if (def.kind === 'range') levelRange(this.T);
     if (def.kind !== 'range') { this.strip = findStrip(this.T, this.roadAt(0.9), (x, z) => this.open(x, z, 5)); if (this.strip) mow(this.T, this.strip); }
@@ -168,7 +171,7 @@ export class Battle3D {
     const south = this.roadAt(0.97); this.player = this.spawn(this.play.id, 0, south, Math.PI, { player: true });
     if (this.def.kind === 'range') { const st = this.player.st; st.spec = this.player.body.spec = { ...st.spec }; this.script.setup(this); this.sync(); return; }
     for (let i = 0; i < this.friends; i++) this.spawn('minnow', 0, this.near(south, 60), Math.PI);
-    this.script.setup(this); this.sync();
+    this.script.setup(this); if (this.kept?.canteen && this.def.i === 0) this.canteen = new Canteen(this); this.sync();
     // the ground has been fought over before
     for (let i = 0; i < 34; i++) { const p = this.near(this.roadAt(0.15 + this.R() * 0.75), 90); if (heightAt(this.T, p.x, p.z) > this.T.waterY + 1 && distToPolyline(p.x, p.z, this.T.road).d > 7) this.fx.crater(p.x, p.z, 1.4 + this.R() * 1.8); }
   }
@@ -182,13 +185,13 @@ export class Battle3D {
     const a = new Aircraft(p, team === 1 ? 0 : Math.PI, 100, team, { hp: 70, missiles: 2 }), model = makePlane(team === 1);
     this.scene.add(model.group); this.planes.push({ a, model, respawn: 0, mind: newFighter(this.R()) });
   }
-  event(kind: Ev['kind'], pos: THREE.Vector3 | CANNON.Vec3, text: string, mine = false) { this.events.push({ kind, pos: new THREE.Vector3(pos.x, pos.y, pos.z), text, t: 0, mine }); }
+  event(kind: Ev['kind'], pos: THREE.Vector3 | CANNON.Vec3, text: string, mine = false) { this.events.push({ kind, pos: new THREE.Vector3(pos.x, pos.y, pos.z), text: cast(text), t: 0, mine }); }
   unitPos(u: Unit) { const p = u.body.chassis.position; return new THREE.Vector3(p.x, p.y, p.z); }
   muzzlePos(u: Unit) { u.model.group.updateMatrixWorld(true); return u.model.muzzle.getWorldPosition(new THREE.Vector3()); }
   gunDir(u: Unit) { const q = new THREE.Quaternion(); u.model.muzzle.getWorldQuaternion(q); return new THREE.Vector3(0, 0, 1).applyQuaternion(q); }
 
   // ---------------------------------------------------------------- what is known, and what is said
-  say(who: string, text: string) { this.radio.push({ who, text, t: 0 }); if (this.radio.length > 5) this.radio.splice(1, 1); }
+  say(who: string, text: string) { this.radio.push({ who: cast(who), text: cast(text), t: 0 }); if (this.radio.length > 5) this.radio.splice(1, 1); }
   /** the crew remarks on something, if nobody has spoken for a while */
   private shoutT = [0, 0];
   /** a crew calls out, over its own tank: only near enough to hear, only one you can see, and not all at once */
@@ -834,7 +837,7 @@ export class Battle3D {
     }
   }
   private stepObjectives(dt: number) {
-    this.script.step(this, dt);
+    this.script.step(this, dt); this.canteen?.update(dt); if (this.kept?.medal && !this.still && (this.def.i === 0 || this.def.i === 9)) { this.soupT -= dt; if (this.soupT <= 0 && !this.radio.length) { this.soupT = 50 + Math.random() * 30; this.say('gallow', SOUP_TALK[this.soupN++ % SOUP_TALK.length]); } }
     for (const p of this.props) if (!p.alive && p.burnT > 0) { p.burnT -= dt; if (Math.random() < dt * 9) this.fx.smoke(p.pos.clone().add(new THREE.Vector3((Math.random() - 0.5) * p.r, 1, (Math.random() - 0.5) * p.r)), true, 2.2); if (p.burnT > 12 && Math.random() < dt * 12) this.fx.fire(p.pos.clone().add(new THREE.Vector3((Math.random() - 0.5) * p.r, 0, (Math.random() - 0.5) * p.r))); }
     // wrecks of older battles still smoulder on the skyline
     for (const w of this.W.dressing.wrecks) if (w.smokes && Math.random() < dt * 1.1) this.fx.column(w.pos);

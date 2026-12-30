@@ -2,6 +2,7 @@
 import { LORE_BY_ID } from '../lore/entries';
 import { perk } from '../systems/account';
 import type { CharId, GameState, Traits } from '../state/gamestate';
+import { cast, recast } from './cast';
 import { on } from '../refraction/mutators';
 import { rhyme } from '../refraction/rules';
 import { clampTrait } from '../state/gamestate';
@@ -108,7 +109,7 @@ export class DialogueRunner {
   get ctx() { return makeCtx(this.s); }
   get line(): Line | null { return this.lines[this.i] ?? null; }
   text(): string {
-    const l = this.line; if (!l) return ''; const t = resolve(l.t, this.ctx);
+    const l = this.line; if (!l) return ''; recast(this.s); const raw = resolve(l.t, this.ctx), t = this.scene.id.startsWith('fair_') || this.scene.id.startsWith('act_') || this.scene.id.startsWith('stall_') ? raw : cast(raw);
     // x-rhyme: whoever speaks last has to add something, and would rather not
     if (on(this.s, 'x-rhyme') && this.i === this.lines.length - 1) { const r = rhyme(l.s, this.scene.id.length + this.seed); if (r) return `${t} … ${r}`; }
     return t;

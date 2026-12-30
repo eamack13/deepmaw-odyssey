@@ -135,4 +135,42 @@ export const CHAPTER13B: Record<string, Scene> = {
   after_ask: { id: 'after_ask', lines: [{ s: 'narr', t: 'On the shelf in the Nest there’s a photograph, very wet, of two people laughing. Some days she can’t find a word all morning. She always finds that.' }], fx: { flags: { nestPhoto: true }, aff: { pip: 8, bramble: 8 } } },
   after_way: { id: 'after_way', lines: [{ s: 'narr', t: 'There’s a painting in the Nest that’s hung the wrong way round. Pip’s never asked. It says Left at the split rock. Follow the warm.' }], fx: { flags: { wayHome: true }, aff: { bramble: 8 } } },
   after_ladder: { id: 'after_ladder', lines: [{ s: 'narr', t: 'Pip will tell you about a stranger who once held a ladder for an hour and didn’t say a word. He’s never got over it. He does you a very good price.' }], fx: { flags: { pipOwes: true }, aff: { pip: 10 } } },
+
+  // ---------------------------------------------------------------- in the square, afterwards
+  stall_first: { id: 'stall_first', who: 'gallow', lines: [
+    { s: 'gallow', t: 'FLOWERS! GET YOUR— oh. Hello. You’re close. I needn’t shout. I do, though. I like it.' },
+    { s: 'gallow', t: 'Sixty years I’ve had this stall. Never saw a war. There was one, I’m told. A boy I knew led a column in it. He’s very well. He writes.' },
+    { s: 'gallow', t: 'Somebody told me to go home, once, at a fair. I was going to follow a drum. I’ve wondered since. Small thing, isn’t it? Going home.' },
+    { s: 'gallow', t: 'Take one. For somebody. They’re no good if you keep them.' },
+  ], fx: { aff: { gallow: 6 }, flags: { stallMet: true } }, choices: [
+    { t: 'One for Wren.', to: 'stall_wren' }, { t: 'One for Cassius.', to: 'stall_cass', cond: (c) => !!c.flag('metCass') }, { t: 'One for the Painter.', to: 'stall_painter', cond: (c) => !!c.flag('metPainter') },
+  ] },
+  stall_pick: { id: 'stall_pick', who: 'gallow', lines: [
+    { s: 'gallow', t: 'Fresh in! I sang to them. They grew anyway. Who’s it for today?' },
+  ], choices: [
+    { t: 'One for Wren.', to: 'stall_wren' }, { t: 'One for Cassius.', to: 'stall_cass', cond: (c) => !!c.flag('metCass') }, { t: 'One for the Painter.', to: 'stall_painter', cond: (c) => !!c.flag('metPainter') }, { t: 'One for you.', to: 'stall_you' },
+  ] },
+  stall_again: { id: 'stall_again', lines: [{ s: 'gallow', t: 'One a day! That’s the rule. I made it up this morning. Come back tomorrow.' }] },
+  stall_wren: { id: 'stall_wren', lines: [
+    { s: 'narr', t: 'He picks a yellow one, and wraps it as if it might go off.' },
+    { s: 'narr', t: 'The next time you pass the lamp there’s a yellow flower in the oil can. Nobody mentions it. She’s moved the can to where she can see it.' },
+  ], fx: { aff: { wren: 2 }, event: 'stallDay' } },
+  stall_cass: { id: 'stall_cass', lines: [
+    { s: 'narr', t: 'He picks a red one, and salutes it.' },
+    { s: 'narr', t: 'Cassius is wearing it within the minute. He tells everybody he won it.' },
+  ], fx: { aff: { cassius: 2 }, event: 'stallDay' } },
+  stall_painter: { id: 'stall_painter', lines: [
+    { s: 'narr', t: 'He picks one that’s nearly blue. He’s been saving it.' },
+    { s: 'narr', t: 'The Painter says thank you, and then paints it as a boat.' },
+  ], fx: { aff: { painter: 2 }, event: 'stallDay' } },
+  stall_you: { id: 'stall_you', lines: [
+    { s: 'gallow', t: 'For ME? I’ve GOT flowers. I’m— no. No, nobody’s ever. Give it here.' },
+    { s: 'narr', t: 'He puts it in his hat. He doesn’t shout anything for almost a minute.' },
+  ], fx: { aff: { gallow: 3 }, event: 'stallDay' } },
+  did_heron: { id: 'did_heron', lines: [
+    { s: 'narr', t: 'It looks you over, slowly, one eye and then the other. It’s got a rosette on. You can’t read it any more.' },
+    { s: 'narr', t: 'It shuffles along the step, about a foot. After a bit you understand that that’s for you.' },
+    { s: 'narr', t: 'You sit. The tide goes out a little way and comes back. When you look round, it’s asleep, and it’s leaning.' },
+  ], fx: { flags: { heronSat: true }, traits: { warmth: 1 } } },
+  did_heron2: { id: 'did_heron2', lines: [{ s: 'narr', t: 'It’s kept your place.' }] },
 };

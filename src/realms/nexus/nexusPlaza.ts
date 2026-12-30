@@ -182,7 +182,7 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
   }
   function endDialogue() {
     P3().ledgerOpen = s.odyssey.lampsLit >= 11; P3().stairOpen = lantern(); flush(); const ev = [...dlg!.report.events, ...afterDlg]; if (ev.includes('openMarket')) panel = 'market'; dlg = null; afterDlg = []; showPortrait = 0; game.markDirty(); game.save();
-    for (const e of ev) { if (e === 'recognised') { const r = s.refraction; r.greeted.push(pickKnow(s).key); r.recognised = s.loops; startScene('facet_table'); } if (e.startsWith('ask:')) { const g = e.slice(4); if (!asked(s, g)) s.refraction.told.push(g); if (!toAsk(s).length) { s.odyssey.quests.q_supper_sit = 'active'; say('That’s all of them. Go and sit down', '#ffcf8a'); } } if (e === 'supped') { s.refraction.aim = true; s.odyssey.quests.q_supper_sit = 'done'; P3().seat(false, []); P3().table?.clear(); P3().snapCamera(); D.audio.musicSet(ODYSSEY_MOODS.nexusLit); game.save(true); } if (e === 'kindle') startKindle(); if (e === '__dive') dive(); if (e === '__sky') climb(); if (e === 'sign') { sign = 0; D.Input.pressed = {}; D.Input.keys['Space'] = false; } if (e === '__small') toSmall(); if (e === '__well') descend(); if (e === '__iron') toIron(); if (e === '__drain') toUnder(); if (e === '__appeals') { B().place(30.4, -18.7); P.heading = Math.PI / 2; cam.yaw = -Math.PI / 2; } }
+    for (const e of ev) { if (e === 'recognised') { const r = s.refraction; r.greeted.push(pickKnow(s).key); r.recognised = s.loops; startScene('facet_table'); } if (e === 'stallDay') s.odyssey.flags.stallDay = s.odyssey.session; if (e.startsWith('ask:')) { const g = e.slice(4); if (!asked(s, g)) s.refraction.told.push(g); if (!toAsk(s).length) { s.odyssey.quests.q_supper_sit = 'active'; say('That’s all of them. Go and sit down', '#ffcf8a'); } } if (e === 'supped') { s.refraction.aim = true; s.odyssey.quests.q_supper_sit = 'done'; P3().seat(false, []); P3().table?.clear(); P3().snapCamera(); D.audio.musicSet(ODYSSEY_MOODS.nexusLit); game.save(true); } if (e === 'kindle') startKindle(); if (e === '__dive') dive(); if (e === '__sky') climb(); if (e === 'sign') { sign = 0; D.Input.pressed = {}; D.Input.keys['Space'] = false; } if (e === '__small') toSmall(); if (e === '__well') descend(); if (e === '__iron') toIron(); if (e === '__drain') toUnder(); if (e === '__appeals') { B().place(30.4, -18.7); P.heading = Math.PI / 2; cam.yaw = -Math.PI / 2; } }
   }
 
   // ---------------- story routing (same rules as the 2D Nexus had) ----------------
@@ -209,6 +209,8 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
     const card = ({ skystair: 'pip', irongate: 'gallow', well: 'gardener' } as Record<string, string>)[id]; if (card && tableOut() && !s.refraction.aim && toAsk(s).includes(card as never)) { startScene('sup_' + card); return; }
     switch (id) {
       case 'lantern': toLantern(); return;
+      case 'stall': startScene(!f.stallMet ? 'stall_first' : f.stallDay === s.odyssey.session ? 'stall_again' : 'stall_pick'); return;
+      case 'heron': startScene(f.heronSat ? 'did_heron2' : 'did_heron'); return;
       case 'fold': panel = 'fold'; return;
       case 'table': if (s.refraction.aim) { say('Somebody’s left you the last of the jam', '#f4e0b0'); return; } if (toAsk(s).length) startScene('table_empty'); else startSupper(); return;
       case 'note': startScene('note_d'); return;
@@ -425,7 +427,7 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
   // ---------------- interaction ----------------
   function visibleSpots(): Spot[] {
     const f = s.odyssey.flags;
-    return P3().spots.filter((sp) => (sp.id === 'painter' ? !!f.metPainter : sp.id === 'ledger' ? ledgerDoor() : sp.id === 'lantern' ? lantern() : sp.id === 'table' ? tableOut() : sp.id === 'fold' ? s.loops > 0 : sp.id === 'note' ? true : true));
+    return P3().spots.filter((sp) => (sp.id === 'painter' ? !!f.metPainter : sp.id === 'ledger' ? ledgerDoor() : sp.id === 'lantern' ? lantern() : sp.id === 'table' ? tableOut() : sp.id === 'fold' ? s.loops > 0 : sp.id === 'stall' ? !!f.gallowHome : sp.id === 'heron' ? !!f.oldHeron : sp.id === 'note' ? true : true));
   }
   /** it was never not there; you hadn't the light to see it by */
   const lantern = () => s.odyssey.lampsLit >= 12 || s.loops > 0, tableOut = () => s.loops > 0 && s.refraction.plan?.frame === 'return' && s.refraction.recognised === s.loops;
