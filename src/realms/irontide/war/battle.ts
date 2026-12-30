@@ -353,7 +353,7 @@ export class Battle3D {
         for (const g of part.faces) { if (g === f) continue; const out: THREE.Vector3[] = []; for (let k = 0; k < poly.length; k++) { const p = poly[k], q = poly[(k + 1) % poly.length], dp = g.n.dot(p) - g.d, dq = g.n.dot(q) - g.d; if (dp <= 1e-6) out.push(p); if ((dp <= 1e-6) !== (dq <= 1e-6)) out.push(p.clone().lerp(q, dp / (dp - dq))); } poly = out; }
         c.setHSL(0.36 * (1 - Math.min(1, mmOf(f, u.st.armor) / 200)), 0.9, 0.5); for (let k = 1; k + 1 < poly.length; k++) for (const v of [poly[0], poly[k], poly[k + 1]]) { P.push(v.x, v.y, v.z); C.push(c.r, c.g, c.b); } }
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); to[part.space].add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.42, depthWrite: false, toneMapped: false })));
-      to[part.space].add(new THREE.LineSegments(new THREE.EdgesGeometry(g, 8), new THREE.LineBasicMaterial({ color: 0x10140e, transparent: true, opacity: 0.6, toneMapped: false })));
+      to[part.space].add(new THREE.LineSegments(new THREE.EdgesGeometry(g, 24), new THREE.LineBasicMaterial({ color: 0x10140e, transparent: true, opacity: 0.6, toneMapped: false })));
     }
     for (const m of A.modules) { const b = new THREE.Mesh(new THREE.BoxGeometry(m.h.x * 2, m.h.y * 2, m.h.z * 2), new THREE.MeshBasicMaterial({ color: 0x58b8ff, transparent: true, opacity: 0.55, depthTest: false, depthWrite: false, toneMapped: false })); b.position.copy(m.c); b.name = m.id; b.renderOrder = 2; to[m.space].add(b); }
     return { root, turret, gun };

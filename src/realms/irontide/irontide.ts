@@ -86,18 +86,19 @@ export function irontideRealm(game: Game): Realm {
     const t0 = performance.now(); v.render(paused ? 0 : dt); v.meter.draw = performance.now() - t0; if (paused) { pausePanel(); return; } v.hud();
   }
 
-  const KEYS: [string, string][] = [['W S, A D', 'drive and turn'], ['Move, drag or arrows', 'aim'], ['Click or Space', 'fire'], ['Shift', 'scope (scroll or Z to zoom)'], ['1, 2', 'armour piercing, high explosive'], ['E', 'your tank’s trick'], ['3 to 6', 'the crew’s tricks'], ['M, F, R', 'mine, flares, repair'], ['Q', 'the paper plane'], ['F3', 'speed of the game, in numbers']];
+  const KEYS: [string, string][] = [['W S, A D', 'drive and turn'], ['Move, drag or arrows', 'aim'], ['Click or Space', 'fire'], ['Shift', 'scope (scroll or Z to zoom)'], ['1, 2', 'armour piercing, high explosive'], ['E', 'your tank’s trick'], ['3 to 6', 'the crew’s tricks'], ['M, F, R', 'mine, flares, repair'], ['Q', 'the paper plane'], ['F3, F4', 'game speed, enemy thoughts']];
   const AIR: [string, string][] = [['W S, A D or arrows', 'pitch and roll'], ['Space', 'guns'], ['B, R, F', 'bomb, missile, flares'], ['V', 'follow the pointer'], ['Q', 'back to the tank']];
   /** Esc stops the war: the controls, the two ways to aim, and the way out */
   function pausePanel() {
-    const V = D.V, ctx = D.ctx, o = s.iron.opts, w = Math.min(620, V.w - 40), h = 500, x = V.w / 2 - w / 2, y = Math.max(10, V.h / 2 - h / 2);
+    const V = D.V, ctx = D.ctx, o = s.iron.opts, w = Math.min(620, V.w - 40), h = 526, x = V.w / 2 - w / 2, y = Math.max(10, V.h / 2 - h / 2);
     clear2D(ctx); D.setView(); ctx.fillStyle = 'rgba(10,7,4,0.62)'; ctx.fillRect(0, 0, V.w, V.h); ctx.textBaseline = 'middle';
     ctx.fillStyle = PAPER; D.ui.rr(x, y, w, h, 4); ctx.fill(); ctx.strokeStyle = 'rgba(90,60,30,0.4)'; ctx.lineWidth = 1; ctx.strokeRect(x + 10, y + 10, w - 20, h - 20);
     D.ui.txt('At ease', V.w / 2, y + 48, 32, INK, 'center', D.util.FONT_T, 800);
     const list = battle!.plane ? AIR : KEYS; list.forEach(([k, does], i) => { const yy = y + 96 + i * 25; D.ui.txt(k, x + w / 2 - 24, yy, 14, '#8a3a1a', 'right', D.util.FONT_U, 800); D.ui.txt(does, x + w / 2, yy, 14, INK, 'left', D.util.FONT_U, 600); });
     const dark = (bx: number, by: number, bw: number, bh: number) => { ctx.fillStyle = '#4a3a28'; D.ui.rr(bx, by, bw, bh, 14); ctx.fill(); }, bw = (w - 76) / 2, by = y + h - 160;
-    dark(x + 30, by, bw, 44); if (D.ui.button(x + 30, by, bw, 44, `Aim assist: ${o.assist ? 'on' : 'off'}`, { size: 14 })) { o.assist = !o.assist; game.markDirty(); }
-    dark(x + 46 + bw, by, bw, 44); if (D.ui.button(x + 46 + bw, by, bw, 44, `Plane follows: ${o.mouse ? 'the pointer' : 'the keys'}`, { size: 14 })) { o.mouse = !o.mouse; game.markDirty(); }
+    const b3 = (w - 84) / 3; dark(x + 30, by, b3, 44); if (D.ui.button(x + 30, by, b3, 44, `Aim help: ${o.assist ? 'on' : 'off'}`, { size: 13 })) { o.assist = !o.assist; game.markDirty(); }
+    dark(x + 42 + b3, by, b3, 44); if (D.ui.button(x + 42 + b3, by, b3, 44, `Hit camera: ${o.xray !== false ? 'on' : 'off'}`, { size: 13 })) { o.xray = o.xray === false; game.markDirty(); }
+    dark(x + 54 + b3 * 2, by, b3, 44); if (D.ui.button(x + 54 + b3 * 2, by, b3, 44, `Fly by ${o.mouse ? 'pointer' : 'keys'}`, { size: 13 })) { o.mouse = !o.mouse; game.markDirty(); }
     dark(x + 30, by + 62, bw, 52); if (D.ui.button(x + 30, by + 62, bw, 52, 'Withdraw', { size: 16 })) { paused = false; quit = true; battle!.state = 'lost'; endBattle(); return; }
     if (D.ui.button(x + 46 + bw, by + 62, bw, 52, 'Carry on', { primary: true, size: 16 }) || D.hit('confirm')) { paused = false; D.Input.pressed = {}; }
     D.Input.clicks.length = 0;

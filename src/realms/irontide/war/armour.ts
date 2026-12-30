@@ -23,7 +23,7 @@ function naming(id: PartId, n: THREE.Vector3): { name: string; k: number; of: 0 
   const flat = Math.max(0.36, Math.hypot(n.x, n.z)), side = Math.abs(n.x), round = Math.abs(Math.atan2(n.x, n.z));
   if (id.endsWith('track')) return { name: 'tracks', k: 1, of: 1 };
   if (id === 'shield') return { name: 'gun shield', k: 1.12, of: 0 };
-  if (n.y < -0.8) return { name: 'belly', k: 0.7, of: 3 };
+  if (n.y < -0.8 && n.z < 0.25) return { name: 'belly', k: 0.7, of: 3 };
   if (id === 'turret') return n.y > 0.84 ? { name: 'turret roof', k: 1, of: 3 } : round < 0.8 ? { name: 'turret front', k: flat, of: 0 } : round > 2.2 ? { name: 'turret rear', k: flat, of: 2 } : { name: 'turret side', k: flat, of: 1 };
   if (n.y > 0.94) return { name: 'deck', k: 1, of: 3 };
   if (side > Math.abs(n.z)) return { name: id === 'belly' ? 'lower side' : 'side', k: flat, of: 1 };
@@ -34,8 +34,9 @@ export function faces(id: PartId, P: ArrayLike<number>): PlateFace[] {
   const out: { n: THREE.Vector3; sum: THREE.Vector3; at: THREE.Vector3; area: number }[] = [], a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), mid = new THREE.Vector3(), N = P.length / 3; for (let i = 0; i < N; i++) mid.add(a.set(P[i * 3], P[i * 3 + 1], P[i * 3 + 2])); mid.divideScalar(N);
   for (let i = 0; i + 2 < N; i += 3) {
     a.set(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]); b.set(P[i * 3 + 3], P[i * 3 + 4], P[i * 3 + 5]); c.set(P[i * 3 + 6], P[i * 3 + 7], P[i * 3 + 8]); const n = b.clone().sub(a).cross(c.clone().sub(a)), ar = n.length() / 2; if (ar < 1e-4) continue; n.normalize(); const m = a.clone().add(b).add(c).divideScalar(3); if (n.dot(m.clone().sub(mid)) < 0) n.negate();
-    const f = out.find((q) => q.n.dot(n) > 0.985); if (f) { f.sum.addScaledVector(n, ar); f.at.addScaledVector(m, ar); f.area += ar; } else out.push({ n, sum: n.clone().multiplyScalar(ar), at: m.multiplyScalar(ar), area: ar });
+    const f = out.find((q) => q.n.dot(n) > 0.992); if (f) { f.sum.addScaledVector(n, ar); f.at.addScaledVector(m, ar); f.area += ar; } else out.push({ n, sum: n.clone().multiplyScalar(ar), at: m.multiplyScalar(ar), area: ar });
   }
+  if (!out.some((f) => f.n.y < -0.9)) { let y = Infinity, ax = 0, az = 0; for (let i = 0; i < N; i++) { y = Math.min(y, P[i * 3 + 1]); ax += P[i * 3] / N; az += P[i * 3 + 2] / N; } const n = new THREE.Vector3(0, -1, 0); out.push({ n, sum: n.clone(), at: new THREE.Vector3(ax, y, az), area: 1 }); } // (a cast turret is drawn without a floor)
   return out.map((f) => { const n = f.sum.normalize(); let d = -Infinity; for (let i = 0; i < N; i++) d = Math.max(d, P[i * 3] * n.x + P[i * 3 + 1] * n.y + P[i * 3 + 2] * n.z); return { n, d, ...naming(id, n), at: f.at.divideScalar(f.area), area: f.area }; });
 }
 export const mmOf = (f: PlateFace, armor: readonly number[]) => (f.name === 'tracks' ? TRACK : armor[f.of] * f.k);
@@ -87,7 +88,7 @@ export function shoot(A: Armour, armor: readonly number[], pose: Stance, from: T
 export function facing(A: Armour, armor: readonly number[], pose: Stance, p: THREE.Vector3): { d: number; mm: number; at: THREE.Vector3 } {
   const W = places(A, pose), o = new THREE.Vector3(); let d = Infinity, mm = Infinity, at = p.clone();
   for (const part of A.parts) {
-    const w = W[part.space]; o.copy(p).sub(w.p).applyQuaternion(w.inv); let s = -Infinity, f = part.faces[0]; for (const g of part.faces) { const q = g.n.dot(o) - g.d; if (q > s) { s = q; f = g; } if (q > 0 && !part.id.endsWith('track') && g.name !== 'belly' && g.area > 0.15) mm = Math.min(mm, mmOf(g, armor)); }
+    const w = W[part.space]; o.copy(p).sub(w.p).applyQuaternion(w.inv); let s = -Infinity, f = part.faces[0]; for (const g of part.faces) { const q = g.n.dot(o) - g.d; if (q > s) { s = q; f = g; } if (q > 0 && !part.id.endsWith('track') && g.name !== 'belly' && g.area > 0.15) mm = Math.min(mm, mmOf(g, armor) / Math.max(0.3, q / Math.max(0.01, o.distanceTo(g.at)))); }
     if (s < d) { d = s; at = p.clone().addScaledVector(f.n.clone().applyQuaternion(w.q), -Math.max(0, s)); }
   }
   return { d: Math.max(0, d), mm: Number.isFinite(mm) ? mm : armor[3], at };

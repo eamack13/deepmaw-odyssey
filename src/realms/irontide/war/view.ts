@@ -4,6 +4,7 @@
 // - Out of the sight a light aim assist settles the gun on a tank near the crosshair (off in the pause panel).
 // - Shift (or right-click, or the Scope button) is a sniper scope: zoom, a range finder, gravity-drop marks.
 // - In the air: keys, or (if switched on) the plane follows the pointer; a chase camera with free look (drag), a CCIP bomb pipper, lead circles, a lock box.
+import { HitCam } from './hitcam';
 import { drawMinds } from './ai/minds';
 import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
@@ -47,7 +48,7 @@ export class BattleView3D {
   private onF3 = (e: KeyboardEvent) => { if (e.code === 'F3') { e.preventDefault(); this.meter.on = !this.meter.on; } if (e.code === 'F4') { e.preventDefault(); this.minds = !this.minds; } };
   /** F4: every crew's thoughts drawn over the battle */
   minds = false;
-  constructor(public D: DeepAPI, public b: Battle3D, public opts: { mouse: boolean; assist: boolean } = { mouse: false, assist: true }) {
+  constructor(public D: DeepAPI, public b: Battle3D, public opts: { mouse: boolean; assist: boolean; xray?: boolean } = { mouse: false, assist: true }) {
     this.yaw = b.player.body.heading + Math.PI;
     this.mm = this.minimap();
     const cv = D.cv;
@@ -61,7 +62,7 @@ export class BattleView3D {
     if (b.def.kind === 'range') { this.tools = new RangeTools(D, b); b.after = (dt) => this.tools!.step(dt); }
   }
   private onDown: (e: PointerEvent) => void; private onMove: (e: PointerEvent) => void; private onUp: () => void; private onWheel: (e: WheelEvent) => void;
-  dispose() { const cv = this.D.cv; removeEventListener('keydown', this.onF3); this.picture.dispose(); cv.removeEventListener('pointerdown', this.onDown); removeEventListener('pointermove', this.onMove); removeEventListener('pointerup', this.onUp); cv.removeEventListener('wheel', this.onWheel); }
+  dispose() { const cv = this.D.cv; removeEventListener('keydown', this.onF3); this.picture.dispose(); this.hitcam.dispose(); cv.removeEventListener('pointerdown', this.onDown); removeEventListener('pointermove', this.onMove); removeEventListener('pointerup', this.onUp); cv.removeEventListener('wheel', this.onWheel); }
   /** a trackpad sends a stream of small scrolls: gather them into one step of the glass at a time */
   private notch(e: WheelEvent) {
     const t = e.timeStamp; if (t - this.wheelAt > 250) this.wheel = 0; this.wheelAt = t; this.wheel += e.deltaY; if (Math.abs(this.wheel) < 40) return;
@@ -212,7 +213,11 @@ const eye = b.sightEye(u); this.mag += (ZOOMS[this.zoom] - this.mag) * (1 - Math
     b.W.contact.update(b.units.filter((u) => u.model.group.visible).map((u) => ({ p: u.model.group.position, q: u.model.group.quaternion, len: u.st.spec.len, wid: u.st.spec.wid, ride: 0 })), cam.position);
     b.W.update(dt, cam, b.plane ? b.plane.a.pos : b.unitPos(b.player));
     this.picture.render(R, b.scene, cam, dt);
+    this.hitcam.on = this.opts.xray !== false && !b.plane; this.hitcam.watch(b); const c = this.camBox(); this.hitcam.draw(R, c.x, c.y, c.w, c.h, this.D.V.w, this.D.V.h);
   }
+  /** the hit camera's corner: under the map, or where the map was when the eye is at the sight */
+  private camBox() { const w = 210, h = 140, V = this.D.V; return { x: V.w - w - 14, y: (this.b.scope ? 40 : 262) + (this.meter.on ? 96 : 0), w, h }; }
+  readonly hitcam = new HitCam();
   /** the lens widens a little with speed, smoothly */
   private lens(dt: number, want: number) { this.fov += (want - this.fov) * (1 - Math.exp(-dt * 2)); this.camera.fov = this.fov; this.camera.updateProjectionMatrix(); }
   /** the missile warning: beeps that quicken as it closes */
@@ -300,7 +305,7 @@ const eye = b.sightEye(u); this.mag += (ZOOMS[this.zoom] - this.mag) * (1 - Math
     txt(bad.length ? bad.join('  ·  ') : rl > 0 ? `reloading ${u.reload.toFixed(1)} s` : 'ready', 104, V.h - 48, 12, bad.length ? '#ff8a6a' : rl > 0 ? '#ffb070' : '#9fe8a0', 'left', 800);
     const N = b.now, on = [N.brace > 0 ? `braced ${Math.ceil(N.brace)}` : '', N.puff > 0 ? `inflated ${Math.ceil(N.puff)}` : '', N.boost > 0 ? `steam ${Math.ceil(N.boost)}` : '', N.steady > 0 ? `steady ${Math.ceil(N.steady)}` : '', N.rack > 0 ? `rack ${N.rack}` : '', N.charge ? 'charged shell' : ''].filter(Boolean).join('  ·  '); txt(on || 'Esc: pause and controls', 104, V.h - 28, on ? 12 : 10.5, on ? '#9ff8e8' : 'rgba(232,220,192,0.45)', 'left', on ? 800 : 500);
     if (!u.alive && b.lives > 0) txt(`Bailing water… back in ${Math.ceil(b.respawnT)}`, V.w / 2, V.h / 2 + 60, 24, '#ffd8a0', 'center', 800);
-    this.measureFrame(); if (this.minds) drawMinds(this.D, this.b, (p) => this.project(p)); if (this.meter.on) this.meterHud(); this.tools?.draw(); if (sighting) return;
+    this.measureFrame(); if (this.hitcam.open) { const c = this.camBox(); ctx.clearRect(c.x, c.y, c.w, c.h); ctx.shadowColor = 'transparent'; ctx.strokeStyle = 'rgba(216,208,192,0.45)'; ctx.lineWidth = 1; ctx.strokeRect(c.x, c.y, c.w, c.h); txt(this.hitcam.words, c.x + 10, c.y + c.h - 13, 12, '#ffd8a0', 'left', 800); } if (this.minds) drawMinds(this.D, this.b, (p) => this.project(p)); if (this.meter.on) this.meterHud(); this.tools?.draw(); if (sighting) return;
     // bottom right: buttons for everything (trackpad-friendly)
     const btns: [string, string, boolean, () => void][] = b.plane ? [
       ['Guns', 'Space', true, () => b.planeGuns(b.plane!.a)], ['Bomb', `B · ${b.plane.a.bombs}`, b.plane.a.bombs > 0, () => b.planeBomb(b.plane!.a)], ['Missile', `R · ${b.plane.a.missiles}`, b.plane.a.missiles > 0, () => b.planeMissile(b.plane!.a, b.lockTarget())],
