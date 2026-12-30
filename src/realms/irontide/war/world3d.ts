@@ -40,6 +40,9 @@ function boulder(seed: number) {
   return toCreasedNormals(g, 0.45);
 }
 
+/** haze mixes in real light now (picture.ts), where pale air covers more: a little thinner, darker and bluer looks as far off as it did */
+const THIN = 0.8, air = (c: number) => new THREE.Color(c).multiply(new THREE.Color(0.66, 0.74, 0.86));
+
 export class BattleWorld {
   scene = new THREE.Scene();
   sun: THREE.DirectionalLight;
@@ -50,9 +53,9 @@ export class BattleWorld {
   water!: THREE.Mesh;
   private waterNormal!: THREE.Texture; private waterT = { value: 0 };
   constructor(public T: Terrain, public P: Physics, public quality: 'low' | 'medium' | 'high', calm = false, readonly mood: Mood = MOODS.day) {
-    const S = this.scene, HAZE = mood.haze, SUN = new THREE.Vector3(...mood.sun).normalize(), glare = new THREE.Color(mood.sunC).multiplyScalar(mood.glare);
+    const S = this.scene, HAZE = air(mood.haze), SUN = new THREE.Vector3(...mood.sun).normalize(), glare = new THREE.Color(mood.sunC).multiplyScalar(mood.glare);
     S.background = new THREE.Color(HAZE);
-    S.fog = new THREE.FogExp2(HAZE, mood.fog * (quality === 'low' ? 1.45 : 1));
+    S.fog = new THREE.FogExp2(HAZE, mood.fog * THIN * (quality === 'low' ? 1.45 : 1));
     // sky: a photograph (ambientCG, CC0) turned so that its sun is the sun that casts the shadows, sinking into haze
     const skyT = L.load(mood.sky, () => this.lightFrom(sky)); skyT.colorSpace = THREE.SRGBColorSpace; skyT.wrapS = THREE.RepeatWrapping; skyT.generateMipmaps = false; skyT.minFilter = THREE.LinearFilter;
     const sky = new THREE.Mesh(new THREE.SphereGeometry(5000, 32, 16), new THREE.ShaderMaterial({
@@ -62,7 +65,7 @@ export class BattleWorld {
       fragmentShader: `uniform sampler2D tSky; uniform vec3 hz; uniform vec3 sunDir; uniform float turn; uniform float ground; uniform float gain; uniform vec3 glare; varying vec3 vD;
         void main(){ vec3 d = normalize(vD); vec2 uv = vec2(fract(atan(d.z, d.x) / 6.2831853 + turn), clamp(asin(clamp(d.y, 0.0, 1.0)) / 1.5707963, 0.004, 0.996));
         vec3 c = texture2D(tSky, uv).rgb; c = c * (1.0 + 1.6 * dot(c, vec3(0.33)) * dot(c, vec3(0.33))); // give the bright clouds their light back
-        c = mix(hz, c * 1.15 * gain, smoothstep(0.0, 0.2, d.y)); c = mix(c, vec3(0.13, 0.12, 0.06), ground * smoothstep(0.0, -0.08, d.y)); float s = max(dot(d, sunDir), 0.0);
+        c = mix(hz, min(c * 1.15 * gain, vec3(1.5)), smoothstep(0.0, 0.2, d.y)); c = mix(c, vec3(0.13, 0.12, 0.06), ground * smoothstep(0.0, -0.08, d.y)); float s = max(dot(d, sunDir), 0.0);
         c += glare * (pow(s, 1800.0) * 4.0 + pow(s, 24.0) * 0.18); gl_FragColor = vec4(c, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -102,7 +105,7 @@ export class BattleWorld {
   /** starshells drifting down under their parachutes */
   starlight(S: { pos: THREE.Vector3; life: number }[]) { this.shells.forEach((l, i) => { const s = S[i]; l.intensity = s ? 2600 * Math.min(1, s.life / 3) * (0.9 + 0.1 * Math.sin(s.life * 23)) : 0; if (s) l.position.copy(s.pos); }); }
   /** the mist thins as the morning goes on */
-  setFog(k: number) { (this.scene.fog as THREE.FogExp2).density = this.mood.fog * (this.quality === 'low' ? 1.45 : 1) * k; }
+  setFog(k: number) { (this.scene.fog as THREE.FogExp2).density = this.mood.fog * THIN * (this.quality === 'low' ? 1.45 : 1) * k; }
   readonly dressing: Dressing;
 
   readonly road: THREE.DataTexture; readonly marks: Marks; readonly grass: Grass;

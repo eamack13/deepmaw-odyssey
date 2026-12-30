@@ -36,7 +36,7 @@ uniform sampler2D map; varying vec4 vCol; varying vec2 vUv2; varying float vTop;
 void main() {
   vec4 t = texture2D(map, vUv2); float a = t.a * vCol.a; if (a < 0.004) discard;
   #ifdef GLOWS
-    gl_FragColor = vec4(t.rgb * vCol.rgb * 1.15, a);
+    gl_FragColor = vec4(t.rgb * vCol.rgb * 3.4, a);
     #ifdef USE_FOG
       gl_FragColor.a *= exp(-fogDensity * fogDensity * vFogDepth * vFogDepth); // light fades into haze, it doesn't turn into it
     #endif
@@ -123,13 +123,15 @@ export class Fx {
     p.x = pos.x; p.y = pos.y; p.z = pos.z; p.vx = v.x; p.vy = v.y; p.vz = v.z; p.life = p.max = life; p.size = size; p.grow = grow; p.rise = rise; p.a = alpha; p.cell = cell; p.rot = Math.random() * 6.28; p.spin = cell < FIRE ? rnd(-0.25, 0.25) : 0; p.c0.setHex(col0); p.c1.setHex(col1);
   }
   private puff() { return (Math.random() * 4) | 0; }
+  /** the view flinches from a big one */
+  onBlast?: (at: THREE.Vector3, size: number) => void;
   private fireball() { return FIRE + ((Math.random() * 2) | 0); }
   flashLight(pos: THREE.Vector3, power: number) { const L = this.lights.reduce((a, b) => (a.life < b.life ? a : b)); L.l.position.copy(pos); L.l.intensity = power; L.life = 0.12; }
   muzzle(pos: THREE.Vector3, dir: THREE.Vector3, big: number) {
     this.spawn(GLOW, tv.copy(pos).addScaledVector(dir, 0.6 * big), V0, 0.08, 5 * big, 10, 0xffd090, 0xff7020);
     for (let i = 0; i < 3; i++) this.spawn(this.fireball(), tv.copy(pos).addScaledVector(dir, (0.5 + i * 0.9) * big), dir.clone().multiplyScalar(8), 0.1 + i * 0.02, (2.2 - i * 0.5) * big, 6, 0xffffff, 0xff8030);
     for (let i = 0; i < 7; i++) this.spawn(this.puff(), tv.copy(pos).addScaledVector(dir, 1 + i * 0.5), dir.clone().multiplyScalar(6 + i * 2).add(new THREE.Vector3(rnd(-1.5, 1.5), rnd(1, 2), rnd(-1.5, 1.5))), rnd(1.6, 2.8), 1.5 * big, 3 * big, 0xd8d0c0, 0x8a8478, 0.6, 0.6);
-    this.flashLight(pos, 60 * big);
+    this.flashLight(pos, 60 * big); if (big > 1) this.onBlast?.(pos, big);
   }
   explosion(pos: THREE.Vector3, size: number, dirt = true) {
     const at = (s: number) => tv.set(pos.x + rnd(-s, s), pos.y + rnd(0, s), pos.z + rnd(-s, s));
@@ -141,7 +143,7 @@ export class Fx {
       const b = this.bits[this.nextBit]; this.nextBit = (this.nextBit + 1) % MAX_DEBRIS; const a = Math.random() * 6.28, sp = rnd(3, 10);
       b.p.copy(pos); b.v.set(Math.cos(a) * sp, rnd(6, 16), Math.sin(a) * sp); b.w.set(rnd(-9, 9), rnd(-9, 9), rnd(-9, 9)); b.s = 0.5 + Math.random() * size * 0.7; b.life = 3;
     }
-    this.flashLight(pos, 200 * size);
+    this.flashLight(pos, 200 * size); if (size > 1) this.onBlast?.(pos, size);
     if (dirt && pos.y - heightAt(this.T, pos.x, pos.z) < 1.5) this.crater(pos.x, pos.z, 1.5 + size * 1.2);
   }
   /** a scorch on the ground, lying along the slope */
@@ -161,7 +163,7 @@ export class Fx {
   fire(pos: THREE.Vector3) { this.spawn(this.fireball(), tv.set(pos.x + rnd(-0.5, 0.5), pos.y + Math.random(), pos.z + rnd(-0.5, 0.5)), new THREE.Vector3(0, 2.5, 0), 0.55, 1.6, 1.2, 0xffffff, 0xc04010); }
   flare(pos: THREE.Vector3, v: THREE.Vector3) { this.spawn(GLOW, pos, v, 0.12, 3.2, -6, 0xffd8a0, 0xff8030, 0, 0.6); this.spawn(SPARK, pos, v, 0.1, 1.1, 0, 0xffffff, 0xfff0d0); this.spawn(this.puff(), pos, V0, 2.2, 0.7, 0.9, 0xf0ece4, 0xd8d4cc, 0.2, 0.5); }
   spark(pos: THREE.Vector3, n = 8) { for (let i = 0; i < n; i++) this.spawn(SPARK, pos, new THREE.Vector3(Math.random() - 0.5, Math.random(), Math.random() - 0.5).normalize().multiplyScalar(rnd(8, 18)), rnd(0.3, 0.6), 0.35, 0, 0xffffff, 0xffa040, -10); }
-  tracer(a: THREE.Vector3, b: THREE.Vector3, col = 0xffd890) { const t = this.tr[this.nextTr]; this.nextTr = (this.nextTr + 1) % MAX_TRACERS; t.a.copy(a); t.b.copy(b); t.c.setHex(col); t.life = 0.06; }
+  tracer(a: THREE.Vector3, b: THREE.Vector3, col = 0xffd890) { const t = this.tr[this.nextTr]; this.nextTr = (this.nextTr + 1) % MAX_TRACERS; t.a.copy(a); t.b.copy(b); t.c.setHex(col).multiplyScalar(6); t.life = 0.06; }
   update(dt: number) {
     this.smokes.update(dt); this.glows.update(dt);
     for (const d of this.bits) {
