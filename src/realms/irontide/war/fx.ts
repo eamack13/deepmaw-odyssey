@@ -133,11 +133,11 @@ export class Fx {
   }
   /** how much is alive (tests and the performance budget) */
   get load() { return { smoke: this.smokes.count, glow: this.glows.count }; }
-  private spawn(cell: number, pos: THREE.Vector3, v: THREE.Vector3, life: number, size: number, grow: number, col0: number, col1: number, rise = 0, alpha = 1, heat = 0) {
+  spawn(cell: number, pos: THREE.Vector3, v: THREE.Vector3, life: number, size: number, grow: number, col0: number, col1: number, rise = 0, alpha = 1, heat = 0) {
     const p = (cell >= FIRE ? this.glows : this.smokes).add();
     p.x = pos.x; p.y = pos.y; p.z = pos.z; p.vx = v.x; p.vy = v.y; p.vz = v.z; p.life = p.max = life; p.size = size; p.grow = grow; p.rise = rise; p.a = alpha; p.cell = cell; p.rot = Math.random() * 6.28; p.spin = cell < FIRE ? rnd(-0.25, 0.25) : 0; p.c0.setHex(col0); p.c1.setHex(col1); p.heat = heat;
   }
-  private puff() { return (Math.random() * 4) | 0; }
+  puff() { return (Math.random() * 4) | 0; }
   /** the view flinches from a big one */
   onBlast?: (at: THREE.Vector3, size: number, shell: boolean) => void;
   private fireball() { return FIRE + ((Math.random() * 2) | 0); }
