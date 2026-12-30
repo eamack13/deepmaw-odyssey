@@ -84,6 +84,7 @@ class Puffs {
     m.uniforms.map.value = map; this.mesh = new THREE.Mesh(this.geo, m); this.mesh.frustumCulled = false; this.mesh.renderOrder = glow ? 6 : 5;
   }
   get count() { return this.live.length; }
+  /** (for tests) how many screens' worth of smoke there was, and how much smaller the puffs were drawn */ get load() { return [this.cover, this.fit]; }
   add(): P {
     let p = this.free.pop();
     if (!p) p = this.live.length >= this.max ? this.live.shift()! : { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, life: 0, max: 1, size: 1, grow: 0, rise: 0, rot: 0, spin: 0, cell: 0, a: 1, c0: new THREE.Color(), c1: new THREE.Color(), d: 0, heat: 0 };
@@ -97,12 +98,14 @@ class Puffs {
     }
     this.live.length = n;
   }
-  draw(eye: THREE.Vector3) {
-    let L = this.live;
-    if (!this.glow) { for (const p of L) p.d = (p.x - eye.x) ** 2 + (p.y - eye.y) ** 2 + (p.z - eye.z) ** 2; L = [...L].sort((a, b) => b.d - a.d); } // smoke blends, so the farthest goes first
+  /** how many times over the smoke may cover the whole picture. Where a dozen big puffs lie on each other nobody can count them, and each costs a full screen */
+  most = 5; private fit = 1; private cover = 0;
+  draw(eye: THREE.Vector3, to?: THREE.Vector3) {
+    let L = this.live, over = 0;
+    if (!this.glow) { for (const p of L) { p.d = (p.x - eye.x) ** 2 + (p.y - eye.y) ** 2 + (p.z - eye.z) ** 2; if (!to || (p.x - eye.x) * to.x + (p.y - eye.y) * to.y + (p.z - eye.z) * to.z > -p.size * 0.5) over += Math.min(1, (0.45 * p.size * p.size) / Math.max(1, p.d)); } this.cover = over; const want = Math.max(0.55, Math.min(1, Math.sqrt(this.most / Math.max(0.01, over)))); this.fit += (want - this.fit) * 0.12; L = [...L].sort((a, b) => b.d - a.d); } // smoke blends, so the farthest goes first
     const A = this.aPos.array, C = this.aCol.array, R = this.aRot.array, H = this.aGnd.array;
     L.forEach((p, i) => {
-      const k = 1 - p.life / p.max; A[i * 4] = p.x; A[i * 4 + 1] = p.y; A[i * 4 + 2] = p.z; A[i * 4 + 3] = p.size;
+      const k = 1 - p.life / p.max; A[i * 4] = p.x; A[i * 4 + 1] = p.y; A[i * 4 + 2] = p.z; A[i * 4 + 3] = p.size * this.fit;
       C[i * 4] = p.c0.r + (p.c1.r - p.c0.r) * k; C[i * 4 + 1] = p.c0.g + (p.c1.g - p.c0.g) * k; C[i * 4 + 2] = p.c0.b + (p.c1.b - p.c0.b) * k; C[i * 4 + 3] = p.a * Math.min(1, (1 - k) * (this.glow ? 1.6 : 2.6)) * (this.glow ? 1 : Math.min(1, 0.35 + (p.max - p.life) * 7));
       R[i * 4] = p.rot; R[i * 4 + 1] = p.cell; R[i * 4 + 2] = k; R[i * 4 + 3] = p.heat; if (!this.glow) H[i] = p.d < 160000 && p.y < 200 ? heightAt(this.T, p.x, p.z) : -999;
     });
@@ -252,8 +255,9 @@ export class Fx {
     for (const L of this.lights) { L.life -= dt; if (L.life <= 0) L.l.intensity = 0; }
   }
   /** fill the batches for this frame's camera */
-  draw(eye: THREE.Vector3) {
-    this.smokes.draw(eye); this.glows.draw(eye);
+  /** how many screens' worth of smoke is drawn at most */ set thick(k: number) { this.smokes.most = k; } get haze() { return this.smokes.load; }
+  draw(eye: THREE.Vector3, to?: THREE.Vector3) {
+    this.smokes.draw(eye, to); this.glows.draw(eye);
     this.bits.forEach((d, i) => { if (d.life > 0) M.compose(d.p, Q.setFromEuler(E.set(d.r.x, d.r.y, d.r.z)), SC.setScalar(d.s * Math.min(1, d.life * 2))); this.bitMesh.setMatrixAt(i, d.life > 0 ? M : NONE); }); this.bitMesh.instanceMatrix.needsUpdate = true;
     const g = this.trMesh.geometry, P = g.getAttribute('position') as THREE.BufferAttribute, C = g.getAttribute('color') as THREE.BufferAttribute; let n = 0;
     for (const t of this.streaks) { if (n >= MAX_TRACERS) break; // a glowing head and a tail 20 m long, turned to face the eye and never thinner than two pixels

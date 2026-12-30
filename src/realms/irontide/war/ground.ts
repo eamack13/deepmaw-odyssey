@@ -184,7 +184,7 @@ void blade(){
   vec2 muv = (tuft - uC) / ${SPAN.toFixed(1)} + 0.5; vec4 mk = texture2D(tMark, muv); if (muv.x < 0.0 || muv.y < 0.0 || muv.x > 1.0 || muv.y > 1.0) mk.x = 0.0;
   // three heights in one field: short turf, the blades, and here and there a tall seed head or a broad weed
   float kind = hsh(tuft * 5.13 + 2.0), stand = smoothstep(0.45, 0.75, vn(tuft / 17.0 + 3.0)), seed = step(0.93, kind) * stand * (1.0 - plot.y), weed = step(kind, 0.05) * (1.0 - plot.y);
-  float h = 0.62 * aB.y * mix(lush * mix(0.62, 1.15, stand), 1.75, plot.y) * mix(1.0, 0.45, smoothstep(0.02, 0.3, plot.x)) * (1.0 + 0.45 * seed - 0.25 * weed) * grow; vec2 dir = vec2(sin(aB.x), cos(aB.x)), root = tuft + dir * aB.w * (1.0 + t);
+  float h = 0.62 * (0.55 + 0.45 * smoothstep(0.3, 0.9, gLand.w)) * aB.y * mix(lush * mix(0.62, 1.15, stand), 1.75, plot.y) * mix(1.0, 0.45, smoothstep(0.02, 0.3, plot.x)) * (1.0 + 0.45 * seed - 0.25 * weed) * grow; vec2 dir = vec2(sin(aB.x), cos(aB.x)), root = tuft + dir * aB.w * (1.0 + t);
   // the wind: slow gusts crossing the field, and a quick flutter in each blade
   float gust = vn(tuft / 13.0 - vec2(uT * 0.9, uT * 0.35)), sway = (gust * gust * 0.9 + 0.12 * sin(uT * 3.1 + rnd * 40.0 + tuft.x)) * uWind;
   vec2 lean = dir * aB.z * 0.55 + vec2(0.92, 0.38) * sway * 0.75; vec2 push = (mk.yz * 2.0 - 1.0) * 1.1 + dir * 0.5;
@@ -205,6 +205,7 @@ void blade(){
   vCol = mix(field, vec3(0.30, 0.25, 0.12), dry * 0.55) * mix(0.62, 1.22, t) * (0.9 + 0.2 * rnd) * (1.0 + sway * 0.3 * t);
   vCol = mix(vCol, vec3(0.34, 0.27, 0.15) * (0.7 + 0.5 * t), seed * (0.35 + 0.6 * step(0.5, t))); vCol = mix(vCol, vec3(0.085, 0.135, 0.040) * (0.7 + 0.6 * t), weed);
   vCol = mix(vCol, field * 1.3, smoothstep(uMid * 0.12, uMid * 0.7, dist) * 0.86);
+  { float thin = 1.0 - smoothstep(0.45, 1.0, gLand.w); vCol = mix(vCol, vec3(0.37, 0.355, 0.165) * mix(0.8, 1.2, t) * (0.9 + 0.2 * rnd), thin * 0.85 * (1.0 - plot.y)); } // thin grass on stony ground is dry, and pale as the ground is
   vCol = mix(vCol, vec3(0.52, 0.36, 0.11) * mix(0.35, 1.25, t) * (0.85 + 0.3 * rnd), plot.y); vCol = mix(vCol, vec3(0.16, 0.12, 0.06), mk.x * 0.55);
   vCol *= mix(vec3(1.0), vec3(0.62, 0.65, 0.66), plot.w);
   // the sun behind it shines through the blade

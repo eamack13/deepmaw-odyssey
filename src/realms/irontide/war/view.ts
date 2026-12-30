@@ -187,7 +187,7 @@ export class BattleView3D {
   /** for photographs: put the camera here instead (tests and docs/shots only) */
   free: { at: [number, number, number]; to: [number, number, number]; fov?: number } | null = null;
   render(dt: number) {
-    const now = performance.now(); this.pace.tick(this.lastAt ? now - this.lastAt : 0); this.lastAt = now; const b = this.b, aspect = sizeGL(this.quality, this.pace.scale), R = getGL().renderer; { const e = this.pace.ease; b.W.ease = [1, 0.72, 0.5][e]; this.picture.ease = e; b.W.sun.ease = e; }
+    const now = performance.now(); this.pace.tick(this.lastAt ? now - this.lastAt : 0); this.lastAt = now; const b = this.b, aspect = sizeGL(this.quality, this.pace.scale), R = getGL().renderer; { const e = this.pace.ease; b.W.ease = [1, 0.72, 0.5][e]; this.picture.ease = e; b.W.sun.ease = e; b.fx.thick = (this.quality === 'low' ? 3 : this.quality === 'high' ? 10 : 5) * [1, 0.7, 0.45][e]; }
     if (this.camera.aspect !== aspect) { this.camera.aspect = aspect; this.camera.updateProjectionMatrix(); }
     const cam = this.camera;
     this.hear();
@@ -259,7 +259,7 @@ const eye = b.sightEye(u); this.mag += (ZOOMS[this.zoom] - this.mag) * (1 - Math
     }
     { const n = b.plane && !this.free ? 2 : b.scope || this.free ? 0.5 : 1; if (cam.near !== n) { cam.near = n; cam.updateProjectionMatrix(); } } // the further off the picture starts, the finer the depth
     if (this.free) { b.player.model.group.visible = true; cam.up.set(0, 1, 0); cam.position.set(...this.free.at); cam.fov = this.free.fov ?? 58; cam.updateProjectionMatrix(); cam.lookAt(...this.free.to); }
-    this.missileBeep(dt); b.eye.copy(cam.position); b.fx.pixel = (2 * Math.tan((cam.fov * Math.PI) / 360)) / Math.max(1, this.D.V.h); b.fx.draw(cam.position);
+    this.missileBeep(dt); b.eye.copy(cam.position); b.fx.pixel = (2 * Math.tan((cam.fov * Math.PI) / 360)) / Math.max(1, this.D.V.h); b.fx.draw(cam.position, cam.getWorldDirection(new THREE.Vector3()));
     leafClear.value = this.free ? 0 : b.plane ? 6 : b.scope ? 16 : cam.position.distanceTo(b.unitPos(b.player)) + 3;
     { const feet = b.units.filter((u) => u.model.group.visible).map((u) => ({ p: u.model.group.position, q: u.model.group.quaternion, len: u.st.spec.len, wid: u.st.spec.wid, ride: 0 })); b.W.contact.update(feet, cam.position); b.W.grass.tanks(feet, cam.position); }
     b.W.update(dt, cam, b.plane ? b.plane.a.pos : b.unitPos(b.player));
