@@ -7,9 +7,9 @@ const NIGHTS = {
   shallows: { sub: 'nobody has turned it off, it has only stopped', trick: 'What Snapjaw drops, the floor throws back.', how: 'After a claw lands, sparks jump from the sand on both sides. Come in from above, then bite.' },
   reef: { sub: 'the city is still full, it has only stopped answering', trick: 'The Matriarch leaves something behind in every hole she has used.', how: 'A ring of shards opens from the hole she has just left. Never wait where she was.' },
   kelp: { sub: 'the forest breathes out', trick: 'The Wyrm sheds. Its wake hangs in the water and glows.', how: 'Lead it round the edges and keep the middle clean. The wake fades after a few seconds.' },
-  trench: { sub: 'the last of the light, and then after that', trick: 'The Pale Mother puts your light out.', how: 'It goes for a breath or two, and she always hums first. Remember where the arms were.' },
+  twilight: { sub: 'the last of the light, and then after that', trick: 'The Pale Mother puts your light out.', how: 'It goes for a breath or two, and she always hums first. Remember where the arms were.' },
   midnight: { sub: 'it was already dark, now it means it', trick: 'The false lights spit. The true one does not.', how: 'Watch which light never fires at you. That is the one with teeth behind it.' },
-  leviathan: { sub: 'it has been waiting up', trick: 'Its scars show for half as long, and it burns when it misses.', how: 'Fire fans out where a lunge ends. Go round, not back, and strike while the scars glow.' },
+  ancient: { sub: 'it has been waiting up', trick: 'Its scars show for half as long, and it burns when it misses.', how: 'Fire fans out where a lunge ends. Go round, not back, and strike while the scars glow.' },
 };
 const TWISTS = [
   { id: 'glass', n: 'Thin glass', d: 'half your hearts, twice the pearls', pay: 2 },
@@ -54,20 +54,20 @@ function nightTick(dt) {
   if (id === 'shallows') b.claws.forEach((c, i) => { if (c.state === 'stuck' && m['c' + i] !== 'stuck') for (let k = 0; k < 4; k++) { const s = k % 2 ? 1 : -1; spark(c.x + s * 40, A.bot - 40, -Math.PI / 2 + s * (0.35 + 0.3 * (k >> 1)), 330 + 60 * (k >> 1), { life: 1.7, update: (q, d) => { q.x += q.vx * d; q.y += q.vy * d; q.vy += 420 * d; } }); } m['c' + i] = c.state; });
   else if (id === 'reef') { if (m.hole && b.hole !== m.hole) { const h = m.hole; m.rings = (m.rings || []).concat({ x: h.x, y: h.y, a: h.dir, t: 0.55 }); SFX.telegraph(); } m.hole = b.hole; for (const r of m.rings || []) { r.t -= dt; if (Math.random() < 0.5) part(r.x, r.y + Math.sin(r.a) * 20, rand(-60, 60), Math.sin(r.a) * rand(40, 120), 0.5, 4, 'dot', '#ff9ab8'); if (r.t <= 0) for (let i = -2; i <= 2; i++) G.projs.push({ kind: 'shard', x: r.x, y: r.y + Math.sin(r.a) * 44, vx: Math.cos(r.a + i * 0.42) * 260, vy: Math.sin(r.a + i * 0.42) * 260, r: 10, dmg: 1, life: 2.2 }); } m.rings = (m.rings || []).filter(r => r.t > 0); }
   else if (id === 'kelp') { m.t = (m.t || 0) - dt; if (m.t <= 0) { m.t = b.phase === 2 ? 0.34 : 0.46; const s = b.segs[b.segs.length - 1]; if (hyp(s.x - PL.x, s.y - PL.y) > 90) G.projs.push({ kind: 'spore', x: s.x, y: s.y, vx: 0, vy: 0, r: 10, dmg: 1, life: 4.2 }); } }
-  else if (id === 'trench') { m.t = (m.t ?? 7) - dt; if (m.t <= 0) { m.t = b.phase === 2 ? 7.5 : 10; dim(); } }
+  else if (id === 'twilight') { m.t = (m.t ?? 7) - dt; if (m.t <= 0) { m.t = b.phase === 2 ? 7.5 : 10; dim(); } }
   else if (id === 'midnight') { m.t = (m.t ?? 2.5) - dt; if (m.t <= 0 && b.state === 'idle') { m.t = b.phase === 2 ? 1.5 : 2.1; const f = b.lures.filter(l => !l.real && !l.dead); if (f.length) { const l = f[(m.n = (m.n || 0) + 1) % f.length], a = Math.atan2(PL.y - l.y, PL.x - l.x); if (hyp(PL.x - l.x, PL.y - l.y) > 130) { SFX.telegraph(); G.projs.push({ kind: 'spore', x: l.x, y: l.y, vx: Math.cos(a) * 230, vy: Math.sin(a) * 230, r: 11, dmg: 1, life: 3 }); } } } }
-  else if (id === 'leviathan') { b.glowOn = (b.t % 5) < 2; const s = b.state === 'lunge' ? b.sub : 0; if (s === 3 && m.s === 2) { const a = Math.atan2(PL.y - b.y, PL.x - b.x); for (let i = -2; i <= 2; i++) spark(b.x, b.y, a + i * 0.34, 250, { r: 11, life: 2.6 }); SFX.roar(); } m.s = s; }
+  else if (id === 'ancient') { b.glowOn = (b.t % 5) < 2; const s = b.state === 'lunge' ? b.sub : 0; if (s === 3 && m.s === 2) { const a = Math.atan2(PL.y - b.y, PL.x - b.x); for (let i = -2; i <= 2; i++) spark(b.x, b.y, a + i * 0.34, 250, { r: 11, life: 2.6 }); SFX.roar(); } m.s = s; }
 }
 /** lights in the water that an ordinary dive does not need */
 function nightLights(L) {
-  L[0].r *= nightLight(); if (L[1] && L[1].r === 110) L[1].r *= nightLight();
+  L[0].r = Math.min(250, 150 + (L[0].r - 150) * 0.5) * nightLight(); if (L[1] && L[1].r === 110) L[1].r *= nightLight();
   for (const q of G.projs) if (!q.dead) L.push({ x: q.x, y: q.y, r: 62, a: 0.9 });
   for (const r of (G.night.mem && G.night.mem.rings) || []) L.push({ x: r.x, y: r.y, r: 120, a: 0.9 });
   const b = G.boss; if (!b || b.dead) return; const id = LV.st.id, tele = (b.claws && b.claws.some(c => c.state === 'raise')) || (b.sub === 1 && (b.state === 'charge' || b.state === 'lunge'));
   if (id === 'shallows') { L.push({ x: b.x, y: b.y - 40, r: tele ? 260 : 190, a: 0.9 }); for (const c of b.claws) L.push({ x: c.x, y: c.y, r: c.state === 'raise' ? 170 : 110, a: 0.9 }); }
   else if (id === 'reef') { for (const h of b.holes) L.push({ x: h.x, y: h.y, r: b.hole === h ? 200 : 80, a: 0.8 }); if (b.hole) L.push({ x: b.hx, y: b.hy, r: 170, a: 0.95 }); }
   else if (id === 'kelp') { L.push({ x: b.x, y: b.y, r: tele ? 230 : 160, a: 0.95 }); for (let i = 4; i < b.segs.length; i += 5) L.push({ x: b.segs[i].x, y: b.segs[i].y, r: 80, a: 0.6 }); }
-  else if (id === 'trench') { L.push({ x: b.x, y: b.y, r: b.exposed > 0 ? 260 : 170, a: 0.9 }); for (const t of b.tents) if (t.tip) L.push({ x: t.tip.x, y: t.tip.y, r: t.state.endsWith('Tele') ? 200 : 95, a: 0.85 }); }
+  else if (id === 'twilight') { L.push({ x: b.x, y: b.y, r: b.exposed > 0 ? 260 : 170, a: 0.9 }); for (const t of b.tents) if (t.tip) L.push({ x: t.tip.x, y: t.tip.y, r: t.state.endsWith('Tele') ? 200 : 95, a: 0.85 }); }
 }
 /** the end of a dark dive: its own records, its own purse */
 function finishNight() {
@@ -94,4 +94,4 @@ function nightMapPanel(px, py, pw, ph) {
   txt(`Today: ${STAGES[d.si].name}, ${d.twist.n.toLowerCase()}`, px + 26, dy - 4, 15, '#f2f4ff', 'left', FONT_U, 700); txt(dn ? `done${SAVE.daily.streak > 1 ? `, ${SAVE.daily.streak} days together` : ''}` : d.twist.d, px + 26, dy + 18, 13, dn ? '#ffd06a' : 'rgba(210,216,250,0.7)');
   if (button(px + pw - 176, dy - 20, 150, 42, dn ? 'Again' : 'Today’s dive', { size: 15 })) startNight(d.si, true);
 }
-function nightMapSwitch() { if (!nightOpen()) return; if (button(40, V.h - 108, 190, 38, G.dark ? '☾  Lights: out' : '☾  Lights: on', { size: 14, primary: !!G.dark })) { G.dark = !G.dark; SFX.click(); tone(G.dark ? 110 : 330, 0.4, 'sine', 0.06, G.dark ? 0.5 : 1.5); } if (!SAVE.daily && !G.dark) txt('new: the same dives, in the dark', 242, V.h - 88, 13, '#ffd06a', 'left', FONT_U, 700, 0.6 + 0.4 * Math.sin(G.t * 4)); }
+function nightMapSwitch() { if (!nightOpen()) return; if (button(40, V.h - 108, 190, 38, G.dark ? '☾  Lights: out' : SAVE.night ? '☾  Lights: on' : '☾  Lights: on  (new)', { size: 14, primary: !!G.dark })) { G.dark = !G.dark; SFX.click(); tone(G.dark ? 110 : 330, 0.4, 'sine', 0.06, G.dark ? 0.5 : 1.5); } }

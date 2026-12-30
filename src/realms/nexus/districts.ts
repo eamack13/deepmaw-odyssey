@@ -547,10 +547,9 @@ export async function lanternCourt(c: DistrictCtx) {
   curb(-29.55, -8.85, 0.22, 6.0); gutter(-29.85, -8.85, 0.3, 6.0);                                                              // house E
   for (const [cx, w] of [[-35.6, 2.8], [-29.6, 1.6]] as [number, number][]) { curb(cx, -12.9, w, 0.22); gutter(cx, -12.62, w, 0.3); } // house D (either side of its stair)
   // a drain where the gutters meet the path
-  const grate = new THREE.Group(); grate.position.set(-36.7, Y + 0.02, -2.2); S.add(grate); const iron = K.M.iron();
+  const grate = new THREE.Group(); grate.position.set(-36.7, Y + 0.02, -2.2); S.add(grate);
   grate.add(Object.assign(new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.02, 0.6), new THREE.MeshStandardMaterial({ color: 0x050508, roughness: 1 })), {}));
-  for (let k = 0; k < 6; k++) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.035, 0.04), iron); b.position.set(0, 0.01, -0.25 + k * 0.1); grate.add(b); }
-  for (const sx of [-0.27, 0.27]) { const f = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.04, 0.64), iron); f.position.set(sx, 0.01, 0); grate.add(f); }
+  // its lid, and what comes up when it is open: drain.ts
   // a bench by the well, facing the shrine (somewhere to sit with whoever is missing)
   parts.push({ pack: 'qp', name: 'Bench', m: at(-34.6, Y, -0.9, Math.PI, 1) }); c.world.box(-34.6, -0.9, 2.0, 0.7, 0, Y + 0.5);
   // ---- the archway from Lantern Lane (replaces the flat castle doorway; pier collision: plaza.ts)

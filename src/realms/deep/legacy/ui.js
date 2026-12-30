@@ -171,7 +171,7 @@ function drawMap(t) {
   if (button(px + 26, by, Math.min(220, pw * 0.48), 54, i < SAVE.cleared ? 'Dive again' : 'Dive', { primary: true, disabled: req, key: 'confirm', size: 20 })) { startStage(i); }
   const sx = px + 26 + Math.min(220, pw * 0.48) + 14;
   if (button(sx, by, Math.min(170, pw - (sx - px) - 26), 54, 'Shop', { icon: 'jaws', size: 18 })) { G.state = 'shop'; musicSet(MOODS.shop); SAVE.seenShop = true; }
-  if (!SAVE.seenShop && SAVE.pearls >= 20) txt('You have pearls to spend — visit the shop!', sx + 10, by - 18, 13, '#ffd06a', 'left', FONT_U, 700, 0.6 + 0.4 * Math.sin(t * 4));
+  if (!SAVE.seenShop && SAVE.pearls >= 20) txt('You have pearls to spend — visit the shop!', px + pw - 26, by - 18, 13, '#ffd06a', 'right', FONT_U, 700, 0.6 + 0.4 * Math.sin(t * 4));
   }
   nightMapSwitch();
   // logbook / settings
