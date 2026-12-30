@@ -22,6 +22,8 @@ const PAINT: Record<TankKind, [number, number, number]> = {
 
 export interface TankModel {
   group: THREE.Group; hull: THREE.Group; turret: THREE.Group; gun: THREE.Group; barrel: THREE.Object3D; muzzle: THREE.Object3D;
+  /** the bottom of its tracks, in its own space */
+  low: number;
   /** how far each track has run, in metres; `roll` lays the links and turns the wheels to match */
   run: [number, number]; roll(): void;
   /** how far the camera is: past 60 m the links are left out (a dark belt stands in for them), past 140 m the wheels too */
@@ -310,5 +312,6 @@ export function makeTank(kind: TankKind, cargo = false): TankModel {
     }
   };
   roll();
-  return { far: (d) => { links.visible = d < 60; wheels.visible = d < 140; belts.scale.x = d < 60 ? 1 : 1.06; }, group, hull, turret, gun, barrel, muzzle, run, roll, burn: (v) => { mat.userData.u.uBurn.value = v; }, dispose: () => { own.forEach((g) => g.dispose()); mat.dispose(); links.dispose(); wheels.dispose(); } };
+  let low = 9; for (let i = 0; i < 60; i++) low = Math.min(low, loop.at((i / 60) * loop.len)[1]);
+  return { low: low - 0.03, far: (d) => { links.visible = d < 60; wheels.visible = d < 140; belts.scale.x = d < 60 ? 1 : 1.06; }, group, hull, turret, gun, barrel, muzzle, run, roll, burn: (v) => { mat.userData.u.uBurn.value = v; }, dispose: () => { own.forEach((g) => g.dispose()); mat.dispose(); links.dispose(); wheels.dispose(); } };
 }

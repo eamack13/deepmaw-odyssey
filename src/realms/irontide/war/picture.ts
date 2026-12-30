@@ -67,13 +67,13 @@ void main(){ vec3 P = at(vUv); float d = -P.z; if (d > 170.0) { gl_FragColor = v
   vec3 r = at(vUv + vec2(px.x, 0.0)) - P, l = P - at(vUv - vec2(px.x, 0.0)), u = at(vUv + vec2(0.0, px.y)) - P, b = P - at(vUv - vec2(0.0, px.y));
   vec3 n = normalize(cross(abs(r.z) < abs(l.z) ? r : l, abs(u.z) < abs(b.z) ? u : b)); float a = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) * 6.2831853, sum = 0.0; vec2 rad = min(vec2(reach / d) / inv.xy * 0.5, vec2(0.12));
   for (int i = 0; i < 10; i++) { float k = (float(i) + 0.5) / 10.0, t = float(i) * 2.39996 + a; vec3 q = at(vUv + vec2(cos(t), sin(t)) * rad * sqrt(k)) - P; float dd = dot(q, q); sum += max(0.0, dot(q, n) - 0.03 - d * 0.0016) / (dd + 0.06) * smoothstep(reach * reach * 2.2, reach * reach * 0.6, dd); }
-  gl_FragColor = vec4(pow(max(0.0, 1.0 - sum * 0.2 * reach), 1.5), d, 0.0, 1.0); }` });
+  gl_FragColor = vec4(pow(max(0.0, 1.0 - sum * 0.17 * reach), 1.3), d, 0.0, 1.0); }` });
 
 export class Picture {
   private main: THREE.WebGLRenderTarget | null = null; private q: THREE.WebGLRenderTarget | null = null; private ex: THREE.WebGLRenderTarget[] = []; private ao: THREE.WebGLRenderTarget | null = null; private mA: THREE.ShaderMaterial | null = null;
   private mQ = quarter(); private mE = eye(); private mF: THREE.ShaderMaterial; private quad = new FullScreenQuad(); private first = 1; private hurt = 0; private size = new THREE.Vector2();
   /** how strong the closed-in shading is, 0..1 */
-  aoK = 0.9;
+  aoK = 0.8;
   /** what the last frame's scene cost */
   readonly cost = { calls: 0, triangles: 0 };
   constructor(quality: 'low' | 'medium' | 'high', curve: Curve = 'agx') { this.mF = final(curve); this.mF.uniforms.gain.value = 1.1; if (quality === 'low') this.mF.uniforms.sharp.value = 0.3; else this.mA = crease(); }
@@ -93,7 +93,7 @@ export class Picture {
   private pass(R: THREE.WebGLRenderer, m: THREE.ShaderMaterial, to: THREE.WebGLRenderTarget | null) { this.quad.material = m; R.setRenderTarget(to); this.quad.render(R); }
   render(R: THREE.WebGLRenderer, scene: THREE.Scene, cam: THREE.Camera, dt: number) {
     this.fit(R); const M = this.main!, Q = this.q!, [a, b] = this.ex, i = R.info.render;
-    R.setRenderTarget(M); R.render(scene, cam); this.cost.calls = i.calls; this.cost.triangles = i.triangles;
+    const I = R.info; I.autoReset = false; I.reset(); R.setRenderTarget(M); R.render(scene, cam); this.cost.calls = i.calls; this.cost.triangles = i.triangles; I.autoReset = true; // (three.js leaves the shadow maps out unless told)
     this.mQ.uniforms.t.value = M.texture; this.mQ.uniforms.px.value.set(1 / M.width, 1 / M.height); this.pass(R, this.mQ, Q);
     if (this.mA && this.ao) { const U = this.mA.uniforms, p = cam as THREE.PerspectiveCamera, ty = Math.tan((p.fov * Math.PI) / 360); U.z.value = M.depthTexture; U.px.value.set(1 / this.ao.width, 1 / this.ao.height); U.inv.value.set(ty * p.aspect, ty, p.near, p.far); this.pass(R, this.mA, this.ao); const G = this.mF.uniforms; G.ao.value = this.ao.texture; G.apx.value.copy(U.px.value); G.aoK.value = this.aoK; }
     const E = this.mE.uniforms; E.t.value = Q.texture; E.was.value = a.texture; E.dt.value = Math.min(dt, 0.1); E.first.value = this.first; this.pass(R, this.mE, b); this.first = 0; this.ex = [b, a];

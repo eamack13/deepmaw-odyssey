@@ -207,7 +207,7 @@ const eye = b.sightEye(u); this.mag += (ZOOMS[this.zoom] - this.mag) * (1 - Math
     if (this.free) { b.player.model.group.visible = true; cam.up.set(0, 1, 0); cam.position.set(...this.free.at); cam.fov = this.free.fov ?? 58; cam.updateProjectionMatrix(); cam.lookAt(...this.free.to); }
     this.missileBeep(dt); b.eye.copy(cam.position); b.fx.draw(cam.position);
     leafClear.value = this.free ? 0 : b.plane ? 6 : b.scope ? 16 : cam.position.distanceTo(b.unitPos(b.player)) + 3;
-    b.W.contact.update(b.units.filter((u) => u.model.group.visible).map((u) => ({ p: u.model.group.position, q: u.model.group.quaternion, len: u.st.spec.len, wid: u.st.spec.wid, ride: u.st.spec.hgt / 2 + 0.55 })), cam.position);
+    b.W.contact.update(b.units.filter((u) => u.model.group.visible).map((u) => ({ p: u.model.group.position, q: u.model.group.quaternion, len: u.st.spec.len, wid: u.st.spec.wid, ride: 0 })), cam.position);
     b.W.update(dt, cam, b.plane ? b.plane.a.pos : b.unitPos(b.player));
     this.picture.render(R, b.scene, cam, dt);
   }
