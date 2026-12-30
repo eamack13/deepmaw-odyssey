@@ -277,3 +277,7 @@ Said in chat rather than in a playtest list; every item is in the master checkli
 
 ## Details that make the hub and the other 3D worlds look good
 The owner sent the polish list again, for the hub and every 3D world. It is `docs/polish-notes.md`.
+
+## Feedback #7 (2026-12-30): Iron Tide combat
+The owner sent full instructions for the tanks, guns, scope, planes, deaths, enemy AI and graphics, saved word for word in
+[iron-tide-combat.md](iron-tide-combat.md). The two biggest complaints are the graphics and the enemy AI.

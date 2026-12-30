@@ -267,10 +267,10 @@ export class DiverModel {
       const big = i % 4 === 3, f = new THREE.Mesh(new THREE.PlaneGeometry(big ? 0.08 : 0.065, big ? 0.34 : 0.26), fMat); f.geometry.translate(0, -0.12, 0);
       const spot = i % 3, a = Math.PI * (1.08 + 0.84 * (((i * 7) % 48) / 47)), out = new THREE.Vector3(Math.cos(a), 0, Math.sin(a));
       const face = Math.atan2(out.x, out.z);
-      if (spot === 0) attach(chest, f, W(out.x * 0.25, 1.43, out.z * 0.2, 0, face, 0).multiply(new THREE.Matrix4().makeRotationX(0.12 + R() * 0.1)));
-      else if (spot === 1) attach(pelvis, f, W(out.x * 0.2, 1.0, out.z * 0.16, 0, face, 0).multiply(new THREE.Matrix4().makeRotationX(0.08 + R() * 0.12)));
+      if (spot === 0) attach(chest, f, W(out.x * 0.24, 1.42, out.z * 0.235, 0, face, 0).multiply(new THREE.Matrix4().makeRotationX(-0.1 - R() * 0.12)));
+      else if (spot === 1) attach(pelvis, f, W(out.x * 0.2, 1.01, out.z * 0.185, 0, face, 0).multiply(new THREE.Matrix4().makeRotationX(-0.22 - R() * 0.12)));
       else if (i % 9 === 2) attach(chest, f, W((R() - 0.5) * 0.06, 1.88, -0.04 - R() * 0.06, Math.PI - 0.5 - R() * 0.6, (R() - 0.5) * 0.8, 0));
-      else attach(bone(i % 2 ? 'upperarm_l' : 'upperarm_r'), f, W((i % 2 ? 1 : -1) * (0.3 + R() * 0.15), 1.42, (R() - 0.5) * 0.12, 0, i % 2 ? Math.PI / 2 : -Math.PI / 2, 0).multiply(new THREE.Matrix4().makeRotationX(0.3 + R() * 0.3)));
+      else attach(chest, f, W(out.x * 0.23, 1.34, out.z * 0.22, 0, face, 0).multiply(new THREE.Matrix4().makeRotationX(-0.06 - R() * 0.1))); // a second, lower row
       f.userData.k = R(); this.layers.feathers.push(f);
     }
     const rust = new THREE.MeshStandardMaterial({ color: 0x5a3a2a, metalness: 0.6, roughness: 0.8 });

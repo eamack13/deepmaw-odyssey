@@ -372,3 +372,5 @@ for 3 s and measures kit triangles (20,604 today, 15,000 required), and prints w
 132. **"Kafkaesque" means the city's logic, not a horror skin:** an endless, polite bureaucracy. Counters that are closed
     for your convenience, corridors that lead back to themselves, forms about you that were filled in before you came,
     officials who are kind and cannot help. Original places and words; no names or scenes from Kafka's books.
+133. **Iron Tide combat rebuild comes straight after the hub** (2026-12-30), in the order of section 14 of
+    `docs/iron-tide-combat.md`. Each measured bug gets a failing test before its fix. It comes before Learn to Fly and the rest.

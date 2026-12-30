@@ -19,7 +19,7 @@ export function walkable(world: World, sx: number, sz: number, step = 0.5): [num
 }
 export function auditFloors(R: THREE.WebGLRenderer, scene: THREE.Scene, world: World, spots: [number, number, number][], skip: THREE.Object3D[]) {
   const hidden: THREE.Object3D[] = [], hide = (o: THREE.Object3D) => { if (o.visible) { o.visible = false; hidden.push(o); } };
-  skip.forEach(hide);
+  skip.forEach(hide); const sea = scene.getObjectByName('water'); if (sea) hide(sea); // the lowest Salt Steps lie under the tide, on purpose
   scene.traverse((o) => { const m = o as THREE.Mesh; if ((o as THREE.Sprite).isSprite || (o as THREE.Points).isPoints || (o as THREE.Line).isLine || (o as THREE.Light).isLight) hide(o); else if (m.isMesh) { const mt = [m.material].flat()[0] as THREE.MeshStandardMaterial; if ((mt.transparent && !mt.alphaTest) || !mt.visible || (mt as unknown as THREE.ShaderMaterial).isShaderMaterial) hide(o); } });
   const mat = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide }), N = 1024, SPAN = 64, rt = new THREE.WebGLRenderTarget(N, N, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }), px = new Uint8Array(N * N * 4);
   const cam = new THREE.OrthographicCamera(-SPAN / 2, SPAN / 2, SPAN / 2, -SPAN / 2, 0, 4), bg = scene.background, fog = scene.fog, cc = R.getClearColor(new THREE.Color()).clone(), ca = R.getClearAlpha(), sh = R.shadowMap.enabled;
