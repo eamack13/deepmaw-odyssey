@@ -11,7 +11,7 @@ import { drawForm, type Form } from './forms';
 const easeIn = (x: number) => x * x * x;
 
 export interface SeamStyle {
-  kind: 'ink' | 'crack' | 'rise' | 'fold' | 'drown' | 'tear' | 'crumple' | 'rivet' | 'unbolt' | 'melt' | 'bloom' | 'pixel';
+  kind: 'ink' | 'crack' | 'rise' | 'fold' | 'drown' | 'tear' | 'crumple' | 'rivet' | 'unbolt' | 'melt' | 'bloom' | 'pixel' | 'shutter';
   /** the Diver's silhouette holds through the crossing and transforms from the first form to the second */
   forms?: [Form, Form];
   /** the rim light around the silhouette */
@@ -131,6 +131,11 @@ export class Seam {
       // the Dithering: the world is drawn in bigger and bigger squares, and then the squares go out, in no hurry
       const q = Math.min(1, k / 0.5), px = Math.max(1, Math.round(2 ** (q * 5.6))), w = Math.max(8, Math.round(W / px)), h = Math.max(6, Math.round(H / px)); this.small ??= document.createElement('canvas'); const sm = this.small; if (sm.width !== w || sm.height !== h) { sm.width = w; sm.height = h; } const sg = sm.getContext('2d')!; sg.drawImage(snap, 0, 0, w, h);
       if (k > 0.5) { const out = (k - 0.5) / 0.5, B = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5]; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if ((B[(y % 4) * 4 + (x % 4)] + 0.5) / 16 < out * 1.05) sg.clearRect(x, y, 1, 1); } ctx.imageSmoothingEnabled = false; ctx.drawImage(sm, 0, 0, w, h, 0, 0, W, H); ctx.imageSmoothingEnabled = true;
+    } else if (kind === 'shutter') {
+      // the Signal: iron slats swing shut over the old world, the lamp behind them says long, long, short, and they open on the sea
+      const shut = Math.min(1, k / 0.22), open = Math.max(0, (k - 0.74) / 0.26), a = D.util.easeInOut(shut) * (1 - D.util.easeInOut(open)), n = 11, h = H / n; if (k < 0.74) ctx.drawImage(snap, 0, 0); const on = [[0.28, 0.4], [0.46, 0.58], [0.64, 0.7]].some(([p, q]) => k > p && k < q);
+      if (a > 0) for (let i = 0; i < n; i++) { const y = (i + 0.5) * h, w = h * a; const G = ctx.createLinearGradient(0, y - w / 2, 0, y + w / 2); G.addColorStop(0, '#5a646a'); G.addColorStop(0.18, '#2c343a'); G.addColorStop(0.85, '#161c20'); G.addColorStop(1, '#0a0e12'); ctx.fillStyle = G; ctx.fillRect(0, y - w / 2, W, w + 1); }
+      if (on && a > 0.9) { ctx.globalCompositeOperation = 'lighter'; for (let i = 0; i <= n; i++) { const y = i * h, G = ctx.createLinearGradient(0, y - h * 0.34, 0, y + h * 0.34); G.addColorStop(0, 'rgba(255,236,190,0)'); G.addColorStop(0.5, 'rgba(255,240,205,0.85)'); G.addColorStop(1, 'rgba(255,236,190,0)'); ctx.fillStyle = G; ctx.fillRect(0, y - h * 0.34, W, h * 0.68); } ctx.globalCompositeOperation = 'source-over'; }
     } else if (kind === 'crumple') {
       // the Crumple: the bright page balls up, creasing, and drops away into the rain
       const q = easeIn(Math.min(1, k / 0.75)), sc = 1 - q * 0.92, cx = W / 2, cy = H / 2 + q * q * H * 0.7;

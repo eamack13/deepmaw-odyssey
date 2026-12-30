@@ -235,7 +235,7 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
   function closed(name: string, sub: string, lamp: number) { s.odyssey.flags.__closedText = `${name} \u2014 dark. ${sub} It wakes when Lamp ${ROMAN[lamp]} is lit.`; startScene('closed'); }
   function toIron() { toll(); game.travel('irontide', undefined, { kind: 'rivet', fromCol: '#3a2a4a', toCol: '#5a4a36', world: 'irontide', label: 'Iron Tide', dur: 3.2, forms: ['diver', 'tank'], rim: '#ff8a4a' }); }
   function toUnder() { toll(); game.travel('undertow', undefined, { kind: 'pixel', fromCol: '#2a1a3a', toCol: '#0c1828', world: 'undertow', label: 'The Undertow', dur: 2.8, forms: ['diver', 'diver'], rim: '#a8d4c4' }); }
-  function toArmada() { toll(); game.travel('armada', undefined, { kind: 'rivet', fromCol: '#2a1a3a', toCol: '#3a444c', world: 'armada', label: 'The Grey Armada', dur: 3, forms: ['diver', 'diver'], rim: '#dfe8ee' }); }
+  function toArmada() { toll(); game.travel('armada', undefined, { kind: 'shutter', fromCol: '#2a1a3a', toCol: '#3a444c', world: 'armada', label: 'The Grey Armada', dur: 3, forms: ['diver', 'diver'], rim: '#dfe8ee' }); }
   function toRush() { toll(); game.travel('rush', undefined, { kind: 'fold', fromCol: '#2a1a3a', toCol: '#5a2a3a', world: 'nexus', label: 'The Rush', dur: 2.6, forms: ['diver', 'diver'], rim: '#ffd27a' }); }
   function descend() { toll(); game.travel('grotto', undefined, { kind: 'melt', fromCol: '#3a2a4a', toCol: '#0a3a3a', world: 'grotto', label: 'The Still Grotto', dur: 3.2, forms: ['diver', 'shell'], rim: '#7fffe0' }); }
   function faceTo(id: string) { const sp = P3().spots.find((x) => x.id === id); if (sp) P.heading = Math.atan2(sp.pos.x - P.x, sp.pos.z - P.z); }
