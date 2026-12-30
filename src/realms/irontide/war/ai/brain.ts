@@ -81,12 +81,12 @@ const RANGE: Record<string, number> = { crab: 120, minnow: 130, squid: 190, eel:
  * In touch with the enemy: choose ground, shoot from it, back out of sight to load, come out a little to one side. Round
  * the side when told to; out of it altogether when badly hurt or caught between two guns. Null: nothing to say, carry on.
  */
-function fight(b: Battle3D, u: Unit, me: THREE.Vector3, T: NonNullable<ReturnType<typeof pick>>, anchor: THREE.Vector3 | null, leash: number): { goal: THREE.Vector3 | null; state: string } | null {
+function fight(b: Battle3D, u: Unit, me: THREE.Vector3, T: NonNullable<ReturnType<typeof pick>>, anchor: THREE.Vector3 | null, leash: number, hold = leash > 0): { goal: THREE.Vector3 | null; state: string } | null {
   const A = u.ai, now = b.t, ally = u.team === 0 && b.player?.alive, at = (x: number, z: number) => new THREE.Vector3(x, heightAt(b.T, x, z), z), boss = u.st.role === 'boss', calm = b.def.kind === 'bridge' || b.def.kind === 'train';
   const guns = b.units.filter((e) => e !== T.e && e.alive && e.team !== u.team && !e.quarter && !e.parked).map((e) => believes(b, u, e)).filter((k) => k && k.age < 6) as { pos: THREE.Vector3; vis: boolean }[];
   // when to get out of it: badly hurt, or a second gun with a line on us; not twice in a row, and never a boss
-  if (!boss && !u.ace && !leash && now > A.bold && now > A.backUntil && (u.hp < u.maxHp * 0.35 / A.nerve || (guns.filter((k) => k.vis && k.pos.distanceTo(me) < 300).length >= 2 && T.vis && u.hp < u.maxHp * 0.7))) { A.backUntil = now + 12; A.bold = now + 34; A.spot = null; b.shout(u, ['Falling back!', 'We’re hurt! Backing off!', 'Cover me!'][u.id % 3]); }
-  const cower = A.backUntil > now, flank = A.job === 'flank' && !cower && !leash, two = u.kind === 'eel' && A.fired >= 2;
+  if (!boss && !u.ace && !hold && now > A.bold && now > A.backUntil && (u.hp < u.maxHp * 0.35 / A.nerve || (guns.filter((k) => k.vis && k.pos.distanceTo(me) < 300).length >= 2 && T.vis && u.hp < u.maxHp * 0.7))) { A.backUntil = now + 12; A.bold = now + 34; A.spot = null; b.shout(u, ['Falling back!', 'We’re hurt! Backing off!', 'Cover me!'][u.id % 3]); }
+  const cower = A.backUntil > now, flank = A.job === 'flank' && !cower && !hold, two = u.kind === 'eel' && A.fired >= 2;
   if (cower && A.spot && Math.hypot(A.spot.x - me.x, A.spot.z - me.z) < 10 && !T.vis) return { goal: null, state: 'mending' };
   // Gallow studies you: sit far off and he closes in, rush him and he gives ground, bows on
   let range = (RANGE[u.kind] ?? 180) * A.nerve; if (boss) { range = T.d > 260 ? 110 : T.d < 110 ? 210 : 160; if (!u.name && u.team === 1 && u.hp < u.maxHp * (A.helped ? 0.3 : 0.6) && A.helped < 2) { A.helped++; for (const s of [-1, 1]) b.spawn('crab', 1, b.near(b.roadAt(Math.max(0.03, b.roadProgress(me) - 0.05)), 40 + s * 5), 0); b.say('gallow', A.helped > 1 ? 'More of you! Do not look at me like that, look at the BUCKET!' : 'Two of you, up here! It is only a bucket. A LARGE bucket.'); } }
@@ -126,7 +126,7 @@ function decide(b: Battle3D, u: Unit, me: THREE.Vector3) {
   else {
     const g = b.script.goal?.(b, u); raw = g !== undefined ? g : A.move ?? (T ? T.pos : b.roadAt(u.team === 1 ? 0.6 : 0.3)); if (raw) goal = A.move === raw || u.ace ? raw.clone() : place(b, u, raw); if (!raw) state = 'wait';
     if (T && !far && !flak && !A.move && raw) {
-      const F = bd < (u.st.role === 'sniper' || A.job === 'flank' ? 720 : 400) ? fight(b, u, me, T, raw, 0) : null; if (F) { goal = F.goal; state = F.state; }
+      const F = bd < (u.st.role === 'sniper' || A.job === 'flank' ? 720 : 400) ? fight(b, u, me, T, raw, b.minds.boss[u.team].push && A.job !== 'flank' && A.backUntil < b.t && u.kind !== 'eel' && b.objectives.some((o) => o.kind === 'point' && o.owner !== u.team && Math.hypot(o.pos.x - raw!.x, o.pos.z - raw!.z) < 5) && Math.hypot(raw.x - me.x, raw.z - me.z) < 330 ? 38 : 0, false) : null; if (F) { goal = F.goal; state = F.state; }
       else if (!T.vis && g === undefined) { goal = place(b, u, T.pos); state = 'search'; }
     }
     if (goal && !A.move && A.mark && A.mark.pos.distanceTo(me) < 210 && A.masked < 1 && !far) { goal = null; state = 'fight'; }
@@ -163,7 +163,7 @@ export function crewStep(b: Battle3D, u: Unit, dt: number) {
 /** what stands between this gun and that point: nothing, something solid, or a friend */
 function lane(b: Battle3D, u: Unit, at: THREE.Vector3, e: Unit | null, prop: Prop | null): 'clear' | 'wall' | 'friend' {
   const mp = b.muzzlePos(u), d = at.clone().sub(mp), L = d.length() || 1; d.divideScalar(L);
-  const s = b.shellSpeed(u); for (const o of b.units) if (o !== u && o.alive && o.team === u.team && o !== e) for (const later of [0, 1]) { const v = o.body.chassis.velocity, q = b.unitPos(o).sub(mp), t = later ? q.length() / s : 0; q.x += v.x * t; q.z += v.z * t; const on = q.dot(d); if (on > 0 && on < L + 30 && q.addScaledVector(d, -on).length() < 4 + o.st.spec.wid * 0.5 + on * 0.008) return 'friend'; }
+  const s = b.shellSpeed(u); for (const o of b.units) if (o !== u && o.alive && o.team === u.team && o !== e) for (const later of [0, 1]) { const v = o.body.chassis.velocity, q = b.unitPos(o).sub(mp), t = later ? q.length() / s : 0; q.x += v.x * t; q.z += v.z * t; const on = q.dot(d); if (on > 0 && on < L + 30 && q.addScaledVector(d, -on).length() < 4 + o.st.spec.wid * 0.5 + on * (o.ai?.job === 'flank' ? 0.016 : 0.008)) return 'friend'; }
   if (u.st.lob) return 'clear'; const t = L / b.shellSpeed(u), mid = new CANNON.Vec3((mp.x + at.x) / 2, (mp.y + at.y) / 2 + 1.2 * t * t, (mp.z + at.z) / 2); // (over the top of the shell's arc, not straight through the hill)
   const r0 = b.P.ray(new CANNON.Vec3(mp.x, mp.y, mp.z), mid, u.body.chassis), r = r0.hasHit ? r0 : b.P.ray(mid, new CANNON.Vec3(at.x, at.y, at.z), u.body.chassis); if (!r.hasHit) return 'clear'; const h = b.unitOf(r.body!); return (e && h === e) || (prop && b.propOf(r.body!) === prop) || Math.hypot(r.hitPointWorld.x - at.x, r.hitPointWorld.z - at.z) < 3 ? 'clear' : h && h.team === u.team ? 'friend' : 'wall';
 }
