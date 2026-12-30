@@ -6,26 +6,27 @@ import type { Ctx, Scene, Speaker } from './dialogue';
 const wren: Speaker = 'wren', cass: Speaker = 'cassius', narr: Speaker = 'narr';
 export type Stage = 'steps' | 'gallery' | 'square' | 'awning' | 'pier';
 export type Who = 'wren' | 'cassius';
-export interface Evening { id: string; who: Who; stage: Stage; aff: number; lamps: number; when?: (s: GameState) => boolean }
+export interface Evening { id: string; who: Who; stage: Stage; aff: number; lamps: number; /** worth having again in another life */ again?: boolean; when?: (s: GameState) => boolean }
 const f = (s: GameState, k: string) => s.odyssey.flags[k];
 const lit = (s: GameState) => (s.loops > 0 ? 12 : s.odyssey.lampsLit);
 export const EVENINGS: Evening[] = [
-  { id: 'ev_w1', who: 'wren', stage: 'steps', aff: 10, lamps: 2 }, { id: 'ev_w2', who: 'wren', stage: 'gallery', aff: 18, lamps: 4 },
+  { id: 'ev_w1', who: 'wren', stage: 'steps', aff: 10, lamps: 2, again: true }, { id: 'ev_w2', who: 'wren', stage: 'gallery', aff: 18, lamps: 4 },
   { id: 'ev_w3', who: 'wren', stage: 'square', aff: 26, lamps: 7 }, { id: 'ev_w4', who: 'wren', stage: 'awning', aff: 32, lamps: 8 },
-  { id: 'ev_w5', who: 'wren', stage: 'gallery', aff: 40, lamps: 9 }, { id: 'ev_w6', who: 'wren', stage: 'steps', aff: 40, lamps: 11, when: (s) => !!f(s, 'ledgerSigned') || s.loops > 0 },
-  { id: 'ev_c1', who: 'cassius', stage: 'pier', aff: 6, lamps: 2 }, { id: 'ev_c2', who: 'cassius', stage: 'steps', aff: 14, lamps: 4 },
-  { id: 'ev_c3', who: 'cassius', stage: 'square', aff: 20, lamps: 6 }, { id: 'ev_c4', who: 'cassius', stage: 'pier', aff: 26, lamps: 8, when: (s) => !!f(s, 'cassTrophiesKnown') || s.loops > 0 },
-  { id: 'ev_c5', who: 'cassius', stage: 'gallery', aff: 32, lamps: 10 },
+  { id: 'ev_w5', who: 'wren', stage: 'gallery', aff: 40, lamps: 9, again: true }, { id: 'ev_w6', who: 'wren', stage: 'steps', aff: 40, lamps: 11, again: true, when: (s) => !!f(s, 'ledgerSigned') || s.loops > 0 },
+  { id: 'ev_c1', who: 'cassius', stage: 'pier', aff: 6, lamps: 2, again: true }, { id: 'ev_c2', who: 'cassius', stage: 'steps', aff: 14, lamps: 4 },
+  { id: 'ev_c3', who: 'cassius', stage: 'square', aff: 20, lamps: 6 }, { id: 'ev_c4', who: 'cassius', stage: 'pier', aff: 26, lamps: 8, again: true, when: (s) => !!f(s, 'cassTrophiesKnown') || s.loops > 0 },
+  { id: 'ev_c5', who: 'cassius', stage: 'gallery', aff: 32, lamps: 10, again: true },
 ];
 export const EVENING = Object.fromEntries(EVENINGS.map((e) => [e.id, e]));
-const at = (who: Who) => 'eve_' + who;
-export const evenings = (s: GameState, who: Who) => Number(f(s, at(who)) ?? 0);
+/** had already, in this life; or in one that's over, and only worth having once */
+const had = (s: GameState, e: Evening) => !!f(s, 'eve_did_' + e.id) || (s.loops > 0 && !e.again && !!f(s, 'eve_past_' + e.id));
+export const nextEvening = (s: GameState, who: Who) => EVENINGS.find((q) => q.who === who && !had(s, q)) ?? null;
 /** the next evening somebody has in them, if they've one tonight: they want to know you well enough, and to have had some life in between */
 export function dueEvening(s: GameState, who: Who): Evening | null {
-  const e = EVENINGS.filter((q) => q.who === who)[evenings(s, who)]; if (!e || !s.rel[who].met || lit(s) < e.lamps || s.rel[who].aff < e.aff || (e.when && !e.when(s))) return null;
+  const e = nextEvening(s, who); if (!e || !s.rel[who].met || lit(s) < e.lamps || s.rel[who].aff < e.aff || (e.when && !e.when(s))) return null;
   const last = f(s, 'eve_time'); if (last === undefined) return e; return s.time.total - Number(last) > 720 || Number(f(s, 'eve_lamp')) !== s.odyssey.lampsLit ? e : null;
 }
-export function spent(s: GameState, id: string) { const e = EVENING[id]; if (!e) return; const F = s.odyssey.flags; F[at(e.who)] = evenings(s, e.who) + 1; F.eve_time = s.time.total; F.eve_lamp = s.odyssey.lampsLit; }
+export function spent(s: GameState, id: string) { const e = EVENING[id]; if (!e) return; const F = s.odyssey.flags; F['eve_did_' + id] = true; F['eve_past_' + id] = true; F.eve_time = s.time.total; F.eve_lamp = s.odyssey.lampsLit; }
 
 /** you said another night: they'll ask again, in a while */
 export function notTonight(s: GameState) { s.odyssey.flags.eve_time = s.time.total - 360; s.odyssey.flags.eve_lamp = s.odyssey.lampsLit; }
@@ -37,10 +38,10 @@ export const mayLove = (s: GameState, who: Who) => !s.rel.wren.romance && !s.rel
 const over = (id: string, lines: Scene['lines'], fx: Scene['fx'] = {}): Scene => ({ id, lines, fx: { ...fx, event: 'eveningOver' } });
 
 export const EVENING_SCENES: Record<string, Scene> = {
-  ask_wren: { id: 'ask_wren', who: 'wren', lines: [{ s: wren, t: (c) => ['The wicks are in. I’ve got twenty minutes. I’ve got a flask. I’m only saying what I’ve got.', 'Come up to the gallery. Bring your hands.', 'There’s nobody in the square. There’s a band, mind, over the water. I’m going to stand near it.', 'It’s coming on to rain. I know a place to watch it from.', 'I’d like to show you something. Up there. It isn’t a thing, exactly.', 'It’s warm. The Steps are dry, for once. Are you busy?'][evenings(c.s, 'wren')] ?? 'Twenty minutes?' }],
+  ask_wren: { id: 'ask_wren', who: 'wren', lines: [{ s: wren, t: (c) => ({ ev_w1: 'The wicks are in. I’ve got twenty minutes. I’ve got a flask. I’m only saying what I’ve got.', ev_w2: 'Come up to the gallery. Bring your hands.', ev_w3: 'There’s nobody in the square. There’s a band, mind, over the water. I’m going to stand near it.', ev_w4: 'It’s coming on to rain. I know a place to watch it from.', ev_w5: 'I’d like to show you something. Up there. It isn’t a thing, exactly.', ev_w6: 'It’s warm. The Steps are dry, for once. Are you busy?' } as Record<string, string>)[nextEvening(c.s, 'wren')?.id ?? ''] ?? 'Twenty minutes?' }],
     choices: [{ t: 'Go with her.', fx: { event: 'evening:wren' } }, { t: '“Another night.”', to: 'ask_no_w' }] },
   ask_no_w: { id: 'ask_no_w', lines: [{ s: wren, t: 'It’ll keep. I’ve a good lid on it.' }], fx: { event: 'eveningNo' } },
-  ask_cassius: { id: 'ask_cassius', who: 'cassius', lines: [{ s: cass, t: (c) => ['I’m going to the end of the pier. I’ll be there first. You could be there second. It’s a good second.', 'Sit down, Diver, you look as if you’re standing up. Not here. Down there, where it’s dry.', 'You’ve never seen me juggle. People ask. They ask me to stop, mostly.', 'Pier. Now. I’ve got something to say and I’m only going to say it badly once.', 'I need an opinion. Yours will do. Somewhere high up, so I can jump.'][evenings(c.s, 'cassius')] ?? 'Coming?' }],
+  ask_cassius: { id: 'ask_cassius', who: 'cassius', lines: [{ s: cass, t: (c) => ({ ev_c1: 'I’m going to the end of the pier. I’ll be there first. You could be there second. It’s a good second.', ev_c2: 'Sit down, Diver, you look as if you’re standing up. Not here. Down there, where it’s dry.', ev_c3: 'You’ve never seen me juggle. People ask. They ask me to stop, mostly.', ev_c4: 'Pier. Now. I’ve got something to say and I’m only going to say it badly once.', ev_c5: 'I need an opinion. Yours will do. Somewhere high up, so I can jump.' } as Record<string, string>)[nextEvening(c.s, 'cassius')?.id ?? ''] ?? 'Coming?' }],
     choices: [{ t: 'Go with her.', fx: { event: 'evening:cassius' } }, { t: '“Not tonight.”', to: 'ask_no_c' }] },
   ask_no_c: { id: 'ask_no_c', lines: [{ s: cass, t: 'Fine. Good. I was busy anyway. I’ll be busy over there, if you want to look.' }], fx: { event: 'eveningNo' } },
 
@@ -81,6 +82,7 @@ export const EVENING_SCENES: Record<string, Scene> = {
   w4_know: over('w4_know', [{ s: wren, t: 'No. Nor do I.' }, { s: wren, t: 'That’s the first thing anybody’s said about it that I believe.' }]),
 
   ev_w5: { id: 'ev_w5', who: 'wren', lines: [
+    again('You know what the cloth’s for. You’d know it anywhere. You sit down where you always sit, and find it’s warm.'),
     { s: narr, t: 'She’s turned the lens by hand, so that it shines on nothing: a long white road over the water, and nobody on it.' },
     { s: wren, t: 'I look down that every night. I’ve looked down it so long I’d stopped wondering what I’d do if somebody came up it.' },
     { s: wren, t: 'Then you came up the side. Dripping. I’d not planned for the side.' }, { s: narr, t: 'She’s got a cloth in her hands. She’s been cleaning the same bit of brass since you got here.' },
@@ -124,6 +126,7 @@ export const EVENING_SCENES: Record<string, Scene> = {
   c3_how: over('c3_how', [{ s: cass, t: 'You throw the next one before you’re ready. That’s all it is. That’s all anything is.' }, { s: narr, t: 'She stands behind you, and moves your arms. You drop eleven. She counts them out loud, and by eleven she’s crying with laughing, and not hiding it, for once.' }]),
 
   ev_c4: { id: 'ev_c4', who: 'cassius', lines: [
+    again('She’s going to say something, and it’s going to have a boast on the front of it. You wait for the back.'),
     { s: cass, t: 'You know, then. About the trophies. I found your things lying about and I said they were mine. All of them. For years.' }, { s: cass, t: 'I’ve never been first to anything. I get there, and it’s all warm, and there’s a chair that somebody’s just got up from.' }, { s: cass, t: 'I hated you. I’d never met you. I used to put my foot in your footprints, to see. Then you walked up the Steps and asked my name.' }, { s: narr, t: 'She’s looking at the sea very hard, as if it’s going to be in a test.' },
   ], choices: [
     { t: '“You were first to one thing. I’d like it to be you.”', to: 'c4_love', fx: { romance: 'cassius', aff: { cassius: 14 }, traits: { courage: 2 } }, cond: (c) => mayLove(c.s, 'cassius') },

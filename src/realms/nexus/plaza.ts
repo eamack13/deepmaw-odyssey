@@ -4,6 +4,7 @@
 // behind the Lighthouse that loops back to the plaza, a climbable Sky Stair, and seven Returned Keys.
 // Axes: +x east, -z north (toward the Lighthouse), y up. Plaza surface at y = 0.6.
 import { RUSH_DOOR, RushDoor } from './rushDoor';
+import { awning } from '../rush/fair';
 import { Drain } from './drain';
 import type { StageDef } from './eveningStage';
 import type { Who } from '../../story/evenings';
@@ -250,6 +251,7 @@ export class Plaza {
     this.solid(-29, -12.4, 0.9, 1.9, GROUND_Y + 5.35, GROUND_Y + 5.6, A.planks());
     // ...and back down: an awning, then a tall crate, into Lantern Lane (a loop)
     this.solid(-23.6, -5.6, 1.6, 1.0, GROUND_Y + 2.65, GROUND_Y + 2.9, A.planks());
+    { const roof = awning(2.3, 1.35, 0.55, '#c89a3a', '#f0e2c0', 7); roof.position.set(-23.6, GROUND_Y + 2.2, -5.1); S.add(roof); const cheese = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.12, 24, 1, false, 0.5, 5.4), new THREE.MeshStandardMaterial({ color: 0xe8b83a, roughness: 0.6, side: THREE.DoubleSide })); cheese.rotation.x = Math.PI / 2; cheese.position.set(-22.5, GROUND_Y + 2.0, -4.5); S.add(cheese); } // it was put up for one cheese
     this.prop('Crate_Wooden', -22.4, GROUND_Y, -4.6, 0.2, 0.8, 1.28); this.solid(-22.4, -4.6, 0.8, 0.8, 0, GROUND_Y + 1.28, null);
 
     // ---------- the stilt walkway behind the Lighthouse: Lantern Court round to the Sky Stair (a loop)

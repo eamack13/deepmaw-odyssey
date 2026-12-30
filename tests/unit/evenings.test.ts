@@ -22,3 +22,17 @@ describe('evenings', () => {
     const t = known(); t.odyssey.flags.cassIlse = true; expect(mayLove(t, 'cassius')).toBe(false); expect(mayLove(t, 'wren')).toBe(true);
   });
 });
+
+import { ISLAND, startPair, stepPair } from '../../src/realms/skyward/island';
+import { ISLAND_SCENES, ISLAND_TALK, mayGoHome } from '../../src/story/island';
+describe('the way home', () => {
+  const fly = (stick: (p: ReturnType<typeof startPair>) => number) => { const p = startPair(); let n = 0; while (p.x < ISLAND && n++ < 20000) { stepPair(p, stick(p), 1 / 60); expect(p.hy).toBeGreaterThan(3); expect(p.y).toBeGreaterThanOrEqual(5); } return { p, sec: n / 60 }; };
+  it('gets there however you fly, in about a minute; near them they never touch the water', () => {
+    for (const k of [() => 0, () => 1, () => -1]) { const { sec } = fly(k); expect(sec).toBeGreaterThan(50); expect(sec).toBeLessThan(75); }
+    const good = fly((p) => Math.max(-1, Math.min(1, (36 - p.y) / 10))); expect(good.p.bounces).toBe(0); expect(good.p.held).toBeGreaterThan(50); expect(fly(() => 1).p.bounces).toBeGreaterThan(1);
+  });
+  it('is asked once you’ve been round, and only until you’ve been', () => {
+    const s = freshState(1, 7); expect(mayGoHome(s)).toBe(false); s.loops = 1; s.sky.goal = [true, true, true, false, false, false]; expect(mayGoHome(s)).toBe(false); s.odyssey.flags.wayHome = true; expect(mayGoHome(s)).toBe(true); s.odyssey.flags.islandDone = true; expect(mayGoHome(s)).toBe(false);
+    expect(ISLAND_TALK.filter((l) => l.x >= 0).every((l, i, a) => !i || l.x >= a[i - 1].x)).toBe(true); expect(ISLAND_SCENES.island_now.fx!.event).toBe('island');
+  });
+});

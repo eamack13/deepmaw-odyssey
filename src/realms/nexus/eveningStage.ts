@@ -16,7 +16,7 @@ export const STAGES: Record<Stage, StageDef> = {
   // one small awning in Lantern Lane, and the rain all round it
   awning: { me: [-23.95, G, -5.42, 0.2], them: [-23.25, G, -5.42, -0.2], sit: false, cam: [-22.9, G + 1.5, -1.2], look: [-23.6, G + 1.3, -5.6], drift: [0.35, 0.08], music: 'nexus', dry: [-24.5, -22.7, -6.2, -4.9] },
   // the end of the west pier, from behind, with the whole sea in front
-  pier: { me: [-19.75, 0.1, 17.4, 0.08], them: [-18.95, 0.1, 17.4, -0.1], sit: true, cam: [-18.2, 1.75, 13.6], look: [-19.6, 0.95, 18.6], drift: [0.35, 0.08], music: 'launch' },
+  pier: { me: [-19.75, 0.1, 16.95, 0.08], them: [-18.95, 0.1, 17.1, -0.1], sit: true, cam: [-18.2, 1.75, 13.6], look: [-19.6, 0.95, 18.6], drift: [0.35, 0.08], music: 'launch' },
 };
 export class EveningStage {
   k = 0; private dir = 0; private then: (() => void) | null = null;
