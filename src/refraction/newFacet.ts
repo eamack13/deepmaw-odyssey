@@ -13,7 +13,7 @@ export const HALF = ['odyssey', 'rel', 'grotto', 'refraction', 'loops', 'lastSee
 /** Flags that aren't progress: hints already learned, things bought to wear, the choice of picture. */
 export const FLAG_STAYS = /^(hint_|cos_|bought_|opt_|unlockFuture$|paintStyle$)/;
 /** People you have met are still people you've met: nobody introduces the city to you twice. */
-export const FLAG_KNOWN = ['arrived', 'metWren', 'metCass', 'metPainter', 'metBrine', 'sawFountain', 'sawTideGate', 'sawWell', 'sawSkyStair', 'folded', 'readNoteD', 'flyTutorial'];
+export const FLAG_KNOWN = ['arrived', 'metWren', 'metCass', 'metPainter', 'metBrine', 'sawFountain', 'sawTideGate', 'sawWell', 'sawSkyStair', 'folded', 'keeperHat', 'readNoteD', 'flyTutorial'];
 export const PAST = 40, NOTE = 60;
 
 /** The word left for whoever wakes up: one short line of plain text. */
@@ -80,7 +80,7 @@ export function sheet(s: GameState, plan: FacetPlan) {
   return {
     keep: ['your name, and your portrait', 'account, skills and titles', 'everything you wear', 'Tide Marks, paper and scrap', 'the Archive, the ledger, the Collections', 'every place you have reached', 'your settings'],
     half: ['what people feel: a third of it', 'Wren: half', ...(s.grotto.arrived ? ['the turtle’s moss, and its dreams'] : [])],
-    lose: ['the Deep’s stages, form and upgrades', 'pearls', 'progress in every other world', 'lamps and errands'],
+    lose: ['the Deep’s stages, form and upgrades', 'pearls', 'progress in every other world', 'lamps and errands', 'what you did in the days that are over'],
     gives: plan.verb, takes: plan.n >= 3 ? plan.missing : null,
   };
 }
