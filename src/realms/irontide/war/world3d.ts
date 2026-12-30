@@ -311,7 +311,7 @@ vec3 wcol = mix(vec3(0.115, 0.10, 0.052), vec3(0.018, 0.042, 0.036), smoothstep(
       fragmentShader: 'uniform vec3 uC; uniform float uA; varying float vA; void main(){ if (vA < 0.01) discard; gl_FragColor = vec4(uC, vA * uA);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' }));
     this.rainM.frustumCulled = false; this.rainM.renderOrder = 7; this.scene.add(this.rainM);
   }
-  private rocks: { x: number; z: number; r: number }[] = [];
+  readonly rocks: { x: number; z: number; r: number }[] = [];
   private buildRocks() {
     const T = this.T, R = mulberry(T.seed * 53 + 1), shapes = [1, 2, 3, 4].map(boulder), per: THREE.Matrix4[][] = shapes.map(() => []);
     for (let i = 0; i < 260; i++) {

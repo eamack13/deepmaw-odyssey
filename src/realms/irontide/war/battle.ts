@@ -10,7 +10,8 @@ import { Physics, TankBody, GRAVITY, type TankSpec } from './physics';
 import { BattleWorld } from './world3d';
 import { makeTank, makeMissile, makePlane, tankSize, tankTracks, type TankKind, type TankModel, type PlaneModel } from './models';
 import { Fx } from './fx';
-import { Nav } from './nav';
+import { Nav } from './ai/nav';
+import { crewStep, felt, newMind, Minds, type Mind } from './ai/brain';
 import { MOODS } from './moods';
 import { BARKS, SCRIPTS, cutLine, type MissionDef, type Script } from './missions';
 import { PROJ, alongPath, fallTo, gunAngles, intercept, layOn, plateOf, solveCharge, solveElevation, stepBallistic, strike, toward, PLATES } from './ballistics';
@@ -42,7 +43,7 @@ export interface Unit {
   stop: 'low' | 'high' | null;
   /** it has struck its flag (nobody but you shoots at it); it is a hulk that neither drives nor fires; its hull cannot go below this */
   quarter?: boolean; hulk?: boolean; floor: number; /** drives but never shoots (the range) */ tame?: boolean;
-  player?: boolean; ai: { goal: THREE.Vector3 | null; stuck: number; reverse: number; target: Unit | null; mark: Prop | null; err: number; think: number; hold?: THREE.Vector3; mineT: number; lane: number; path: [number, number][]; to: THREE.Vector3 | null; move: THREE.Vector3 | null; shots: number };
+  player?: boolean; ai: Mind;
   wreckT: number; parked?: boolean; mines: number; flares: number; flareCd: number; repairCd: number; inkCd: number; truck?: boolean; arrived?: boolean;
 }
 /** something on the field that is not a tank but can be shot at: a fuel dump, the lantern, a wagon */
@@ -85,7 +86,7 @@ export class Battle3D {
   private bodyUnit = new Map<CANNON.Body, Unit>();
   private R: () => number;
   mods = { armor: 1, reload: 1, speed: 1, pen: 1, side: 1, turn: 1, traverse: 1 };
-  readonly def: MissionDef; readonly script: Script; readonly play: PlayDef; readonly heroic: boolean; readonly nav: Nav; crew: Record<string, number>; private up: Record<string, number>; assist: boolean;
+  readonly def: MissionDef; readonly script: Script; readonly play: PlayDef; readonly heroic: boolean; readonly nav: Nav; readonly minds: Minds; crew: Record<string, number>; private up: Record<string, number>; assist: boolean;
   props: Prop[] = []; private bodyProp = new Map<CANNON.Body, Prop>();
   /** ink and smoke nobody can see through; starshells hanging over the field */
   clouds: { pos: THREE.Vector3; r: number; life: number }[] = []; stars: { pos: THREE.Vector3; life: number }[] = [];
@@ -99,10 +100,10 @@ export class Battle3D {
   constructor(def: MissionDef, L: Loadout, quality: 'low' | 'medium' | 'high', calm = false) {
     this.def = def; this.script = def.kind === 'range' ? RANGE_SCRIPT : SCRIPTS[def.kind]; this.play = tankDef(L.tank); this.heroic = L.heroic; this.crew = L.crew; this.up = L.up; this.assist = L.assist ?? true; this.fate = L.fate ?? '';
     this.R = mulberry(def.seed * 97 + 5 + (L.heroic ? 1 : 0));
-    this.T = generate(def.seed, def.rail); if (def.kind === 'range') levelRange(this.T); this.nav = new Nav(this.T);
+    this.T = generate(def.seed, def.rail); if (def.kind === 'range') levelRange(this.T);
     this.P = new Physics(this.T);
     this.W = new BattleWorld(this.T, this.P, quality, calm, MOODS[def.mood]);
-    this.scene = this.W.scene;
+    this.scene = this.W.scene; this.nav = new Nav(this.T, this.W.rocks); this.minds = new Minds(this);
     this.fx = new Fx(this.scene, this.T); this.fx.onCrater = (x, z, r) => this.W.marks.press(x, z, r * 0.9, 1);
     const u = L.up, c = L.crew;
     this.mods = { armor: 1 + (u.plates ?? 0) * 0.12, reload: (1 - (u.pump ?? 0) * 0.07) * (c.loader >= 2 ? 0.94 : 1), speed: 1 + (u.engine ?? 0) * 0.08, pen: 1 + (u.caps ?? 0) * 0.07, side: 1 + (u.coral ?? 0) * 0.3, turn: c.driver >= 2 ? 1.12 : 1, traverse: c.gunner >= 2 ? 1.2 : 1 };
@@ -127,7 +128,7 @@ export class Battle3D {
     const y = heightAt(this.T, at.x, at.z) + st.spec.hgt + 1.2;
     const body = new TankBody(this.P, st.spec, at.x, y, at.z, heading);
     const u: Unit = { id: nextId++, team, kind, st, model, body, hp: st.hp, maxHp: st.hp, name: o.name, ace: o.ace, truck: o.truck, alive: true, reload: 1 + this.R() * 2, yaw: 0, pitch: 0, aim: null, tracks: 0, jam: 0, engine: 0, breech: 0, shown: 0, spotted: false, lobV: 0, stop: null, floor: 0, player,
-      ai: { goal: null, stuck: 0, reverse: 0, target: null, mark: null, err: 1, think: this.R(), mineT: 20 + this.R() * 40, lane: 1 + Math.floor(this.R() * 6), path: [], to: null, move: null, shots: 0 }, wreckT: 0, mines: player ? 4 : kind === 'crab' ? 2 : 0, flares: player ? 6 : 0, flareCd: 0, repairCd: 0, inkCd: 6 + this.R() * 10 };
+      ai: newMind(this.R), wreckT: 0, mines: player ? 4 : kind === 'crab' ? 2 : 0, flares: player ? 6 : 0, flareCd: 0, repairCd: 0, inkCd: 6 + this.R() * 10 };
     this.units.push(u); this.bodyUnit.set(body.chassis, u);
     return u;
   }
@@ -179,6 +180,7 @@ export class Battle3D {
   ink(p: THREE.Vector3, r = 17, life = 14) { this.clouds.push({ pos: p.clone().setY(p.y + 3), r, life }); }
   starshell(p: THREE.Vector3) { this.stars.push({ pos: p.clone().setY(heightAt(this.T, p.x, p.z) + 105), life: 17 }); if (this.stars.length > 2) this.stars.shift(); this.sound?.('flare', p, 1); }
 
+  propOf(b: CANNON.Body) { return this.bodyProp.get(b); }
   unitOf(b: CANNON.Body | null) { return b ? this.bodyUnit.get(b) : undefined; }
   /** F: flares that pull missiles off; in the dark, a starshell over the aim point */
   popFlare(at: THREE.Vector3 | null) {
@@ -262,7 +264,7 @@ export class Battle3D {
     const N = this.now; u.reload = u.st.reload * (he ? 0.8 : 1) * (u.breech > 0 ? 1.5 : 1); if (u.player && N.rack > 0) { N.rack--; u.reload = 0.7; } u.shown = 4;
     const mp = this.muzzlePos(u), dir = this.gunDir(u), v = this.shellSpeed(u), charge = !!u.player && N.charge; if (charge) N.charge = false;
     // a little dispersion, less for the Maus
-    const sp = u.player ? (N.steady > 0 ? 0 : 0.0015) : 0.004 + (u.ai.err * 0.01);
+    const sp = u.player ? (N.steady > 0 ? 0 : 0.0015) : 0.003;
     dir.x += (this.R() - 0.5) * sp; dir.y += (this.R() - 0.5) * sp; dir.z += (this.R() - 0.5) * sp; dir.normalize();
     this.shells.push({ pos: mp.clone(), vel: dir.clone().multiplyScalar(v), team: u.team, dmg: u.st.dmg * (he ? 0.75 : 1) * (charge ? 2 : 1), pen: charge ? 999 : (he ? u.st.pen * 0.3 : u.st.pen) * (u.player && N.steady > 0 ? 1.33 : 1), splash: he ? u.st.splash * 2.2 : u.st.splash, owner: u, life: u.st.lob ? 30 : 14, kind: u.kind === 'puffer' ? 'flak' : he ? 'he' : 'ap', bounced: 0 }); this.onShot?.(this.shells[this.shells.length - 1]);
     const big = u.kind === 'maus' || u.kind === 'gallow' ? 1.6 : u.kind === 'puffer' ? 0.4 : 1;
@@ -389,6 +391,7 @@ export class Battle3D {
   damage(u: Unit, dmg: number, by: Shell['owner'], from?: THREE.Vector3) {
     if (!u.alive || u.parked) return;
     if (u.quarter) { if (by !== this.player && by !== this.plane?.a) return; dmg = u.hp; } // a crew under a white flag is safe from everyone but you
+    if (by && 'ai' in by && dmg > 30) felt(this, u, by);
     if (u.player) { if (this.now.brace > 0) dmg *= 0.4; if (u.hp > u.maxHp * 0.4 && u.hp - dmg < u.maxHp * 0.4) this.bark('hurt'); }
     if (u.player && from && !this.plane) this.struck(from, 0.12 + dmg / (u.maxHp * 0.25));
     u.hp = Math.max(u.hp - dmg, u.floor);
@@ -510,6 +513,7 @@ export class Battle3D {
       if (input.missile) this.planeMissile(a, this.lockTarget());
       if (r === 'crash' || !a.alive) { this.fx.explosion(a.pos.clone(), 2, true); this.land('down'); }
     }
+    this.minds.tick();
     for (const u of this.units) {
       if (!u.alive) { u.wreckT += dt; if (u.wreckT < 30 && Math.random() < dt * 4) this.fx.smoke(this.unitPos(u).add(new THREE.Vector3(0, 2, 0)), true, 1.4); if (u.wreckT < 8 && Math.random() < dt * 10) this.fx.fire(this.unitPos(u).add(new THREE.Vector3(0, 1.5, 0))); u.body.drive(0, 0, dt); continue; }
       u.reload = Math.max(0, u.reload - dt); u.tracks = Math.max(0, u.tracks - dt); u.jam = Math.max(0, u.jam - dt); u.flareCd = Math.max(0, u.flareCd - dt); u.repairCd = Math.max(0, u.repairCd - dt); u.engine = Math.max(0, u.engine - dt); u.breech = Math.max(0, u.breech - dt); u.shown = Math.max(0, u.shown - dt); u.inkCd = Math.max(0, u.inkCd - dt);
@@ -684,73 +688,12 @@ export class Battle3D {
   }
   end(won: boolean) { if (this.state !== 'play') return; this.state = won ? 'won' : 'lost'; }
 
-  // ---------------------------------------------------------------- AI
-  private pathCd = 0;
-  /** how far this crew can make out that one: haze, dark, a starshell overhead, or a muzzle flash */
-  private sees(u: Unit, e: Unit, me: THREE.Vector3, p: THREE.Vector3) { const d = p.distanceTo(me), S = this.W.mood.sight, far = e.shown > 0 || this.lit(p) ? 900 : Math.min(900, S * 1.15); return d < far && !this.inked(me, p) && this.los(u, e); }
-  private ai(u: Unit, dt: number) {
-    const A = u.ai, me = this.unitPos(u); if (u.tame) { A.target = null; A.mark = null; } if (u.quarter || u.hulk) { u.body.drive(0, 0, dt); return; }
-    A.think -= dt;
-    if (A.think <= 0) {
-      A.think = 0.6 + this.R() * 0.4; const far = u.st.role === 'artillery';
-      // pick a target: the nearest enemy this crew can see, within range
-      let best: Unit | null = null, bd = far ? 1600 : 900;
-      for (const e of this.units) if (e.alive && e.team !== u.team && !e.parked && !e.quarter) { const p = this.unitPos(e), d = p.distanceTo(me); if (d < bd && d > (far ? 60 : 0) && (far ? !this.inked(me, p) : this.sees(u, e, me, p))) { bd = d; best = e; } }
-      if (best !== A.target) { A.target = best; A.err = this.heroic && u.team === 1 ? 0.7 : 1; }
-      // or something that can be shot at but isn't a tank: the lantern, a wagon
-      if (u.st.role !== 'flak') { let m: Prop | null = null, md = 460; for (const p of this.props) if (p.alive && p.team !== u.team && (p.kind !== 'dump' || this.objectives.some((o) => o.prop === p && o.kind === 'site')) && (!p.car || p.car.on)) { const d = p.pos.distanceTo(me); if (d < md) { md = d; m = p; } } A.mark = m && (!best || (p2(m) && bd > 150)) ? m : null; }
-      // where to go
-      if (u.truck) { const dest = this.objectives[0]; const k = this.roadProgress(me); A.goal = u.arrived ? dest.pos : this.roadAt(Math.max(0, k - 0.025)); }
-      else if (A.hold && !(u.kind === 'octopus' && A.move)) A.goal = A.hold.distanceTo(me) > 25 ? A.hold : null;
-      else if (u.st.role === 'sniper' && A.target && bd < 750 && !A.move) A.goal = null;
-      else {
-        const g = this.script.goal?.(this, u); A.goal = g !== undefined ? g : A.move ?? (A.target ? this.unitPos(A.target) : this.roadAt(u.team === 1 ? 0.6 : 0.3));
-        if (A.goal && !A.move && ((A.target && bd < 250) || (A.mark && A.mark.pos.distanceTo(me) < 210)) && !far) A.goal = null; // close enough to fight: stand and shoot
-      }
-      if (A.move && !u.tame && A.move.distanceTo(me) < 16) A.move = null;
-      // lay a mine on the road now and then (crab crews); squids ink when someone is looking at them
-      A.mineT -= 0.8; if (A.mineT <= 0 && u.mines > 0 && this.roadProgress(me) > 0 && distToPolyline(me.x, me.z, this.T.road).d < 8) { A.mineT = 40 + this.R() * 40; this.layMine(u); }
-      if (u.kind === 'squid' && u.inkCd <= 0 && best && bd < 420) { u.inkCd = u.ace ? 24 : this.def.kind === 'works' ? 26 : 50; const f = u.body.forward(); this.ink(me.clone().add(new THREE.Vector3(f.x * 6, 0, f.z * 6)), u.ace ? 20 : 15, this.heroic ? 15 : 11); }
-    }
-    // drive toward the goal: by the map when it is far, straight when it is near, steering around trouble
-    let throttle = 0, steer = 0; const far = A.goal ? me.distanceTo(A.goal) : 0;
-    if (A.goal && far > 12) {
-      let to: { x: number; z: number } = A.goal;
-      if (!u.truck && far > 90) {
-        if ((!A.path.length || !A.to || A.to.distanceTo(A.goal) > 70) && this.t >= this.pathCd) { this.pathCd = this.t + 0.12; A.to = A.goal.clone(); A.path = this.nav.path(me.x, me.z, A.goal.x, A.goal.z, A.lane); }
-        while (A.path.length > 1 && Math.hypot(A.path[0][0] - me.x, A.path[0][1] - me.z) < 20) A.path.shift(); if (A.path.length) to = { x: A.path[0][0], z: A.path[0][1] };
-      } else A.path.length = 0;
-      const f = u.body.forward(), want = Math.atan2(to.x - me.x, to.z - me.z), cur = Math.atan2(f.x, f.z);
-      let d = want - cur; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2;
-      steer = Math.max(-1, Math.min(1, -d * 2)); throttle = Math.abs(d) > 1.2 ? 0.2 : 1;
-      // probe ahead for houses, rocks and cliffs
-      const ahead = new CANNON.Vec3(me.x + f.x * 14, me.y + 1, me.z + f.z * 14), r = this.P.ray(new CANNON.Vec3(me.x, me.y + 1, me.z), ahead, u.body.chassis);
-      const slope = heightAt(this.T, me.x + f.x * 10, me.z + f.z * 10) - heightAt(this.T, me.x, me.z);
-      if ((r.hasHit && r.body !== this.P.ground) || slope > 4.5) steer = steer >= 0 ? 1 : -1;
-      if (Math.abs(u.body.speed) < 0.4 && throttle > 0 && u.tracks <= 0) A.stuck += dt; else A.stuck = Math.max(0, A.stuck - dt);
-      if (A.stuck > 2.5) { A.reverse = 2; A.stuck = 0; A.path.length = 0; }
-      if (A.reverse > 0) { A.reverse -= dt; throttle = -1; steer = 0.7; }
-    }
-    // an eel has no turret: once it stands still it must turn its whole hull to bear
-    if (u.kind === 'eel' && A.target && throttle === 0) { const f = u.body.forward(), p = this.unitPos(A.target); let d = Math.atan2(p.x - me.x, p.z - me.z) - Math.atan2(f.x, f.z); d -= Math.round(d / 6.2832) * 6.2832; if (Math.abs(d) > 0.12) steer = Math.max(-1, Math.min(1, -d * 2)); }
-    u.body.drive(u.tracks > 0 ? 0 : throttle * (u.truck ? 0.75 : 1) * (u.engine > 0 ? 0.5 : 1), u.tracks > 0 ? 0 : steer, dt);
-    // aim and shoot
-    if (u.st.role === 'flak' || u.tame) return;
-    const tgt = A.target?.alive && !A.target.quarter && !A.target.parked ? A.target : null;
-    if (tgt && !(A.mark && p2(A.mark) && this.unitPos(tgt).distanceTo(me) > 150)) {
-      const tp = this.unitPos(tgt).add(new THREE.Vector3(0, 1.2, 0)), v = tgt.body.chassis.velocity, lead = this.leadPos(u, tp, { x: v.x, y: 0, z: v.z }, u.st.lob ? 0.7 : 1);
-      lead.x += (this.R() - 0.5) * A.err * 6; lead.z += (this.R() - 0.5) * A.err * 6;
-      const off = this.aimAt(u, lead, dt);
-      if (off < 0.04 && u.reload <= 0 && (u.st.role === 'artillery' || (this.los(u, tgt) && !this.inked(me, tp)))) { if (this.fire(u)) { A.err = Math.max(this.heroic && u.team === 1 ? 0.08 : 0.15, A.err * 0.7); this.afterShot(u, me); } }
-    } else if (A.mark?.alive) {
-      const p = A.mark, at = p.car ? this.leadPos(u, p.pos, p.body.velocity) : p.pos.clone(); at.x += (this.R() - 0.5) * 2; at.y += p.kind === 'lantern' ? 2 : 0.3;
-      const mp = this.muzzlePos(u); if (this.aimAt(u, at, dt) < 0.03 && u.reload <= 0) { const r = this.P.ray(new CANNON.Vec3(mp.x, mp.y, mp.z), new CANNON.Vec3(p.pos.x, p.pos.y, p.pos.z), u.body.chassis); if (u.st.lob || !r.hasHit || this.bodyProp.get(r.body!) === p) this.fire(u); else A.goal ??= p.pos; }
-    }
-  }
+  // ---------------------------------------------------------------- AI (its thinking is in ai/brain.ts)
+  private ai(u: Unit, dt: number) { crewStep(this, u, dt); }
   /** a named crew never fires twice from one place; common guns move after a few */
-  private afterShot(u: Unit, me: THREE.Vector3) {
+  afterShot(u: Unit, me: THREE.Vector3) {
     if (!u.ace || (u.kind !== 'eel' && u.kind !== 'octopus')) return; u.ai.shots++; if (u.kind === 'octopus' && u.ai.shots % 3) return;
-    for (let k = 0; k < 14; k++) { const a = this.R() * 6.283, d = 70 + this.R() * 90, x = me.x + Math.cos(a) * d, z = me.z + Math.sin(a) * d; if (this.open(x, z, 4)) { u.ai.move = new THREE.Vector3(x, heightAt(this.T, x, z), z); u.ai.path.length = 0; return; } }
+    for (let k = 0; k < 14; k++) { const a = this.R() * 6.283, d = 70 + this.R() * 90, x = me.x + Math.cos(a) * d, z = me.z + Math.sin(a) * d; if (this.open(x, z, 4)) { u.ai.move = new THREE.Vector3(x, heightAt(this.T, x, z), z); u.ai.drv.path.length = 0; return; } }
   }
   roadProgress(p: THREE.Vector3) { const r = distToPolyline(p.x, p.z, this.T.road); return r.t / (this.T.road.length - 1); }
   los(a: Unit, b: Unit) {

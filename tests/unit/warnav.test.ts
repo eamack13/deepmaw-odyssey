@@ -1,7 +1,7 @@
 // The AI's way across the valley (lanes): every map can be crossed, on ground a tank can drive, and crews spread out.
 import { describe, expect, it } from 'vitest';
 import { generate, distToPolyline, heightAt } from '../../src/realms/irontide/war/terrain';
-import { Nav, STEP } from '../../src/realms/irontide/war/nav';
+import { Nav, STEP } from '../../src/realms/irontide/war/ai/nav';
 
 const SEEDS = [3, 11, 17, 23, 31, 41, 47, 53, 61, 71];
 describe('the way across', () => {
