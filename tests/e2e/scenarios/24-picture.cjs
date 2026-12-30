@@ -15,7 +15,7 @@ module.exports.run = async (g) => {
   await R('const p = b.unitPos(u); const t = b.W.trees.filter((q) => q.s > 8).sort((a, c) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(c.x - p.x, c.z - p.z)); window.__t = [t[0], t.find((q) => Math.hypot(q.x - t[0].x, q.z - t[0].z) > 40)]; b.W.knockTrees(t[0].x, t[0].z, 1, t[0].x - 1, t[0].z); b.W.shake(window.__t[1].x + 1, window.__t[1].z, 2, 8); return 1;');
   await g.advance(3); const t = await R('return window.__t.map((q) => ({ down: q.down, bare: q.bare }));'); assert(t[0].down === 1 && t[1].down === 0 && t[1].bare > 0.4, 'one tree fell, the shelled one lost leaves: ' + JSON.stringify(t));
   // looking at the sky the eye closes, looking at dark ground it opens
-  const look = async (dy) => { await R(`const p = b.unitPos(u), h = b.groundY(p.x, p.z); v.free = { at: [p.x, h + 40, p.z], to: [p.x + 4, h + 40 + ${dy}, p.z + 4], fov: 50 }; return 1;`); await frames(14, 0.2); return R('return v.eye;'); };
+  const look = async (dy) => { await R(`const p = b.unitPos(u), h = b.groundY(p.x, p.z); v.free = { at: [p.x, h + 40, p.z], to: [p.x + 4, h + 40 + ${dy}, p.z + 4], fov: 50 }; return 1;`); await frames(6, 0.45); return R('return v.eye;'); };
   const up = await look(9), dn = await look(-9); await g.shot('picture-2'); console.log('    the eye', up, dn); assert(up > 0 && dn > 0 && Math.abs(up / dn - 1) > 0.05, `the eye adapts: ${up} then ${dn}`);
   assert(g.errors.length === 0, 'no errors: ' + g.errors.join('|'));
 };

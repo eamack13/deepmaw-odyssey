@@ -26,6 +26,7 @@ import mossC from '../../../assets/textures/iron/moss_color.jpg?url';
 import mossN from '../../../assets/textures/iron/moss_normal.jpg?url';
 import { MOODS, type Mood } from './moods';
 import { Dressing } from './dressing';
+import { Wilds } from './wilds';
 
 const L = new THREE.TextureLoader();
 function tex(url: string, srgb: boolean) { const t = L.load(url); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; }
@@ -72,7 +73,7 @@ export class BattleWorld {
         #include <colorspace_fragment>
         }`,
     }));
-    sky.name = 'sky'; S.add(sky);
+    sky.name = 'sky'; sky.frustumCulled = false; sky.renderOrder = -1; S.add(sky); this.sky = sky;
     S.add(new THREE.HemisphereLight(...mood.hemi)); windowGlow(mood.lamps);
     this.sun = new Sun(S, mood.sun, mood.sunC, mood.sunI, quality, mood.glare > 0.4 ? 0.62 : 0);
     const land = landMap(T); this.road = new THREE.DataTexture(land, ROAD, ROAD); this.road.magFilter = this.road.minFilter = THREE.LinearFilter; this.road.needsUpdate = true;
@@ -91,6 +92,7 @@ export class BattleWorld {
     // night: lights that have to exist from the start (adding one mid-battle would rebuild every shader): the lantern, and two starshells
     if (mood.sight < 300) { this.lamp = new THREE.PointLight(0xffc070, 0, 230, 1.6); S.add(this.lamp); for (let i = 0; i < 2; i++) { const l = new THREE.PointLight(0xfff0d8, 0, 420, 1.5); S.add(l); this.shells.push(l); } }
   }
+  private sky!: THREE.Mesh; private wilds!: Wilds;
   private lamp: THREE.PointLight | null = null; private shells: THREE.PointLight[] = []; private glow: THREE.Sprite | null = null;
   /** the lantern at p: the light it throws, and its glow in the haze */
   beacon(p: THREE.Vector3) {
@@ -139,7 +141,7 @@ float mv = vn(wp / 90.0) * 0.5 + vn(wp / 23.0) * 0.3 + vn(wp / 3.1) * 0.2, big =
 vec3 grass = mix(texture2D(map, wp / 5.0).rgb, texture2D(map, mat2(0.8, 0.6, -0.6, 0.8) * wp / 43.0).rgb * 0.5 + texture2D(map, mat2(0.28, -0.96, 0.96, 0.28) * wp / 101.0).rgb * 0.5, 0.25 + big * 0.7) * fieldTint(wp);
 vec3 moss = mix(texture2D(tMoss, wp / 4.6).rgb, texture2D(tMoss, wp / 27.0).rgb, big * 0.6) * vec3(0.72, 0.68, 0.5);
 vec2 wq = bent(wp); float km = smoothstep(0.4, 0.66, vn(wq / 19.0) * 0.5 + vn(mat2(0.6, -0.8, 0.8, 0.6) * wq / 6.7) * 0.3 + vn(wp / 2.3) * 0.2); kMoss = mix(meet(km, lum(moss) * 2.0, lum(grass) * 2.0), 0.36 + km * 0.2, big);
-vec3 col = mix(grass, moss, kMoss * 0.85); vec4 plot = texture2D(tRoad, wp / ${SIZE.toFixed(1)} + 0.5); col = crop(col, plot.y); float under = lum(col) * 2.2;
+vec3 col = mix(grass, moss, kMoss * 0.85); vec4 plot = texture2D(tRoad, wp / ${SIZE.toFixed(1)} + 0.5) * step(max(abs(wp.x), abs(wp.y)), ${HALF.toFixed(1)}); col = crop(col, plot.y); float under = lum(col) * 2.2;
 // under the blades it is darker: they shade their own roots
 col *= mix(0.72, 1.0, smoothstep(8.0, 60.0, away) );
 vec3 dirt = mix(texture2D(tDirt, wp / 5.0).rgb, texture2D(tDirt, wp / 37.0).rgb, 0.15 + big * 0.5);
@@ -167,11 +169,11 @@ normal = normalize((viewMatrix * vec4(normalize(vWN + dn), 0.0)).xyz);`);
     };
     mat.customProgramCacheKey = () => low ? 'iron-terrain-low' : 'iron-terrain';
     const m = new THREE.Mesh(geo, mat); m.receiveShadow = true; m.name = 'terrain';
-    this.scene.add(m);
+    this.scene.add(m); this.wilds = new Wilds(T, mat); this.scene.add(this.wilds.group);
   }
 
   private buildWater() {
-    const T = this.T, pts = T.river, w = 110, verts: number[] = [], idx: number[] = [];
+    const T = this.T, pts = T.riverOn, w = 110, verts: number[] = [], idx: number[] = [];
     for (let i = 0; i < pts.length; i++) {
       const [x, z] = pts[i], [nx, nz] = pts[Math.min(pts.length - 1, i + 1)], [px, pz] = pts[Math.max(0, i - 1)];
       const dx = nx - px, dz = nz - pz, L2 = Math.hypot(dx, dz) || 1, ox = (-dz / L2) * w / 2, oz = (dx / L2) * w / 2;
@@ -193,7 +195,7 @@ normal = normalize((viewMatrix * vec4(normalize(vWN + dn), 0.0)).xyz);`);
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 flow; varying vec2 vFlow; varying vec3 vWP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvFlow = flow; vWP = position;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
 uniform highp sampler2D tLand; uniform sampler2D tRip; uniform float uT; uniform float uY; varying vec2 vFlow; varying vec3 vWP; float foam; vec2 rip;
-float bed(vec2 p){ vec2 g = (p + ${HALF.toFixed(1)}) / ${CELL.toFixed(5)}, f = fract(g); ivec2 c = ivec2(clamp(floor(g), 0.0, ${(N - 2).toFixed(1)}));
+float bed(vec2 p){ if (max(abs(p.x), abs(p.y)) > ${(HALF - 0.5).toFixed(1)}) return uY - 2.0; vec2 g = (p + ${HALF.toFixed(1)}) / ${CELL.toFixed(5)}, f = fract(g); ivec2 c = ivec2(clamp(floor(g), 0.0, ${(N - 2).toFixed(1)}));
   float a = texelFetch(tLand, c, 0).x, b = texelFetch(tLand, c + ivec2(1, 0), 0).x, d = texelFetch(tLand, c + ivec2(0, 1), 0).x, e = texelFetch(tLand, c + ivec2(1, 1), 0).x;
   return f.x + f.y < 1.0 ? a + f.x * (b - a) + f.y * (d - a) : e + (1.0 - f.x) * (d - e) + (1.0 - f.y) * (b - e); }`)
         .replace('#include <color_fragment>', `
@@ -336,7 +338,7 @@ vec3 ms = texture2D(tMoss, vRP.xz / 3.0).rgb; diffuseColor.rgb = mix(rk * 1.25, 
   /** per frame: falling trees, the sun's shadow box follows the camera's target, distant chunks are culled */
   update(dt: number, cam: THREE.Camera, focus: THREE.Vector3) {
     this.sun.update(dt, cam, focus, groundAt(this.T, focus.x, focus.z)); this.rainT.value += dt; this.dressing.update(dt, cam.position);
-    this.waterT.value += dt;
+    this.waterT.value += dt; this.sky.position.copy(cam.position); this.wilds.update(cam.position);
     blow(dt); for (const t of this.falling) { t.down = Math.min(1, t.down + dt * (0.6 + t.down * 2.5)); this.treeMatrix(t); this.forest.touch(t); if (t.down >= 1) this.falling.delete(t); }
     this.forest.update(getGL().renderer, cam);
     for (const h of this.houses) h.obj.step(dt);

@@ -141,3 +141,8 @@ Licences checked on each live page.
 | Source | Files | Licence | For |
 |---|---|---|---|
 | Smoke particle assets by Kenney — https://opengameart.org/content/smoke-particle-assets | `src/assets/textures/fx/puffs.webp` (four puffs and two fireballs, relit and recoloured, packed in one 768 × 384 atlas; the spark and glow cells are ours) | CC0 (live page and licence file) | Iron Tide's smoke, fire, dust and explosions |
+
+## Iron Tide's trees (2026-12-30)
+| Source | Files | Licence | For |
+|---|---|---|---|
+| Poly Haven: Fir Tree 01 — https://polyhaven.com/a/fir_tree_01, Pine Tree 01 — https://polyhaven.com/a/pine_tree_01, Island Tree 02 — https://polyhaven.com/a/island_tree_02 (twig, leaf and bark pictures only) | `src/assets/textures/iron/foliage.webp`, put together and recoloured by `tools/foliage-atlas.py` | CC0 (https://polyhaven.com/license) | every tree, bush and hedge in Iron Tide, and the four trees in the Nexus's square |

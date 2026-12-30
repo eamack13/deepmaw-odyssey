@@ -32,7 +32,7 @@ export function keepLeaf(data: Uint8Array | Uint8ClampedArray, w: number, h: num
     const W2 = Math.max(1, W >> 1), H2 = Math.max(1, H >> 1), E = new Uint8Array(W2 * H2 * 4), sx = W > 1 ? 1 : 0, sy = H > 1 ? 1 : 0;
     for (let y = 0; y < H2; y++) for (let x = 0; x < W2; x++) { const a = ((y << sy) * W + (x << sx)) * 4, b = a + sx * 4, c = a + sy * W * 4, d = c + sx * 4, o = (y * W2 + x) * 4; for (let k = 0; k < 4; k++) E[o + k] = (D[a + k] + D[b + k] + D[c + k] + D[d + k] + 2) >> 2; }
     const F = E.slice(), cw = W2 / cols, ch = H2 / rows;
-    if (cw >= 4 && ch >= 4) for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) { const q = want[r * cols + c]; if (q > 0.98 || q < 0.01) continue; let lo = 0.5, hi = 6; for (let i = 0; i < 10; i++) { const m = (lo + hi) / 2; if (share(E, W2, cw, ch, c, r, m) < q) lo = m; else hi = m; } for (let y = r * ch; y < (r + 1) * ch; y++) for (let x = c * cw; x < (c + 1) * cw; x++) { const o = (y * W2 + x) * 4 + 3; F[o] = Math.min(255, E[o] * hi); } }
+    if (cw >= 4 && ch >= 4) for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) { const q = want[r * cols + c]; if (q > 0.98 || q < 0.01) continue; let lo = 0.5, hi = 6; for (let i = 0; i < 10; i++) { const m = (lo + hi) / 2; if (share(E, W2, cw, ch, c, r, m) < q) lo = m; else hi = m; } for (let y = r * ch; y < (r + 1) * ch; y++) for (let x = c * cw; x < (c + 1) * cw; x++) { const o = (y * W2 + x) * 4 + 3; F[o] = Math.min(255, Math.ceil(E[o] * hi)); } }
     out.push({ data: F, width: W2, height: H2 }); D = E; W = W2; H = H2;
   }
   return out;
