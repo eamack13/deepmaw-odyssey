@@ -140,7 +140,7 @@ export const CHAPTER13B: Record<string, Scene> = {
   stall_first: { id: 'stall_first', who: 'gallow', lines: [
     { s: 'gallow', t: 'FLOWERS! GET YOUR— oh. Hello. You’re close. I needn’t shout. I do, though. I like it.' },
     { s: 'gallow', t: 'Sixty years I’ve had this stall. Never saw a war. There was one, I’m told. A boy I knew led a column in it. He’s very well. He writes.' },
-    { s: 'gallow', t: 'Somebody told me to go home, once, at a fair. I was going to follow a drum. I’ve wondered about it since. It’s a small thing, isn’t it? Going home.' },
+    { s: 'gallow', t: 'Somebody told me to go home, once, at a fair. I was going to follow a drum. I’ve wondered since. Small thing, isn’t it? Going home.' },
     { s: 'gallow', t: 'Take one. For somebody. They’re no good if you keep them.' },
   ], fx: { aff: { gallow: 6 }, flags: { stallMet: true } }, choices: [
     { t: 'One for Wren.', to: 'stall_wren' }, { t: 'One for Cassius.', to: 'stall_cass', cond: (c) => !!c.flag('metCass') }, { t: 'One for the Painter.', to: 'stall_painter', cond: (c) => !!c.flag('metPainter') },

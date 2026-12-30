@@ -837,7 +837,7 @@ export class Battle3D {
     }
   }
   private stepObjectives(dt: number) {
-    this.script.step(this, dt); this.canteen?.update(dt); if (this.kept?.medal && !this.still && (this.def.i === 0 || this.def.i === 9)) { this.soupT -= dt; if (this.soupT <= 0 && !this.radio.length) { this.soupT = 50 + Math.random() * 30; this.say('Gallow', SOUP_TALK[this.soupN++ % SOUP_TALK.length]); } }
+    this.script.step(this, dt); this.canteen?.update(dt); if (this.kept?.medal && !this.still && (this.def.i === 0 || this.def.i === 9)) { this.soupT -= dt; if (this.soupT <= 0 && !this.radio.length) { this.soupT = 50 + Math.random() * 30; this.say('gallow', SOUP_TALK[this.soupN++ % SOUP_TALK.length]); } }
     for (const p of this.props) if (!p.alive && p.burnT > 0) { p.burnT -= dt; if (Math.random() < dt * 9) this.fx.smoke(p.pos.clone().add(new THREE.Vector3((Math.random() - 0.5) * p.r, 1, (Math.random() - 0.5) * p.r)), true, 2.2); if (p.burnT > 12 && Math.random() < dt * 12) this.fx.fire(p.pos.clone().add(new THREE.Vector3((Math.random() - 0.5) * p.r, 0, (Math.random() - 0.5) * p.r))); }
     // wrecks of older battles still smoulder on the skyline
     for (const w of this.W.dressing.wrecks) if (w.smokes && Math.random() < dt * 1.1) this.fx.column(w.pos);

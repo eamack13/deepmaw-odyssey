@@ -107,7 +107,7 @@ export class LongTable {
   clear() { for (const [, f] of this.folk) this.group.remove(f.group); this.folk.clear(); if (this.crab) this.group.remove(this.crab); if (this.turtle) this.group.remove(this.turtle); this.crab = this.turtle = null; this.loading = false; this.full = false; }
 }
 
-export const STALL = { x: -6.9, z: -3.3, face: 1.0 }, HERON = { x: -8.6, z: 9.6 };
+export const STALL = { x: -7.25, z: -3.5, face: 1.0 }, HERON = { x: -8.4, z: 11.2 };
 /** Mr. Gallow's flowers. He was told to go home, once, and he went; and then he found he liked flowers */
 export class FlowerStall {
   readonly group = new THREE.Group(); private crab: THREE.Group | null = null; private asked = false; readonly hit: THREE.Mesh;
@@ -116,11 +116,11 @@ export class FlowerStall {
     P.push(dye(new THREE.BoxGeometry(2.3, 0.6, 0.5), '#5a4438', M4(0, 0.3, 0.55)), dye(new THREE.BoxGeometry(2.45, 0.05, 0.66), '#7a5c46', M4(0, 0.62, 0.56)), dye(new THREE.BoxGeometry(0.9, 0.4, 0.7), '#4e3c34', M4(0, 0.2, -0.2)));
     const C = ['#e86a6a', '#f0b84a', '#b88ae0', '#f4ecd8', '#e88ab0', '#8ab8e8'];
     const pot = (x: number, y: number, z: number, i: number, n = 9) => { P.push(dye(new THREE.CylinderGeometry(0.15, 0.11, 0.28, 12), '#6a7880', M4(x, y + 0.14, z))); for (let k = 0; k < n; k++) { const a = k * 2.4, r = 0.04 + (k / n) * 0.13, h = 0.42 + ((k * 0.618) % 1) * 0.2; P.push(dye(new THREE.CylinderGeometry(0.008, 0.008, h - 0.2, 4), '#4e7a3e', M4(x + Math.cos(a) * r, y + h / 2 + 0.1, z + Math.sin(a) * r)), dye(new THREE.SphereGeometry(0.052, 8, 6).scale(1, 0.75, 1), C[(i + (k % 4 === 3 ? 1 : 0)) % 6], M4(x + Math.cos(a) * r * 1.35, y + h, z + Math.sin(a) * r * 1.35)), dye(new THREE.SphereGeometry(0.02, 6, 5), '#f8e08a', M4(x + Math.cos(a) * r * 1.35, y + h + 0.036, z + Math.sin(a) * r * 1.35))); } };
-    for (let i = 0; i < 5; i++) pot(-0.94 + i * 0.47, 0.645, 0.56, i); for (let i = 0; i < 4; i++) pot(-0.9 + i * 0.6, 0, 1.12, i + 2, 11); pot(-1.55, 0, 0.5, 1, 11); pot(1.55, 0, 0.4, 4, 11);
+    for (let i = 0; i < 5; i++) if (i !== 2) pot(-0.94 + i * 0.47, 0.645, 0.56, i); for (const [i, x] of [-1.02, 1.02].entries()) pot(x, 0, 1.12, i + 2, 11); pot(-1.55, 0, 0.5, 1, 11); pot(1.55, 0, 0.4, 4, 11);
     this.hit = fuse(P, { roughness: 0.85 }); this.group.add(this.hit); const s = signBoard(1.5, 0.42, 'FLOWERS', 'G. GALLOW (RETD.)', '#6a2a3e'); s.position.set(0, 0.32, 0.815); s.scale.setScalar(0.8); this.group.add(s); this.group.position.set(STALL.x, y, STALL.z); this.group.rotation.y = STALL.face; this.group.visible = false; this.group.traverse((o) => { o.castShadow = o.receiveShadow = true; }); scene.add(this.group);
   }
   update(on: boolean, t: number, calm: boolean, talking: boolean) {
-    this.group.visible = on; if (!on) return; if (!this.asked) { this.asked = true; void loadNest('crab').then((m) => { const { obj } = buildNest(m), g = new THREE.Group(); obj.scale.setScalar(0.86 / m.height); g.add(obj); g.add(fuse([dye(new THREE.CylinderGeometry(0.2, 0.22, 0.1, 18), '#4a5a3a', M4(0, 0.9, 0)), dye(new THREE.CylinderGeometry(0.25, 0.2, 0.07, 18), '#566848', M4(0, 0.98, 0)), dye(new THREE.SphereGeometry(0.06, 8, 6), '#e86a6a', M4(0.16, 0.98, 0.14)), dye(new THREE.SphereGeometry(0.022, 6, 5), '#f8e08a', M4(0.18, 0.99, 0.19))])); g.position.set(0, 0.4, -0.2); this.crab = g; this.group.add(g); }); }
-    if (this.crab) this.crab.position.y = 0.4 + (calm ? 0 : Math.abs(Math.sin(t * (talking ? 9 : 1.8))) * (talking ? 0.05 : 0.015));
+    this.group.visible = on; if (!on) return; if (!this.asked) { this.asked = true; void loadNest('crab').then((m) => { const { obj } = buildNest(m), g = new THREE.Group(); obj.scale.setScalar(0.86 / m.height); g.add(obj); g.add(fuse([dye(new THREE.CylinderGeometry(0.2, 0.22, 0.1, 18), '#4a5a3a', M4(0, 0.9, 0)), dye(new THREE.CylinderGeometry(0.25, 0.2, 0.07, 18), '#566848', M4(0, 0.98, 0)), dye(new THREE.SphereGeometry(0.06, 8, 6), '#e86a6a', M4(0.16, 0.98, 0.14)), dye(new THREE.SphereGeometry(0.022, 6, 5), '#f8e08a', M4(0.18, 0.99, 0.19))])); g.position.set(0, 0.55, -0.1); this.crab = g; this.group.add(g); }); }
+    if (this.crab) this.crab.position.y = 0.55 + (calm ? 0 : Math.abs(Math.sin(t * (talking ? 9 : 1.8))) * (talking ? 0.05 : 0.015));
   }
 }
