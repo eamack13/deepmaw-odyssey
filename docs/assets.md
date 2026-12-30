@@ -141,6 +141,9 @@ Licences checked on each live page.
 | Our own (`tools/assets/nest_models.py` with `sculpt.py`: shapes written as formulas, no outside source) | `src/assets/models/nest/*.glb` | ours | every tower, creature, boss, penguin and prop of the Nest Defense |
 | Our own (`tools/assets/bake_clouds.cjs`, no source images) | `src/assets/textures/sky/clouds.webp` | ours | the clouds of the flights and the Nest |
 
+| Our own (`tools/assets/rush_models.py` with `sculpt.py`) | `src/assets/models/rush/*` | ours | the Rush: figures, hats, tin tanks, booths' pieces |
+| Our own (built in code: `src/realms/armada/hulls.ts`, `props.ts`, `steel.ts`, `water.ts`) | none | ours | the Grey Armada: eleven ship types, rocks, wrecks, buoys, sea and sky. No real ship was copied, no flags or insignia |
+
 ## Effects (2026-12-27)
 | Source | Files | Licence | For |
 |---|---|---|---|

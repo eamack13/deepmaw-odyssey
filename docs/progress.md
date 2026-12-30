@@ -32,6 +32,16 @@ Reference while working on any area: [polish-notes.md](polish-notes.md) (the own
 - [ ] Hub: water, light, materials, atmosphere and camera from the polish notes
 - [x] Learn to Fly back to realistic 2D, using the 3D models flattened (side-on, long lens, the sea cut open; e2e 14)
 
+**The rest of the worlds (in this order: decision 187)**
+- [x] The Rush: street, four booths (duel, puffer, sitting, Tin Maus), hats, Gallow's crate, its door in the Market (e2e 31; `docs/shots/rush-*.jpg`)
+- [x] Chapter VI, The Deep Roots: the Long Sleep, the Painter's terms, Lamp VI (e2e 32)
+- [~] The Grey Armada (`docs/worlds/armada.md`): rules, bots and tests done; ships, sea and sky drawn; next: deck, controls, screens, chapters IX and X, sounds, e2e
+- [ ] The Undertow: Chapter VIII, Return to the Deep (Lamp VIII opens the Armada Pier); the wreck of the First Bell to dive to
+- [ ] The Small World
+- [ ] The Refraction
+- [ ] Romance, lore and the last chapters
+- [ ] Last polish: 200 assets, accessibility, jank hunt
+
 **Iron Tide combat (the owner’s instructions: [iron-tide-combat.md](iron-tide-combat.md)). Next after the hub; built in the order of its section 14**
 - [x] Section 2 + bugs 1, 2, 6, 7, 12: one `war/ballistics.ts` that every shell, bullet, bomb, mark and enemy calls; gun right on slopes; gun mark in the scope; honest bomb marker and lead circle; scope ×3/×5/×7/×10
 - [x] Section 13: The Range (targets, ramps, enemy tanks with armour view, moving targets, circling planes, bomb circles, predicted against real path, sliders that copy their values)

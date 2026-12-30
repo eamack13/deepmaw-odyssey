@@ -10,8 +10,12 @@ import { CLUES, cluesFound, canAskWren } from '../../src/systems/mystery';
 import { freshState } from '../../src/state/gamestate';
 import { canKindle, worldLight, LAMPS } from '../../src/systems/light';
 import { LORE, LORE_BY_ID } from '../../src/lore/entries';
+import { CHAPTER6 } from '../../src/story/chapter6';
+import { CHAPTER7 } from '../../src/story/chapter7';
+import { CHAPTER9 } from '../../src/story/chapter9';
+import { CHAPTER10 } from '../../src/story/chapter10';
 
-const SC = { ...CHAPTER1, ...MISC, ...CHAPTER2, ...CHAPTER4, ...CHAPTER5, ...MYSTERY };
+const SC = { ...CHAPTER1, ...MISC, ...CHAPTER2, ...CHAPTER4, ...CHAPTER5, ...CHAPTER6, ...CHAPTER7, ...CHAPTER9, ...CHAPTER10, ...MYSTERY };
 function play(s: ReturnType<typeof freshState>, id: string, choices: number[] = []) {
   const d = new DialogueRunner(s, SC, id);
   let ci = 0, guard = 0;
