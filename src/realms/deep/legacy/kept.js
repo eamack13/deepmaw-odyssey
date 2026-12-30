@@ -35,7 +35,7 @@ function keptBoss(b, kind) {
       if (b.hum > 5 && !b.s2) { b.s2 = 1; showToast('She’s joined in.', '#e8d0ff'); } if (b.hum > 9) { b.done = 0.001; PL.inv = 4; G.projs = []; tone(196, 2.4, 'sine', 0.14, 1); tone(294, 2.6, 'sine', 0.1, 1, 0.3); }
     };
     b.bite = (mx, my, rr, dmg) => { if (b.done) return false; const r = bite(mx, my, rr, dmg); if (r) b.hum = Math.max(0, b.hum - 2.5); return r; };
-    b.draw = a => { draw(a); if (b.hum > 0.05 && !b.done) { const k = clamp(b.hum / 9, 0, 1), y = b.y - 150; ctx.strokeStyle = 'rgba(232,208,255,0.25)'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(b.x, y, 22, 0, TAU); ctx.stroke(); ctx.strokeStyle = '#e8d0ff'; ctx.lineCap = 'round'; ctx.beginPath(); ctx.arc(b.x, y, 22, -Math.PI / 2, -Math.PI / 2 + TAU * k); ctx.stroke(); ctx.fillStyle = '#e8d0ff'; ctx.beginPath(); ctx.ellipse(b.x - 3, y + 6, 6, 4.5, -0.4, 0, TAU); ctx.fill(); ctx.fillRect(b.x + 1.5, y - 11, 2.4, 17); } };
+    b.draw = a => { draw(a); if (b.hum > 0.05 && !b.done) { const k = clamp(b.hum / 9, 0, 1), x = PL.x, y = PL.y, R = 52; ctx.lineCap = 'round'; ctx.strokeStyle = 'rgba(232,208,255,0.2)'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(x, y, R, 0, TAU); ctx.stroke(); ctx.strokeStyle = '#e8d0ff'; ctx.beginPath(); ctx.arc(x, y, R, -Math.PI / 2, -Math.PI / 2 + TAU * k); ctx.stroke(); ctx.fillStyle = '#e8d0ff'; ctx.beginPath(); ctx.ellipse(x - 3, y - R - 14, 6, 4.5, -0.4, 0, TAU); ctx.fill(); ctx.fillRect(x + 1.5, y - R - 31, 2.4, 17); } };
   }
   return b;
 }

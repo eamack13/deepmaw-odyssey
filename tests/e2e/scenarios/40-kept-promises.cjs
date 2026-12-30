@@ -19,7 +19,7 @@ exports.run = async (g) => {
   // five of them, behind you
   await ev("Object.assign(S.odyssey.flags,{snapjawFriend:false,morayFive:true});D.startStage(1);G.introT=0;return 1"); await g.advance(0.3);
   assert.equal(await ev('return G.kept.five.length'), 5); await ev('const e=D.LV.enemies.filter(e=>!e.anchored&&e.x>700&&!["eel","urchin","jelly","minnow"].includes(e.type))[0];D.PL.x=D.PL.px=e.x-260;D.PL.y=D.PL.py=e.y;D.PL.inv=99;for(const m of G.kept.five){m.x=D.PL.x-40;m.y=D.PL.y;}return 1');
-  await g.page.keyboard.down('KeyD'); await g.advance(1.2); await g.shot('40-five-morays'); await g.page.keyboard.up('KeyD'); await g.advance(3); assert.ok(await ev('return D.LV.enemies.concat(G.enemies).some(e=>e.dead||e.hp<(e.maxHp||99))'), 'they bite what wants you');
+  await g.page.keyboard.down('KeyD'); await g.advance(2.2); await g.shot('40-five-morays'); await g.page.keyboard.up('KeyD'); await g.advance(3); assert.ok(await ev('return D.LV.enemies.concat(G.enemies).some(e=>e.dead||e.hp<(e.maxHp||99))'), 'they bite what wants you');
 
   // hold still, and hum
   await arena(3, 'paleSong'); await ev('D.PL.maxHp=40;D.PL.hp=40;return 1'); await g.advance(1); for (let i = 0; i < 60 && !(await ev('return G.boss&&G.boss.done')); i++) { if (i === 11) await g.shot('40-her-song'); await g.advance(0.5); }
