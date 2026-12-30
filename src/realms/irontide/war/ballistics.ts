@@ -62,9 +62,10 @@ export function alongPath(from: THREE.Vector3, dir: THREE.Vector3, speed: number
   return p;
 }
 /** Where something let go at `pos` with `vel` comes down: the bomb marker. */
-export function fallTo(pos: THREE.Vector3, vel: THREE.Vector3, drag: number, ground: (x: number, z: number) => number): THREE.Vector3 | null {
+export function fallTo(pos: THREE.Vector3, vel: THREE.Vector3, drag: number, ground: (x: number, z: number) => number, solid?: (a: THREE.Vector3, b: THREE.Vector3) => THREE.Vector3 | null, out?: { t: number }): THREE.Vector3 | null {
+  const w = pos.clone();
   const p = pos.clone(), v = vel.clone(), q = p.clone();
-  for (let i = 0; i < 7200; i++) { q.copy(p); stepBallistic(p, v, drag); const g = ground(p.x, p.z); if (p.y <= g) { const over = q.y - ground(q.x, q.z); return q.lerp(p, Math.max(0, Math.min(1, over / Math.max(1e-6, over + g - p.y)))); } }
+  for (let i = 0; i < 7200; i++) { q.copy(p); stepBallistic(p, v, drag); if (out) out.t = (i + 1) * H; const g = ground(p.x, p.z); if (solid && (i % 8 === 7 || p.y <= g)) { const s = solid(w, p); if (s) return s; w.copy(p); } if (p.y <= g) { const over = q.y - ground(q.x, q.z); return q.lerp(p, Math.max(0, Math.min(1, over / Math.max(1e-6, over + g - p.y)))); } }
   return null;
 }
 

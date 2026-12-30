@@ -106,6 +106,14 @@ export function makeMissile(): THREE.Group {
   return g;
 }
 
+/** a bomb, nose toward +z: a fat body, a tail cone and a ring of fins */
+export function makeBomb(): THREE.Group {
+  const g = new THREE.Group(), body = new THREE.MeshStandardMaterial({ color: 0x4e5540, roughness: 0.55, metalness: 0.35 }), band = new THREE.MeshStandardMaterial({ color: 0xc9a24a, roughness: 0.6 });
+  const m = mesh(new THREE.LatheGeometry([[0, -0.85], [0.1, -0.8], [0.2, -0.45], [0.27, 0], [0.27, 0.35], [0.2, 0.65], [0.08, 0.82], [0, 0.85]].map(([r, y]) => new THREE.Vector2(r, y)), 12).rotateX(Math.PI / 2), body); g.add(m);
+  const ring = mesh(new THREE.CylinderGeometry(0.275, 0.275, 0.07, 12, 1, true).rotateX(Math.PI / 2), band); ring.position.z = 0.32; g.add(ring); const hoop = mesh(new THREE.TorusGeometry(0.27, 0.02, 5, 14), body); hoop.position.z = -0.82; g.add(hoop);
+  for (let i = 0; i < 4; i++) { const f = mesh(new THREE.BoxGeometry(0.54, 0.02, 0.32), body); f.position.z = -0.8; f.rotation.z = (i * Math.PI) / 4; g.add(f); } g.scale.setScalar(1.25); return g;
+}
+
 // ---------------------------------------------------------------- buildings
 let concMat: THREE.MeshStandardMaterial | null = null;
 let stoneM: THREE.MeshStandardMaterial | null = null, cobM: THREE.MeshStandardMaterial | null = null;

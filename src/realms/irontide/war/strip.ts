@@ -2,7 +2,7 @@
 // down to be mended and rearmed.
 import * as THREE from 'three';
 import { flyTo, type Aircraft, type Ctrl } from './plane';
-import { heightAt, HALF, type Terrain } from './terrain';
+import { heightAt, HALF, N, type Terrain } from './terrain';
 
 export interface Strip { x: number; z: number; rot: number; len: number; wid: number }
 export const onStrip = (S: Strip, p: { x: number; z: number }) => { const dx = p.x - S.x, dz = p.z - S.z, s = Math.sin(S.rot), c = Math.cos(S.rot); return Math.abs(dx * s + dz * c) < S.len / 2 + 15 && Math.abs(dx * c - dz * s) < S.wid / 2 + 7; };
@@ -23,6 +23,8 @@ export function findStrip(T: Terrain, near: { x: number; z: number }, open: (x: 
   }
   return null;
 }
+/** nothing grows on it: no bush or tree within a wing's length of the line */
+export function mow(T: Terrain, S: Strip) { const s = Math.sin(S.rot), c = Math.cos(S.rot), step = (HALF * 2) / (N - 1); for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const dx = -HALF + i * step - S.x, dz = -HALF + j * step - S.z; if (Math.abs(dx * s + dz * c) < S.len / 2 + 20 && Math.abs(dx * c - dz * s) < S.wid / 2 + 9) T.forest[j * N + i] = 0; } }
 /** cloth panels along both edges, a bar at each end, a windsock and some drums */
 export function makeStrip(S: Strip, y: (x: number, z: number) => number): THREE.Group {
   const g = new THREE.Group(), s = Math.sin(S.rot), c = Math.cos(S.rot), white = new THREE.MeshStandardMaterial({ color: 0xe6dfcc, roughness: 0.95 }), red = new THREE.MeshStandardMaterial({ color: 0xb4482e, roughness: 0.9, side: THREE.DoubleSide }), pole = new THREE.MeshStandardMaterial({ color: 0x6a5238, roughness: 0.8 }), drum = new THREE.MeshStandardMaterial({ color: 0x5c6650, roughness: 0.6, metalness: 0.4 }), at = (on: number, off: number) => new THREE.Vector3(S.x + s * on + c * off, 0, S.z + c * on - s * off);

@@ -427,3 +427,6 @@ for 3 s and measures kit triangles (20,604 today, 15,000 required), and prints w
 158. **Balance, normal only** (2026-12-30): Rustwater's clock is 11 minutes; at Low Lantern the next attack waits until fewer than four are left, and the last
     one or two give up after two and a half minutes; the 6:15's engine has 3800 health. Heroic keeps its numbers except Rustwater's clock (7 minutes).
 159. **Pop-ups wait during a battle** (2026-12-30): rewards and lore notices are shown once it is over, never across the view.
+160. **A plane lands itself on L** (2026-12-30): flying a slope by hand on a trackpad is fiddly, so one key (or button) brings the plane in, on every battlefield, and any hand
+    on the stick takes it back. The landing strip mends and rearms. Enemies leave you alone when you are low over your own strip.
+161. **The strip is for coming back, not for setting out** (2026-12-30): taking off still puts you at 220 m at once. A run along the strip follows every landing.

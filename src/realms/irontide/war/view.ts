@@ -16,7 +16,7 @@ import { BATTLE_SIGHT, bearing, dropMarks, sightFov, sightPoint, ZOOMS } from '.
 import { groundHit, heightAt, N, HALF, SIZE } from './terrain';
 import { Battle3D, type BattleInput, type Unit } from './battle';
 import { leafClear } from './trees';
-import { PilotAssist, flyTo } from './plane';
+import { PilotAssist, flyTo, type Aircraft } from './plane';
 import { Motor } from './motor';
 import { Approach } from './strip';
 import { CREW, type Skill } from '../../../systems/irontide';
@@ -32,7 +32,7 @@ export class BattleView3D {
   finder = { t: 0, held: 0 }; private recoil = 0; private wasReload = 0;
   look = { yaw: 0, pitch: 0 }; // free look while flying
   aim: THREE.Vector3 | null = null; range = 0;
-  throttle = 0.85; private keyT = 0; private watching = false; private watch = 0; private motor: Motor; private land: Approach | null = null; private flying: object | null = null; private buffeting = 0; private assist = new PilotAssist(); private beepT = 0;
+  throttle = 0.85; private keyT = 0; private watching = false; private watch = 0; private motor: Motor; private bombT = 0; private land: Approach | null = null; private flying: object | null = null; private buffeting = 0; private assist = new PilotAssist(); private beepT = 0;
   private drag: { x: number; y: number; moved: boolean } | null = null; private lastDrag = false; private pending: { x: number; y: number }[] = [];
   private mm: HTMLCanvasElement;
   private camPos = new THREE.Vector3(); private shake = 0; private shakeT = 0; calm = false; /** the shake slider, 0..1 */ shakeAmt = 1;
@@ -112,7 +112,8 @@ export class BattleView3D {
       if (!this.land) b.plane.a.flaps = 0; else { out.flight = this.land.step(b.plane.a, dt); if (b.plane.a.landed && !b.plane.a.brake && b.plane.a.speed < 1) { this.land = null; this.throttle = 1; } else this.throttle = out.flight.throttle; }
       if (b.plane.a.landed && this.throttle > 0.7 && b.plane.a.speed > 46 && out.flight.g < 1.3) out.flight.g = 1.6; // fast enough: it lifts off without being asked
       if (this.opts.mouse && I.mdown && I.my < this.D.V.h - 140) out.guns = true; if (this.opts.mouse) I.clicks.length = Math.min(I.clicks.length, 1);
-      out.guns ||= !!K['Space']; out.bomb = !!P['KeyB']; out.missile = !!P['KeyR'];
+      out.guns ||= !!K['Space']; { const hit = !!P['KeyB']; this.bombT = K['KeyB'] ? this.bombT + dt : 0; out.bomb = hit || (this.bombT > 0.4 && b.plane.a.bombCd <= 0); } // a tap drops one; held, the rest follow a quarter of a second apart
+      out.missile = !!P['KeyR'];
       if (P['KeyF']) b.planeFlares(b.plane.a);
       if (P['KeyQ']) b.land('back');
       this.watching = !!K['KeyC']; if (P['KeyC'] || (!this.drag && Math.abs(this.look.yaw) + Math.abs(this.look.pitch) > 0)) { this.look.yaw *= 1 - Math.min(1, dt * 3); this.look.pitch *= 1 - Math.min(1, dt * 3); }
@@ -262,7 +263,9 @@ const eye = b.sightEye(u); this.mag += (ZOOMS[this.zoom] - this.mag) * (1 - Math
     ctx.save(); ctx.translate(cx + Math.cos(a) * r, cy + Math.sin(a) * r); ctx.rotate(a); ctx.globalAlpha = pulse; ctx.fillStyle = '#ff4a3a'; ctx.strokeStyle = 'rgba(20,6,4,0.8)'; ctx.lineWidth = 2; const s = 13 + near * 9; ctx.beginPath(); ctx.moveTo(s, 0); ctx.lineTo(-s * 0.7, -s * 0.8); ctx.lineTo(-s * 0.3, 0); ctx.lineTo(-s * 0.7, s * 0.8); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
     const w = 330, y = V.h * 0.2; ctx.fillStyle = `rgba(90,14,8,${0.55 + 0.25 * pulse})`; this.D.ui.rr(cx - w / 2, y - 24, w, 48, 8); ctx.fill(); ctx.strokeStyle = '#ff6a4a'; ctx.lineWidth = 1.5; ctx.stroke();
     this.D.ui.txt(`MISSILE  ${Math.round(m.dist / 10) * 10} m`, cx, y - 8, 16, '#ffe0d0', 'center', FONT, 800);
-    this.D.ui.txt(left > 0 ? 'F: drop flares' : pl ? 'no flares left: turn hard across it' : 'no flares left', cx, y + 11, 12, '#ffc8b0', 'center', FONT, 700);
+    // what will save you now: flares while it is still some way off, a hard turn across its path at the end
+    const across = pl ? (pl.right().dot(m.pos.clone().sub(pl.pos)) > 0 ? 'RIGHT' : 'LEFT') : '';
+    this.D.ui.txt(pl && m.eta < 2 ? `BREAK ${across}` : left > 0 ? (m.eta < 3.2 ? 'F: FLARES' : 'F: flares, but not yet') : pl ? 'no flares left: turn hard at the last moment' : 'no flares left', cx, y + 11, 12, '#ffc8b0', 'center', FONT, 700);
   }
   /** draw calls and triangles in the last frame (for the performance budget) */
   /** once a frame: gather the numbers, and write them up once a second */
@@ -436,21 +439,27 @@ const eye = b.sightEye(u); this.mag += (ZOOMS[this.zoom] - this.mag) * (1 - Math
     const rl = u.reload; D.ui.txt(rl > 0 ? u.reload.toFixed(1) : 'READY', cx - r * 0.62, cy + r * 0.36, 14, rl > 0 ? '#ffb070' : '#9fe8a0', 'center', FONT, 800); D.ui.txt(b.ammo === 'ap' ? 'AP' : 'HE', cx + r * 0.62, cy + r * 0.36, 14, '#e8f0d8', 'center', FONT, 800);
     ctx.shadowColor = 'transparent';
   }
+  /** would a burst fired now hit a fighter? */
+  private wouldHit(a: Aircraft) { const f = a.forward(); return this.b.planes.some((p) => { if (!p.a.alive || p.a.team !== 1) return false; const d = p.a.pos.distanceTo(a.pos); if (d > 700) return false; const L = this.b.leadOn(a, p.a); return !!L && L.sub(a.pos).angleTo(f) < 4.5 / d; }); }
   private planeHud() {
     const D = this.D, ctx = D.ctx, V = D.V, b = this.b, a = b.plane!.a, cx = V.w / 2, cy = V.h / 2;
     const green = 'rgba(150,255,180,1)';
     // the gun cross, where the nose points
-    const nose = this.project(a.pos.clone().addScaledVector(a.forward(), 400)); if (nose.vis) { ctx.strokeStyle = green; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(nose.x, nose.y, 10, 0, Math.PI * 2); ctx.moveTo(nose.x - 22, nose.y); ctx.lineTo(nose.x - 10, nose.y); ctx.moveTo(nose.x + 10, nose.y); ctx.lineTo(nose.x + 22, nose.y); ctx.stroke(); }
+    const nose = this.project(a.pos.clone().addScaledVector(a.forward(), 400)); if (nose.vis) { ctx.strokeStyle = green; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(nose.x, nose.y, 10, 0, Math.PI * 2); if (this.wouldHit(a)) { ctx.fillStyle = 'rgba(255,120,80,0.75)'; ctx.fill(); } ctx.moveTo(nose.x - 22, nose.y); ctx.lineTo(nose.x - 10, nose.y); ctx.moveTo(nose.x + 10, nose.y); ctx.lineTo(nose.x + 22, nose.y); ctx.stroke(); }
+    if (nose.vis && a.heat > 0.12) { ctx.strokeStyle = a.hot ? '#ff5a3a' : a.heat > 0.7 ? '#ffb060' : 'rgba(150,255,180,0.7)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(nose.x, nose.y, 16, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * a.heat); ctx.stroke(); if (a.hot) D.ui.txt('GUNS HOT', nose.x, nose.y + 32, 11, '#ff7a5a', 'center', FONT, 800); ctx.lineWidth = 1.5; }
     // lead circles: where to put the gun cross to hit each enemy fighter
     for (const p of b.planes) if (p.a.alive && p.a.team === 1 && p.a.pos.distanceTo(a.pos) < 1500) {
-      const L = b.leadOn(a, p.a), lp = L ? this.project(L) : { x: 0, y: 0, vis: false }, tp = this.project(p.a.pos);
+      const L = p.a.pos.distanceTo(a.pos) < 700 ? b.leadOn(a, p.a) : null, lp = L ? this.project(L) : { x: 0, y: 0, vis: false }, tp = this.project(p.a.pos);
       if (tp.vis) { ctx.strokeStyle = '#ff8a6a'; ctx.strokeRect(tp.x - 12, tp.y - 12, 24, 24); D.ui.txt(`${Math.round(p.a.pos.distanceTo(a.pos))} m`, tp.x, tp.y - 18, 10, '#ff8a6a', 'center', FONT, 700); }
       if (lp.vis) { ctx.strokeStyle = '#ffd08a'; ctx.beginPath(); ctx.arc(lp.x, lp.y, 7, 0, Math.PI * 2); ctx.stroke(); if (tp.vis) { ctx.setLineDash([3, 4]); ctx.beginPath(); ctx.moveTo(tp.x, tp.y); ctx.lineTo(lp.x, lp.y); ctx.stroke(); ctx.setLineDash([]); } }
     }
     // the missile lock
-    const lk = b.lockTarget(); if (lk) { const pr = this.project(lk.pos); if (pr.vis) { ctx.strokeStyle = '#ff4a3a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(pr.x, pr.y, 22, 0, Math.PI * 2); ctx.stroke(); D.ui.txt('LOCK', pr.x, pr.y + 34, 11, '#ff4a3a', 'center', FONT, 800); } }
+    const lk = a.landed ? null : b.lockTarget(); if (lk) { const pr = this.project(lk.pos); if (pr.vis) { ctx.strokeStyle = '#ff4a3a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(pr.x, pr.y, 22, 0, Math.PI * 2); ctx.stroke(); D.ui.txt('LOCK', pr.x, pr.y + 34, 11, '#ff4a3a', 'center', FONT, 800); } }
     // CCIP: where a bomb would land now
-    const ip = b.ccip(); if (ip && a.bombs > 0) { const pr = this.project(ip); if (pr.vis) { ctx.strokeStyle = green; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(pr.x, pr.y, 9, 0, Math.PI * 2); ctx.moveTo(pr.x, pr.y - 14); ctx.lineTo(pr.x, pr.y + 14); ctx.stroke(); if (nose.vis) { ctx.setLineDash([2, 6]); ctx.beginPath(); ctx.moveTo(nose.x, nose.y); ctx.lineTo(pr.x, pr.y); ctx.stroke(); ctx.setLineDash([]); } D.ui.txt('BOMB', pr.x + 14, pr.y + 4, 10, green, 'left', FONT, 700); } }
+    const ip = b.ccip(); if (ip && a.bombs > 0 && !a.landed) { const pr = this.project(ip); if (pr.vis) { ctx.strokeStyle = green; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(pr.x, pr.y, 9, 0, Math.PI * 2); ctx.moveTo(pr.x, pr.y - 14); ctx.lineTo(pr.x, pr.y + 14); ctx.stroke(); if (nose.vis) { ctx.setLineDash([2, 6]); ctx.beginPath(); ctx.moveTo(nose.x, nose.y); ctx.lineTo(pr.x, pr.y); ctx.stroke(); ctx.setLineDash([]); } const T = b.fallT.t; D.ui.txt(T < 1.25 ? 'TOO LOW' : 'BOMB', pr.x + 14, pr.y + 4, 10, T < 1.25 ? '#ff7a5a' : green, 'left', FONT, 700); }
+      else if (nose.vis) { // off the picture: a line from the nose toward it, and how long the bomb would fall
+        const v = ip.clone().applyMatrix4(this.camera.matrixWorldInverse), n = Math.hypot(v.x, v.y) || 1, x1 = nose.x + (v.x / n) * 170, y1 = nose.y - (v.y / n) * 170, T = b.fallT.t; ctx.strokeStyle = green; ctx.lineWidth = 2; ctx.setLineDash([2, 6]); ctx.beginPath(); ctx.moveTo(nose.x, nose.y); ctx.lineTo(x1, y1); ctx.stroke(); ctx.setLineDash([]); ctx.beginPath(); ctx.moveTo(x1 - 7, y1 - 5); ctx.lineTo(x1, y1 + 5); ctx.lineTo(x1 + 7, y1 - 5); ctx.stroke(); D.ui.txt(T < 1.25 ? 'TOO LOW' : `${T.toFixed(1)} s`, x1 + 12, y1 + 4, 11, T < 1.25 ? '#ff7a5a' : green, 'left', FONT, 700);
+      } }
     // the strip: where to mend and rearm, louder when there is need of it
     if (b.strip) { const S = b.strip, sp = new THREE.Vector3(S.x, heightAt(b.T, S.x, S.z) + 4, S.z), d = sp.distanceTo(a.pos), need = a.hp < a.maxHp * 0.6 || (!a.bombs && !a.missiles), pr = this.project(sp); if (pr.vis && (need || d < 900)) D.ui.txt(`STRIP ${Math.round(d)} m`, pr.x, pr.y, need ? 13 : 11, need ? '#9ff8e8' : 'rgba(159,248,232,0.7)', 'center', FONT, 800);
       if (!a.landed && (this.land || need)) D.ui.txt(this.land ? 'Coming in to land. Steer to take over.' : 'L: land on the strip to mend and rearm', cx, cy + 128, 14, '#9ff8e8', 'center', FONT, 700); if (a.landed && a.brake) D.ui.txt('The ground crew is at work', cx, cy + 128, 15, '#9ff8e8', 'center', FONT, 700);
@@ -494,6 +503,8 @@ const eye = b.sightEye(u); this.mag += (ZOOMS[this.zoom] - this.mag) * (1 - Math
     else if (k === 'mg') { A.noise(0.05, 0.05, 1700 * q, 1.2, 'bandpass'); A.tone(150 * q, 0.04, 'square', 0.018, 0.6); }
     else if (k === 'crack') { A.noise(0.2, 0.08 * v, 900 * q, 0.8, 'bandpass'); A.noise(0.05, 0.06 * v, 2400 * q, 1.4, 'bandpass', 0.05); }
     else if (k === 'steam') A.noise(1.1, 0.14, 3000, 0.4, 'highpass', 0, 0.35);
+    else if (k === 'drop') { A.noise(0.06, 0.12, 900, 2); A.tone(1250, 2.6, 'sine', 0.03, 0.32, 0.12); }
+    else if (k === 'flak') { A.noise(0.35, 0.22 * v, 260 * q, 0.6, 'lowpass', late, 0.4); A.tone(62 * q, 0.3, 'sine', 0.2 * v, 0.5, late); }
     else if (k === 'whistle') A.tone(1500 * q, 1.1, 'sine', 0.035 * Math.max(0.3, v), 0.3);
     else if (k === 'flare') A.noise(0.6, 0.06, 2600, 0.5, 'highpass', 0, 0.5);
   }
