@@ -20,6 +20,18 @@ Reference while working on any area: [polish-notes.md](polish-notes.md) (the own
 - [x] Click/Space finishes a typing line instantly (tested in 12-explore), typing faster (75 chars/s), with a cue
 - [x] Cass redesigned on the Quaternius base body: dark coat with silver-blue hem, wine scarf, her polished helmet, short dark hair (`docs/shots/people-*.png`)
 
+**Feedback #6 (owner’s order: Iron Tide, then the hub, then the rest; `docs/feedback.md`)**
+- [ ] Iron Tide finished and merged
+- [ ] Hub: nobody can fall through or sink into the floor (find the cause; test every walkable spot)
+- [ ] Hub: nothing overlaps or z-fights; every prop sits properly
+- [ ] Hub: characters never T-pose, during or after a conversation
+- [ ] Hub: the player character works (movement, animation, collar, camera)
+- [ ] Hub: natural proportions for the women NPCs
+- [ ] Hub: layout redone from a whole-city plan
+- [ ] Hub: a Kafkaesque city (offices, doors, forms, waiting, scale), in its look, its people and its writing
+- [ ] Hub: water, light, materials, atmosphere and camera from the polish notes
+- [ ] Later: Learn to Fly back to realistic 2D, using the 3D models flattened
+
 **Feedback #5 (from chat; `docs/feedback.md`)**
 - [ ] Skyward flying: replace the assets made in code with real models and textures (sky, clouds, landmarks, craft, bosses)
 - [ ] Skyward tower defense: replace the assets made in code with real models

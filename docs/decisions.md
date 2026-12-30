@@ -367,3 +367,8 @@ for 3 s and measures kit triangles (20,604 today, 15,000 required), and prints w
   registered realm, laid down before anyone builds them, so four builders never edit the same shared file.
 - New parts of the save need no version bump: `withDefaults` fills them, and a unit test loads an old save to prove it.
 - Nothing in the city leads to a world until it is built and tested.
+131. **Order of work, set by the owner (2026-12-30):** Iron Tide, the hub overhaul, then the rest. Learn to Fly returns to
+    2D with the 3D models rendered flat as sprites, later; `wip/flight` keeps its art, not its 3D presentation.
+132. **"Kafkaesque" means the city's logic, not a horror skin:** an endless, polite bureaucracy. Counters that are closed
+    for your convenience, corridors that lead back to themselves, forms about you that were filled in before you came,
+    officials who are kind and cannot help. Original places and words; no names or scenes from Kafka's books.
