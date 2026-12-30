@@ -100,7 +100,7 @@ function fight(b: Battle3D, u: Unit, me: THREE.Vector3, T: NonNullable<ReturnTyp
   const S = A.spot; if (!S) return null; const away = Math.hypot(S.x - me.x, S.z - me.z);
   if (cower) return { goal: at(S.x, S.z), state: 'fall back' };
   // fired: back out of sight while it loads, and come out a few metres along
-  if (A.tuck && S.hide) { if (u.reload > 1.4) return { goal: at(...S.hide), state: 'behind cover' }; A.tuck = false; const l = Math.hypot(S.x - T.pos.x, S.z - T.pos.z) || 1, s = (b.rnd() < 0.5 ? -1 : 1) * 8, x = S.x + ((S.z - T.pos.z) / l) * s, z = S.z - ((S.x - T.pos.x) / l) * s; if (!b.nav.shut(x, z) && bare({ T: b.T, walls: b.minds.walls, hgt: u.st.spec.hgt } as Query, x, z, T.pos).gun) { S.x = x; S.z = z; } }
+  if (A.tuck && S.hide && !(flank && away > 25)) { if (u.reload > 1.4) return { goal: at(...S.hide), state: 'behind cover' }; A.tuck = false; const l = Math.hypot(S.x - T.pos.x, S.z - T.pos.z) || 1, s = (b.rnd() < 0.5 ? -1 : 1) * 8, x = S.x + ((S.z - T.pos.z) / l) * s, z = S.z - ((S.x - T.pos.x) / l) * s; if (!b.nav.shut(x, z) && bare({ T: b.T, walls: b.minds.walls, hgt: u.st.spec.hgt } as Query, x, z, T.pos).gun) { S.x = x; S.z = z; } }
   if (!S.shot && !T.vis && !flank && away < 12) return null; // no use sitting here: go where it was sent, or look for them
   return { goal: away > 9 ? at(S.x, S.z) : null, state: flank ? 'flank' : away > 9 ? 'take position' : 'fight' };
 }
@@ -126,7 +126,7 @@ function decide(b: Battle3D, u: Unit, me: THREE.Vector3) {
   else {
     const g = b.script.goal?.(b, u); raw = g !== undefined ? g : A.move ?? (T ? T.pos : b.roadAt(u.team === 1 ? 0.6 : 0.3)); if (raw) goal = A.move === raw || u.ace ? raw.clone() : place(b, u, raw); if (!raw) state = 'wait';
     if (T && !far && !flak && !A.move && raw) {
-      const F = bd < (u.st.role === 'sniper' ? 720 : 400) ? fight(b, u, me, T, raw, 0) : null; if (F) { goal = F.goal; state = F.state; }
+      const F = bd < (u.st.role === 'sniper' || A.job === 'flank' ? 720 : 400) ? fight(b, u, me, T, raw, 0) : null; if (F) { goal = F.goal; state = F.state; }
       else if (!T.vis && g === undefined) { goal = place(b, u, T.pos); state = 'search'; }
     }
     if (goal && !A.move && A.mark && A.mark.pos.distanceTo(me) < 210 && A.masked < 1 && !far) { goal = null; state = 'fight'; }
@@ -178,7 +178,8 @@ function gunner(b: Battle3D, u: Unit, me: THREE.Vector3, tgt: Unit | null, know:
   } else { A.masked = 0; A.high = false; return; }
   const d = at.distanceTo(me), lead = b.leadPos(u, at, v, lob ? 0.7 : 1), e = errorAt(g, d), nx = (at.z - me.z) / (d || 1), nz = -(at.x - me.x) / (d || 1); lead.x += nx * e.across; lead.z += nz * e.across; lead.y += lob ? 0 : e.up;
   const off = b.aimAt(u, lead, dt), need = Math.max(0.003, Math.min(0.03, (wide * 0.6) / Math.max(30, d))); g.settle = off < need ? g.settle + dt : 0;
-  if (off < 0.06 && A.clearT <= 0) { A.clearT = 0.35; const l = lane(b, u, at, tgt, useMark); if (l === 'clear') A.masked = 0; else { A.masked += 0.35; if (l === 'wall') A.high = !A.high; if (l === 'friend' && A.asideT <= 0) { const s = b.rnd() < 0.5 ? 1 : -1, [x, z] = b.nav.openNear(me.x + nx * s * 15, me.z + nz * s * 15); A.aside = new THREE.Vector3(x, heightAt(b.T, x, z), z); A.asideT = 5; A.asideWhy = 'clear a line'; A.think = 0; } } }
+  if (off < 0.06 && A.clearT <= 0) { A.clearT = 0.35; const l = lane(b, u, at, tgt, useMark); if (l === 'clear') A.masked = 0; else { A.masked += 0.35; if (l === 'wall') A.high = !A.high; if (l === 'friend' && A.asideT <= 0 && !A.goal) { // (on the move the line clears by itself)
+    const s = b.rnd() < 0.5 ? 1 : -1, [x, z] = b.nav.openNear(me.x + nx * s * 15, me.z + nz * s * 15); A.aside = new THREE.Vector3(x, heightAt(b.T, x, z), z); A.asideT = 5; A.asideWhy = 'clear a line'; A.think = 0; } } }
   if (d > 760 && u.st.role !== 'sniper' && !lob) return; // too far for a gun like this: close in first
   if (!lob && u.kind !== 'puffer' && Math.tan(u.spread) * d > wide * 2.6) return; // let the gun steady first
   if (u.reload > 0 || g.settle < [0.6, 0.4, 0.25][grade] || A.masked > 0 || u.stop) return;

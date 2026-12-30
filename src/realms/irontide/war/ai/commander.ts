@@ -10,7 +10,7 @@ export interface Hand { id: number; kind: string; d: number; holds: boolean; rea
 export const GUNS_ON_PLAYER = [2, 3, 4];
 const FLANKS = ['crab', 'minnow', 'squid'], BASE = ['eel', 'gallow', 'squid', 'crab', 'minnow'];
 export function handOut(H: Hand[]): Map<number, Job> {
-  const out = new Map<number, Job>(), free = H.filter((h) => { if (h.holds) out.set(h.id, 'hold'); return !h.holds; }).sort((a, b) => a.d - b.d), near = free.filter((h) => h.d < 520); for (const h of free) if (h.d >= 520) out.set(h.id, 'reserve');
+  const out = new Map<number, Job>(), free = H.filter((h) => { if (h.holds) out.set(h.id, 'hold'); return !h.holds; }).sort((a, b) => a.d - b.d), close = (h: Hand) => h.d < (h.job === 'flank' ? 720 : 520), near = free.filter(close); for (const h of free) if (!close(h)) out.set(h.id, 'reserve');
   if (near.length < 2) { for (const h of near) out.set(h.id, 'base'); return out; }
   const set = H.some((h) => h.ready && h.job !== 'flank'), many = near.length < 3 ? 1 : Math.min(2, Math.floor(near.length / 2)); // nobody goes round until somebody is shooting
   for (const h of near) if (h.job === 'flank' && !h.hurt && [...out.values()].filter((j) => j === 'flank').length < 2) out.set(h.id, 'flank'); // one already on its way round goes on
