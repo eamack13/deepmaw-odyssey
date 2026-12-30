@@ -2,6 +2,7 @@
 // and dressed in the graded CC0 photo textures (docs/assets.md), for a grounded War Thunder / World of Tanks look.
 // No insignia anywhere, ever (docs/core-canon.md): every mark is painted out.
 import * as THREE from 'three';
+import { materials } from './buildings';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import stoneC from '../../../assets/textures/iron/stone_color.jpg?url';
 import stoneN from '../../../assets/textures/iron/stone_normal.jpg?url';
@@ -165,6 +166,19 @@ export function makeLantern(): { group: THREE.Group; lamp: THREE.MeshStandardMat
   k.add(new THREE.TorusGeometry(1.8, 0.04, 5, 24).rotateX(Math.PI / 2), p, 0, 13.3, 0).add(new THREE.ConeGeometry(1.35, 1.1, 14), p, 0, 14.8, 0).cyl(1.1, 1.1, 0.16, p, 0, 12.4, 0);
   for (let l = 0; l < 3; l++) for (let i = 0; i < 26; i++) { const a = (i + l * 0.5) / 26 * 6.283; if (Math.abs(Math.sin(a * 2)) > 0.96) continue; k.add(new THREE.SphereGeometry(0.42, 7, 5).scale(1.25, 0.5, 0.7), bag, Math.cos(a) * 4.7, 0.25 + l * 0.36, Math.sin(a) * 4.7, 0, -a + Math.PI / 2); }
   const lamp = new THREE.MeshStandardMaterial({ color: 0xfff0c8, emissive: 0xffc870, emissiveIntensity: 5, roughness: 0.3 }), g = k.done(); const glass = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.72, 1.7, 14), lamp); glass.position.y = 13.3; g.add(glass); return { group: g, lamp };
+}
+/** a windmill on a village's edge: a stone foot, a limewashed tower leaning in as it rises, a boarded gallery, a shingled cap and four lattice sails (which turn: spin their z) */
+export function makeWindmill(): { group: THREE.Group; sails: THREE.Group } {
+  const M = materials(), k = new Kit(), st = stone(), wood = paint(0x4e3a28, 0.95, 0), dark = paint(0x17130f, 1, 0), cloth = paint(0xb8ab8c, 1, 0), wrap = (r0: number, r1: number, h: number, tile: number, n = 20, rows = 1) => { const g = new THREE.CylinderGeometry(r1, r0, h, n, rows, true), uv = g.getAttribute('uv') as THREE.BufferAttribute; for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) * 6.283 * (r0 + r1)) / 2 / tile, (uv.getY(i) * h) / tile); return tone(g, h); },
+    // limewash goes grey and green toward the ground and streaks under the cap; (these materials want a colour on every corner)
+    tone = (g: THREE.BufferGeometry, h = 0) => { const p = g.getAttribute('position'), c = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) { const y = h ? p.getY(i) / h + 0.5 : 1, a = Math.sin(p.getX(i) * 5) * 0.04, d = h ? 0.7 + 0.3 * Math.min(1, y * 2.2) - Math.max(0, y - 0.9) * 1.4 + a : 0.92 + a; c.set([d, d, d * 0.97], i * 3); } g.setAttribute('color', new THREE.BufferAttribute(c, 3)); return g; };
+  k.add(wrap(3.35, 3.15, 2.6, 2.6), st, 0, 0.7, 0).cyl(3.3, 3.2, 0.16, st, 0, 2.06, 0, 0, 0, 20);
+  k.cyl(4.0, 4.0, 0.14, wood, 0, 4.3, 0, 0, 0, 20); for (let i = 0; i < 16; i++) { const a = (i / 16) * 6.283, c = Math.cos(a), s = Math.sin(a); k.box(0.1, 1.0, 0.1, wood, c * 3.85, 4.85, s * 3.85, 0, -a); if (i % 2) k.add(new THREE.BoxGeometry(0.14, 1.7, 0.14), wood, c * 3.3, 3.55, s * 3.3, 0, -a, -0.62); }
+  k.add(new THREE.TorusGeometry(3.85, 0.055, 5, 32).rotateX(Math.PI / 2), wood, 0, 5.36, 0).add(new THREE.TorusGeometry(3.85, 0.04, 5, 32).rotateX(Math.PI / 2), wood, 0, 4.9, 0).cyl(2.2, 2.3, 0.35, wood, 0, 11.7, 0, 0, 0, 20);
+  k.box(1.3, 2.2, 0.3, wood, 0, 1.1, 3.22, -0.07); k.box(1.0, 1.95, 0.34, dark, 0, 1.0, 3.24, -0.07); for (const [a, y, r] of [[0, 6.3, 2.72], [2.2, 7.6, 2.58], [4.1, 6.6, 2.68], [0.1, 9.3, 2.4], [3.2, 9.7, 2.36]]) { const s = Math.sin(a), c = Math.cos(a); k.box(0.85, 1.15, 0.2, wood, s * r, y, c * r, -0.1, a); k.box(0.6, 0.9, 0.24, dark, s * r, y, c * r, -0.1, a); }
+  const cap = new THREE.LatheGeometry([[2.55, 0], [2.45, 0.35], [2.05, 1.15], [1.3, 1.85], [0.45, 2.3], [0, 2.4]].map(([x, y]) => new THREE.Vector2(x, y)), 20), uv = cap.getAttribute('uv') as THREE.BufferAttribute; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 5, uv.getY(i) * 1.1); k.cyl(0.28, 0.28, 2.6, wood, 0, 12.6, 2.2, Math.PI / 2 - 0.1, 0, 10).box(0.24, 0.24, 6.6, wood, 0, 12.2, -1.8, 0.55); k.box(1.6, 0.9, 0.16, wood, 0, 12.45, 2.34);
+  const v = new Kit(); v.add(new THREE.SphereGeometry(0.42, 12, 8), wood, 0, 0, 0.1); for (let q = 0; q < 4; q++) { const a = (q * Math.PI) / 2, put = (w: number, h: number, d: number, x: number, y: number, z: number, m: THREE.Material = wood) => v.add(new THREE.BoxGeometry(w, h, d), m, x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a), z, 0, 0, a); put(0.2, 8.4, 0.2, 0, 4.2, 0); for (let i = 0; i < 9; i++) put(1.75, 0.06, 0.06, 0.7, 1.7 + i * 0.8, 0.02); for (const x of [0.55, 1.5]) put(0.06, 6.5, 0.06, x, 4.9, 0.05); if (q !== 2) put(1.35, q === 1 ? 3.6 : 6.3, 0.02, 0.8, q === 1 ? 3.6 : 4.9, 0.09, cloth); }
+  const sails = v.done(), group = k.done(); for (const [g, m, y] of [[wrap(3.0, 2.05, 9.6, 3, 20, 8), M.plaster, 6.8], [tone(cap), M.roof, 11.85]] as const) { const q = mesh(g, m); q.position.y = y; group.add(q); } sails.position.set(0, 12.72, 3.55); sails.rotation.x = -0.1; group.add(sails); return { group, sails };
 }
 export type CarKind = 'engine' | 'flak' | 'gun' | 'freight';
 /** the armoured train, a wagon at a time; nose toward +z, standing on the rails; the turret (if it has one) turns */

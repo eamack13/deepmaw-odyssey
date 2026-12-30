@@ -25,4 +25,9 @@ describe('driving', () => {
     const over = (help: boolean) => { const T: Terrain = { ...plain(0), bridges: [{ x: 0, z: 40, rot: 0, len: 20, y: 399.7 }] }, out: string[] = []; for (const spec of [maus, crab]) for (const x of [-3, -1.8, 1.2, 2.4, 3.4]) for (const yaw of [-0.12, 0, 0.12]) { const P = new Physics(T), b = new TankBody(P, spec, x, heightAt(T, 0, 0) + spec.hgt / 2 + 0.9, 0, yaw); if (!help) (b as unknown as { gather: () => void }).gather = () => {}; for (const s of [-1, 1]) P.box(s * 3.9, 401.3, 40, 0.4, 2.4, 40, 0, 'rail'); for (let i = 0; i < 60 * 14; i++) { b.drive(1, 0, 1 / 60); P.world.step(1 / 60); } if (b.chassis.position.z < 62) out.push([spec.name, x, yaw, b.chassis.position.x.toFixed(1), b.chassis.position.z.toFixed(1)].join(' ')); } return out; };
     expect(over(false).length).toBeGreaterThan(4); expect(over(true)).toEqual([]);
   });
+  it('open ground never stops a tank dead: no walls that nobody can see', () => { // (found on the Grey Shore, downhill, at full throttle)
+    const T = generate(31), P = new Physics(T), stuck: string[] = []; let n = 0; const spec = { ...maus, len: 10, hgt: 2.1, accel: 2.576 };
+    for (let i = 0; i < 90; i++) { const x = i ? ((i * 137.7) % 1500) - 750 : -380.6, z = i ? ((i * 71.3) % 1500) - 750 : 187.4, yaw = i ? i * 2.4 : 2.172, y = heightAt(T, x, z); if (y < T.waterY + 2) continue; const b = new TankBody(P, spec, x, y + 1.9, z, yaw); let low = 0, worst = 0; for (let k = 0; k < 60 * 14; k++) { b.drive(1, 0, 1 / 60); P.world.step(1 / 60); const f = b.forward(); if (k > 180 && Math.abs(b.speed) < 0.15 && f.y < 0.2 && b.up().y > 0.8 && b.chassis.position.y > T.waterY + 1) { low++; worst = Math.max(worst, low); } else low = 0; } n++; if (worst > 90) stuck.push([i, x.toFixed(0), z.toFixed(0), b.forward().y.toFixed(2)].join(' ')); b.chassis.position.set(0, 2000, 0); b.vehicle.removeFromWorld(P.world); }
+    expect(n).toBeGreaterThan(50); expect(stuck).toEqual([]);
+  }, 60000);
 });

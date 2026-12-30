@@ -26,7 +26,7 @@ const TILE: Record<Mat, number> = { plaster: 3, bricks: 2.4, stone: 3, worn: 3.4
 const THICK = 0.32;
 
 let mats: Record<Mat, THREE.MeshStandardMaterial> | null = null;
-function materials() {
+export function materials() {
   if (mats) return mats; const L = new THREE.TextureLoader();
   const t = (u: string, c: boolean) => { const x = L.load(u); x.wrapS = x.wrapT = THREE.RepeatWrapping; x.anisotropy = 4; if (c) x.colorSpace = THREE.SRGBColorSpace; return x; };
   const m = (c: string, n: string, color: number, r = 0.92) => new THREE.MeshStandardMaterial({ map: t(c, true), normalMap: t(n, false), color, roughness: r, vertexColors: true });
