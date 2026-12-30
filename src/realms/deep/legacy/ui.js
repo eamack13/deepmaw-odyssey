@@ -289,12 +289,12 @@ function drawHUD(dt) {
   for (let k = 0; k < 3; k++) { const x = 30 + k * 30, y = 102; if (R.relics.includes(k) || (SAVE.relics[LV.st.id] || [])[k]) { ctx.globalAlpha = R.relics.includes(k) ? 1 : 0.35; drawRelic(x, y, 9, G.t + k); ctx.globalAlpha = 1; } else { ctx.strokeStyle = 'rgba(255,220,160,0.35)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(x, y, 9, 0, TAU); ctx.stroke(); } }
   // progress
   if (!G.boss) {
-    const w = Math.min(420, V.w * 0.36), x = V.w / 2 - w / 2, y = 26, k = clamp(p.x / LV.arena.x0, 0, 1);
+    const w = Math.min(420, V.w * 0.36), x = V.w / 2 - w / 2, y = 26, k = clamp(p.x / LV.arena.x0, 0, 1); ctx.save(); fxFlip();
     rr(x, y - 3, w, 6, 3); ctx.fillStyle = 'rgba(255,255,255,0.18)'; ctx.fill(); rr(x, y - 3, w * k, 6, 3); ctx.fillStyle = rgba(LV.st.pal.top, 0.9); ctx.fill();
     for (const m of LV.marks) { const mx = x + w * clamp(m.x / LV.arena.x0, 0, 1); ctx.fillStyle = m.kind === 'ambush' ? '#ff9a8a' : '#ffcf6a'; ctx.beginPath(); ctx.moveTo(mx, y - 9); ctx.lineTo(mx + 5, y - 3); ctx.lineTo(mx, y + 3); ctx.lineTo(mx - 5, y - 3); ctx.fill(); }
     ctx.save(); ctx.translate(x + w * k, y); ctx.scale(0.5, 0.5); drawHero(14, { form: SAVE.form, phase: G.t * 6, speed01: 0.5, bite: 0, up: SAVE.up, ab: SAVE.ab, flash: 0 }); ctx.restore();
     drawIcon('skull', x + w + 18, y, 20, '#ffb0a0');
-    txt(LV.st.name, V.w / 2, y + 22, 13, 'rgba(230,245,255,0.75)', 'center', FONT_T, 600);
+    ctx.restore(); txt(LV.st.name, V.w / 2, y + 22, 13, 'rgba(230,245,255,0.75)', 'center', FONT_T, 600);
   } else {
     const b = G.boss, w = Math.min(560, V.w * 0.5), x = V.w / 2 - w / 2, y = V.h - 42, k = b.hp / b.maxHp;
     txt(b.name, V.w / 2, y - 20, 17, '#ffe0c0', 'center', FONT_T, 800);
@@ -302,8 +302,9 @@ function drawHUD(dt) {
     ctx.strokeStyle = 'rgba(255,255,255,0.4)'; ctx.lineWidth = 1.5; rr(x, y - 7, w, 14, 7); ctx.stroke();
     ctx.fillStyle = 'rgba(255,255,255,0.6)'; ctx.fillRect(x + w * 0.5 - 1, y - 9, 2, 18);
   }
+  fxHud();
   // boss off-screen pointer
-  if (G.boss && !G.boss.dead) { const bx = G.boss.x - G.cam.x, by = G.boss.y - G.cam.y; if (bx < -20 || bx > V.w + 20 || by < -20 || by > V.h + 20) { const an = Math.atan2(by - V.h / 2, bx - V.w / 2), ex = clamp(V.w / 2 + Math.cos(an) * V.w, 40, V.w - 40), ey = clamp(V.h / 2 + Math.sin(an) * V.h, 70, V.h - 70); ctx.save(); ctx.translate(ex, ey); ctx.rotate(an); ctx.fillStyle = `rgba(255,90,90,${0.7 + 0.3 * Math.sin(G.t * 8)})`; ctx.beginPath(); ctx.moveTo(18, 0); ctx.lineTo(-12, -14); ctx.lineTo(-6, 0); ctx.lineTo(-12, 14); ctx.fill(); ctx.restore(); } }
+  if (G.boss && !G.boss.dead) { const bx = G.boss.x - G.cam.x, by = G.boss.y - G.cam.y; if (bx < -20 || bx > V.w + 20 || by < -20 || by > V.h + 20) { const an = Math.atan2(by - V.h / 2, (bx - V.w / 2) * (fxOn('d-mirror') ? -1 : 1)), ex = clamp(V.w / 2 + Math.cos(an) * V.w, 40, V.w - 40), ey = clamp(V.h / 2 + Math.sin(an) * V.h, 70, V.h - 70); ctx.save(); ctx.translate(ex, ey); ctx.rotate(an); ctx.fillStyle = `rgba(255,90,90,${0.7 + 0.3 * Math.sin(G.t * 8)})`; ctx.beginPath(); ctx.moveTo(18, 0); ctx.lineTo(-12, -14); ctx.lineTo(-6, 0); ctx.lineTo(-12, 14); ctx.fill(); ctx.restore(); } }
   // abilities
   const ab = [];
   if (p.S.dash) ab.push({ icon: 'burst', key: 'SHIFT', cd: p.dashCd, max: p.S.dashCd, col: '#a8ffcf' });
@@ -318,9 +319,9 @@ function drawHUD(dt) {
   if (G.banner) { const B = G.banner, k = B.t / B.max, a = Math.min(1, (1 - k) * 8, B.t * 2), sc = 1 + Math.max(0, (k - 0.85)) * 2;
     ctx.save(); ctx.translate(V.w / 2, V.h * 0.3); ctx.scale(sc, sc); txt(B.s, 0, 0, 64, B.col, 'center', FONT_T, 800, a); ctx.restore(); txt(B.sub, V.w / 2, V.h * 0.3 + 46, 18, 'rgba(240,248,255,0.9)', 'center', FONT_U, 600, a); }
   // danger edge when a chaser is close behind
-  for (const C of LV.chases) if (C.state === 'on') { const gap = PL.x - C.cx, k = clamp(1 - (gap - 150) / 450, 0, 1); if (k > 0) { const g = ctx.createLinearGradient(0, 0, 220, 0); g.addColorStop(0, `rgba(200,20,40,${0.55 * k})`); g.addColorStop(1, 'rgba(200,20,40,0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, 220, V.h); } }
+  for (const C of LV.chases) if (C.state === 'on') { const gap = PL.x - C.cx, k = clamp(1 - (gap - 150) / 450, 0, 1); if (k > 0) { const g = ctx.createLinearGradient(...(fxOn('d-mirror') ? [V.w, 0, V.w - 220, 0] : [0, 0, 220, 0])); g.addColorStop(0, `rgba(200,20,40,${0.55 * k})`); g.addColorStop(1, 'rgba(200,20,40,0)'); ctx.fillStyle = g; ctx.fillRect(fxOn('d-mirror') ? V.w - 220 : 0, 0, 220, V.h); } }
   // charge meter
-  if (p.charge > 0.1) { const [sx, sy] = [lerp(p.px, p.x, 1) - G.cam.x, p.y - G.cam.y - p.S.size * 2.2], k = clamp(p.charge / 0.5, 0, 1); ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(0,0,0,0.4)'; ctx.beginPath(); ctx.arc(sx, sy, 12, 0, TAU); ctx.stroke(); ctx.strokeStyle = k >= 1 ? '#ffe28a' : '#bff8ee'; ctx.beginPath(); ctx.arc(sx, sy, 12, -Math.PI / 2, -Math.PI / 2 + TAU * k); ctx.stroke(); }
+  if (p.charge > 0.1) { const [sx, sy] = [fxOn('d-mirror') ? V.w - p.x + G.cam.x : p.x - G.cam.x, p.y - G.cam.y - p.S.size * 2.2], k = clamp(p.charge / 0.5, 0, 1); ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(0,0,0,0.4)'; ctx.beginPath(); ctx.arc(sx, sy, 12, 0, TAU); ctx.stroke(); ctx.strokeStyle = k >= 1 ? '#ffe28a' : '#bff8ee'; ctx.beginPath(); ctx.arc(sx, sy, 12, -Math.PI / 2, -Math.PI / 2 + TAU * k); ctx.stroke(); }
   // stage title card
   if (G.introT > 0) { const a = Math.min(1, G.introT, (3.6 - G.introT) * 3); txt(LV.st.name, V.w / 2, V.h * 0.32, 52, '#f2fbff', 'center', FONT_T, 800, a); txt(LV.st.objective, V.w / 2, V.h * 0.32 + 48, 17, 'rgba(230,245,255,0.9)', 'center', FONT_U, 500, a); }
 }

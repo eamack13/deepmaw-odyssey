@@ -18,7 +18,7 @@ function clankBack(x, y) { SFX.clank(); burst(x, y, 6, '#dddddd', 140, 0.3, 3); 
 function bossDyingTick(b, dt, explodePts) {
   b.dying += dt;
   if (Math.random() < 0.25) { const p = pick(explodePts); burst(p[0] + rand(-30, 30), p[1] + rand(-30, 30), 10, pick(['#ffffff', '#ffe28a', '#ff9a8a']), 260, 0.7, 5); addShake(4); if (Math.random() < 0.3) SFX.kill(); }
-  if (b.dying > 2.2 && !b.dead) { b.dead = true; G.slow = 1; const p = explodePts[0]; burst(p[0], p[1], 60, '#ffffff', 420, 1.2, 6); SFX.victory(); G.flash = 0.8; G.flashCol = '#ffffff'; addShake(20); bossDefeated(b); }
+  if (b.dying > 2.2 && !b.dead) { b.dead = true; G.slow = 1; const p = explodePts[0]; if (fxOn('z-gentle')) banner('THAT’S ENOUGH', b.name + ' goes to lie down', '#ffe2a8', 3); burst(p[0], p[1], 60, '#ffffff', 420, 1.2, 6); SFX.victory(); G.flash = 0.8; G.flashCol = '#ffffff'; addShake(20); bossDefeated(b); }
 }
 // shared draw helper: tapered tube through points
 function tube(pts, w0, w1, col, outline) {

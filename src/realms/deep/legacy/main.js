@@ -17,7 +17,7 @@ function startStage(si, o = {}) {
   G.banner = null; G.fade = 1;
   if (o.bossOnly) { for (const A of LV.ambushes) A.state = 'done'; for (const C of LV.chases) C.state = 'done'; }
   const sx = o.bossOnly ? LV.arena.x0 + 170 : 140;
-  PL = makePlayer(sx, LV.midAt(sx)); if (G.night) { G.nightTried = LV.st.id; nightSwimmer(); }
+  fxStart(); PL = makePlayer(sx, LV.midAt(sx)); if (G.night) { G.nightTried = LV.st.id; nightSwimmer(); }
   G.cam.x = G.cam.px = clamp(PL.x - V.w / 2, 0, LV.len - V.w); G.cam.y = G.cam.py = LV.H > V.h ? clamp(PL.y - V.h / 2, 0, LV.H - V.h) : (LV.H - V.h) / 2;
   G.state = 'play'; G.introT = o.bossOnly ? 0 : 3.6;
   for (const h of LV.hints) h.shown = SAVE.cleared > si || !!o.bossOnly;
@@ -102,7 +102,7 @@ function stepPlay(dt) {
   updatePlayer(dt);
   updateEnemies(dt * nightPace());
   if (G.boss && !G.bossIntro && !G.boss.dead) G.boss.update(dt * 1.12);
-  if (G.night) nightTick(dt);
+  if (G.night) nightTick(dt); fxTick(dt);
   updateAmbushes(dt); updateChases(dt);
   if (G.banner) { G.banner.t -= dt; if (G.banner.t <= 0) G.banner = null; }
   updateProjs(dt);
@@ -130,7 +130,7 @@ function spawnWave(A, wave) {
     else if (where === 'left') { x = A.a + 140 + rand(0, 60); y = LV.midAt(x) + rand(-170, 170); }
     else if (where === 'right') { x = A.b - 140 - rand(0, 60); y = LV.midAt(x) + rand(-170, 170); }
     if (type === 'jelly') o.amp = 90;
-    const e = makeEnemy(type, x, y, o); e.spawnT = 0.8; e.amb = true; e.cd = rand(0.6, 1.6);
+    const e = makeEnemy(type, x, y, o); e.spawnT = 0.8; e.amb = true; e.cd = rand(0.6, 1.6); fxJoin(e);
     G.enemies.push(e); A.spawned.push(e);
     for (let k = 0; k < 6; k++) part(x + rand(-20, 20), y + rand(-20, 20), rand(-40, 40), -rand(30, 100), 0.7, rand(2, 6), 'bubble');
   }
@@ -145,8 +145,8 @@ function updateAmbushes(dt) {
     if (A.state !== 'active') continue;
     A.wt = (A.wt || 0) + dt;
     for (const e of A.spawned) if (!e.dead) { e.x = clamp(e.x, A.a + 60, A.b - 60); if (e.home) { e.home.x = clamp(e.home.x, A.a + 120, A.b - 120); } }
-    if (A.wt > 30 && A.spawned.some(e => !e.dead)) { for (const e of A.spawned) if (!e.dead) { e.dead = true; burst(e.x, e.y, 10, '#bff8ee', 160, 0.5, 3); } floater(PL.x, PL.y - 50, 'they fled!', '#bff8ee', 18); }
-    if (A.spawned.every(e => e.dead)) {
+    if (A.wt > 30 && A.spawned.some(e => !fxDone(e))) { for (const e of A.spawned) if (!fxDone(e)) { e.dead = true; burst(e.x, e.y, 10, '#bff8ee', 160, 0.5, 3); } floater(PL.x, PL.y - 50, 'they fled!', '#bff8ee', 18); }
+    if (A.spawned.every(fxDone)) {
       A.t -= dt;
       if (A.t <= 0) {
         A.wave++;
@@ -205,12 +205,13 @@ function renderPlay(a) {
   const cx = lerp(G.cam.px, G.cam.x, a), cy = lerp(G.cam.py, G.cam.y, a), sh = G.shake * env.hooks.feel().shake;
   const ox = sh ? (Math.sin(G.t * 91) + Math.sin(G.t * 57)) * sh * 0.5 : 0, oy = sh ? (Math.cos(G.t * 83) + Math.sin(G.t * 61)) * sh * 0.5 : 0;
   const camX = cx - ox, camY = cy - oy;
-  setView(); drawBackground(LV, camX, camY, G.t);
+  setView(); ctx.save(); fxFlip(); drawBackground(LV, camX, camY, G.t);
   ctx.save(); ctx.translate(-camX, -camY);
   for (const k of LV.kelps) if (!k.fg && k.x > camX - 100 && k.x < camX + V.w + 100) drawKelpStalk(k, LV, camX, G.t, false);
   drawCurrents(LV, camX, G.t);
   drawTerrain(LV, camX, camY, G.t);
   if (G.boss) { const x = LV.arena.x0, top = LV.ceilAt(x), bot = LV.floorAt(x), h = (bot - top) * G.gateT; ctx.fillStyle = grad(x - 40, 0, x + 20, 0, [[0, LV.st.pal.rockDark], [1, LV.st.pal.rock]]); ctx.beginPath(); ctx.moveTo(x - 50, bot); for (let i = 0; i <= 10; i++) ctx.lineTo(x - 10 + Math.sin(i * 1.7) * 14, bot - h * i / 10); ctx.lineTo(x - 50, bot - h); ctx.fill(); }
+  if (fxOn('z-onecolour')) fxGrey(camX, camY); fxBehind();
   // relics
   for (const r of LV.relics) {
     if (r.taken) continue;
@@ -228,10 +229,10 @@ function renderPlay(a) {
   drawPlayer(a);
   for (const C of LV.chases) if (C.state === 'on' || (C.state === 'done' && C.exitT > 0)) drawChaser(C, LV, G.t, camY);
   for (const k of LV.kelps) if (k.fg && k.x > camX - 100 && k.x < camX + V.w + 100) drawKelpStalk(k, LV, camX, G.t, true);
-  drawParts();
+  fxFront(a); drawParts();
   ctx.restore();
   // darkness and the things that glow through it
-  let dark = LV.st.dark; if (G.boss && LV.st.id === 'midnight') dark = 0.97;
+  let dark = LV.st.dark; if (G.boss && LV.st.id === 'midnight') dark = 0.97; if (fxOn('d-glass')) dark *= 0.3;
   if (dark > 0.02) {
     const L = [{ x: PL.x, y: PL.y, r: PL.S.light }];
     if (SAVE.form >= 3 || SAVE.ab.glow) { const [lx, ly] = lureWorld(PL); L.push({ x: lx, y: ly, r: 110 }); }
@@ -260,7 +261,7 @@ function renderPlay(a) {
   if (G.revealT > 0) { ctx.globalCompositeOperation = 'source-over'; const k = Math.min(1, G.revealT); ctx.strokeStyle = `rgba(143,255,224,${0.7 * k})`; ctx.lineWidth = 2;
     for (const e of G.enemies) if (!e.dead && Math.abs(e.x - PL.x) < 900) { ctx.beginPath(); ctx.arc(e.type === 'eel' ? e.hx : e.x, e.type === 'eel' ? e.hy : e.y, e.r * 1.4, 0, TAU); ctx.stroke(); }
     for (const r of LV.relics) if (!r.taken && Math.abs(r.x - PL.x) < 900) { glow(r.x, r.y, 50, '#ffcf6a', 0.6 * k); drawRelic(r.x, r.y, 14, G.t); } }
-  ctx.globalCompositeOperation = 'source-over'; ctx.restore();
+  ctx.globalCompositeOperation = 'source-over'; ctx.restore(); ctx.restore();
   if (G.ink > 0) { ctx.fillStyle = `rgba(8,4,16,${Math.min(0.85, G.ink * 0.6)})`; for (let i = 0; i < 7; i++) { ctx.beginPath(); ctx.arc((i * 263) % V.w, (i * 151 + 80) % V.h, 160 + (i % 3) * 60, 0, TAU); ctx.fill(); } }
   if (G.flash > 0) { ctx.globalAlpha = Math.min(1, G.flash) * 0.6 * env.hooks.feel().flash; ctx.fillStyle = G.flashCol; ctx.fillRect(0, 0, V.w, V.h); ctx.globalAlpha = 1; }
   // low-health vignette

@@ -46,10 +46,10 @@ function updatePlayer(dt) {
   if (p.dead) { p.vx *= 1 - dt * 2; p.vy = p.vy * (1 - dt * 2) - 30 * dt; p.x += p.vx * dt; p.y += p.vy * dt; return; }
   // ---- input → desired direction ----
   let ix = 0, iy = 0;
-  if (held('left')) ix -= 1; if (held('right')) ix += 1; if (held('up')) iy -= 1; if (held('down')) iy += 1;
+  if (held('left')) ix -= 1; if (held('right')) ix += 1; if (fxOn('d-mirror')) ix = -ix; if (held('up')) iy -= 1; if (held('down')) iy += 1;
   if (ix || iy) { const l = hyp(ix, iy); ix /= l; iy /= l; Input.mouseMode = false; }
   else if (Input.mouseMode && (!Input.touch || Input.mdown)) {
-    const wx = Input.mx + G.cam.x, wy = Input.my + G.cam.y, dx = wx - p.x, dy = wy - p.y, d = hyp(dx, dy);
+    const wx = (fxOn('d-mirror') ? V.w - Input.mx : Input.mx) + G.cam.x, wy = Input.my + G.cam.y, dx = wx - p.x, dy = wy - p.y, d = hyp(dx, dy);
     const dead = 22, k = clamp((d - dead) / 170, 0, 1); // "arrive" steering: eases to a stop on the cursor, never overshoots
     if (d > 0.001) { ix = dx / d * k; iy = dy / d * k; }
   }
@@ -91,9 +91,9 @@ function updatePlayer(dt) {
   if (hit('sonar') && SAVE.ab.sonar && p.sonarCd <= 0) doSonar();
   // ---- physics ----
   const tangle = LV && inTangle(p.x, p.y);
-  const spd = S.speed * (tangle ? 0.5 : 1) * (p.charge > 0.15 ? 0.55 : 1);
+  const spd = S.speed * fxSpeed() * (tangle ? 0.5 : 1) * (p.charge > 0.15 ? 0.55 : 1);
   let cx = 0, cy = 0;
-  if (LV) { const c = currentAt(p.x, p.y); const k = c.strong ? (SAVE.ab.rudder ? 0.2 : 1) : (SAVE.ab.rudder ? 0.3 : 0.75); cx = c.fx * k; cy = c.fy * k; }
+  if (LV) { const c = currentAt(p.x, p.y); const k = c.strong ? (SAVE.ab.rudder ? 0.2 : 1) : (SAVE.ab.rudder ? 0.3 : 0.75); cx = c.fx * k; cy = c.fy * k; if (G.fx) { const w = fxWater(p.x, p.y); cx += w[0]; cy += w[1]; } }
   if (p.dashT > 0) { p.vx = damp(p.vx, cx, 1.5, dt); p.vy = damp(p.vy, cy, 1.5, dt); }
   else {
     const k = 1 - Math.exp(-S.accel * dt);
@@ -125,7 +125,7 @@ function updatePlayer(dt) {
 }
 function hurtPlayer(dmg, sx, sy, kb = 320) {
   const p = PL; if (p.inv > 0 || p.dead || G.state !== 'play') return false;
-  p.hp -= dmg; p.inv = 0.85; p.flash = 1; p.hitThisBoss = true; G.run.hits++; G.run.hitsBy[G.lastSrc] = (G.run.hitsBy[G.lastSrc] || 0) + 1; p.charge = 0; p.chargeReady = false;
+  p.hp -= dmg; if (p.hp < 1 && fxOn('z-gentle')) { p.hp = 1; p.stun = 1.1; floater(p.x, p.y - p.S.size * 2.4, 'sits down for a moment', '#ffe2a8', 14); } p.inv = 0.85; p.flash = 1; p.hitThisBoss = true; G.run.hits++; G.run.hitsBy[G.lastSrc] = (G.run.hitsBy[G.lastSrc] || 0) + 1; p.charge = 0; p.chargeReady = false;
   const dx = p.x - sx, dy = p.y - sy, d = hyp(dx, dy) || 1; p.vx = dx / d * kb; p.vy = dy / d * kb;
   SFX.hurt(); addShake(10); G.hitstop = Math.max(G.hitstop, 0.07); G.flash = 0.25; G.flashCol = '#ff3050';
   burst(p.x, p.y, 12, '#ffffff', 220, 0.5, 3);
@@ -209,7 +209,7 @@ function makeEnemy(type, x, y, o = {}) {
   return e;
 }
 function enemyAI(e, dt) {
-  const p = PL, dx = p.x - e.x, dy = p.y - e.y, d = hyp(dx, dy);
+  const p = fxSeen(e), dx = p.x - e.x, dy = p.y - e.y, d = hyp(dx, dy);
   e.t += dt; e.flash = Math.max(0, e.flash - dt * 5); e.tele -= dt; e.st -= dt; e.cd -= dt;
   if (e.stun > 0) { e.stun -= dt; e.vx *= 1 - 3 * dt; e.vy *= 1 - 3 * dt; return; }
   const steer = (tx, ty, spd, k) => { const l = hyp(tx, ty) || 1; e.vx = damp(e.vx, tx / l * spd, k, dt); e.vy = damp(e.vy, ty / l * spd, k, dt); };
@@ -300,7 +300,7 @@ function updateEnemies(dt) {
     e.px = e.x; e.py = e.y;
     if (e.spawnT > 0) { e.spawnT -= dt; e.t += dt; e.fv = damp(e.fv, Math.sign(p.x - e.x) || 1, 9, dt); continue; }
     if (e.kb > 0) { knockedStep(e, dt); continue; }
-    enemyAI(e, dt);
+    if (e.mate) fxMate(e, dt); else if (e.fed) fxFed(e, dt); else enemyAI(e, dt);
     if (e.walker) walkerStep(e, dt);
     else if (e.type !== 'eel' && e.type !== 'urchin') { e.x += e.vx * dt; e.y += e.vy * dt; if (!e.anchored) collideTerrain(e, e.r * 0.8, 0.3); }
     // contact damage
@@ -379,12 +379,12 @@ function knockedStep(e, dt) {
   e.fv = damp(e.fv, e.face, 9, dt);
 }
 function biteEnemy(e, dmg, quiet, kb = 1) {
-  const D = EDEF[e.type], p = PL;
-  if (D.edible) { e.dead = true; healPlayer(1); SFX.gulp(); burst(e.x, e.y, 6, '#e8f6ff', 90, 0.4, 2); SAVE.stats.eaten++; G.hitstop = Math.max(G.hitstop, 0.025); return; }
+  const D = EDEF[e.type], p = PL; if (fxBite(e)) return;
+  if (D.edible) { e.dead = true; fxAte(); healPlayer(1); SFX.gulp(); burst(e.x, e.y, 6, '#e8f6ff', 90, 0.4, 2); SAVE.stats.eaten++; G.hitstop = Math.max(G.hitstop, 0.025); return; }
   if (e.type === 'puffer' && e.inflate > 0.5) { SFX.clank(); G.lastSrc = 'a pufferfish'; hurtPlayer(1, e.x, e.y, 260); hintOnce('puff', 'Spiky! Wait for the puffer to deflate'); return; }
   if (e.type === 'urchin' && !SAVE.ab.ironjaw) { SFX.clank(); G.lastSrc = 'an urchin'; hurtPlayer(2, e.x, e.y, 260); hintOnce('urchin', 'Ouch! Urchins need an Iron Jaw'); return; }
   if (D.armored && !SAVE.ab.ironjaw) { SFX.clank(); e.flash = 0.6; burst(e.x, e.y, 5, '#dddddd', 100, 0.3, 2); hintOnce('armor', 'Armoured! An Iron Jaw would crack that shell'); return; }
-  e.hp -= dmg; e.flash = 1;
+  e.hp -= dmg; e.flash = 1; fxHit(e);
   if (!e.anchored) { const dx = e.x - p.x, dy = e.y - p.y, d = hyp(dx, dy) || 1; e.vx = dx / d * 260 * kb + p.vx * 0.3; e.vy = dy / d * 260 * kb + p.vy * 0.3; if (kb > 1) { e.kb = 0.55; e.state = 'idle'; } }
   if (!quiet) { SFX.chomp(); G.hitstop = Math.max(G.hitstop, kb > 1 ? 0.08 : 0.045); addShake(kb > 1 ? 7 : 3); }
   burst(e.x, e.y, 6, '#ffffff', 140, 0.35, 3);
@@ -393,9 +393,10 @@ function biteEnemy(e, dmg, quiet, kb = 1) {
 }
 const fmtDmg = d => (Math.round(d * 10) / 10).toString();
 function killEnemy(e) {
+  if (fxOn('z-gentle')) return fxBeaten(e);
   e.dead = true; SFX.kill(); SAVE.stats.kills++;
   burst(e.x, e.y, 16, '#ffffff', 220, 0.6, 4); burst(e.x, e.y, 10, '#ff8a8a', 160, 0.5, 3);
-  dropPearls(e.type === 'eel' ? e.hx : e.x, e.type === 'eel' ? e.hy : e.y, Math.round(EDEF[e.type].pearls * (SAVE.hard ? 1.5 : 1)), EDEF[e.type].pearls >= 8);
+  if (fxPays()) dropPearls(e.type === 'eel' ? e.hx : e.x, e.type === 'eel' ? e.hy : e.y, Math.round(EDEF[e.type].pearls * (SAVE.hard ? 1.5 : 1)), EDEF[e.type].pearls >= 8);
 }
 function biteRock(k, dmg) {
   if (!SAVE.ab.ironjaw) { SFX.clank(); k.t = 0.3; PL.vx *= -0.5; hintOnce('rock', 'Too hard! An Iron Jaw would break it'); return; }
@@ -453,7 +454,7 @@ function drawParts() {
   for (const r of G.rings) { ctx.globalAlpha = Math.min(1, r.t * 2.5); ctx.strokeStyle = r.col; ctx.lineWidth = r.w; ctx.beginPath(); ctx.arc(r.x, r.y, r.r, 0, TAU); ctx.stroke(); }
   ctx.globalAlpha = 1;
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  for (const t of G.texts) { const k = t.t / t.max; ctx.globalAlpha = Math.min(1, k * 3); ctx.font = `700 ${t.size}px ${FONT_U}`; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,15,25,0.7)'; ctx.strokeText(t.s, t.x, t.y); ctx.fillStyle = t.col; ctx.fillText(t.s, t.x, t.y); }
+  for (const t of G.texts) { const k = t.t / t.max; ctx.globalAlpha = Math.min(1, k * 3); ctx.font = `700 ${t.size}px ${FONT_U}`; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,15,25,0.7)'; ctx.save(); ctx.translate(t.x, t.y); if (fxOn('d-mirror')) ctx.scale(-1, 1); ctx.strokeText(t.s, 0, 0); ctx.fillStyle = t.col; ctx.fillText(t.s, 0, 0); ctx.restore(); }
   ctx.globalAlpha = 1;
 }
 

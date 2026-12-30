@@ -41,7 +41,7 @@ const setView = () => ctx.setTransform(V.sc, 0, 0, V.sc, 0, 0);
 const Input = { keys: {}, pressed: {}, mx: V.w / 2, my: V.h / 2, mdown: false, clicks: [], rclick: false, mouseMode: false, touch: false, moveT: 0, wheel: 0 };
 const ACT = {
   left: ['ArrowLeft', 'KeyA'], right: ['ArrowRight', 'KeyD'], up: ['ArrowUp', 'KeyW'], down: ['ArrowDown', 'KeyS'],
-  bite: ['Space', 'KeyJ', 'KeyZ'], dash: ['ShiftLeft', 'ShiftRight', 'KeyK', 'KeyX'], sonar: ['KeyQ', 'KeyL'], shock: ['KeyE', 'KeyC'],
+  bite: ['Space', 'KeyJ', 'KeyZ'], dash: ['ShiftLeft', 'ShiftRight', 'KeyK', 'KeyX'], sonar: ['KeyQ', 'KeyL'], shock: ['KeyE', 'KeyC'], verb: ['KeyR'],
   pause: ['Escape', 'KeyP'], mute: ['KeyM'], confirm: ['Enter', 'Space'],
 };
 const held = a => ACT[a].some(k => Input.keys[k]);

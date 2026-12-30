@@ -3,9 +3,10 @@ import { perk } from '../systems/account';
 import { createDeepLegacy } from '../realms/deep/legacy';
 import type { DeepAPI } from '../realms/deep/types';
 import type { Realm, RealmId } from './realm';
-import type { GameState, WorldId } from '../state/gamestate';
+import type { CharId, GameState, WorldId } from '../state/gamestate';
 import { loadState, storeState, exportCode, importCode } from '../state/save';
 import { freshState } from '../state/gamestate';
+import { giftFor, tideAt } from '../refraction/rules';
 import { Seam, type SeamStyle } from './seam';
 import { applyVolumes, flashOf, openSettings, shakeOf } from './settings';
 
@@ -53,6 +54,8 @@ export class Game {
         openSaveCodes: () => game.openSaveCodes(),
         sessionNumber: () => game.state.odyssey.session,
         feel: () => game.feel(),
+        rules: () => game.state.refraction.plan?.muts ?? [], verb: () => game.state.refraction.plan?.verb ?? '', tideAt, giftFor,
+        bestFriend: () => { const r = game.state.rel, by = (Object.keys(r) as CharId[]).filter((c) => r[c].met).sort((a, b) => r[b].aff - r[a].aff); return by[0] ? by[0][0].toUpperCase() + by[0].slice(1) : 'Anybody'; },
         nightOpen: () => game.state.odyssey.revealed && game.state.odyssey.lampsLit >= 7,
         today: () => { const d = new Date(); return Math.floor((d.getTime() - d.getTimezoneOffset() * 60000) / 86400000); },
         onNight: (id, clean) => { const n = game.state.under.night; for (const k of clean ? [id, id + ':clean'] : [id]) if (!n.includes(k)) n.push(k); game.save(); },
