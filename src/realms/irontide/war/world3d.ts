@@ -10,7 +10,7 @@ import { makeBridge, makeWindmill } from './models';
 import { Building, windowGlow } from './buildings';
 import { placeKit, mergeKit, at as put, type KitPart } from '../../../engine/kit';
 import { Sun, Contact, bakeShade } from './shade';
-import { Marks, Grass, FIELD, ROAD, landMap, groundAt } from './ground';
+import { Marks, Grass, FIELD, ROAD, landMap, sideMap, groundAt } from './ground';
 import { Forest, KINDS, BUSH, SNAG, blow, whip, type Tree } from './trees';
 import grassC from '../../../assets/textures/iron/grass_color.jpg?url';
 import grassN from '../../../assets/textures/iron/grass_normal.jpg?url';
@@ -126,16 +126,20 @@ export class BattleWorld {
     geo.setAttribute('splat', new THREE.Float32BufferAttribute(T.splat, 4));
     geo.computeVertexNormals();
     const low = this.quality === 'low', mat = new THREE.MeshStandardMaterial({ map: tex(grassC, true), roughness: 1, metalness: 0 });
-    const u: Record<string, THREE.IUniform> = { tDirt: { value: tex(dirtC, true) }, tMud: { value: tex(mudC, true) }, tRock: { value: tex(rockC, true) }, tGravel: { value: tex(gravelC, true) }, tMoss: { value: tex(mossC, true) }, tRoad: { value: this.road }, uWet: { value: this.mood.wet } };
+    const side = new THREE.DataTexture(sideMap(T), ROAD, ROAD, THREE.RedFormat); side.magFilter = side.minFilter = THREE.LinearFilter; side.unpackAlignment = 1; side.needsUpdate = true;
+    const u: Record<string, THREE.IUniform> = { tDirt: { value: tex(dirtC, true) }, tMud: { value: tex(mudC, true) }, tRock: { value: tex(rockC, true) }, tGravel: { value: tex(gravelC, true) }, tMoss: { value: tex(mossC, true) }, tRoad: { value: this.road }, tSide: { value: side }, uWet: { value: this.mood.wet } };
     if (!low) u.nAll = { value: stack([grassN, dirtN, mudN, rockN, gravelN, mossN]) }; // (one texture, not six: seventeen in this shader was one more than a Mac allows, and the ground was not drawn at all)
     mat.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, u);
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 splat; varying vec4 vSplat; varying vec3 vWP; varying vec3 vWN;')
         .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvSplat = splat; vWP = (modelMatrix * vec4(transformed, 1.0)).xyz; vWN = normalize(mat3(modelMatrix) * objectNormal);');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-uniform sampler2D tDirt; uniform sampler2D tMud; uniform sampler2D tRock; uniform sampler2D tGravel; uniform sampler2D tMoss; uniform sampler2D tRoad; uniform float uWet;
+uniform sampler2D tDirt; uniform sampler2D tMud; uniform sampler2D tRock; uniform sampler2D tGravel; uniform sampler2D tMoss; uniform sampler2D tRoad; uniform sampler2D tSide; uniform float uWet;
+float offRoad(vec2 p){ return (texture2D(tSide, p / ${SIZE.toFixed(1)} + 0.5).r * 255.0 - 128.0) / 14.0; }
+// the road across its width: worn down where the wheels go, high in the middle, a shallow ditch outside
+float ridge(float s, float w){ float a = abs(s); return -0.16 * exp(-pow((a - 1.55 - w) / 0.42, 2.0)) - 0.20 * exp(-pow((a - 6.3 - w * 2.0) / 0.8, 2.0)) + 0.05 * exp(-pow((a - 3.6) / 0.7, 2.0)); }
 ${low ? '' : 'uniform highp sampler2DArray nAll;\nvec2 tn(float k, vec2 uv){ return texture(nAll, vec3(uv, k)).xy * 2.0 - 1.0; }'}
-varying vec4 vSplat; varying vec3 vWP; varying vec3 vWN; float kMoss, kDirt, kMud, kRoad, kRock, gRough; vec3 rw; ${FIELD}
+varying vec4 vSplat; varying vec3 vWP; varying vec3 vWN; float kMoss, kDirt, kMud, kRoad, kRock, kDitch, kRut = 0.0, gRough; vec3 rw; ${FIELD}
 float lum(vec3 c){ return dot(c, vec3(0.3, 0.6, 0.1)); }
 // one ground meets another where its stones stand up through the other's soil, not in a smooth fade
 float meet(float k, float top, float under){ return smoothstep(0.32, 0.68, k + (top - under) * 0.9 * (1.0 - abs(k * 2.0 - 1.0))); }`)
@@ -157,12 +161,23 @@ float kd = clamp(vSplat.x * 0.9 + (mv - 0.5) * 0.7, 0.0, 1.0); kDirt = mix(meet(
 // ploughed land: brown, in furrows you can see from close by
 float fur = 0.5 + 0.5 * sin((wp.x + vn(wp / 9.0) * 0.8) * 5.2); col = mix(col, dirt * vec3(0.78, 0.68, 0.6) * mix(1.0, 0.62 + 0.6 * fur, 1.0 - smoothstep(25.0, 110.0, away)), plot.z * (1.0 - plot.x)); kDirt = max(kDirt, plot.z);
 kMud = meet(clamp(vSplat.w * 1.15 + (mv - 0.5) * 0.4, 0.0, 1.0), lum(mud) * 2.0, under); col = mix(col, mud, kMud);
-kRoad = meet(clamp(plot.x * 1.15 + (mv - 0.5) * 0.4 - 0.05, 0.0, 1.0), lum(gravel) * 1.8, under); col = mix(col, mix(gravel, dirt, 0.35 + 0.3 * vn(wp / 6.0)), kRoad);
+// the road: gravel between two worn ruts of bare earth, grass down the middle, edges that crumble away into the verge
+float roadS = 9.0, wob = (vn(wp / 7.0) - 0.5) * 0.55; vec2 roadN = vec2(0.0); kRoad = 0.0; kDitch = 0.0;
+if (plot.x > 0.0) {
+  roadS = offRoad(wp); float ra = abs(roadS), near = 1.0 - smoothstep(60.0, 220.0, away), chip = (vn(wp / 1.7) - 0.5) * 1.5 + (vn(wp / 0.6) - 0.5) * 0.7;
+  kRoad = meet(smoothstep(5.2, 3.5, ra + chip), lum(gravel) * 1.8, under);
+  float rut = exp(-pow((ra - 1.55 - wob) / 0.55, 2.0)), mid = smoothstep(0.85, 0.25, ra + chip * 0.35) * smoothstep(0.28, 0.6, vn(wp / 5.5 + 9.0));
+  vec3 way = mix(gravel * vec3(0.92, 0.86, 0.76), dirt * vec3(1.05, 0.98, 0.88), 0.34 + 0.3 * vn(wp / 6.0)); way = mix(way, dirt * vec3(0.62, 0.56, 0.50), rut * 0.85 * (0.75 + 0.5 * vn(wp / 2.1)));
+  way = mix(way, mix(col, way, 0.25), mid * 0.9); col = mix(col, way, kRoad);
+  kDitch = exp(-pow((ra - 6.3 - wob * 2.0) / 0.75, 2.0)) * (1.0 - plot.y); col *= 1.0 - 0.34 * kDitch; kRut = rut * kRoad;
+  vec2 g = vec2(offRoad(wp + vec2(1.2, 0.0)) - offRoad(wp - vec2(1.2, 0.0)), offRoad(wp + vec2(0.0, 1.2)) - offRoad(wp - vec2(0.0, 1.2))); g /= max(length(g), 0.01);
+  roadN = -g * (ridge(roadS + 0.12, wob) - ridge(roadS - 0.12, wob)) / 0.24 * 1.25 * near;
+}
 kRock = meet(clamp(vSplat.y * 1.1 + (mv - 0.5) * 0.45, 0.0, 1.0), lum(rock) * 1.8, under); col = mix(col, rock, kRock);
 // wet mud shines, and lies in puddled patches
 float wet = kMud * smoothstep(0.5, 0.85, vn(wp / 11.0) * 0.55 + vn(wp / 2.7) * 0.25 + (1.0 - lum(mud) * 3.5) * 0.25) * smoothstep(0.5, 1.0, vSplat.w) * (1.0 - kRoad) * (1.0 - kRock); 
 // rain: everything darker and smoother, and standing water in the ruts of the road
-wet = max(wet, uWet * smoothstep(0.52, 0.66, vn(wp / 7.0) * 0.6 + vn(wp / 1.9) * 0.4) * max(kRoad, kMud) * 0.95); col *= (1.0 - 0.3 * wet) * (1.0 - 0.24 * uWet); gRough = mix(0.95 - 0.35 * uWet * (0.4 + 0.6 * mv), mix(0.28, 0.08, uWet), wet);
+wet = max(wet, uWet * smoothstep(0.52, 0.66, vn(wp / 7.0) * 0.6 + vn(wp / 1.9) * 0.4) * max(kRoad, kMud) * 0.95 * (1.0 - kRoad * 0.7 * (1.0 - kRut))); col *= (1.0 - 0.3 * wet) * (1.0 - 0.24 * uWet); gRough = mix(0.95 - 0.35 * uWet * (0.4 + 0.6 * mv), mix(0.28, 0.08, uWet), wet);
 col *= mix(vec3(1.0), vec3(0.36, 0.40, 0.44), plot.w); // under trees, along walls, in hollows
 diffuseColor.rgb *= col;`)
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gRough;')
@@ -170,7 +185,7 @@ diffuseColor.rgb *= col;`)
 vec2 bn = mix(tn(0.0, wp / 5.0), tn(5.0, wp / 4.6), kMoss * 0.85); bn = mix(bn, tn(1.0, wp / 5.0) * 1.2, kDirt); bn = mix(bn, tn(2.0, wp / 4.5) * (1.3 - wet), kMud); bn = mix(bn, tn(4.0, wp / 3.0) * 1.3, kRoad);
 vec2 ra = tn(3.0, vWP.zy / 14.0), rb = tn(3.0, wp / 14.0), rc = tn(3.0, vWP.xy / 14.0);
 vec3 dn = mix(vec3(bn.x, 0.0, bn.y), vec3(rb.x * rw.y + rc.x * rw.z, ra.y * rw.x + rc.y * rw.z, ra.x * rw.x + rb.y * rw.y) * 1.5, kRock) * mix(1.0, 0.45, smoothstep(30.0, 300.0, away));
-normal = normalize((viewMatrix * vec4(normalize(vWN + dn), 0.0)).xyz);`);
+normal = normalize((viewMatrix * vec4(normalize(vWN + dn + vec3(roadN.x, 0.0, roadN.y)), 0.0)).xyz);`);
     };
     mat.customProgramCacheKey = () => low ? 'iron-terrain-low' : 'iron-terrain';
     const m = new THREE.Mesh(geo, mat); m.receiveShadow = true; m.name = 'terrain';

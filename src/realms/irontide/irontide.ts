@@ -86,7 +86,7 @@ export function irontideRealm(game: Game): Realm {
     const t0 = performance.now(); v.render(paused ? 0 : dt); v.meter.draw = performance.now() - t0; if (paused) { pausePanel(); return; } v.hud();
   }
 
-  const KEYS: [string, string][] = [['W S, A D', 'drive and turn'], ['Move, drag or arrows', 'aim'], ['Click or Space', 'fire'], ['Shift', 'scope (scroll or Z to zoom)'], ['1, 2', 'armour piercing, high explosive'], ['E', 'your tank’s trick'], ['3 to 6', 'the crew’s tricks'], ['M, F, R', 'mine, flares, repair'], ['Q', 'the paper plane'], ['F3, F4', 'game speed, enemy thoughts']];
+  const KEYS: [string, string][] = [['W S, A D', 'drive and turn'], ['Move, drag or arrows', 'aim'], ['Click or Space', 'fire'], ['Shift', 'scope (scroll or Z to zoom)'], ['1, 2', 'armour piercing, high explosive'], ['E', 'your tank’s trick'], ['3 to 6', 'the crew’s tricks'], ['M, F, R', 'mine, flares, repair'], ['Q', 'the paper plane'], ['Tab, N', 'buttons, hide the map'], ['F3, F4', 'game speed, enemy thoughts']];
   const AIR: [string, string][] = [['Arrows', 'bank, climb and dive'], ['W S', 'throttle'], ['A D', 'rudder'], ['Shift', 'roll freely, pull harder'], ['Space', 'guns'], ['B', 'bomb (hold for a string)'], ['R, F', 'missile, flares'], ['C (hold)', 'look at the nearest enemy'], ['L', 'land, to mend and rearm'], ['V', 'follow the pointer'], ['Q', 'back to the tank']];
   /** Esc stops the war: the controls, the two ways to aim, and the way out */
   function pausePanel() {

@@ -25,14 +25,14 @@ import { CHARS } from '../../../story/characters';
 const FONT = 'Rubik, system-ui, sans-serif';
 export class BattleView3D {
   camera = new THREE.PerspectiveCamera(58, 1, 0.5, 9000);
-  yaw = 0; pitch = 0.22; dist = 17; /** which of the sight's four steps, and how far the glass has got */ zoom = 0; private mag = ZOOMS[0]; private wheel = 0; private wheelAt = 0;
+  yaw = 0; pitch = 0.075; dist = 15.5; /** which of the sight's four steps, and how far the glass has got */ zoom = 0; private mag = ZOOMS[0]; private wheel = 0; private wheelAt = 0;
   /** the range the middle of the sight is set for */
   sight = BATTLE_SIGHT; private locked = false;
   /** the range finder: seconds left of a measurement, and the number it is holding */
   finder = { t: 0, held: 0 }; private recoil = 0; private wasReload = 0;
   look = { yaw: 0, pitch: 0 }; // free look while flying
   aim: THREE.Vector3 | null = null; range = 0;
-  throttle = 0.85; private keyT = 0; private watching = false; private watch = 0; private motor: Motor; private bombT = 0; private land: Approach | null = null; private flying: object | null = null; private buffeting = 0; private assist = new PilotAssist(); private beepT = 0;
+  throttle = 0.85; private keyT = 0; private watching = false; private watch = 0; private motor: Motor; /** the map can be put away (N) */ private map = true; /** how much each corner is drawn: it fades while nothing in it changes */ private seen = { top: 9, tank: 9, was: ['', ''] }; private btnT = 6; private fingers = false; private bombT = 0; private land: Approach | null = null; private flying: object | null = null; private buffeting = 0; private assist = new PilotAssist(); private beepT = 0;
   private drag: { x: number; y: number; moved: boolean } | null = null; private lastDrag = false; private pending: { x: number; y: number }[] = [];
   private mm: HTMLCanvasElement;
   private camPos = new THREE.Vector3(); private shake = 0; private shakeT = 0; calm = false; /** the shake slider, 0..1 */ shakeAmt = 1;
@@ -47,14 +47,14 @@ export class BattleView3D {
   tools: RangeTools | null = null;
   /** F3: numbers to read out: milliseconds spent on each part of a frame, over the last second */
   meter = { on: false, phys: 0, draw: 0, last: 0, n: 0, worst: 0, since: 0, p: 0, d: 0, line: ['measuring…'] };
-  private onF3 = (e: KeyboardEvent) => { if (e.code === 'F3') { e.preventDefault(); this.meter.on = !this.meter.on; } if (e.code === 'F4') { e.preventDefault(); this.minds = !this.minds; } };
+  private onF3 = (e: KeyboardEvent) => { if (e.code === 'Tab') e.preventDefault(); if (e.code === 'F3') { e.preventDefault(); this.meter.on = !this.meter.on; } if (e.code === 'F4') { e.preventDefault(); this.minds = !this.minds; } };
   /** F4: every crew's thoughts drawn over the battle */
   minds = false;
   constructor(public D: DeepAPI, public b: Battle3D, public opts: { mouse: boolean; assist: boolean; xray?: boolean } = { mouse: false, assist: true }) {
     this.yaw = b.player.body.heading + Math.PI;
     this.mm = this.minimap(); this.motor = new Motor(D.audio);
     const cv = D.cv;
-    this.onDown = (e: PointerEvent) => { if (e.button === 0) { this.drag = { x: e.clientX, y: e.clientY, moved: false }; this.lastDrag = false; } if (e.button === 2) this.peep(); };
+    this.onDown = (e: PointerEvent) => { this.fingers = e.pointerType === 'touch'; if (e.button === 0) { this.drag = { x: e.clientX, y: e.clientY, moved: false }; this.lastDrag = false; } if (e.button === 2) this.peep(); };
     this.onMove = (e: PointerEvent) => { const d = this.drag; if (!d || (this.b.plane && this.opts.mouse)) return; const dx = e.clientX - d.x, dy = e.clientY - d.y; if (!d.moved && Math.hypot(dx, dy) < 6) return; d.moved = true; d.x = e.clientX; d.y = e.clientY; this.rotate(-dx * 0.005, dy * 0.004); };
     this.onUp = () => { if (this.drag?.moved) this.lastDrag = true; this.drag = null; if (this.b.plane) { /* free look springs back */ } };
     this.onWheel = (e: WheelEvent) => { if (e.ctrlKey) e.preventDefault(); if (this.b.scope) this.notch(e); else this.dist = Math.max(7, Math.min(60, this.dist * (1 + e.deltaY * 0.0012))); };
@@ -99,6 +99,7 @@ export class BattleView3D {
     const P = new Proxy(Pk, { get: (o, k: string) => { const v = !!o[k]; if (v) o[k] = false; return v; } });
     const out: BattleInput = { throttle: 0, steer: 0, aim: null, fire: false, flight: null, guns: false, bomb: false, missile: false };
     if (b.lastFlight) { out.skip = !!(P['Space'] || P['KeyQ'] || P['Enter'] || I.clicks.splice(0).length); return out; }
+    if (P['KeyN']) this.map = !this.map;
     if (b.plane) {
       if (K['KeyW']) this.throttle = Math.min(1, this.throttle + dt * 0.6); if (K['KeyS']) this.throttle = Math.max(0, this.throttle - dt * 0.6);
       const on = (a: string, z: string) => (K[a] ? 1 : 0) - (K[z] ? 1 : 0);
@@ -201,7 +202,7 @@ export class BattleView3D {
       if (this.flying) { this.flying = null; this.camPos.y += 1e4; } cam.up.set(0, 1, 0);
       const u = b.player; u.model.group.visible = !(b.scope && u.alive); // the sight looks past her own barrel
       if (u.reload > this.wasReload + 0.3 && b.scope) this.recoil = 1; this.wasReload = u.reload;
-      const c = b.drawnPos(u), tgt = new THREE.Vector3(c.x, c.y + 2.4, c.z);
+      const c = b.drawnPos(u), tgt = new THREE.Vector3(c.x, c.y + 2.9, c.z);
       const dir = new THREE.Vector3(Math.sin(this.yaw) * Math.cos(this.pitch), Math.sin(this.pitch), Math.cos(this.yaw) * Math.cos(this.pitch)); // from target to camera
       if (b.scope && u.alive) {
         // the gunner's sight: from the turret, looking where the camera looks
@@ -220,7 +221,9 @@ const eye = b.sightEye(u); this.mag += (ZOOMS[this.zoom] - this.mag) * (1 - Math
         // never under the ground, all along the line
         for (let s = 0.2; s <= 1; s += 0.2) { const p = tgt.clone().lerp(want, s), gy = heightAt(b.T, p.x, p.z) + 1.5; if (p.y < gy) { want.y += gy - p.y; } }
         if (this.camPos.distanceToSquared(want) > 40000) this.camPos.copy(want); this.camPos.lerp(want, 1 - Math.exp(-dt * 12)); cam.position.copy(this.camPos);
-        this.lens(dt, 58 + (this.calm ? 0 : 7 * Math.min(1, Math.abs(u.body.speed) / 16))); cam.lookAt(tgt.clone().addScaledVector(dir, -20).add(new THREE.Vector3(0, 2, 0)));
+        this.lens(dt, 58 + (this.calm ? 0 : 7 * Math.min(1, Math.abs(u.body.speed) / 16)) - (this.D.Input.mdown && !this.drag?.moved ? 5 : 0)); cam.lookAt(tgt.clone().addScaledVector(dir, -20).add(new THREE.Vector3(0, 2.6, 0)));
+        // the engine turning over: a slow drift, never quite still
+        if (!this.calm && u.alive) { const t = b.t, k = 0.0011 * (1 - 0.6 * Math.min(1, Math.abs(u.body.speed) / 8)); cam.rotateX(Math.sin(t * 1.3) * Math.sin(t * 0.31) * k); cam.rotateY(Math.sin(t * 0.9 + 2) * Math.sin(t * 0.23) * k); }
       }
       // a knock: its square drives a smooth wobble that dies away; never in the sight, and off with reduced motion
       if (this.shake > 0) { this.shakeT += dt * 26; const a = b.scope || this.calm ? 0 : Math.min(1, this.shake) ** 2 * 0.045 * this.shakeAmt, t = this.shakeT; cam.rotateX(Math.sin(t) * Math.sin(t * 0.37 + 1) * a); cam.rotateY(Math.sin(t * 0.83 + 2) * Math.sin(t * 0.29) * a); cam.rotateZ(Math.sin(t * 0.61 + 4) * a * 0.7); this.shake = Math.max(0, this.shake - dt * 1.6); }
@@ -245,7 +248,7 @@ const eye = b.sightEye(u); this.mag += (ZOOMS[this.zoom] - this.mag) * (1 - Math
     this.hitcam.on = this.opts.xray !== false && !b.plane; this.hitcam.watch(b); const c = this.camBox(); this.hitcam.draw(R, c.x, c.y, c.w, c.h, this.D.V.w, this.D.V.h);
   }
   /** the hit camera's corner: under the map, or where the map was when the eye is at the sight */
-  private camBox() { const w = 210, h = 140, V = this.D.V; return { x: V.w - w - 14, y: (this.b.scope ? 40 : 262) + (this.meter.on ? 96 : 0), w, h }; }
+  private camBox() { const w = 210, h = 140, V = this.D.V; return { x: V.w - w - 14, y: (this.b.scope ? 40 : 176) + (this.meter.on ? 96 : 0), w, h }; }
   readonly hitcam = new HitCam();
   /** the lens widens a little with speed, smoothly */
   private lens(dt: number, want: number) { this.fov += (want - this.fov) * (1 - Math.exp(-dt * 2)); this.camera.fov = this.fov; this.camera.updateProjectionMatrix(); }
@@ -255,6 +258,7 @@ const eye = b.sightEye(u); this.mag += (ZOOMS[this.zoom] - this.mag) * (1 - Math
     this.beepT -= dt; if (this.beepT > 0) return; this.beepT = Math.max(0.09, Math.min(0.7, m.eta * 0.14));
     this.D.audio.tone(m.eta < 2 ? 1500 : 1150, 0.06, 'square', 0.05, 1);
   }
+  private hudAt = 0;
   private missileHud() {
     const m = this.b.incoming(); if (!m) return;
     const ctx = this.D.ctx, V = this.D.V, cx = V.w / 2, cy = V.h / 2, v = m.pos.clone().applyMatrix4(this.camera.matrixWorldInverse), a = Math.atan2(-v.y, v.x || 1e-6);
@@ -274,7 +278,7 @@ const eye = b.sightEye(u); this.mag += (ZOOMS[this.zoom] - this.mag) * (1 - Math
     M.last = now; if (!M.since) M.since = now; const T = now - M.since; if (T < 1000) return;
     const i = this.info(); M.line = [`${Math.round((M.n * 1000) / T)} fps   slowest ${M.worst.toFixed(1)} ms`, `${i.calls} draws   ${(i.triangles / 1e6).toFixed(2)} M triangles`, `graphics ${(M.d / M.n).toFixed(1)} ms   physics ${(M.p / M.n).toFixed(1)} ms`, `${this.quality}   ${Math.round(innerWidth)}×${Math.round(innerHeight)} at ×${devicePixelRatio}`]; M.n = M.worst = M.p = M.d = 0; M.since = now;
   }
-  private meterHud() { const { ctx, V, ui } = this.D, L = this.meter.line, w = 264, x = V.w - w - 14, y = this.b.scope && !this.b.plane ? 14 : 292; ctx.shadowColor = 'transparent'; ctx.fillStyle = 'rgba(0,0,0,0.75)'; ui.rr(x, y, w, L.length * 18 + 14, 6); ctx.fill(); L.forEach((s, i) => ui.txt(s, x + 12, y + 17 + i * 18, 12.5, '#c8ffc0', 'left', FONT, 700)); }
+  private meterHud() { const { ctx, V, ui } = this.D, L = this.meter.line, w = 264, x = V.w - w - 14, y = this.b.scope && !this.b.plane ? 14 : 176; ctx.shadowColor = 'transparent'; ctx.fillStyle = 'rgba(0,0,0,0.75)'; ui.rr(x, y, w, L.length * 18 + 14, 6); ctx.fill(); L.forEach((s, i) => ui.txt(s, x + 12, y + 17 + i * 18, 12.5, '#c8ffc0', 'left', FONT, 700)); }
   /** how bright the eye takes the scene to be */
   get eye() { return this.picture.exposure(getGL().renderer); }
   info() { return { ...this.picture.cost }; }
@@ -286,6 +290,10 @@ const eye = b.sightEye(u); this.mag += (ZOOMS[this.zoom] - this.mag) * (1 - Math
     ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, D.cv.width, D.cv.height); ctx.restore(); D.setView();
     const txt = (s: string, x: number, y: number, size: number, col: string, align: CanvasTextAlign = 'left', w = 700) => D.ui.txt(s, x, y, size, col, align, FONT, w);
     const panel = (x: number, y: number, w: number, h: number) => { ctx.fillStyle = 'rgba(14,12,9,0.62)'; D.ui.rr(x, y, w, h, 8); ctx.fill(); ctx.strokeStyle = 'rgba(216,208,192,0.18)'; ctx.lineWidth = 1; ctx.stroke(); };
+    // what is not changing fades; the buttons come out for a finger, for Tab, or when the pointer goes to their corner
+    const dt = Math.min(0.1, Math.max(0, performance.now() - this.hudAt) / 1000), I = D.Input; this.hudAt = performance.now(); const near = I.my > V.h - 150 && I.mx > V.w - 620; this.btnT = this.fingers || near || (I.keys as Record<string, boolean>)['Tab'] ? 2 : this.btnT - dt; const showB = Math.max(0, Math.min(1, this.btnT * 2));
+    const stTop = b.script.status(b).replace(/\d+ : \d+|\d+:\d+/g, ''), stTank = `${Math.round(u.hp / 40)} ${b.ammo} ${u.reload > 0} ${b.lives} ${u.tracks > 0} ${u.fire > 0} ${u.jam > 0}`; if (this.seen.was[0] !== stTop) { this.seen.was[0] = stTop; this.seen.top = 7; } if (this.seen.was[1] !== stTank) { this.seen.was[1] = stTank; this.seen.tank = 5; } this.seen.top -= dt; this.seen.tank -= dt;
+    const fade = (t: number, low: number) => low + (1 - low) * Math.max(0, Math.min(1, t)), edge = (on: boolean) => { ctx.shadowColor = on ? 'rgba(0,0,0,0.9)' : 'transparent'; ctx.shadowBlur = on ? 4 : 0; };
     // everything drawn straight onto the world gets a dark edge, so it reads against bright cloud as well as dark hills
     const sighting = b.scope && !b.plane && u.alive; // in the sight only the glass, the range, the shell and her health are drawn
     if (!b.scope || b.plane) { ctx.shadowColor = 'rgba(0,0,0,0.9)'; ctx.shadowBlur = 5; }
@@ -320,21 +328,21 @@ const eye = b.sightEye(u); this.mag += (ZOOMS[this.zoom] - this.mag) * (1 - Math
     if (b.lastFlight) { txt(b.lastFlight.why, V.w / 2, V.h * 0.3, 24, '#ffd8a0', 'center', 800); txt('The Maus is safe. Press Space to go back to it.', V.w / 2, V.h * 0.3 + 28, 14, '#e8dcc0', 'center', 600); } else if (b.plane) this.planeHud(); else if (b.scope && u.alive) this.scopeHud(); else this.tankCrosshair();
     this.hurtHud(); this.missileHud(); ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0;
     // top: the mission and what it asks
-    if (!sighting) { const st = b.script.status(b), rings = b.objectives.filter((o) => o.kind === 'point'); ctx.font = `600 12.5px ${FONT}`; const pw = Math.max(320, ctx.measureText(st).width + rings.length * 30 + 50); panel(V.w / 2 - pw / 2, 10, pw, 62);
-    txt(b.def.name.toUpperCase() + (b.heroic ? '  ·  HEROIC' : ''), V.w / 2, 28, 15, b.heroic ? '#ffc070' : '#e8dcc0', 'center', 800);
-    txt(st, V.w / 2 - rings.length * 15, 53, 12.5, '#e8dcc0', 'center', 600);
-    rings.forEach((o, i) => { const x = V.w / 2 + pw / 2 - rings.length * 28 - 4 + i * 28, col = o.owner === 0 ? '#7fd8ff' : o.owner === 1 ? '#ff6a4a' : '#d8d0c0'; ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, 53, 10, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = '#f4ecd8'; ctx.lineWidth = 2.5; if (Math.abs(o.cap) < 1) { ctx.beginPath(); ctx.arc(x, 53, 11.5, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.abs(o.cap)); ctx.stroke(); } txt(o.name, x, 54, 11, '#141210', 'center', 800); });
+    if (!sighting) { const st = b.script.status(b), rings = b.objectives.filter((o) => o.kind === 'point'); ctx.font = `600 12.5px ${FONT}`; const pw = ctx.measureText(st).width + rings.length * 30 + 20; ctx.globalAlpha = fade(this.seen.top, 0.55); edge(true);
+    txt(b.def.name.toUpperCase() + (b.heroic ? '  ·  HEROIC' : ''), V.w / 2, 24, 13, b.heroic ? '#ffc070' : '#efe4c8', 'center', 700); ctx.strokeStyle = 'rgba(239,228,200,0.45)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(V.w / 2 - 70, 34.5); ctx.lineTo(V.w / 2 + 70, 34.5); ctx.stroke();
+    txt(st, V.w / 2 - rings.length * 14, 48, 12.5, '#e8dcc0', 'center', 600);
+    rings.forEach((o, i) => { const x = V.w / 2 + pw / 2 - rings.length * 28 + 12 + i * 28, col = o.owner === 0 ? '#7fd8ff' : o.owner === 1 ? '#ff6a4a' : '#d8d0c0'; ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, 48, 9, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = '#f4ecd8'; ctx.lineWidth = 2.5; if (Math.abs(o.cap) < 1) { ctx.beginPath(); ctx.arc(x, 48, 10.5, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.abs(o.cap)); ctx.stroke(); } edge(false); txt(o.name, x, 49, 10.5, '#141210', 'center', 800); edge(true); }); ctx.globalAlpha = 1; edge(false);
     }
     // the radio
-    const say = b.radio[0]; if (say && !(b.scope && !b.plane)) { const C = CHARS[say.who as keyof typeof CHARS], n = C ? C.name : say.who, col = C ? C.color : ({ Squint: '#bfe08a', Pocket: '#ff9ac0', Dab: '#e0c080', Morse: '#8ad0e0' } as Record<string, string>)[say.who] ?? '#c8c8d8'; ctx.font = `600 15px ${FONT}`; const long = ctx.measureText(say.text).width, w = Math.min(640, V.w - 40, long + 44), lines = Math.ceil(long / (w - 40)), h = 30 + lines * 21, x = V.w / 2 - w / 2, y = V.h - 158 - h, a = Math.min(1, say.t * 5); ctx.globalAlpha = a; ctx.fillStyle = 'rgba(14,12,9,0.72)'; D.ui.rr(x, y, w, h, 8); ctx.fill(); ctx.fillStyle = col; ctx.fillRect(x, y + 6, 3, h - 12); txt(n, x + 18, y + 16, 12, col, 'left', 800); D.ui.wrap(say.text, x + 18, y + 38, w - 34, 15, '#f0e8d4', 1.4, 'left', 600); ctx.globalAlpha = 1; }
+    const say = b.radio[0]; if (say && !(b.scope && !b.plane)) { const C = CHARS[say.who as keyof typeof CHARS], n = C ? C.name : say.who, col = C ? C.color : ({ Squint: '#bfe08a', Pocket: '#ff9ac0', Dab: '#e0c080', Morse: '#8ad0e0' } as Record<string, string>)[say.who] ?? '#c8c8d8'; ctx.font = `600 15px ${FONT}`; const long = ctx.measureText(say.text).width, w = Math.min(640, V.w - 40, long + 44), lines = Math.ceil(long / (w - 40)), h = 30 + lines * 21, x = V.w / 2 - w / 2, y = V.h - (showB > 0 ? 130 : 26) - h, a = Math.min(1, say.t * 5); ctx.globalAlpha = a; ctx.fillStyle = 'rgba(14,12,9,0.5)'; D.ui.rr(x, y, w, h, 8); ctx.fill(); ctx.fillStyle = col; ctx.fillRect(x, y + 6, 3, h - 12); txt(n, x + 18, y + 16, 12, col, 'left', 800); D.ui.wrap(say.text, x + 18, y + 38, w - 34, 15, '#f0e8d4', 1.4, 'left', 600); ctx.globalAlpha = 1; }
     // bottom left: the tank, drawn from above, broken parts in red
-    panel(14, V.h - 126, 344, 112); this.silhouette(58, V.h - 70);
-    txt(`${b.play.name.toUpperCase()}`, 104, V.h - 108, 12, '#e8dcc0', 'left', 800); txt(b.heroic ? 'one life' : `${b.plane ? 'safe  ·  ' : ''}lives ${Math.max(0, b.lives)}`, 346, V.h - 108, 11.5, '#e8dcc0', 'right', 700);
-    ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(104, V.h - 96, 242, 10); ctx.fillStyle = u.hp / u.maxHp > 0.35 ? '#9fe8a0' : '#ff6a5a'; ctx.fillRect(104, V.h - 96, 242 * Math.max(0, u.hp / u.maxHp), 10); txt(String(Math.max(0, Math.round(u.hp))), 342, V.h - 90, 9, '#10140e', 'right', 800);
-    const rl = u.reload / u.st.reload; txt(`${b.ammo === 'ap' ? 'AP' : 'HE'}  ·  ${Math.round(b.ammo === 'ap' ? u.st.pen : u.st.pen * 0.3)} mm`, 104, V.h - 70, 12, '#e8dcc0', 'left', 700); ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(196, V.h - 75, 150, 8); ctx.fillStyle = rl > 0 ? '#ffb070' : '#9fe8a0'; ctx.fillRect(196, V.h - 75, 150 * Math.max(0, Math.min(1, 1 - rl)), 8);
+    { const x0 = 86, w = 176, y0 = V.h - 62; ctx.globalAlpha = Math.max(fade(this.seen.tank, 0.5), u.hp < u.maxHp * 0.35 ? 1 : 0); edge(true); this.silhouette(46, V.h - 52);
+    const k = Math.max(0, u.hp / u.maxHp), col = k > 0.35 ? '#dfe8c8' : '#ff7a5a'; txt(String(Math.max(0, Math.round(u.hp))), x0, y0 - 4, 19, col, 'left', 700); txt(b.heroic ? 'one life' : b.plane ? 'safe' : `${Math.max(0, b.lives)} ${b.lives === 1 ? 'life' : 'lives'}`, x0 + w, y0 - 3, 11, '#d8ccb0', 'right', 600);
+    edge(false); ctx.fillStyle = 'rgba(10,9,7,0.5)'; ctx.fillRect(x0, y0 + 9, w, 4); ctx.fillStyle = col; ctx.fillRect(x0, y0 + 9, w * k, 4); // health: a thin line
+    const rl = u.reload / u.st.reload; ctx.fillStyle = 'rgba(10,9,7,0.5)'; ctx.fillRect(x0, y0 + 16, w, 3); ctx.fillStyle = rl > 0 ? '#ffb070' : '#dfe8c8'; ctx.fillRect(x0, y0 + 16, w * Math.max(0, Math.min(1, 1 - rl)), 3); edge(true); // the gun: another
     const bad = [u.tracks > 0 ? `tracks ${Math.ceil(u.tracks)} s` : '', u.jam > 0 ? `turret ${Math.ceil(u.jam)} s` : '', u.engine > 0 ? `engine ${Math.ceil(u.engine)} s` : '', u.breech > 0 ? `gun ${Math.ceil(u.breech)} s` : '', u.fire > 0 ? `FIRE ${Math.ceil(u.fire)} s (R)` : '', u.loader > 0 ? 'loader stunned' : '', u.gunner > 0 ? 'gunner stunned' : '', u.driver > 0 ? 'driver stunned' : ''].filter(Boolean);
-    txt(bad.length ? bad.join('  ·  ') : rl > 0 ? `reloading ${u.reload.toFixed(1)} s` : 'ready', 104, V.h - 48, 12, bad.length ? '#ff8a6a' : rl > 0 ? '#ffb070' : '#9fe8a0', 'left', 800);
-    const N = b.now, on = [N.brace > 0 ? `braced ${Math.ceil(N.brace)}` : '', N.puff > 0 ? `inflated ${Math.ceil(N.puff)}` : '', N.boost > 0 ? `steam ${Math.ceil(N.boost)}` : '', N.steady > 0 ? `steady ${Math.ceil(N.steady)}` : '', N.rack > 0 ? `rack ${N.rack}` : '', N.charge ? 'charged shell' : ''].filter(Boolean).join('  ·  '); txt(on || 'Esc: pause and controls', 104, V.h - 28, on ? 12 : 10.5, on ? '#9ff8e8' : 'rgba(232,220,192,0.45)', 'left', on ? 800 : 500);
+    txt(b.ammo === 'ap' ? 'armour piercing' : 'high explosive', x0, y0 + 31, 11.5, '#d8ccb0', 'left', 600); txt(rl > 0 ? `${u.reload.toFixed(1)} s` : 'loaded', x0 + w, y0 + 31, 11.5, rl > 0 ? '#ffb070' : '#dfe8c8', 'right', 600); if (bad.length) { ctx.globalAlpha = 1; txt(bad.join('  ·  '), x0, y0 - 24, 13, '#ff8a6a', 'left', 700); }
+    const N = b.now, on = [N.brace > 0 ? `braced ${Math.ceil(N.brace)}` : '', N.puff > 0 ? `inflated ${Math.ceil(N.puff)}` : '', N.boost > 0 ? `steam ${Math.ceil(N.boost)}` : '', N.steady > 0 ? `steady ${Math.ceil(N.steady)}` : '', N.rack > 0 ? `rack ${N.rack}` : '', N.charge ? 'charged shell' : ''].filter(Boolean).join('  ·  '); if (on) txt(on, x0, y0 - (bad.length ? 42 : 24), 12.5, '#9ff8e8', 'left', 700); ctx.globalAlpha = 1; edge(false); }
     if (!u.alive && b.lives > 0) txt(`Bailing water… back in ${Math.ceil(b.respawnT)}`, V.w / 2, V.h / 2 + 60, 24, '#ffd8a0', 'center', 800);
     this.measureFrame(); if (this.hitcam.open) { const c = this.camBox(); ctx.clearRect(c.x, c.y, c.w, c.h); ctx.shadowColor = 'transparent'; ctx.strokeStyle = 'rgba(216,208,192,0.45)'; ctx.lineWidth = 1; ctx.strokeRect(c.x, c.y, c.w, c.h); txt(this.hitcam.words, c.x + 10, c.y + c.h - 13, 12, '#ffd8a0', 'left', 800); } if (this.minds) drawMinds(this.D, this.b, (p) => this.project(p)); if (this.meter.on) this.meterHud(); this.tools?.draw(); if (sighting) return;
     // bottom right: buttons for everything (trackpad-friendly)
@@ -346,15 +354,18 @@ const eye = b.sightEye(u); this.mag += (ZOOMS[this.zoom] - this.mag) * (1 - Math
       [b.def.kind === 'night' ? 'Starshell' : 'Flares', `F · ${u.flares}`, u.flares > 0 && u.flareCd <= 0, () => { b.popFlare(this.aim); }], ['Repair', u.repairCd > 0 ? `${Math.ceil(u.repairCd)} s` : 'R', u.repairCd <= 0, () => this.repair()],
       ['Plane', b.planeCd > 0 ? `${Math.ceil(b.planeCd)} s` : 'Q', b.planeCd <= 0 && u.alive, () => { if (b.takeOff()) { this.look = { yaw: 0, pitch: 0 }; this.throttle = 0.85; this.assist = new PilotAssist(); } }],
     ];
-    btns.forEach(([name, key, on, fn], i) => { const w = 86, x = V.w - btns.length * (w + 6) - 10 + i * (w + 6), y = V.h - 70; if (D.ui.button(x, y, w, 56, name, { size: 13, disabled: !on })) fn(); txt(key, x + w / 2, y + 46, 10, 'rgba(232,220,192,0.75)', 'center', 600); });
+    if (showB <= 0) { if (b.t < 25) { edge(true); txt('Tab, or the pointer down here: buttons   ·   Esc: all the keys', V.w - 18, V.h - 20, 12, 'rgba(239,228,200,0.8)', 'right', 600); edge(false); } }
+    else btns.forEach(([name, key, on, fn], i) => { const w = 86, x = V.w - btns.length * (w + 6) - 10 + i * (w + 6), y = V.h - 70; if (D.ui.button(x, y, w, 56, name, { size: 13, disabled: !on })) fn(); txt(key, x + w / 2, y + 46, 10, 'rgba(232,220,192,0.75)', 'center', 600); });
     // the crew's tricks, above: they fill up again as they come back
-    if (!b.plane) {
+    if (!b.plane && showB <= 0) { // the tricks, only as words while they are worth knowing about: what is coming back, and when
+      const L = [[b.play.key, 'E', b.cds.special ?? 0], ...CREW.filter((c) => b.crew[c.id]).map((c) => [c.ability, c.key, b.cds[c.id] ?? 0])] as [string, string, number][]; edge(true); L.forEach(([n, k, left], i) => { if (left > 0) txt(`${n}  ${Math.ceil(left)} s`, V.w - 18, V.h - 44 - i * 18, 12, 'rgba(239,228,200,0.6)', 'right', 600); else void k; }); edge(false); }
+    if (!b.plane && showB > 0) {
       const T: { id: Skill | 'special'; name: string; key: string; cd: number; does: string }[] = [{ id: 'special', name: b.play.key, key: 'E', cd: b.play.cd, does: b.play.does }, ...CREW.filter((c) => b.crew[c.id]).map((c) => ({ id: c.id, name: c.ability, key: c.key, cd: c.cd, does: c.does }))];
       T.forEach((q, i) => { const w = 118, h = 40, x = V.w - (T.length - i) * (w + 6) - 10, y = V.h - 118, left = b.cds[q.id] ?? 0, hov = D.hover(x, y, w, h); ctx.fillStyle = 'rgba(14,12,9,0.66)'; D.ui.rr(x, y, w, h, 7); ctx.fill(); if (left > 0) { ctx.save(); D.ui.rr(x, y, w, h, 7); ctx.clip(); ctx.fillStyle = 'rgba(159,248,232,0.14)'; ctx.fillRect(x, y, w * (1 - left / q.cd), h); ctx.restore(); } D.ui.rr(x, y, w, h, 7); ctx.strokeStyle = left > 0 ? 'rgba(216,208,192,0.2)' : hov ? '#dffcf4' : '#9ff8e8'; ctx.lineWidth = 1.5; ctx.stroke();
         txt(q.name, x + w / 2, y + 15, 11.5, left > 0 ? 'rgba(232,220,192,0.5)' : '#eafcf4', 'center', 800); txt(left > 0 ? `${Math.ceil(left)} s` : q.key, x + w / 2, y + 30, 10, left > 0 ? '#ffb070' : 'rgba(159,248,232,0.85)', 'center', 700); if (hov) txt(q.does, V.w - 16, y - 14, 12.5, '#eafcf4', 'right', 700); if (D.clickIn(x, y, w, h)) this.trick(q.id); });
     }
     // the minimap
-    const ms = 170, mx = V.w - ms - 14, my = 84; ctx.drawImage(this.mm, mx, my, ms, ms); ctx.strokeStyle = 'rgba(216,208,192,0.4)'; ctx.strokeRect(mx, my, ms, ms);
+    if (!this.map) return; const ms = 150, mx = V.w - ms - 14, my = 14; ctx.globalAlpha = 0.86; ctx.drawImage(this.mm, mx, my, ms, ms); ctx.globalAlpha = 1; ctx.strokeStyle = 'rgba(216,208,192,0.4)'; ctx.strokeRect(mx, my, ms, ms);
     const toM = (p: { x: number; z: number }) => ({ x: mx + ((p.x + HALF) / SIZE) * ms, y: my + ((p.z + HALF) / SIZE) * ms });
     if (b.T.rail.length) { ctx.strokeStyle = 'rgba(30,24,20,0.8)'; ctx.lineWidth = 2; ctx.setLineDash([3, 2]); ctx.beginPath(); b.T.rail.forEach(([x, z], i) => { const q = toM({ x, z }); if (i) ctx.lineTo(q.x, q.y); else ctx.moveTo(q.x, q.y); }); ctx.stroke(); ctx.setLineDash([]); for (const c of b.cars) if (c.alive && c.car!.on && Math.abs(c.pos.x) < HALF && Math.abs(c.pos.z) < HALF) { const q = toM(c.pos); ctx.fillStyle = c.car!.kind === 'engine' ? '#ffb070' : '#ff6a4a'; ctx.fillRect(q.x - 1.5, q.y - 1.5, 3, 3); } }
     for (const c of b.clouds) { const q = toM(c.pos); ctx.fillStyle = 'rgba(20,18,30,0.6)'; ctx.beginPath(); ctx.arc(q.x, q.y, Math.max(2, c.r / SIZE * ms), 0, 6.3); ctx.fill(); }
