@@ -1,0 +1,19 @@
+// Three blocks, not quite level, and a brass band somewhere.
+import * as THREE from 'three';
+import { Bulbs, type BulbAt, bunting, Crowd, dye, type Fair, fairLetters, fuse, M4, mat, mesh, paint, sag } from '../fair';
+import { Figure, marker } from '../figures';
+import { A } from '../../nexus/assets3d';
+import { light, shot } from './arena';
+
+export class Podium {
+  readonly group = new THREE.Group(); private men: { f: Figure; flag: THREE.Sprite; base: THREE.Object3D | null; y: number; place: number }[] = []; private crowd: Crowd; private bulbs: Bulbs; private t = 0; private fire = 0; readonly shot = shot(1.5, 2.7, 8.7, 1.5, 1.75, -1.2, 42);
+  constructor(private F: Fair, ids: string[], places: number[], private winner: string) {
+    const G = this.group, B: BulbAt[] = []; light(F, 3, 11, 8, 0, 1, -1, 620, 0.6); F.warm.position.set(0, 3.4, 2.4); F.warm.intensity = 18; F.warm.distance = 16; const g = new THREE.PlaneGeometry(50, 24).rotateX(-Math.PI / 2), uv = g.getAttribute('uv') as THREE.BufferAttribute; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 14, uv.getY(i) * 6.7); const m = A.plazaCobble(); m.color.set('#b8a8a8'); const o = mesh(g, m); o.castShadow = false; G.add(o);
+    const spec: [number, number, string][] = [[0, 1.5, '#c89a3a'], [-1.95, 1.0, '#8a93a8'], [1.95, 0.65, '#a8643c']];
+    spec.forEach(([x, h, c], i) => { const t = paint(256, 256, (q) => { q.fillStyle = c; q.fillRect(0, 0, 256, 256); q.fillStyle = 'rgba(0,0,0,0.12)'; for (let k = 0; k < 8; k += 2) q.fillRect(k * 32, 0, 32, 256); fairLetters(q, String(i + 1), 128, 136, 150, '#fff0cc', '#2a1018'); }); const front = new THREE.MeshStandardMaterial({ map: t, roughness: 0.6 }), side = mat(new THREE.Color(c).multiplyScalar(0.7)), b = new THREE.Group(); b.position.set(x, 0, -1); const k = mesh(new THREE.BoxGeometry(1.8, h, 1.6), side, 0, h / 2, 0); k.material = [side, side, side, side, front, side] as unknown as THREE.Material; b.add(k, mesh(new THREE.BoxGeometry(1.94, 0.1, 1.74), mat('#e8d8b0'), 0, h, 0)); G.add(b); b.userData.h = h + 0.05; });
+    const blocks = G.children.slice(-3); ids.forEach((id, i) => { const p = places[i], f = new Figure(id, 1.12), flag = marker(id, 0.4), base = p <= 3 ? blocks[p - 1] : null; if (base) { f.group.position.set(0, base.userData.h, 0); base.add(f.group); } else { f.group.position.set(-3.75, 0, -0.1); f.group.rotation.y = 0.45; G.add(f.group); } f.pose = p === 1 ? 'cheer' : p === 4 ? 'sad' : 'stand'; G.add(flag); this.men.push({ f, flag, base, y: base ? base.userData.h : 0, place: p }); });
+    const at: THREE.Vector3[] = []; for (let r = 0; r < 3; r++) for (let i = 0; i < 22; i++) at.push(new THREE.Vector3(-13 + i * 1.24 + r * 0.5 + Math.sin(i * 5) * 0.15, r * 0.3, -5 - r * 1.05)); this.crowd = new Crowd(at, new THREE.Vector3(0, 1, 0)); G.add(this.crowd.mesh); this.crowd.cheer(3);
+    const L = [sag(new THREE.Vector3(-14, 6, -4), new THREE.Vector3(0, 5.6, -4.4), 1.2, 16), sag(new THREE.Vector3(0, 5.6, -4.4), new THREE.Vector3(14, 6, -4), 1.2, 16)]; G.add(bunting(L, 0.44, F.uT), fuse([dye(new THREE.CylinderGeometry(0.07, 0.1, 6, 8), '#e8d8b0', M4(0, 2.9, -4.4))])); for (const q of L) for (const p of q) B.push({ p: p.clone().setY(p.y - 0.12), s: 0.62 }); this.bulbs = new Bulbs(B); G.add(this.bulbs.points);
+  }
+  update(t: number, dt: number, talk: boolean) { this.t += dt; if ((this.fire -= dt) < 0 && this.t < 2.6) { this.fire = 0.75; this.F.bits.confetti(new THREE.Vector3(0, 3.6, -0.6), 6, 70); } for (const m of this.men) { if (m.base) m.base.rotation.z = Math.sin(t * 1.9 + m.place * 1.7) * 0.022 * (m.place === 1 ? 1.4 : 1); m.f.talk = talk && m.f.id === this.winner ? 1 : 0; m.f.update(dt); const p = new THREE.Vector3(); m.f.group.getWorldPosition(p); m.flag.position.copy(p).setY(p.y + m.f.top + 0.3 + (m.place === 1 ? 0.35 : 0)); } this.crowd.update(t, dt); this.bulbs.update(t, this.F.h); }
+}

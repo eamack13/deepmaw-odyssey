@@ -15,6 +15,10 @@ export const modelsFor = (ids: string[], more: string[] = []) => Promise.all([..
 export type Pose = 'stand' | 'cheer' | 'sad' | 'carry' | 'paint' | 'fence' | 'guard' | 'strike' | 'reel' | 'tumble' | 'point';
 const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
 
+let yourHat = '';
+/** what you're wearing tonight, in every booth and on the podium */
+export function setHat(h: string) { yourHat = h; }
+
 export class Figure {
   readonly group = new THREE.Group(); private body = new THREE.Group(); private p: Record<string, THREE.Object3D>; private rest = new Map<THREE.Object3D, THREE.Vector3>();
   pose: Pose = 'stand'; /** metres a second, for the legs */ speed = 0; /** 0..1 */ talk = 0; /** where the head turns, in radians */ look = 0;
@@ -22,7 +26,7 @@ export class Figure {
   private hat: THREE.Object3D | null = null; brolly: Brolly | null = null;
   constructor(readonly id: string, size = 1) {
     const { obj, parts } = buildNest(nestOf(id)); this.p = parts; this.crab = id === 'gallow' || id === 'mortimer'; this.t = (id.charCodeAt(0) * 3.7) % 20; const s = U * (SIZE[id] ?? 1) * size; obj.scale.setScalar(s); this.top = nestOf(id).height * s;
-    this.body.add(obj); this.group.add(this.body); for (const o of Object.values(parts)) this.rest.set(o, o.position.clone());
+    this.body.add(obj); this.group.add(this.body); for (const o of Object.values(parts)) this.rest.set(o, o.position.clone()); if (id === 'you' && yourHat) this.wear(yourHat);
   }
   /** something on their head (the Rush's hats fit the diver's helmet) */
   wear(name: string) { if (this.hat) { this.hat.removeFromParent(); this.hat = null; } const c = CROWN[this.id]; if (!name || !c) return; void loadNest('r_hat_' + name).then((m) => { const o = buildNest(m).obj; o.scale.setScalar(c[2]); const h = this.p.head, r = this.rest.get(h)!; o.position.set(0, c[0] - r.y, c[1] - r.z); this.hat?.removeFromParent(); this.hat = o; h.add(o); }); }
