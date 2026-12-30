@@ -4,25 +4,26 @@ The owner's direction (`docs/asset-list-200.md`): clear districts around the Lig
 from everywhere, no dead ends or clutter blocking movement, and sealed collision. This is the plan; the code follows it
 (`src/realms/nexus/plaza.ts` for the core, `src/realms/nexus/districts.ts` for the districts).
 
-## The plan (north is up; one character ≈ 4 m)
+## The plan (north is up; from above: [shots/hub-plan.jpg](shots/hub-plan.jpg))
 
 ```
-                         ~ ~ ~ ~ ~ ~ ~ open sea ~ ~ ~ ~ ~ ~ ~
-     ┌──────────── stilt walkway (behind the Lighthouse) ────────────┐
-     │                                                                │
-  ARCHIVE      LANTERN COURT        ▲ THE LIGHTHOUSE ▲          SKY STAIR
-  STEPS ═══╗   (shrine, well)       ███  (Wick Hall)  ███            ╱
-  (Archive ║   roof garden ▓▓        ███████████████████         ╱
-  doors)   ║        │                       │                      │
-           ╚═ Lantern Lane ══ arch ══  LIGHTHOUSE PLAZA  ══ Studio ══╪══ canal bridge ══ STUDIO ROW ══▶
-              (niche)                  (Golden Fountain)    (Painter)│   ~~~~ canal ~~~~   (townhouses,
-                                              │                      │                     balconies, ivy)
-              west quay                  Salt Steps                  │
-                                              │                 canal bridge
-     HARBOUR (west piers, rowboats) ══ TIDE GATE ══ HARBOUR (east piers, wreck, cannon)    │
-                                              ▼                              THE MARKET (stalls, lanterns,
-                                        (down into the Deep)                  banners, Brine's shuttered stall)
+     ┌───────── stilt walkway (behind the Lighthouse) ──────────┐          ╔══════════════════════╗
+     │                                                          │          ║ BUREAU OF ARRIVALS   ║
+  ARCHIVE     LANTERN COURT      ▲ THE LIGHTHOUSE ▲         SKY STAIR      ║ (one hall; 70 m tall)║
+  STEPS ══╗   (shrine, well)     ███ (Wick Hall) ███           │           ╚══════════╤═══════════╝
+          ║   roof garden               │                      │                  causeway
+          ╚═ Lantern Lane ══ arch ══ LIGHTHOUSE PLAZA ══ Studio ══ canal bridge ══ STUDIO ROW quay ══▶ tower
+             (niche)             (fountain on its dais)                               │ passage
+                                        │                                             │
+     HARBOUR (west pier, boats) ══ SALT STEPS / TIDE GATE ══ HARBOUR (east pier) ══ THE MARKET (fountain, stalls)
+                                        ▼ (down into the Deep)
 ```
+
+Every district is on a loop: plaza → Studio Row → the Market → the harbour pier → the Salt Steps → plaza to the east,
+and plaza → Lantern Lane → the court → the stilt walkway → the Sky Stair → plaza to the west and north. The Bureau is the
+one place off the loops. You go in, and if you take the wrong door you come back in at the other side.
+
+People walk set rounds (`Plaza.ROUNDS`): the quay, the Bureau's queue, the plaza, the Market and the passage between.
 
 ## Districts
 
@@ -30,6 +31,7 @@ from everywhere, no dead ends or clutter blocking movement, and sealed collision
 |---|---|---|---|
 | **Lighthouse Plaza** | centre | the hub: the Lighthouse door, Wren, the Golden Fountain | the Lighthouse (bespoke), the fountain (bespoke), lamp posts, puddles |
 | **Studio Row** | east, across a canal | a street of tall, narrow gothic townhouses leading from the Painter's Studio | Quaternius Medieval Village modules (plaster and brick walls, shuttered windows, balconies, round-tile roofs, ivy), Kenney lanterns |
+| **The Bureau of Arrivals** | north of Studio Row, over a causeway | an office far too large for the city: hundreds of identical windows outside; inside, one hall with seven numbered counters (one open), a queue that has not moved, filing drawers to the ceiling, and two doors that are the same door. The errand: `src/story/bureau.ts` | bespoke (`src/realms/nexus/bureau.ts`), Quaternius lanterns, benches and books |
 | **The Market** | south-east, across a second canal bridge | a square of stalls under lanterns and banners; Mother Brine's stall is shuttered ("back when the tide turns": future content) | Quaternius Fantasy Props (stalls, crates, barrels, sacks, potions, books, candles), Kenney Fantasy Town carts |
 | **The Harbour** | south, either side of the Salt Steps | piers on stilts, moored rowboats, a wreck, an old harbour cannon, rope and nets; the Tide Gate down into the Deep | Kenney Pirate Kit (docks, boats, wreck, cannon), Survival Kit barrels |
 | **Lantern Quarter** | west, through the Lantern Lane arch | the lane, the hidden niche, Lantern Court (shrine, the Grotto Well), the roof garden and plank bridge | existing, plus Quaternius ivy and iron fences |
@@ -45,7 +47,9 @@ from everywhere, no dead ends or clutter blocking movement, and sealed collision
 4. **Sealed collision:** every building is a solid box; walls of a district edge are solid; gaps narrower than the
    Diver (0.88 m) are filled. The sweep bot (`tests/e2e/scenarios/13-sweep.cjs`) must find 0 stuck spots and 0 pockets.
 5. **Dense, not cluttered:** props sit against walls and in corners, never in the middle of a path.
-6. **Everything recoloured** to the Nexus palette (`docs/art-direction.md`); the Lighthouse stays bespoke.
+6. **No two surfaces in one plane:** faces that lie on top of each other flicker. `tests/e2e/coplanar.cjs` finds them.
+7. **People:** the crowd is drawn in two draw calls (`crowd.ts`); a round must be clear of every solid (`21-bureau`).
+8. **Everything recoloured** to the Nexus palette (`docs/art-direction.md`); the Lighthouse stays bespoke.
 
 ## The Lighthouse Plaza: composition (Owner Playtest Feedback #3)
 

@@ -1,6 +1,7 @@
 // World 4: the Still Grotto (spec 2.9). A calm, bioluminescent cave where you are a small ancient turtle-like
 // creature tending a pearl bed. Click to make glow; buy helpers; catch golden pearls; evolve; sleep the Long Sleep.
 // The Grotto keeps working while you're elsewhere, and (at half speed, up to 12 hours) while the game is closed.
+import { perk } from '../../systems/account';
 import type { Game } from '../../engine/game';
 import type { Realm, RealmResult } from '../../engine/realm';
 import type { GameState } from '../../state/gamestate';
@@ -119,7 +120,7 @@ export function grottoRealm(game: Game): Realm {
       D.ui.txt('The Basin', l.px + 28, y + 10, 18, '#e8fff8', 'left', D.util.FONT_T, 700);
       y = D.ui.wrap('Pour glow into the Basin and it settles into pearls, for every world. The more you pour, the less each drop is worth.', l.px + 28, y + 34, l.pw - 56, 12, 'rgba(232,255,248,0.65)', 1.35) + 6;
       for (const frac of [0.1, 0.5, 1]) {
-        const amt = Math.floor(G.glow * frac), q = sellQuote(G, amt);
+        const amt = Math.floor(G.glow * frac), q = Math.round(perk(s, 'tending', sellQuote(G, amt)));
         if (D.ui.button(l.px + 28, y, l.pw - 56, 40, `Pour ${frac === 1 ? 'all' : Math.round(frac * 100) + '%'} (${fmtBig(amt)}) → ${q} pearl${q === 1 ? '' : 's'}`, { disabled: q < 1, size: 13 })) {
           const p = sell(G, s, amt); say(`+${p} pearls`, '#fff4d6'); D.audio.SFX.bigpearl?.(); game.markDirty();
         }

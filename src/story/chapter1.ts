@@ -42,7 +42,7 @@ export const CHAPTER1: Record<string, Scene> = {
   cassius_meet: {
     id: 'cassius_meet', who: 'cassius',
     lines: [
-      { s: 'narr', t: 'A woman in a silver-black diving coat leans on the Tide Gate, her helmet under one arm, as if she has waited a long time and wants you to know it.' },
+      { s: 'narr', t: 'A woman in a silver-black diving coat leans on the Tide Gate, her helmet hanging from one hand, as if she has waited a long time and wants you to know it.' },
       { s: 'cassius', t: 'Well. Look what crawled up the Steps.' },
       { s: 'cassius', t: 'Late again, Diver.' },
     ],

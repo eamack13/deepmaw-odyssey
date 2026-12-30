@@ -3,6 +3,8 @@
 // A house stands as a few plain meshes until something hits it. Then its walls and roof are cut along Voronoi cells, the
 // cells near the blow fly out, whatever they held up comes down after them, and every piece lands on the ground and stays.
 // The flight is worked out once, when the piece breaks off; the graphics card plays it back, so a collapse costs a few draws.
+import { G } from './ballistics';
+import type { Row } from './row';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { mulberry, type Rng } from './terrain';
@@ -22,15 +24,18 @@ import timberN from '../../../assets/textures/iron/timber_normal.jpg?url';
 type Mat = 'plaster' | 'bricks' | 'stone' | 'worn' | 'roof' | 'timber' | 'glass';
 type P2 = [number, number];
 const TILE: Record<Mat, number> = { plaster: 3, bricks: 2.4, stone: 3, worn: 3.4, roof: 3, timber: 2.2, glass: 1 };
-const G = 9.82, THICK = 0.32;
+const THICK = 0.32;
 
 let mats: Record<Mat, THREE.MeshStandardMaterial> | null = null;
-function materials() {
+export function materials() {
   if (mats) return mats; const L = new THREE.TextureLoader();
   const t = (u: string, c: boolean) => { const x = L.load(u); x.wrapS = x.wrapT = THREE.RepeatWrapping; x.anisotropy = 4; if (c) x.colorSpace = THREE.SRGBColorSpace; return x; };
   const m = (c: string, n: string, color: number, r = 0.92) => new THREE.MeshStandardMaterial({ map: t(c, true), normalMap: t(n, false), color, roughness: r, vertexColors: true });
   return mats = { plaster: m(plasterC, plasterN, 0xfff2dc), bricks: m(bricksC, bricksN, 0xe8d8cc), stone: m(stoneC, stoneN, 0xe8e2d4), worn: m(wornC, wornN, 0xf0ead8), roof: m(roofC, roofN, 0xf0e4d8, 0.85), timber: m(timberC, timberN, 0xd8c8b4), glass: new THREE.MeshStandardMaterial({ color: 0x2a343a, roughness: 0.12, metalness: 0.5, vertexColors: true }) };
 }
+
+/** lamps behind the glass, for the dark battles */
+export function windowGlow(k: number) { const g = materials().glass; g.emissive.setHex(0xffa24a); g.emissiveIntensity = k; }
 
 /** a flat piece of the house: an outline in its own plane, a frame to stand it up, and how thick it is */
 interface Slab { mat: Mat; poly: P2[]; m: THREE.Matrix4; thick: number; cell: number; part: 'wall' | 'roof' | 'trim' }
@@ -112,19 +117,24 @@ interface Fall { mesh: THREE.Mesh[]; t: number; end: number; u: THREE.IUniform; 
 
 export class Building {
   readonly group = new THREE.Group(); readonly slabs: Slab[]; private chunks: Chunk[] | null = null; private still: THREE.BufferGeometry[] = []; private falls: Fall[] = []; private rest: Partial<Record<Mat, THREE.BufferGeometry[]>> = {};
-  private R: Rng; down = false;
+  private R: Rng; down = false; private row: { R: Row; key: number; had: Set<Mat> } | null = null;
+  /** stand in a row: drawn with the other houses from here on (call it once the house is in its place) */
+  join(R: Row) { this.group.updateMatrixWorld(true); this.row = { R, key: R.key(), had: new Set() }; this.show(); }
   constructor(readonly w: number, readonly d: number, readonly h: number, kind: number, seed: number) {
     this.R = mulberry(seed); this.slabs = plan(w, d, h, kind, this.R); this.show();
   }
   /** how much of the walls still stands, 0..1 */
   get standing() { if (!this.chunks) return 1; let a = 0, n = 0; for (const c of this.chunks) if (c.part === 'wall') { n++; if (c.alive) a++; } return a / n; }
   get falling() { return this.falls.length; }
+  /** one mesh per material; beams and panes cast no shadow of their own, since the walls behind them already do */
   private show() {
     for (const m of [...this.group.children]) if (m.name === 'still') { this.group.remove(m); (m as THREE.Mesh).geometry.dispose(); }
     const by: Partial<Record<Mat, THREE.BufferGeometry[]>> = {}; const put = (m: Mat, g: THREE.BufferGeometry) => { (by[m] ??= []).push(g); };
     if (!this.chunks) for (const s of this.slabs) put(s.mat, prism(s.poly, s.thick, s.m, TILE[s.mat], true)); else for (const c of this.chunks) if (c.alive) put(c.mat, c.geo);
     for (const k of Object.keys(this.rest) as Mat[]) for (const g of this.rest[k]!) put(k, g);
-    const M = materials(); for (const k of Object.keys(by) as Mat[]) { const g = mergeGeometries(by[k]!, false)!, m = new THREE.Mesh(g, M[k]); m.castShadow = m.receiveShadow = true; m.name = 'still'; this.group.add(m); if (!this.chunks) by[k]!.forEach((x) => x.dispose()); }
+    const M = materials(), W = this.row;
+    if (W) { for (const k of W.had) if (!by[k]) W.R.put(W.key, k, M[k], null, this.group.matrixWorld, true); for (const k of Object.keys(by) as Mat[]) { const g = mergeGeometries(by[k]!, false)!; W.R.put(W.key, k, M[k], g, this.group.matrixWorld, k !== 'glass' && k !== 'timber'); W.had.add(k); g.dispose(); if (!this.chunks) by[k]!.forEach((x) => x.dispose()); } return; }
+    for (const k of Object.keys(by) as Mat[]) { const g = mergeGeometries(by[k]!, false)!, m = new THREE.Mesh(g, M[k]); m.castShadow = k !== 'glass' && k !== 'timber'; m.receiveShadow = true; m.name = 'still'; this.group.add(m); if (!this.chunks) by[k]!.forEach((x) => x.dispose()); }
   }
   private cut() {
     if (this.chunks) return this.chunks; const out: Chunk[] = [];

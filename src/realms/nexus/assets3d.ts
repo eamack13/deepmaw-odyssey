@@ -53,7 +53,7 @@ roughnessFactor *= mix(1.0 - ${wet.toFixed(2)}, 1.15, smoothstep(0.3, 0.7, n1));
 /** Materials built from the processed ambientCG textures. Each call returns a fresh material sharing textures. */
 export const A = {
   /** the main plaza: Paving Stones 046, damp (25% less shine than the first pass, Overhaul #1 §2.5; the puddles stay glossy) */
-  plazaCobble: () => weather(new THREE.MeshStandardMaterial({ map: tex(plazaC, true), normalMap: tex(plazaN, false), normalScale: new THREE.Vector2(1.1, 1.1), roughnessMap: tex(plazaR, false), roughness: 0.72, metalness: 0.1, color: 0xd8d0e8 }), { grime: 0.4, moss: 0.2, wet: 0.42 }),
+  plazaCobble: () => weather(new THREE.MeshStandardMaterial({ map: tex(plazaC, true), normalMap: tex(plazaN, false), normalScale: new THREE.Vector2(0.55, 0.55), roughnessMap: tex(plazaR, false), roughness: 1.15, metalness: 0, color: 0xf2e6f0 }), { grime: 0.4, moss: 0.2, wet: 0.42 }),
   /** alleys, the niche and Lantern Court: Paving Stones 151 */
   alleyCobble: () => weather(new THREE.MeshStandardMaterial({ map: tex(alleyC, true), normalMap: tex(alleyN, false), roughness: 0.62, metalness: 0.09, color: 0xd0c8e0 }), { grime: 0.45, moss: 0.4, wet: 0.38, scale: 1.6 }),
   /** piers, walkways, the plank bridge: Planks 037 A */

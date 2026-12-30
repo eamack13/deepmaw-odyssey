@@ -54,6 +54,7 @@ export default defineConfig(({ mode }) => {
       ? { outDir: 'play', emptyOutDir: false, assetsInlineLimit: 100000000, chunkSizeWarningLimit: 100000 }
       : { outDir: 'dist', emptyOutDir: true, chunkSizeWarningLimit: 4000 },
     test: {
+      testTimeout: 20000, // (the driving tests take 5 s when other checks run beside them)
       include: ['tests/unit/**/*.test.ts'],
       environment: 'node',
     },

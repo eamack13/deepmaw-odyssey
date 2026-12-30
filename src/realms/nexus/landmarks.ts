@@ -15,7 +15,7 @@ function taperTube(curve: THREE.Curve<THREE.Vector3>, r0: number, r1: number, se
 }
 const curve = (pts: [number, number, number][]) => new THREE.CatmullRomCurve3(pts.map(([x, y, z]) => new THREE.Vector3(x, y, z)));
 
-export interface Fountain { group: THREE.Group; jets: { from: THREE.Vector3; to: THREE.Vector3; drops: THREE.Sprite[]; h: number }[]; streams: THREE.Texture[]; splashes: THREE.Mesh[]; water: THREE.Mesh; light: THREE.PointLight; gold: THREE.MeshStandardMaterial }
+export interface Fountain { group: THREE.Group; jets: { from: THREE.Vector3; to: THREE.Vector3; drops: THREE.Vector3[]; h: number }[]; streams: THREE.Texture[]; splashes: THREE.Mesh[]; spray: THREE.Points; water: THREE.Mesh; light: THREE.PointLight; gold: THREE.MeshStandardMaterial }
 
 /**
  * The Golden Fountain of Vey: a gilded sauropod rearing out of an octagonal basin, water arcing from its mouth and
@@ -70,7 +70,7 @@ export function goldenDinoFountain(): Fountain {
   for (let i = 0; i < 5; i++) { const pl = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.24, 4), goldDark); const z = -0.9 + i * 0.55; pl.position.set(0, 1.85 + 0.82 * Math.sqrt(Math.max(0, 1 - (z - 0.1) ** 2 / 2.4)) + 0.02, z); dino.add(pl); }
   g.traverse((o: THREE.Object3D) => { if ((o as THREE.Mesh).isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   // water: an arc from the mouth, and the four fish
-  const dropMat = new THREE.SpriteMaterial({ map: K.softTex('glow'), color: 0xbfe6ff, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending });
+  const dropMat = new THREE.PointsMaterial({ map: K.softTex('glow'), size: 0.1, color: 0xbfe6ff, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending });
   // each jet is a continuous stream (a thin tube with a scrolling streaky texture), a few bright drops for sparkle,
   // and a ring of ripples where it lands
   const streams: THREE.Texture[] = [], splashes: THREE.Mesh[] = [];
@@ -82,24 +82,25 @@ export function goldenDinoFountain(): Fountain {
     g.add(tube);
     const sp = new THREE.Mesh(new THREE.RingGeometry(0.05, 0.12, 16).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xcfeeff, transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending }));
     sp.position.copy(to).setY(0.52); g.add(sp); splashes.push(sp);
-    const drops: THREE.Sprite[] = []; for (let i = 0; i < n; i++) { const d = new THREE.Sprite(dropMat); d.scale.setScalar(0.09); g.add(d); drops.push(d); }
+    const drops = Array.from({ length: n }, () => new THREE.Vector3());
     return { from, to, drops, h };
   };
   g.updateMatrixWorld(true);
   const mouth = snout.localToWorld(new THREE.Vector3(0, -0.02, -0.2));
   const jets = [mk(mouth, new THREE.Vector3(0.9, 0.5, -2.35), 0.55, 14, 0.05), ...fishSpouts.map((p) => mk(p, p.clone().multiplyScalar(0.62).setY(0.5), 0.35, 4))];
+  const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(jets.reduce((a, j) => a + j.drops.length, 0) * 3), 3)); const spray = new THREE.Points(sg, dropMat); spray.frustumCulled = false; g.add(spray);
   // the fountain glows from inside the basin: candle-amber on gold
   const light = new THREE.PointLight(0xffc070, 14, 9, 1.6); light.position.set(0, 0.9, -1.8); g.add(light);
-  return { group: g, jets, streams, splashes, water, light, gold };
+  return { group: g, jets, streams, splashes, spray, water, light, gold };
 }
 
 /** animate a fountain's jets (drops travel along parabolas) */
 export function animateFountain(f: Fountain, t: number) {
+  const P = f.spray.geometry.getAttribute('position') as THREE.BufferAttribute; let q = 0;
   for (const j of f.jets) j.drops.forEach((d, i) => {
     const k = (t * 0.9 + i / j.drops.length) % 1;
-    d.position.lerpVectors(j.from, j.to, k); d.position.y += Math.sin(k * Math.PI) * j.h;
-    d.scale.setScalar(0.07 + k * 0.06);
-  });
+    d.lerpVectors(j.from, j.to, k); d.y += Math.sin(k * Math.PI) * j.h; P.setXYZ(q++, d.x, d.y, d.z);
+  }); P.needsUpdate = true;
   for (const tx of f.streams) tx.offset.x = -t * 1.6;
   f.splashes.forEach((sp, i) => { const k = (t * 1.3 + i * 0.37) % 1; sp.scale.setScalar(1 + k * 3); (sp.material as THREE.MeshBasicMaterial).opacity = 0.5 * (1 - k); });
 }

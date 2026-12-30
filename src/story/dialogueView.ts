@@ -4,6 +4,7 @@ import type { DeepAPI } from '../realms/deep/types';
 import type { CharId, GameState } from '../state/gamestate';
 import { DialogueRunner, resolve } from './dialogue';
 import { CHARS, relName } from './characters';
+import { portraitOf } from '../realms/nexus/personPortrait';
 import { drawDiver, drawPerson } from '../realms/nexus/people';
 import { gothicPanel, typeText, FONT_G, FONT_M } from '../realms/nexus/ui';
 
@@ -27,7 +28,9 @@ export function drawDialogue(D: DeepAPI, s: GameState, d: DialogueRunner, t: num
       // bust
       ctx.save(); ctx.beginPath(); ctx.rect(bx + 12, by + 4, 150, bh - 8); ctx.clip();
       if (sp === 'you') drawDiver(D, bx + 90, by + bh + 120, { face: 1, walk: 0, moving: false, form: s.deep.form, t, scale: 2, morph: s.sky.morphSeen });
-      else if (CHARS[sp]) drawPerson(D, CHARS[sp], bx + 88, by + bh + 104, { face: 1, t, scale: 1.75, talk: d.shown < d.text().length ? 1 : 0 });
+      else if (portraitOf(sp)) { // a still photograph, breathing a little, leaning in while they speak
+        const talk = d.shown < d.text().length, k = 1.02 + Math.sin(t * 1.3) * 0.004, w = 150 * k, h = (bh - 8) * k; ctx.drawImage(portraitOf(sp)!, bx + 87 - w / 2, by + bh - 4 - h + (talk ? Math.abs(Math.sin(t * 7)) * -1.2 : 0) + 2, w, h);
+      } else if (CHARS[sp]) drawPerson(D, CHARS[sp], bx + 88, by + bh + 104, { face: 1, t, scale: 1.75, talk: d.shown < d.text().length ? 1 : 0 });
       ctx.restore();
       tx = bx + 180; tw = bw - 210;
       const nm = sp === 'you' ? (s.odyssey.name || 'You') : CHARS[sp]?.name ?? sp;

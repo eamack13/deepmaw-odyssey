@@ -25,7 +25,7 @@ export class Body {
   constructor(public world: World) {}
 
   place(x: number, z: number, y?: number) {
-    this.x = x; this.z = z; this.y = y ?? this.world.groundAt(x, z, 99) ?? 0; this.vy = 0; this.grounded = true;
+    this.x = x; this.z = z; this.y = y ?? this.world.floorAt(x, z) ?? 0; this.vy = 0; this.grounded = true;
     this.lastSafe = [this.x, this.y, this.z]; this.safeT = 0; this.stuckT = 0; this.pushT = 0;
   }
   /** back to the last safe spot (after a fall into the sea, or if wedged somewhere) */
@@ -92,9 +92,9 @@ export class Body {
     return false;
   }
   /** the highest floor at or below maxY under the body's footprint (its centre and eight points around its rim) */
-  footGround(x: number, z: number, maxY: number): number | null {
+  footGround(x: number, z: number, maxY: number, r = RADIUS * 0.92): number | null {
     let best = this.world.groundAt(x, z, maxY);
-    const r = RADIUS * 0.92, d = r * 0.7071;
+    const d = r * 0.7071;
     for (const [ox, oz] of [[r, 0], [-r, 0], [0, r], [0, -r], [d, d], [-d, d], [d, -d], [-d, -d]]) { const g = this.world.groundAt(x + ox, z + oz, maxY); if (g !== null && (best === null || g > best)) best = g; }
     return best;
   }
@@ -112,6 +112,8 @@ export class Body {
     const up = this.grounded ? STEP_UP : 0.02;
     for (const [ox, oz] of [[0, 0], [RADIUS, 0], [-RADIUS, 0], [0, RADIUS], [0, -RADIUS], [d, d], [-d, d], [d, -d], [-d, -d]]) if (W.blocked(x + ox, z + oz, this.y, up)) return false;
     if (this.grounded && this.footGround(x, z, this.y + STEP_UP) === null) return false; // don't walk off into the sea (the same footprint rule as landing)
+    // and don't step out until only the rim of the footprint is over the ground: that reads as standing on air
+    if (this.grounded && this.footGround(x, z, this.y + STEP_UP, 0.18) === null && this.footGround(this.x, this.z, this.y + STEP_UP, 0.18) !== null) return false;
     return true;
   }
 }
@@ -145,6 +147,8 @@ export class World {
     for (const b of this.near(x, z)) if (x >= b.x0 && x <= b.x1 && z >= b.z0 && z <= b.z1 && b.y1 <= maxY && (best === null || b.y1 > best)) best = b.y1;
     return best;
   }
+  /** where someone put down at x,z would stand: the highest floor under any 'barrier' column (the closed space over roofs and halls) */
+  floorAt(x: number, z: number) { let top = 99; for (const b of this.near(x, z)) if (b.tag === 'barrier' && x >= b.x0 && x <= b.x1 && z >= b.z0 && z <= b.z1) top = Math.min(top, b.y0); return this.groundAt(x, z, top); }
   /** a block in the way of a body standing at height y */
   /** skipTag: ignore blocks with this tag (the camera ignores the invisible 'barrier' columns above roofs) */
   blocked(x: number, z: number, y: number, stepUp = STEP_UP, skipTag?: string) {

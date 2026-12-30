@@ -1,6 +1,7 @@
 // Iron Tide's houses break where they are hit, fall when nothing holds them, and leave their rubble (overhaul §6).
 import { beforeAll, describe, expect, it } from 'vitest';
 import * as THREE from 'three';
+import { Row } from '../../src/realms/irontide/war/row';
 import { Building, shatter } from '../../src/realms/irontide/war/buildings';
 import { mulberry } from '../../src/realms/irontide/war/terrain';
 
@@ -25,4 +26,11 @@ describe('the houses', () => {
     for (const k of [0, 1, 2, 3]) { const b = new Building(10, 8, 7, k, 20 + k), h0 = bounds(b).max.y; b.collapse(new THREE.Vector3(0, 2, 4)); run(b); const o = bounds(b); expect(b.down).toBe(true); expect(o.max.y).toBeLessThan(h0 * 0.45); expect(o.max.y).toBeGreaterThan(0.8); expect(Math.max(o.max.x, -o.min.x, o.max.z, -o.min.z)).toBeLessThan(18); expect(b.group.children.length).toBeLessThanOrEqual(7); }
   });
   it('the same seed breaks the same way', () => { const a = new Building(9, 7, 6, 1, 3), b = new Building(9, 7, 6, 1, 3), p = new THREE.Vector3(2, 2, 3.4); expect(a.hit(p, 1.6)).toBe(b.hit(p.clone(), 1.6)); expect(a.standing).toBe(b.standing); });
+  it('a row of houses is a handful of draws, and a house keeps its place in it when it is shot down', () => {
+    const R = new Row(6), hs = Array.from({ length: 6 }, (_, i) => { const b = new Building(8, 7, 6, i % 3, 40 + i); b.group.position.set(i * 20, 0, 0); b.join(R); return b; });
+    expect(R.draws).toBeLessThanOrEqual(8); for (const h of hs) expect(h.group.children.filter((c) => c.name === 'still')).toHaveLength(0);
+    const kinds = ['plaster', 'bricks', 'stone', 'worn', 'roof', 'timber', 'glass'], all = () => kinds.reduce((a, k) => a + R.count(k), 0), before = all(); expect(before).toBeGreaterThan(12);
+    for (let k = 0; k < 5; k++) for (const h of hs) { h.hit(new THREE.Vector3(3, 2 + k * 0.6, 1), 2.4, 1); for (let i = 0; i < 60 * 6; i++) h.step(1 / 60); } hs[2].collapse(new THREE.Vector3(0, 1, 0)); for (let i = 0; i < 60 * 8; i++) hs[2].step(1 / 60);
+    expect(all()).toBeGreaterThan(6); expect(R.count('roof')).toBe(6); R.dispose();
+  });
 });

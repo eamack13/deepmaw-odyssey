@@ -244,3 +244,40 @@ The lantern shrine area (by the blue portal and the well) still looks bad:
 7. The blue portal needs a dramatic frame and approach (an arch, steps, lights, a sign of where it leads).
 
 Then do a city-wide pass: walk every district at eye level, screenshot each one, and fix anything that looks like a placeholder or random clutter, at the quality bar of docs/overhaul-1.md.
+
+# Owner feedback #5 (from chat, December 2026)
+
+Said in chat rather than in a playtest list; every item is in the master checklist in `docs/progress.md`.
+
+- "Especially keep getting more assets and make the game look less buggy. It's really janky in many places."
+- "Especially improve the assets of the games that just use Claude assets. Like the learn to fly. And the bloons."
+  (Skyward's flying and its tower defense: replace shapes made in code with real models and textures.)
+- "Just make the whole thing 100% improved": existing parts need enhancing, and there are new parts and assets to add.
+- The main centre of the Nexus "needs to look the absolute best".
+- Keep going from one part to the next until the whole game is finished.
+- Push to GitHub every five minutes while working.
+- Use the polish notes (`docs/polish-notes.md`) as each area is reached.
+
+# Owner feedback #6 (from chat, 2026-12-30)
+
+**Order set by the owner: Iron Tide, then the hub (the Nexus), then everything else. Learn to Fly's change to 2D comes later.**
+
+## The hub: a complete overhaul, straight after Iron Tide
+1. It is still janky and jarring, and things overlap in places.
+2. You fall through the floor in places.
+3. You can clip into the floor where it is all at the same level.
+4. The layout needs fixing; it may need to be redone completely.
+5. The main character has issues and "doesn't work".
+6. Characters go into a T-pose after you talk to them.
+7. The women NPCs' chests are too big; make their proportions natural.
+8. Make it Kafkaesque.
+
+## Learn to Fly (later)
+- Back to 2D, but made from the 3D assets, flattened: a realistic 2D look.
+
+## Details that make the hub and the other 3D worlds look good
+The owner sent the polish list again, for the hub and every 3D world. It is `docs/polish-notes.md`.
+
+## Feedback #7 (2026-12-30): Iron Tide combat
+The owner sent full instructions for the tanks, guns, scope, planes, deaths, enemy AI and graphics, saved word for word in
+[iron-tide-combat.md](iron-tide-combat.md). The two biggest complaints are the graphics and the enemy AI.

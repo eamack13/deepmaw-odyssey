@@ -2,13 +2,19 @@
 import type { DeepSave } from '../realms/deep/types';
 import { freshGrotto, type GrottoState } from '../systems/grotto';
 import { freshIron, type IronState } from '../systems/irontide';
+import { freshWardrobe, type WardrobeState } from '../systems/wardrobe';
+import { freshRush, type RushState } from '../systems/rush/state';
+import { freshArmada, type ArmadaState } from '../systems/armada/state';
+import { freshSmall, type SmallState } from '../systems/smallworld/state';
+import { freshRefraction, type RefractionState } from '../refraction/state';
+import { freshAccount, type AccountState } from '../systems/account';
 
 export const SAVE_VERSION = 4;
 
 export type WorldId = 'deep' | 'nexus' | 'skyward' | 'irontide' | 'grotto' | 'armada' | 'smallworld' | 'refraction';
 export const WORLD_IDS: WorldId[] = ['deep', 'nexus', 'skyward', 'irontide', 'grotto', 'armada', 'smallworld', 'refraction'];
 
-export type CharId = 'wren' | 'cassius' | 'keeper' | 'painter' | 'brine' | 'pip' | 'bramble' | 'ilse' | 'gallow' | 'gardener' | 'echo' | 'fennimore';
+export type CharId = 'wren' | 'cassius' | 'keeper' | 'painter' | 'brine' | 'pip' | 'bramble' | 'ilse' | 'gallow' | 'gardener' | 'echo' | 'fennimore' | 'mara';
 
 /** Personality axes fed by choices. Each runs roughly -10..10 and drives the Portrait's expression. */
 export interface Traits {
@@ -56,8 +62,18 @@ export interface GameState {
   sky: SkyState;
   grotto: GrottoState;
   iron: IronState;
+  rush: RushState;
+  armada: ArmadaState;
+  small: SmallState;
+  refraction: RefractionState;
+  /** names signed in the Ledger, one per Facet: it survives everything */
+  ledger: string[];
+  account: AccountState;
+  wardrobe: WardrobeState;
+  /** rungs earned on each ladder of the Collections */
+  collections: Record<string, number>;
   loops: number;
-  settings: { quality: 'low' | 'medium' | 'high'; reducedMotion: boolean };
+  settings: { quality: 'low' | 'medium' | 'high'; reducedMotion: boolean; /** 0..1 each */ music: number; sound: number; shake: number; flash: number };
 }
 
 /** Skyward (World 2): the paper plane, the metamorphosis and the nest defense. */
@@ -94,7 +110,7 @@ export function freshDeep(): DeepSave {
   };
 }
 
-const CHARS: CharId[] = ['wren', 'cassius', 'keeper', 'painter', 'brine', 'pip', 'bramble', 'ilse', 'gallow', 'gardener', 'echo', 'fennimore'];
+const CHARS: CharId[] = ['wren', 'cassius', 'keeper', 'painter', 'brine', 'pip', 'bramble', 'ilse', 'gallow', 'gardener', 'echo', 'fennimore', 'mara'];
 
 export function freshState(now = Date.now(), seed = (Math.random() * 2 ** 31) | 0): GameState {
   const byWorld = {} as Record<WorldId, number>;
@@ -116,8 +132,16 @@ export function freshState(now = Date.now(), seed = (Math.random() * 2 ** 31) | 
     sky: freshSky(),
     grotto: freshGrotto(now),
     iron: freshIron(),
+    rush: freshRush(),
+    armada: freshArmada(),
+    small: freshSmall(),
+    refraction: freshRefraction(),
+    ledger: [],
+    account: freshAccount(),
+    wardrobe: freshWardrobe(),
+    collections: {},
     loops: 0,
-    settings: { quality: 'medium', reducedMotion: false },
+    settings: { quality: 'medium', reducedMotion: false, music: 1, sound: 1, shake: 1, flash: 1 },
   };
 }
 

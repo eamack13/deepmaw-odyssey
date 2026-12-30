@@ -337,3 +337,116 @@ for 3 s and measures kit triangles (20,604 today, 15,000 required), and prints w
   off with reduced motion.
 - **Saves:** three backups, one every ten minutes. A damaged save loads the newest backup. Two failed saves in a row show a
   warning with a save code; if storage is full, the oldest backups give way to the save itself.
+
+## 126. The Account watches, the worlds never report
+- **How it counts:** `systems/account.ts` reads numbers already in the save about once a second and turns growth into
+  experience. No world needs to know it exists, and a world that starts over in a new Facet takes nothing away.
+- **Old saves:** what was already done is worth experience on first sight, but never finishes that day's challenges.
+- **Pace:** level 100 needs about 95,000 XP. After it the climb starts over as a new Tide; levels keep paying.
+- **Challenges:** three a day and two a week, dealt from the date and the Portrait's seed, only from worlds already reached.
+  Missing a day costs nothing and there are no streaks to lose.
+- **Before the Reveal** it says nothing, so the disguise holds.
+
+## 127. One settings card, real sliders
+- Music, sound effects, shake and flashes have separate sliders (page elements, so keyboard and trackpad both work).
+  Calm motion always means no shake and at most 30% flashes. The Deep, the Nexus and the crossings obey them now.
+- A toast never covers an open panel: while one is open, toasts wait their turn along the bottom edge.
+
+## 128. Cosmetics are the only thing that can be traded
+- **The Wardrobe:** 24 colours for the suit, the helmet and the fish. Most cost Tide Marks and can be traded; a few are earned
+  (levels, skills) and cannot. What you wear goes over what the Portrait paints; feathers, rust, moss and salt still show.
+- **Trade Letters** open with Lamp VII, as the lamp table says. A copy of something you own arrives as half its price.
+- **Collections:** 28 ladders, 144 rungs, each worth experience. A rung earned stays earned in every Facet.
+
+## 129. Mother Brine keeps her stall
+- The 3D city had left her stall shuttered, though Chapter I says you meet her. She now stands behind an open counter with
+  Mortimer on her shoulder, with her original scenes and her Market, and she calls out as you pass.
+
+## 130. Foundations for the last four worlds
+- The Rush, the Grey Armada, the Small World and the Refraction each have their own part of the save, a Light rule and a
+  registered realm, laid down before anyone builds them, so four builders never edit the same shared file.
+- New parts of the save need no version bump: `withDefaults` fills them, and a unit test loads an old save to prove it.
+- Nothing in the city leads to a world until it is built and tested.
+131. **Order of work, set by the owner (2026-12-30):** Iron Tide, the hub overhaul, then the rest. Learn to Fly returns to
+    2D with the 3D models rendered flat as sprites, later; `wip/flight` keeps its art, not its 3D presentation.
+132. **"Kafkaesque" means the city's logic, not a horror skin:** an endless, polite bureaucracy. Counters that are closed
+    for your convenience, corridors that lead back to themselves, forms about you that were filled in before you came,
+    officials who are kind and cannot help. Original places and words; no names or scenes from Kafka's books.
+133. **Iron Tide combat rebuild comes straight after the hub** (2026-12-30), in the order of section 14 of
+    `docs/iron-tide-combat.md`. Each measured bug gets a failing test before its fix. It comes before Learn to Fly and the rest.
+134. **The Bureau of Arrivals** (2026-12-30) is the hub's Kafkaesque centre: a new district rather than changes to old ones. It
+    adds a clue to "Why does everyone act as if you are late?" and answers nothing (canon keeps the question open).
+135. **The hub's cost** (2026-12-30): the city's shadows are drawn once and kept, since nothing in it moves; whoever walks has a soft
+    shade underfoot. Feathers, seaweed, fountain drops and crowds are each drawn together. High quality went from 542 draw calls
+    a frame to about 300, with some 60 more people in the streets.
+136. **The gun sight is set for 200 m** (2026-12-30) until the range finder sets another range, so close shots land where you look.
+    Leaving the sight puts it back. Outside the sight the gun still works out the arc for you.
+137. **The sight sits straight above the gun, not above the leaning hull** (2026-12-30): otherwise shots drift sideways of the sight
+    by over a metre at long range whenever the tank leans.
+138. **The Range keeps no score** (2026-12-30): no scrap, no lives, nothing shoots back, and wrecks are replaced.
+139. **AgX instead of ACES in Iron Tide** (2026-12-30): compared in daylight and in flames. ACES burned fire cores and clouds to
+    flat white; AgX keeps their colour. The garage still uses ACES.
+140. **Three shadow maps made to act as one sun, and our own crease shading** (2026-12-30) instead of the CSM and N8AO add-ons: one
+    lookup per pixel on most of the screen, one final pass, nothing extra to download. The far map is redrawn every fourth frame.
+141. **A tree is one draw, and all far trees together are one more** (2026-12-30): real branches near you (185 m on High, 150 on
+    Medium, 90 on Low; up to three times that through the sight), painted cards beyond, from eight sides and from above.
+142. **Planes are never turned round at the edge of the map** (2026-12-30, the owner's request; replaces the pilot who banked for
+    home). The same hills and river are carried on past the edge in every direction, laid in squares as you fly.
+143. **The enemy's head is four plain files** (2026-12-30): `ai/nav.ts`, `driver.ts`, `senses.ts`, `gunner.ts`, joined by `ai/brain.ts`. No drawing in
+    any of them. Crews share one report board per side, and a report takes 1.5 s to reach the others. F4 shows it all (`ai/minds.ts`).
+144. **Beached tanks can claw free, and railings do not stop shells** (2026-12-30). A hull lying on a bank with its wheels in the air used to
+    be stuck for good, for the player too; bridges now have earth ramps at both ends, so there is no lip to climb.
+145. **One ground for eyes, tracks and shells** (2026-12-30). The drawn mesh, `heightAt` and the physics now split every square of ground the same
+    way (they differed by up to 2 m). cannon-es also tested only two of a square's four corners before a ray could hit it, so about 1 short ray
+    in 20 (a wheel, a step of a shell) went through a hillside; `physics.ts` gives it all four.
+146. **Springs by weight** (2026-12-30). The Maus bobs at 1.2 times a second as the document asks; lighter tanks ride stiffer (up to 2.3).
+147. **Ramming** (2026-12-30): damage goes with speed squared and the other's share of the weight, never over 35% of a tank at once, never between
+    friends. A tank pushed by one 1.6 times its weight skids instead of holding like a post.
+148. **Armour is cut from the drawn tank, and one function decides every shot** (2026-12-30). `war/armour.ts` takes its plates from the shapes the
+    player sees (within 10 cm), so turrets can be hit and slopes count. The sight, the shell and the enemy gunners all ask the same `shoot()`, so
+    they cannot disagree. There is no random roll. One hit never takes more than 35% of the Maus.
+149. **The hit camera** (2026-12-30): 1.5 s, under the map (or in the dark corner of the sight), can be switched off on the pause card. Drawn only for
+    shots of yours that go through.
+150. **The convoy keeps behind the Maus, and the lantern must be attacked from close by** (2026-12-30). The better enemy won both missions by itself
+    in under 200 s: the carriers drove out in front, and four tanks shelled the lantern from 420 m. Raiders now have to come within 95 m of it.
+151. **Crews have a grade** (2026-12-30): green in the first three missions, regular after, veteran in the heroic ones. It changes how fast they react
+    and how well they lay the gun, never health, damage or what they know. Fewer attack at once in the normal missions too.
+152. **Bridges gather a tank in** (2026-12-30): a hull about to catch a corner on an end post slides to the middle and straightens, for every tank.
+153. **The aiming circle is the only chance in a shot** (2026-12-30), for the enemy as well: they wait for the gun to steady before firing. Below 5 pixels
+    the circle is not drawn, since it would hide the mark. At the sight the gun's own cloud is left out and drawn thin on the glass.
+154. **A supply carrier never dies to one shell** (2026-12-30): two of four were lost in a blink to shells from over 300 m, which the player could do nothing
+    about. A hit takes at most 35%, its cargo burns instead of blowing up, and a carrier shot at while it waits pulls back for nine seconds.
+155. **No shader reads more than sixteen textures** (2026-12-30). On the owner's machine the ground of Iron Tide was missing on Medium and High: its shader read
+    seventeen, and most graphics cards refuse that. The test machine allows thirty-two and the tests ran on Low, so nothing noticed. The six bump maps are now
+    layers of one texture (twelve in all), every browser test reports a shader over sixteen, and test 28 plays Medium and High.
+156. **How the crews fight** (2026-12-30): each weighs about two dozen places and takes the best; a commander for each side hands out jobs every three seconds
+    (cover fire, going round, holding, reserve), attacks in pushes, and lets only two, three or four aim at the player at once. Green crews push less often.
+    The first battle leans the player's way on normal (enemy reserves 800, slower waves). A tank lying on its side rights itself after four seconds.
+157. **Flying comes before section 14's step 6** (2026-12-30): fighters can only use height and speed if the plane has real lift and drag, so section 7's
+    flight model and the fighter AI were built together, straight after the tank AI. The plane follows the document's table (dive pull-outs measured at 120 m/s).
+158. **Balance, normal only** (2026-12-30): Rustwater's clock is 11 minutes; at Low Lantern the next attack waits until fewer than four are left, and the last
+    one or two give up after two and a half minutes; the 6:15's engine has 3800 health. Heroic keeps its numbers except Rustwater's clock (7 minutes).
+159. **Pop-ups wait during a battle** (2026-12-30): rewards and lore notices are shown once it is over, never across the view.
+160. **A plane lands itself on L** (2026-12-30): flying a slope by hand on a trackpad is fiddly, so one key (or button) brings the plane in, on every battlefield, and any hand
+    on the stick takes it back. The landing strip mends and rearms. Enemies leave you alone when you are low over your own strip.
+161. **The strip is for coming back, not for setting out** (2026-12-30): taking off still puts you at 220 m at once. A run along the strip follows every landing.
+162. **What fools a missile** (2026-12-30): real guidance at 22 g cannot be out-turned by this plane, so its eye is fooled by a turn that starts suddenly in the last second and
+    a half, not by one it has had time to get used to. Flares work from 750 m in, unless it is straight ahead or astern. No dice for the turn: the same turn always works.
+163. **B drops one bomb; held, the rest follow a quarter of a second apart** (2026-12-30), so there is no switch to remember.
+164. **Ruts, crown and ditch are shaded, not modelled** (2026-12-30): a map of the distance to the road gives the ground its ruts and crumbling edges. A finer mesh round the
+    camera would show a few centimetres more and cost a second terrain; the physics ground is the ground you see.
+165. **The battle screen is clear by default** (2026-12-30): no panels and no button row for a keyboard player; buttons come with touch, with Tab, or when the pointer goes to
+    their corner. What has not changed for a while fades. N hides the map.
+166. **A tank dies of what was hit** (2026-12-30): ammunition throws the turret, fuel or engine burns, crew slumps, anything else is a blast. No dice. Your own wreck stays
+    where it fell; you are back on the road behind it in 7.5 s.
+167. **Two hazes, only in Iron Tide** (2026-12-30): a thin blue one with distance and a pale one lying in the valley, written into three.js's fog and switched on by a fog
+    density below zero, so no other realm's picture changes.
+168. **Sounds and strengths live in `war/feel.ts`** (2026-12-30): layers per sound, everything outside arrives at 340 m/s, the air takes the high notes first, 24 voices at most.
+169. **Houses are one batch per material** (2026-12-30): about 180 draws became about 12; a broken house swaps its own piece of the batch.
+170. **A card with the orders stands before each battle** (2026-12-30) until every shader is compiled, instead of a black first frame.
+171. **You are warned, then fought** (2026-12-30): a crew that lays its gun on you shows a glint and a tone for 0.6 s, and the first shell of a crew you had not noticed lands
+    beside you. In exchange the enemy now really does fight you: two, three or four at a time, picked from those who have seen you.
+172. **A tank is one skin, the far land one batch** (2026-12-30): hull, belts, turret, gun and barrel are bones of a single mesh, so Medium draws about 247 things, not 369.
+173. **The picture shrinks before the game slows** (2026-12-30): in Iron Tide, late frames lower the render size in tenths (never under 65%); it recovers slowly and backs off
+    when a step up does not hold. It is off in browser tests, which draw in software.
+174. **The 6:15 stops three times for water on normal** (2026-12-30), and one gun fewer aims at you there: the better enemy had made the train slip by.

@@ -36,6 +36,10 @@ export interface DeepEnv {
     onEvent(kind: string, data?: any): void;
     openSaveCodes(): void;
     sessionNumber(): number;
+    /** how much shake and flash the player wants, 0..1 */
+    feel(): { shake: number; flash: number };
+    /** extra pearls for a finished dive, from the Swimming skill (none before the Reveal) */
+    swimPerk(pearls: number): number;
   };
 }
 
@@ -76,6 +80,7 @@ export interface DeepAPI {
   endInputFrame(): void;
   audio: {
     audioInit(): void;
+    duck(sec: number, to?: number): void;
     tone(freq: number, dur: number, type?: OscillatorType, vol?: number, slide?: number, delay?: number, filt?: number, bus?: AudioNode | null, at?: number): void;
     noise(dur: number, vol: number, freq: number, q?: number, type?: BiquadFilterType, delay?: number, sweep?: number, bus?: AudioNode | null, at?: number): void;
     musicSet(cfg: MusicCfg | null): void;
@@ -97,7 +102,8 @@ export interface DeepAPI {
     rr(x: number, y: number, w: number, h: number, r: number): void;
     pearlCount(x: number, y: number, n: number, size?: number, align?: string): void;
     showToast(s: string, col?: string): void;
-    drawToasts(dt: number): void;
+    /** low: one at a time along the bottom edge, so a toast never covers an open panel */
+    drawToasts(dt: number, low?: boolean): void;
     drawUIParts(dt: number): void;
     menuBackdrop(t: number, depth?: number): void;
     heroPreview(x: number, y: number, s: number, t: number, o?: any): void;

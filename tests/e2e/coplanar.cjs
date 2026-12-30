@@ -1,0 +1,16 @@
+// Same-facing surfaces lying in one plane and covering each other flicker as the camera moves ("overlapping in spots", Feedback #6).
+// Runs inside the page: every triangle of the static city, grouped by its plane; a pair counts where it is out in the open.
+module.exports = () => {
+  const p=window.__odyssey.current.debug.plaza,V=p.camera.position.constructor,cells=new Map(),A=new V(),B=new V(),C=new V(),e=new V(),f=new V(),n=new V();let tri=0;p.scene.updateMatrixWorld(true);
+const skip=new Set();[...p.people.map(q=>q.model.group),p.diverModel.group].forEach(o=>o.traverse(c=>skip.add(c)));
+p.scene.traverseVisible(m=>{if(!m.isMesh||skip.has(m)||m.isInstancedMesh||m.geometry.isInstancedBufferGeometry||m.isSkinnedMesh||['sky','farCity','water','puddles'].includes(m.name))return;const mt=[].concat(m.material)[0];if(!mt||mt.visible===false||mt.transparent)return;const P=m.geometry.getAttribute('position'),I=m.geometry.index,N=I?I.count:P.count;for(let i=0;i<N;i+=3){const q=k=>I?I.getX(i+k):i+k;A.fromBufferAttribute(P,q(0)).applyMatrix4(m.matrixWorld);B.fromBufferAttribute(P,q(1)).applyMatrix4(m.matrixWorld);C.fromBufferAttribute(P,q(2)).applyMatrix4(m.matrixWorld);e.subVectors(B,A);f.subVectors(C,A);n.crossVectors(e,f);const a=n.length()/2;if(a<.02)continue;n.normalize();if(n.y<-.5||Math.hypot(A.x-10,A.z)>75)continue;tri++;const d=n.dot(A),ax=Math.abs(n.x)>.7?0:Math.abs(n.y)>.7?1:2;const t={d,n:n.clone(),c:[A,B,C].map(v=>ax===0?[v.z,v.y]:ax===1?[v.x,v.z]:[v.x,v.y]),m:m.name+'|'+(mt.name||mt.color?.getHexString()),w:[(A.x+B.x+C.x)/3,(A.y+B.y+C.y)/3,(A.z+B.z+C.z)/3],a};for(const o of [0,1]){const k=[Math.round(n.x*50),Math.round(n.y*50),Math.round(n.z*50),Math.floor(d/.004+o*.5),o].join();let l=cells.get(k);if(!l)cells.set(k,l=[]);l.push(t)}}});
+const inT=(p,t)=>{const s=(a,b)=>(p[0]-b[0])*(a[1]-b[1])-(a[0]-b[0])*(p[1]-b[1]);const x=s(t[0],t[1]),y=s(t[1],t[2]),z=s(t[2],t[0]);return (x>1e-4&&y>1e-4&&z>1e-4)||(x<-1e-4&&y<-1e-4&&z<-1e-4)};
+const hits={},seen=new Set();for(const l of cells.values()){if(l.length>4000)continue;l.sort((a,b)=>Math.min(...a.c.map(q=>q[0]))-Math.min(...b.c.map(q=>q[0])));for(let i=0;i<l.length;i++){const a=l[i],a1=Math.max(...a.c.map(q=>q[0]));for(let j=i+1;j<l.length;j++){const c=l[j];if(Math.min(...c.c.map(q=>q[0]))>a1)break;if(Math.abs(a.d-c.d)>.0015)continue;
+ // a grid of samples in the smaller
+ const s=a.a<c.a?a:c,o=s===a?c:a;let k=0;for(const [u,v] of [[.33,.33],[.6,.2],[.2,.6],[.2,.2],[.1,.8],[.8,.1],[.1,.1]]){const q=[0,1].map(z=>s.c[0][z]*(1-u-v)+s.c[1][z]*u+s.c[2][z]*v);if(inT(q,o.c))k++}if(k<2)continue;
+ // is it in the open? 4 cm out from the face, not inside a wall
+ const w=s.w,y=w[1]+s.n.y*.04;const x=w[0]+s.n.x*.06,z=w[2]+s.n.z*.06;if(p.world.near(x,z).some(b=>x>b.x0&&x<b.x1&&z>b.z0&&z<b.z1&&y>b.y0&&y<b.y1&&b.tag!=='barrier'))continue;
+ const key=a.m+' + '+c.m+' n'+[s.n.x,s.n.y,s.n.z].map(v=>Math.round(v)).join();const at=w.map(v=>v.toFixed(1)).join(',');const id=key+at;if(seen.has(id))continue;seen.add(id);const h=hits[key]??={k:0,area:0,at:[]};h.k++;h.area+=s.a;if(h.at.length<4)h.at.push(at)}}}
+
+  return { faces: tri, spots: Object.entries(hits).filter(([, h]) => h.area / h.k > 0.2).map(([k, h]) => `${h.area.toFixed(1)} m2 x${h.k} ${k} @ ${h.at.join(' ; ')}`) };
+};

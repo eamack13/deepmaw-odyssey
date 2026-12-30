@@ -1,7 +1,7 @@
 // Iron Tide's ground and tanks (overhaul §6): grass where grass should be, tracks that press it flat, tanks built right.
 import { beforeAll, describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { generate, N, CELL, HALF, SIZE, heightAt } from '../../src/realms/irontide/war/terrain';
+import { generate, groundHit, N, CELL, HALF, SIZE, heightAt } from '../../src/realms/irontide/war/terrain';
 import { Marks, ROAD, grassAt, groundAt, roadMap } from '../../src/realms/irontide/war/ground';
 import { makeTank, tankSize, tankTracks, type TankKind } from '../../src/realms/irontide/war/tankModel';
 
@@ -57,4 +57,17 @@ describe('the tanks', () => {
     // rolling forward, the front of a wheel goes down
     m.run[0] = m.run[1] = 0.001; m.roll(); W.getMatrixAt(3, M4); const f0 = new THREE.Vector3(0, 0, 1).transformDirection(M4).y; m.run[0] = m.run[1] = 0.1; m.roll(); W.getMatrixAt(3, M4); expect(new THREE.Vector3(0, 0, 1).transformDirection(M4).y).toBeLessThan(f0); void y0; void y1;
   });
+});
+
+describe('the crosshair on open ground', () => {
+  it('always finds the ground it is looking at, at shallow angles too', () => {
+    for (let i = 0; i < 60; i++) {
+      const x = -300 + (i * 97) % 600, z = -300 + (i * 53) % 600, a = i * 0.7, o = new THREE.Vector3(x, heightAt(T, x, z) + 3.4, z);
+      const d = new THREE.Vector3(Math.cos(a), -0.02 - (i % 5) * 0.05, Math.sin(a)).normalize(), p = groundHit(T, o, d, 1, 2800);
+      if (!p) { const e = o.clone().addScaledVector(d, 2800); expect(Math.abs(e.x) > HALF || Math.abs(e.z) > HALF).toBe(true); continue; }
+      expect(Math.abs(p.y - heightAt(T, p.x, p.z))).toBeLessThan(0.05);
+      for (let q = 1; q < p.distanceTo(o) - 0.5; q += 1) { const m = o.clone().addScaledVector(d, q); expect(m.y).toBeGreaterThan(heightAt(T, m.x, m.z) - 0.6); }
+    }
+  });
+  it('looking up at the sky meets nothing', () => { expect(groundHit(T, new THREE.Vector3(0, heightAt(T, 0, 0) + 300, 0), new THREE.Vector3(0, 0.6, 0.8), 1, 2800)).toBe(null); });
 });

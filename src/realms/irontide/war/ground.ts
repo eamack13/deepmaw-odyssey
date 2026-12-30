@@ -5,13 +5,9 @@
 //  Grass  two instanced patches (near: bent blades; far: single wide ones) laid out in tiles round the camera. The graphics
 //         card stands each tuft on the terrain, sways it and presses it down, so the processor only picks the tiles.
 import * as THREE from 'three';
-import { SIZE, N, CELL, HALF, mulberry, type Terrain } from './terrain';
+import { SIZE, N, CELL, HALF, heightAt as groundAt, mulberry, inPlot, type Terrain } from './terrain';
 
-/** the ground's height on the triangles that are actually drawn (heightAt is bilinear, which can float or sink by decimetres) */
-export function groundAt(T: Terrain, x: number, z: number) {
-  const fx = Math.max(0, Math.min(N - 1.001, (x + HALF) / CELL)), fz = Math.max(0, Math.min(N - 1.001, (z + HALF) / CELL)), i = Math.floor(fx), j = Math.floor(fz), u = fx - i, w = fz - j, H = T.h, o = j * N + i;
-  return u + w < 1 ? H[o] + u * (H[o + 1] - H[o]) + w * (H[o + N] - H[o]) : H[o + N + 1] + (1 - u) * (H[o + N] - H[o + N + 1]) + (1 - w) * (H[o + 1] - H[o + N + 1]);
-}
+export { heightAt as groundAt } from './terrain';
 /** the road as a smooth line, not a staircase of height samples: 0..255 at every 2.3 m, for the ground and the grass alike */
 export const ROAD = 1024;
 export function roadMap(T: Terrain) {
@@ -24,9 +20,29 @@ export function roadMap(T: Terrain) {
   }
   return M;
 }
+/** which side of the road's middle, and how far: 128 on the line itself, 14 a metre. A distance without a side cannot be
+ *  read between two samples across the middle; this can, so the ruts run true at 2.3 m a sample. */
+export function sideMap(T: Terrain) {
+  const M = new Uint8Array(ROAD * ROAD), D = new Float32Array(ROAD * ROAD).fill(1e9), px = SIZE / ROAD, w = 14;
+  for (let i = 0; i < T.road.length - 1; i++) {
+    const [ax, az] = T.road[i], [bx, bz] = T.road[i + 1], dx = bx - ax, dz = bz - az, L = dx * dx + dz * dz || 1, lo = (v: number) => Math.max(0, Math.floor((v - w + HALF) / px)), hi = (v: number) => Math.min(ROAD - 1, Math.ceil((v + w + HALF) / px));
+    for (let j = lo(Math.min(az, bz)); j <= hi(Math.max(az, bz)); j++) for (let k = lo(Math.min(ax, bx)); k <= hi(Math.max(ax, bx)); k++) {
+      const x = (k + 0.5) * px - HALF, z = (j + 0.5) * px - HALF, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L)), d = Math.hypot(x - ax - dx * t, z - az - dz * t), o = j * ROAD + k;
+      if (d < D[o]) { D[o] = d; M[o] = Math.max(0, Math.min(255, Math.round(128 + 14 * d * Math.sign((x - ax) * dz - (z - az) * dx)))); }
+    }
+  }
+  return M;
+}
+/** two maps in one picture for the graphics card: red the road, green the crops (wheat bright, plough dark, pasture none) */
+export function landMap(T: Terrain) {
+  const M = roadMap(T), out = new Uint8Array(ROAD * ROAD * 4), px = SIZE / ROAD; for (let i = 0; i < M.length; i++) out[i * 4] = M[i];
+  for (const p of T.plots) if (p.crop !== 'pasture') { const r = Math.hypot(p.w, p.d) + 2, lo = (v: number) => Math.max(0, Math.floor((v - r + HALF) / px)), hi = (v: number) => Math.min(ROAD - 1, Math.ceil((v + r + HALF) / px));
+    for (let j = lo(p.z); j <= hi(p.z); j++) for (let k = lo(p.x); k <= hi(p.x); k++) { const [u, v] = inPlot(p, (k + 0.5) * px - HALF, (j + 0.5) * px - HALF), e = Math.min(p.w - Math.abs(u), p.d - Math.abs(v)), q = Math.max(0, Math.min(1, (e - 1.2) / 2.5)); if (q > 0) out[(j * ROAD + k) * 4 + (p.crop === 'wheat' ? 1 : 2)] = Math.round(q * 255); } }
+  return out;
+}
 /** how much grass grows at a height sample, 0..1 (the road is cut out separately) */
 export function grassAt(T: Terrain, k: number) {
-  const s = T.splat, bare = Math.max(s[k * 4 + 1] * 1.6, s[k * 4 + 3] * 0.75, s[k * 4] * 0.8);
+  const s = T.splat, up = T.h[k] - T.waterY, bare = Math.max(s[k * 4 + 1] * 1.6, s[k * 4 + 3] * Math.max(0, Math.min(1, (4.6 - up) / 2.4)), s[k * 4] * 0.8);
   return T.h[k] < T.waterY + 0.6 ? 0 : Math.max(0, Math.min(1, 1 - bare));
 }
 
@@ -106,7 +122,11 @@ export class Marks {
 export const FIELD = `
 float hsh(vec2 p){ p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
 float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hsh(i), hsh(i + vec2(1, 0)), f.x), mix(hsh(i + vec2(0, 1)), hsh(i + vec2(1, 1)), f.x), f.y); }
-vec3 fieldTint(vec2 wp){ return mix(vec3(0.60, 0.72, 0.42), vec3(0.98, 0.88, 0.62), vn(wp / 120.0) * 0.65 + vn(wp / 31.0) * 0.35); }`;
+// the same noise on turned, bent ground: a plain grid of it lines up in rows a kilometre off
+vec2 bent(vec2 p){ return mat2(0.8, 0.6, -0.6, 0.8) * p + (vec2(vn(p / 37.0), vn(p.yx / 41.0 + 7.0)) - 0.5) * 34.0; }
+vec3 fieldTint(vec2 wp){ vec2 q = bent(wp); return mix(vec3(0.62, 0.72, 0.50), vec3(0.96, 0.87, 0.68), vn(q / 120.0) * 0.6 + vn(mat2(0.5, 0.866, -0.866, 0.5) * q / 33.0) * 0.4); }
+// a field under a crop: k from the map of plots; wheat stands gold
+vec3 crop(vec3 c, float k){ return mix(c, vec3(dot(c, vec3(0.5, 0.5, 0.1))) * vec3(1.75, 1.32, 0.52), k); }`;
 
 const TILE = 8;
 function patch(tufts: number, blades: number, w: number, bend: boolean, seed: number) {
@@ -121,16 +141,16 @@ function patch(tufts: number, blades: number, w: number, bend: boolean, seed: nu
 export class Grass {
   readonly land: THREE.DataTexture; readonly group = new THREE.Group(); private layers: { mesh: THREE.Mesh; at: THREE.InstancedBufferAttribute; r0: number; r1: number }[] = [];
   private u: Record<string, THREE.IUniform>; private fr = new THREE.Frustum(); private pv = new THREE.Matrix4(); private box = new THREE.Box3();
-  constructor(private T: Terrain, private marks: Marks, quality: 'low' | 'medium' | 'high', calm: boolean, road: THREE.Texture) {
+  constructor(private T: Terrain, private marks: Marks, quality: 'low' | 'medium' | 'high', calm: boolean, road: THREE.Texture, sun = new THREE.Vector3(0, 1, 0)) {
     const d = new Float32Array(N * N * 4); for (let k = 0; k < N * N; k++) { const i = k % N, j = Math.floor(k / N), H = T.h; d[k * 4] = H[k]; d[k * 4 + 1] = (H[k - (i ? 1 : 0)] - H[k + (i < N - 1 ? 1 : 0)]) / (2 * CELL); d[k * 4 + 2] = (H[k - (j ? N : 0)] - H[k + (j < N - 1 ? N : 0)]) / (2 * CELL); d[k * 4 + 3] = grassAt(T, k); }
     const land = new THREE.DataTexture(d, N, N, THREE.RGBAFormat, THREE.FloatType); land.needsUpdate = true; this.land = land;
     const far = quality === 'low' ? 36 : quality === 'high' ? 88 : 62, near = quality === 'low' ? 0 : quality === 'high' ? 26 : 17;
-    this.u = { tRoad: { value: road }, tLand: { value: land }, tMark: { value: marks.map }, uC: { value: marks.centre }, uT: { value: 0 }, uEye: { value: new THREE.Vector3() }, uFar: { value: far }, uWind: { value: calm ? 0.25 : 1 } };
+    this.u = { tRoad: { value: road }, tLand: { value: land }, tMark: { value: marks.map }, uC: { value: marks.centre }, uT: { value: 0 }, uEye: { value: new THREE.Vector3() }, uSun: { value: sun }, uFar: { value: far }, uWave: { value: Array.from({ length: 4 }, () => new THREE.Vector4(0, 0, -99, 0)) }, uWind: { value: calm ? 0.25 : 1 } };
     const mat = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
     mat.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, this.u);
       sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
-attribute vec4 aA; attribute vec4 aB; attribute vec2 iTile; uniform highp sampler2D tLand; uniform sampler2D tMark; uniform sampler2D tRoad; uniform vec2 uC; uniform float uT; uniform vec3 uEye; uniform float uFar; uniform float uWind; varying vec3 vCol; ${FIELD}
+attribute vec4 aA; attribute vec4 aB; attribute vec2 iTile; uniform highp sampler2D tLand; uniform sampler2D tMark; uniform sampler2D tRoad; uniform vec2 uC; uniform float uT; uniform vec3 uEye; uniform vec3 uSun; uniform vec4 uWave[4]; uniform float uFar; uniform float uWind; varying vec3 vCol; ${FIELD}
 vec4 gLand; vec3 gPos; vec3 gNor;
 void blade(){
   vec2 tuft = iTile + aA.xy, g = (tuft + ${HALF.toFixed(1)}) / ${CELL.toFixed(5)}, f = fract(g); ivec2 c = ivec2(clamp(floor(g), 0.0, ${(N - 2).toFixed(1)}));
@@ -138,22 +158,33 @@ void blade(){
   float y = f.x + f.y < 1.0 ? a.x + f.x * (b.x - a.x) + f.y * (d.x - a.x) : e.x + (1.0 - f.x) * (d.x - e.x) + (1.0 - f.y) * (b.x - e.x);
   gLand = mix(mix(a, b, f.x), mix(d, e, f.x), f.y); float rnd = hsh(tuft * 7.31), t = aA.z;
   float dist = distance(tuft, uEye.xz), lush = 0.55 + 0.75 * vn(tuft / 9.0);
-  gLand.w *= 1.0 - smoothstep(0.12, 0.5, texture2D(tRoad, tuft / ${SIZE.toFixed(1)} + 0.5).x);
+  vec4 plot = texture2D(tRoad, tuft / ${SIZE.toFixed(1)} + 0.5); float verge = smoothstep(0.30, 0.72, plot.x + (vn(tuft / 2.6) - 0.5) * 0.5); gLand.w *= 1.0 - verge; gLand.w *= 1.0 - plot.z * 0.93; gLand.w = max(gLand.w, plot.y);
   float grow = smoothstep(rnd * 0.8, rnd * 0.8 + 0.2, gLand.w) * (1.0 - smoothstep(uFar * 0.6, uFar, dist + rnd * uFar * 0.18));
   vec2 muv = (tuft - uC) / ${SPAN.toFixed(1)} + 0.5; vec4 mk = texture2D(tMark, muv); if (muv.x < 0.0 || muv.y < 0.0 || muv.x > 1.0 || muv.y > 1.0) mk.x = 0.0;
-  float h = 0.46 * aB.y * lush * grow; vec2 dir = vec2(sin(aB.x), cos(aB.x)), root = tuft + dir * aB.w * (1.0 + t);
+  // three heights in one field: short turf, the blades, and here and there a tall seed head or a broad weed
+  float kind = hsh(tuft * 5.13 + 2.0), stand = smoothstep(0.45, 0.75, vn(tuft / 17.0 + 3.0)), seed = step(0.93, kind) * stand * (1.0 - plot.y), weed = step(kind, 0.05) * (1.0 - plot.y);
+  float h = 0.42 * aB.y * mix(lush * mix(0.62, 1.15, stand), 1.75, plot.y) * mix(1.0, 0.45, smoothstep(0.02, 0.3, plot.x)) * (1.0 + 0.75 * seed - 0.35 * weed) * grow; vec2 dir = vec2(sin(aB.x), cos(aB.x)), root = tuft + dir * aB.w * (1.0 + t);
   // the wind: slow gusts crossing the field, and a quick flutter in each blade
   float gust = vn(tuft / 13.0 - vec2(uT * 0.9, uT * 0.35)), sway = (gust * gust * 0.9 + 0.12 * sin(uT * 3.1 + rnd * 40.0 + tuft.x)) * uWind;
   vec2 lean = dir * aB.z * 0.55 + vec2(0.92, 0.38) * sway * 0.75; vec2 push = (mk.yz * 2.0 - 1.0) * 1.1 + dir * 0.5;
-  lean = mix(lean, push, mk.x); h *= mix(1.0, 0.5, mk.x); if (mk.x > 0.95) h = 0.0; // a floor or a crater: nothing grows
+  for (int i = 0; i < 4; i++) { float age = uT - uWave[i].z; if (age > 1.6) continue; vec2 o = tuft - uWave[i].xy; float d = length(o), front = age * 34.0, R = 15.0 * uWave[i].w; if (d > R * 1.4 || d > front) continue; float hit = exp(-(front - d) / 9.0 * 1.1) * (1.0 - smoothstep(R * 0.4, R * 1.4, d)); lean += o / max(d, 0.5) * hit * 1.5; }
+  lean *= min(1.0, 1.25 / max(length(lean), 0.01)); lean = mix(lean, push, mk.x); h *= mix(1.0, 0.5, mk.x); if (mk.x > 0.95 || max(abs(tuft.x), abs(tuft.y)) > ${(HALF - 2).toFixed(1)}) h = 0.0; // a floor or a crater: nothing grows
   float up = mix(sqrt(max(0.1, 1.0 - dot(lean, lean) * 0.5)), 0.12, mk.x);
-  vec2 side = vec2(dir.y, -dir.x); float wide = aA.w * (0.6 + 0.4 * grow) * step(0.02, grow) * (1.0 + dist * 0.028);
+  vec2 side = vec2(dir.y, -dir.x); float wide = aA.w * (1.0 + 1.9 * weed - 0.45 * seed * step(t, 0.9)) * (0.6 + 0.4 * grow) * step(0.02, grow) * (1.0 + dist * 0.028);
   gPos = vec3(root.x + side.x * wide + lean.x * h * t * t, y - 0.03 + h * t * up, root.y + side.y * wide + lean.y * h * t * t);
   gNor = normalize(vec3(gLand.y + lean.x * 0.25 * t, 1.0, gLand.z + lean.y * 0.25 * t));
   vec3 base = fieldTint(tuft); float dry = smoothstep(0.62, 0.9, rnd * 0.5 + vn(tuft / 5.0) * 0.5);
-  vCol = mix(vec3(0.17, 0.19, 0.045), vec3(0.40, 0.32, 0.13), dry * 0.7) * base * 1.35 * mix(0.5, 1.3, t) * (0.85 + 0.3 * rnd) * (1.0 + sway * 0.35 * t);
-  vCol = mix(vCol, vec3(0.16, 0.12, 0.06), mk.x * 0.55);
-  float fl = hsh(tuft * 3.7 + 5.0); if (fl > 0.985 && t > 0.9 && mk.x < 0.3 && dist < 40.0) vCol = fl > 0.995 ? vec3(0.75, 0.10, 0.05) : fl > 0.99 ? vec3(0.85, 0.80, 0.68) : vec3(0.80, 0.55, 0.08); // wildflowers
+  // its roots take the colour of the soil it stands in, and its tip is only a little brighter than the field: from a tank's
+  // height it is one meadow, not a thousand separate blades
+  vec3 field = vec3(0.122, 0.150, 0.045) * base * 1.9;
+  vCol = mix(field, vec3(0.30, 0.25, 0.12), dry * 0.55) * mix(0.62, 1.22, t) * (0.9 + 0.2 * rnd) * (1.0 + sway * 0.3 * t);
+  vCol = mix(vCol, vec3(0.34, 0.27, 0.15) * (0.7 + 0.5 * t), seed * (0.35 + 0.6 * step(0.5, t))); vCol = mix(vCol, vec3(0.085, 0.135, 0.040) * (0.7 + 0.6 * t), weed);
+  vCol = mix(vCol, field * 1.3, smoothstep(uFar * 0.12, uFar * 0.7, dist) * 0.8);
+  vCol = mix(vCol, vec3(0.52, 0.36, 0.11) * mix(0.35, 1.25, t) * (0.85 + 0.3 * rnd), plot.y); vCol = mix(vCol, vec3(0.16, 0.12, 0.06), mk.x * 0.55);
+  vCol *= mix(vec3(1.0), vec3(0.62, 0.65, 0.66), plot.w);
+  // the sun behind it shines through the blade
+  vec3 look = normalize(vec3(tuft.x, y, tuft.y) - uEye); vCol *= 1.0 + 0.75 * pow(max(dot(look, uSun), 0.0), 2.0) * (0.45 + 0.55 * t);
+  float fl = hsh(tuft * 3.7 + 5.0); if (plot.y < 0.2 && fl > 0.985 && t > 0.9 && mk.x < 0.3 && dist < 40.0) vCol = fl > 0.995 ? vec3(0.75, 0.10, 0.05) : fl > 0.99 ? vec3(0.85, 0.80, 0.68) : vec3(0.80, 0.55, 0.08); // wildflowers
 }`).replace('#include <beginnormal_vertex>', 'blade(); vec3 objectNormal = gNor;').replace('#include <begin_vertex>', 'vec3 transformed = gPos;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vCol;').replace('#include <color_fragment>', 'diffuseColor.rgb = vCol;')
         .replace('#include <normal_fragment_begin>', 'float faceDirection = 1.0; vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;'); // both sides of a blade are lit like the field
@@ -165,6 +196,9 @@ void blade(){
     add(patch(Math.round(560 * k), 3, 0.044, false, 4), near, far);
     this.group.name = 'grass';
   }
+  private nextWave = 0;
+  /** a gun goes off, or a shell: the grass lies down in a ring that runs outward */
+  wave(x: number, z: number, power: number) { const w = this.u.uWave.value as THREE.Vector4[]; w[this.nextWave++ % w.length].set(x, z, this.u.uT.value, power); }
   /** pick the tiles in view; the taller the camera flies, the less there is to see */
   update(dt: number, cam: THREE.Camera) {
     const c = cam.position, T = this.T; this.u.uT.value += dt; (this.u.uEye.value as THREE.Vector3).copy(c); this.group.visible = c.y - groundAt(T, c.x, c.z) < 45; if (!this.group.visible) return;

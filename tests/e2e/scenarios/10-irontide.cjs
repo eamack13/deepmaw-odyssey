@@ -17,7 +17,6 @@ function seed() {
 }
 module.exports.options = { storage: { 'deepmaw.odyssey': JSON.stringify(seed()) } };
 
-const MOTION = [1030 / 800 * 1280 - 1280, 443 / 500 * 800]; // where the button sits in a 1280 × 800 window
 module.exports.run = async (g) => {
   const R = (expr) => g.eval(new Function('const r = window.__odyssey.current; const S = window.__odyssey.state; ' + (expr.includes(';') ? expr : 'return ' + expr + ';')));
   await g.eval(() => { window.__odyssey.renderEvery = 6; });
@@ -34,10 +33,23 @@ module.exports.run = async (g) => {
   await g.shot('m6-02-gallow-on-the-radio');
   await runDialogue(g, [1]);
   await g.advance(0.3); await g.shot('m6-03-the-front');
-  // click the first battle on the map
-  const n0 = await g.eval(() => { const V = window.__odyssey.deep.V; return { x: V.w * 0.14, y: V.h * 0.6 }; });
-  await g.clickV(n0.x, n0.y); await g.advance(0.2);
-  assert(await R('r.debug.mode') === 'battle', 'clicking Kelpford starts the battle');
+  // the front: a closed road stays closed; the first battle is chosen and rolls out
+  const n3 = await R('r.debug.camp.nodePos(3)'); await g.clickV(n3.x, n3.y); await g.advance(0.1);
+  assert(await R('r.debug.camp.sel') === 0, 'a battle beyond the line cannot be chosen');
+  // the garage and the crew open from the tabs, and spend what you have
+  await R('S.wallet.mats.scrap = 45; S.iron.stripes = 1; return 1;'); await g.page.keyboard.press('Digit2'); await g.advance(0.3);
+  assert(await R('r.debug.camp.tab') === 'garage', '2 opens the garage');
+  for (let i = 0; i < 40 && !(await R('!!r.debug.camp.garage')); i++) await g.advance(0.1);
+  assert(await R('!!r.debug.camp.garage'), 'the garage builds its stage'); await g.shot('m6-03b-garage');
+  const sp = await g.eval(() => { const V = window.__odyssey.deep.V; return { x: 24 + 60, y: 92 + (V.h - 172) * (1 + 0.5) / 4 }; }); await g.clickV(sp.x, sp.y); await g.advance(0.1);
+  assert(await R('S.wallet.mats.scrap') === 0, 'scrap buys the shell hoist');
+  await g.page.keyboard.press('Digit3'); await g.advance(0.3); assert(await R('r.debug.camp.tab === "crew" && !r.debug.camp.garage'), '3 opens the crew, and the garage is put away'); await g.shot('m6-03c-crew');
+  const tr = await g.eval(() => { const V = window.__odyssey.deep.V, w = Math.min(268, (V.w - 48 - 54) / 4), h = Math.min(470, V.h - 210); return { x: V.w / 2 - (w * 4 + 54) / 2 + w / 2, y: 96 + h - 38 }; }); await g.clickV(tr.x, tr.y); await g.advance(0.1);
+  assert(await R('S.iron.stripes === 0 && S.iron.crew.loader === 1'), 'a stripe trains the loader');
+  await R('S.iron.crew.loader = 0; return 1;'); await g.page.keyboard.press('Digit1'); await g.advance(0.2);
+  await g.page.keyboard.press('Enter'); await g.advance(0.2); assert(await R('r.debug.mode') === 'orders', 'a card with the orders is up while the field is built'); await g.shot('m6-03d-orders');
+  for (let i = 0; i < 80 && await R('r.debug.mode') !== 'battle'; i++) await g.advance(0.15);
+  assert(await R('r.debug.mode') === 'battle' && await R('r.debug.battle.def.name') === 'Kelpford', 'Roll out starts Kelpford');
   // the rebuilt battle (Owner Playtest Feedback #1, item 1): software rendering here is slow, so draw rarely
   await g.eval(() => { window.__odyssey.renderEvery = 40; });
   const B = (js) => R('const b = r.debug.battle, v = r.debug.view, u = b.player; ' + js);
@@ -72,17 +84,18 @@ module.exports.run = async (g) => {
   const sh2 = await B('const s = b.shells.find((x) => x.owner === u); return s ? { vy: s.vel.y } : null;');
   if (sh2) assert(sh2.vy < sh.vy - 2, 'shells drop under gravity: ' + JSON.stringify([sh, sh2]));
   // armour: a glancing hit ricochets, a square hit penetrates
-  const arm = await B(`const e = b.units.find((x) => x.team === 1 && x.alive); const c = e.body.chassis, q = c.quaternion; const right = q.vmult(new (c.position.constructor)(1, 0, 0)), fwd = q.vmult(new (c.position.constructor)(0, 0, 1));
-    const P = b.unitPos(e), n = new P.constructor(right.x, right.y, right.z), hp0 = e.hp;
-    const glance = { pos: P.clone(), vel: new P.constructor(fwd.x, fwd.y, fwd.z).multiplyScalar(400).add(n.clone().multiplyScalar(-40)), team: 0, dmg: 400, pen: 270, splash: 0, owner: u, life: 5, kind: 'ap', bounced: 0 };
-    const r1 = b.hitTank(e, glance, P.clone(), n.clone()); const hp1 = e.hp;
-    const square = { pos: P.clone(), vel: n.clone().multiplyScalar(-400), team: 0, dmg: 400, pen: 270, splash: 0, owner: u, life: 5, kind: 'ap', bounced: 0 };
-    b.hitTank(e, square, P.clone(), n.clone()); return { r1, glanceDmg: hp0 - hp1, squareDmg: hp1 - e.hp };`);
+  const arm = await B(`const e = b.units.find((x) => x.team === 1 && x.alive && x.kind !== 'puffer'), p = b.stance(e), V = p.pos.constructor, at = (x, y, z) => new V(x, y, z).applyQuaternion(p.q), sp = e.st.spec, hp0 = e.hp;
+    const shell = (d) => ({ pos: new V(), vel: d.multiplyScalar(400), team: 0, dmg: 200, pen: 270, cal: 60, splash: 0, owner: u, life: 5, kind: 'ap', bounced: 0 }), side = at(sp.wid / 2, sp.hgt * 0.9, 0).add(p.pos);
+    const r1 = b.hitTank(e, shell(at(-0.2, 0, -1).normalize()), side.clone()); const hp1 = e.hp;
+    b.hitTank(e, shell(at(-1, 0, 0)), side.clone()); return { kind: e.kind, r1, glanceDmg: hp0 - hp1, squareDmg: hp1 - e.hp };`);
   assert(arm.r1 === 'bounce' && arm.glanceDmg === 0 && arm.squareDmg > 100, 'angled armour: ricochet vs penetration: ' + JSON.stringify(arm));
   // the scope: zoom, a range finder
   await g.page.keyboard.press('ShiftLeft'); await g.advance(1.2);
   assert(await B('return b.scope && v.range > 0;'), 'Shift opens the scope with a range finder');
   await g.shot('m6-06-scope'); await g.page.keyboard.press('ShiftLeft'); await g.advance(0.3);
+  // Esc stops the war, shows the controls, and lets go again
+  await g.page.keyboard.press('Escape'); await g.advance(0.3); const st0 = await B('return b.t;'); await g.advance(1); assert(await R('r.debug.paused') && await B('return b.t;') === st0, 'Esc pauses the battle'); await g.shot('m6-06b-pause');
+  await g.page.keyboard.press('Escape'); await g.advance(0.3); assert(!(await R('r.debug.paused')) && await R('r.debug.mode') === 'battle', 'Esc again carries on');
   // mines: lay one, drive an enemy onto it
   const minesBefore = await B('return u.mines;');
   await g.page.keyboard.press('KeyM'); await g.advance(0.3);
@@ -119,12 +132,13 @@ module.exports.run = async (g) => {
   await g.advance(0.1); assert(await B('const m = b.incoming(); return !!m && m.eta > 0 && m.eta < 4;'), 'an incoming missile is announced'); await g.shot('m6-07b-missile-warning');
   await g.advance(2.5); const hpHit = await B('return b.plane ? b.plane.a.hp : 0;');
   assert(hpHit > 0 && hpHit < 100, 'one missile hurts but never downs a healthy plane: ' + hpHit);
-  // the edge of the map: the pilot turns back instead of flying into the mountains
-  await B('const a = b.plane.a; a.hp = 1e6; a.maxHp = 1e6; a.pos.set(1000, 420, 0); a.q.setFromAxisAngle({ x: 0, y: 1, z: 0 }, Math.PI / 2); a.vel.set(95, 0, 0); return 1;');
-  await g.advance(9); assert(await B('return !!b.plane && Math.abs(b.plane.a.pos.x) < 1200 && b.plane.a.vel.x < 0;'), 'at the edge the plane turns for home');
+  // the edge of the map: nobody turns you round, and there is land under you as far as you go
+  await B('const a = b.plane.a; a.hp = 1e6; a.maxHp = 1e6; a.pos.set(1000, 900, 0); a.q.setFromAxisAngle({ x: 0, y: 1, z: 0 }, Math.PI / 2); a.vel.set(95, 0, 0); return 1;');
+  await g.advance(9); const out = await B('const p = b.plane.a.pos; b.W.update(0.01, r.debug.view.camera, b.unitPos(b.player)); return { x: p.x, vx: b.plane.a.vel.x, land: b.groundY(p.x, p.z), next: b.groundY(p.x + 5, p.z), tiles: b.W.wilds.all.instanceCount };');
+  assert(out.x > 1500 && out.vx > 50 && out.land > 0 && Math.abs(out.land - out.next) < 12 && out.tiles > 40, 'past the edge the plane flies on over real land: ' + JSON.stringify(out));
   // a crash brings you back to the Maus: no reset, no lost life
   const lives = await B('return b.lives;');
-  await B('b.plane.a.pos.y = b.plane.a.pos.y - 9999;'); await g.advance(0.3);
+  await B('b.plane.a.pos.y = b.plane.a.pos.y - 9999;'); await g.advance(0.3); assert(await B('return !!b.lastFlight && u.parked;'), 'the camera stays with the plane for a moment'); await g.advance(2.6);
   assert(await B('return !b.plane && !u.parked && b.state === "play";') && await B('return b.lives;') === lives, 'a plane crash returns you to the Maus without a reset');
   await g.shot('m6-08-back-in-the-maus');
   // being hit shows where from: a blow from behind and to the right marks that side, then fades
@@ -152,31 +166,5 @@ module.exports.run = async (g) => {
   await g.page.keyboard.press('Enter'); await g.advance(1.2);
   if (await R('S.iron.won[0] && !S.odyssey.flags.gallowFate && r.debug.dlg')) { await g.shot('m6-10-gallow'); await runDialogue(g, [0]); }
   assert(await R('S.iron.won[0]') && (await R('S.wallet.mats.scrap')) > 0, 'scrap and the win are saved');
-  // every mission type builds, runs and ends cleanly
-  for (const i of [1, 2, 3, 4]) {
-    await R(`r.debug.startBattle(${i})`); await g.advance(0.2);
-    assert(await R('r.debug.battle.def.kind') === ['assault', 'breakthrough', 'air', 'bridge', 'convoy'][i], 'mission ' + i + ' starts');
-    await R('r.debug.fastForward(8)');
-    assert(await R('r.debug.battle.state') === 'play', 'mission ' + i + ' runs');
-    await g.advance(0.1); await g.shot('m6-11-mission-' + i);
-    await R('r.debug.battle.end(true); r.debug.fastForward(1)'); await g.advance(0.2);
-    assert(await R('r.debug.mode') === 'results', 'mission ' + i + ' ends'); await g.page.keyboard.press('Enter'); await g.advance(0.3);
-    if (await R('!!r.debug.dlg')) await runDialogue(g, [0]);
-  }
-  // Lamp V
-  await R('S.iron.won = [true, true, true, true, false];');
-  await g.eval(() => { window.__odyssey.renderEvery = 6; });
-  await R('r.debug.goHome()'); await g.advance(2.5);
-  assert(await g.realm() === 'nexus3d', 'back through the Gate to the 3D city');
-  // the menu's Motion button: click it, and it stays
-  await g.advance(3.5); await R('r.debug.panel = "menu"'); await g.advance(0.3); await g.shot('m6-12-menu-motion');
-  const calm = await R('S.settings.reducedMotion'); await g.page.mouse.click(...MOTION); await g.advance(0.3);
-  assert(await R('S.settings.reducedMotion') === !calm, 'the Motion button switches reduced motion'); await g.page.mouse.click(...MOTION); await g.advance(0.3); await R('r.debug.panel = null');
-  await R('r.debug.talk("wren")');
-  assert(await R('r.debug.dlg && r.debug.dlg.scene.id') === 'wren_lamp5', 'Wren offers Lamp V');
-  await runDialogue(g); await g.advance(8.5);
-  assert(await R('r.debug.dlg && r.debug.dlg.scene.id') === 'wren_after_lamp5', 'after Lamp V');
-  await runDialogue(g);
-  assert(await R('S.odyssey.lampsLit') === 5, 'five lamps');
-  await g.advance(0.5); await g.shot('m6-10-five-lamps');
 };
+module.exports.seed = seed;

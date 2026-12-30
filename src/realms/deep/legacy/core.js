@@ -107,6 +107,8 @@ function audioInit() {
   } catch (e) { AC = null; }
 }
 function setMuted(m) { SAVE.muted = m; persist(); if (master) master.gain.value = m ? 0 : 0.7; }
+/** everything but the music drops away for `sec` seconds, then comes back */
+function duck(sec, to = 0.18) { if (!AC) return; const g = sfxBus.gain, t = AC.currentTime; g.cancelScheduledValues(t); g.setValueAtTime(0.9 * to, t + 0.05); g.setValueAtTime(0.9 * to, t + sec * 0.6); g.linearRampToValueAtTime(0.9, t + sec); }
 function tone(freq, dur, type = 'sine', vol = 0.2, slide = 0, delay = 0, filt = 0, bus = null, at = 0) {
   if (!AC || SAVE.muted) return;
   const t = at || AC.currentTime + delay, o = AC.createOscillator(), g = AC.createGain();

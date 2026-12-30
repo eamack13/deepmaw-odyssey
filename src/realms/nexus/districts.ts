@@ -128,7 +128,7 @@ export async function studioRow(c: DistrictCtx) {
   c.world.box(61.5, -8.35, 1.1, 5.3, -1, Y + 1.3); // the strip between the tower and the railing: sealed, no pocket
   c.spots.push({ id: 'tidewatch', kind: 'lm', pos: new THREE.Vector3(56.2, Y, -8), r: 1.6, label: 'The Tidewatch' });
   // quay railings: north edge, east end, the west edge either side of the bridge, behind the end house
-  railing(c, parts, 22, -11, 62, -11);
+  railing(c, parts, 22, -11, 39.6, -11); railing(c, parts, 44.4, -11, 62, -11); // open at the Bureau's causeway (bureau.ts)
   railing(c, parts, 62, -11, 62, 2);
   railing(c, parts, 22, -11, 22, -8.5);
   railing(c, parts, 22, -5.3, 22, -4);
@@ -172,11 +172,12 @@ export async function market(c: DistrictCtx) {
   placeKit(c.scene, 'town', 'fountain-round-detail', 'nexus', 37, Y, 14.5, 0, 2.4);
   c.world.box(37, 14.5, 4.4, 4.4, 0, Y + 1.15);
   const pool = new THREE.Mesh(new THREE.RingGeometry(1.05, 2.05, 28), new THREE.MeshStandardMaterial({ color: 0x0c1a22, roughness: 0.05, metalness: 0.8 })); pool.rotation.x = -Math.PI / 2; pool.position.set(37, Y + 0.95, 14.5); c.scene.add(pool);
+  const STALL_TOP = 0.86;
   // stalls: along the house fronts (between the doors) and along the canal railing
   const stall = (pack: string, name: string, x: number, z: number, r: number, w: number, d: number, s = 1) => { parts.push({ pack, name, m: at(x, Y, z, r, s) }); c.world.box(x, z, w, d, 0, Y + 2.6); };
   stall('qp', 'Stall_Empty', 28, 19.6, Math.PI, 2, 1.1);
   stall('qp', 'Stall_Empty', 38, 19.6, Math.PI, 2, 1.1);
-  stall('qp', 'Stall_Empty', 48, 19.6, Math.PI, 2, 1.1); // Mother Brine's, shuttered
+  stall('qp', 'Stall_Empty', 48, 19.6, Math.PI, 2, 1.1); // Mother Brine's
   stall('qp', 'Stall_Cart_Empty', 29.5, 8.6, 0, 3.2, 1.2);
   stall('qp', 'Stall_Cart_Empty', 35.5, 8.6, 0, 3.2, 1.2);
   placeKit(c.scene, 'town', 'stall-red', 'nexus', 51.6, Y, 11.5, -Math.PI / 2, 2.1); c.world.box(51.6, 11.5, 2.2, 2.2, 0, Y + 2.6);
@@ -198,9 +199,8 @@ export async function market(c: DistrictCtx) {
   // festoon lights across the square, and one warm light at its heart
   for (const [ax, az, bx, bz] of [[27, 20.8, 30, 7.3], [36, 20.8, 38, 7.3], [46, 20.8, 47, 7.3], [24.4, 12, 53.6, 17]] as [number, number, number, number][]) festoon(c, new THREE.Vector3(ax, Y + 4.6, az), new THREE.Vector3(bx, Y + 3.6, bz), 14, 1.1);
   if (c.quality !== 'low') { const L = new THREE.PointLight(0xffb060, 16, 22, 1.6); L.position.set(37, Y + 4.5, 14); c.scene.add(L); }
-  // Mother Brine's stall: shuttered, a chalk line on the boards
-  const shutter = K.box(1.8, 1.05, 0.06, A.planks()); shutter.position.set(48, Y + 1.25, 19.05); c.scene.add(shutter);
-  c.spots.push({ id: 'brine', kind: 'lm', pos: new THREE.Vector3(48, Y, 18.2), r: 1.5, label: 'Mother Brine’s stall' });
+  // Mother Brine's stall is open: jars, bottles, a coin pile and a candle on the counter (she stands behind it: plaza.ts)
+  for (const [name, dx, dz, r] of [['Coin_Pile', -0.62, -0.1, 0], ['SmallBottles_1', -0.25, 0.12, 0.2], ['Potion_2', 0.12, 0.1, 0], ['Potion_4', 0.3, -0.12, 0.6], ['Mug', 0.52, 0.12, 0.4], ['CandleStick', 0.76, 0, 0]] as [string, number, number, number][]) parts.push({ pack: 'qp', name, m: at(48 + dx, Y + STALL_TOP, 19.6 + dz, r) });
   const g = await mergeKit(parts, 'nexus'); g.name = 'market'; c.scene.add(g);
 }
 
@@ -320,7 +320,7 @@ export async function plazaCore(c: DistrictCtx, DAIS: number) {
     c.world.box(bx, bz, 2.8, 0.6, 0, top + 0.5);
   }
   const trees: THREE.Matrix4[] = [], tree = broadleaf(808);
-  (tree.leafMat as THREE.MeshStandardMaterial).color.setHex(0x8a9a86);
+  tree.mat.color.setHex(0x8a9a86);
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
     const x = FX + sx * 5.05, z = FZ + sz * 5.05;
     const basin = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.74, 0.58, 24), kerb); basin.position.set(x, top + 0.29, z); basin.castShadow = basin.receiveShadow = true; S.add(basin);
@@ -336,13 +336,13 @@ export async function plazaCore(c: DistrictCtx, DAIS: number) {
   // ---- vignettes
   // the dock edge: by the south-west parapet, where the quay meets the sea: barrels, a crate of bottles, rope, a capstan-bollard
   const dock: [string, string, number, number, number, number, number, number][] = [
-    ['pirate', 'barrel', -9.4, 8.0, 0, 1.3, 0.9, 1.0], ['pirate', 'barrel', -8.55, 8.15, 0.6, 1.3, 0.9, 1.0], ['pirate', 'crate-bottles', -10.4, 7.85, 0.2, 1.2, 1.0, 0.9],
-    ['qp', 'Rope_3', -7.6, 8.3, 1.1, 1.3, 0, 0], ['qp', 'Bucket_Wooden_1', -8.9, 7.3, 0, 1.2, 0, 0],
+    ['pirate', 'barrel', -9.55, 8.0, 0, 1.3, 0.9, 1.0], ['pirate', 'barrel', -7.95, 8.15, 0.6, 1.3, 0.9, 1.0], ['pirate', 'crate-bottles', -10.4, 7.85, 0.2, 1.2, 1.0, 0.9],
+    ['qp', 'Rope_3', -6.7, 8.2, 1.1, 1.3, 0, 0], ['qp', 'Bucket_Wooden_1', -8.9, 7.3, 0, 1.2, 0, 0],
   ];
   // the flower seller: by the Iron Gate, a green-roofed stall with its cart and pots of flowers
   const flowers: [string, string, number, number, number, number, number, number][] = [
     ['town', 'stall-green', 9.2, 7.6, -Math.PI / 2, 2.1, 2.2, 2.6], ['town', 'cart-high', 7.5, 8.4, 0.25, 2.2, 1.4, 1.1],
-    ['qp', 'FarmCrate_Apple', 8.0, 6.7, 0.1, 1.3, 0.9, 0.4],
+    ['qp', 'FarmCrate_Apple', 8.0, 6.7, 0.1, 1.3, 0.9, 0.9],
   ];
   for (const [pack, name, x, z, r, sc, bw, h] of [...dock, ...flowers]) { parts.push({ pack, name, m: at(x, Y, z, r, sc) }); if (bw > 0) c.world.box(x, z, bw, bw, 0, Y + h); }
   for (const [x, z, f] of [[8.15, 6.55, 'flower_yellowA'], [7.85, 6.85, 'flower_redA'], [8.3, 6.95, 'flower_purpleA']] as [number, number, string][]) parts.push({ pack: 'nature', name: f, m: at(x, Y + 0.22, z, x * 3, 1.8) });
@@ -443,9 +443,6 @@ export async function studioInterior(c: DistrictCtx, portrait: HTMLCanvasElement
 
 // ---------------------------------------------------------------- Lantern Court (Owner Playtest Feedback #4)
 /** the trim sheet's bands (Quaternius RockTrim): flagstones on top, a smooth dressed slab in the middle, coursed blocks below */
-/** puddles: a thin glossy film the stones show through (never a black hole), and a faint damp darkening round it */
-export const PUDDLE = new THREE.MeshStandardMaterial({ color: 0x3a3850, roughness: 0.04, metalness: 0.35, envMapIntensity: 2.2, transparent: true, opacity: 0.62, depthWrite: false });
-const PUDDLE_HALO = new THREE.MeshStandardMaterial({ color: 0x2a2434, roughness: 0.25, transparent: true, opacity: 0.16, depthWrite: false });
 const FLAGS: [number, number] = [0.02, 0.31], SLAB: [number, number] = [0.34, 0.57], COURSE: [number, number] = [0.6, 0.98];
 
 /**
@@ -524,7 +521,7 @@ export async function lanternCourt(c: DistrictCtx) {
   const note = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.25), new THREE.MeshStandardMaterial({ map: ptex, roughness: 0.9, emissive: 0x2a2018, emissiveIntensity: 0.25 })); note.rotation.x = -Math.PI / 2 + 0.25; note.position.set(SX - 0.05, Y + 1.19, SZ + 0.48); S.add(note);
   const glass = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.06, 0.32), new THREE.MeshPhysicalMaterial({ color: 0xd8e8ff, roughness: 0.05, transmission: 0.6, transparent: true, opacity: 0.35, metalness: 0 })); glass.rotation.x = 0.25; glass.position.set(SX - 0.05, Y + 1.21, SZ + 0.48); S.add(glass);
   for (const sx of [-0.2, 0.2]) { const pin = new THREE.Mesh(new THREE.SphereGeometry(0.018, 6, 4), K.M.brass()); pin.position.set(SX - 0.05 + sx, Y + 1.25, SZ + 0.48); S.add(pin); }
-  c.world.box(SX, SZ, 2.6, 2.0, 0, Y + 0.3); c.world.box(SX, SZ - 0.1, 2.0, 1.45, 0, Y + 1.17); c.world.box(SX, SZ - 0.5, 1.5, 0.5, 0, Y + 4.1);
+  c.world.box(SX, SZ, 2.6, 2.0, 0, Y + 0.2); c.world.box(SX, SZ - 0.1, 2.0, 1.45, 0, Y + 1.17); c.world.box(SX, SZ - 0.5, 1.5, 0.5, 0, Y + 4.1);
   // flowers in stone urns either side (planters), and the lamp post on its own base
   for (const sx of [-1.55, 1.55]) { parts.push({ pack: 'graveyard', name: 'urn-square', m: at(SX + sx, Y, SZ + 0.6, 0, 2.2) }); parts.push({ pack: 'nature', name: sx < 0 ? 'flower_redA' : 'flower_purpleA', m: at(SX + sx, Y + 0.5, SZ + 0.6, 0.6, 2.0) }); c.world.box(SX + sx, SZ + 0.6, 0.6, 0.6, 0, Y + 0.7); }
   add(texBox(0.7, 0.35, 0.7, stone, { per: 1, band: SLAB }), -31.0, Y + 0.175, -8.6);
@@ -552,22 +549,13 @@ export async function lanternCourt(c: DistrictCtx) {
   grate.add(Object.assign(new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.02, 0.6), new THREE.MeshStandardMaterial({ color: 0x050508, roughness: 1 })), {}));
   for (let k = 0; k < 6; k++) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.035, 0.04), iron); b.position.set(0, 0.01, -0.25 + k * 0.1); grate.add(b); }
   for (const sx of [-0.27, 0.27]) { const f = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.04, 0.64), iron); f.position.set(sx, 0.01, 0); grate.add(f); }
-  // puddles with ragged edges and a damp halo
-  const puddle = (x: number, z: number, rx: number, rz: number, seed: number) => {
-    const R = mulberry32(seed), sh = new THREE.Shape(), n = 14;
-    for (let i = 0; i <= n; i++) { const a = (i / n) * Math.PI * 2, r = 0.75 + R() * 0.35; const px = Math.cos(a) * rx * r, pz = Math.sin(a) * rz * r; if (i) sh.lineTo(px, pz); else sh.moveTo(px, pz); }
-    const geo = new THREE.ShapeGeometry(sh, 2);
-    const halo = new THREE.Mesh(geo, PUDDLE_HALO); halo.rotation.x = -Math.PI / 2; halo.scale.setScalar(1.3); halo.position.set(x, Y + 0.012, z); halo.receiveShadow = true; S.add(halo);
-    const water = new THREE.Mesh(geo, PUDDLE); water.rotation.x = -Math.PI / 2; water.position.set(x, Y + 0.016, z); water.receiveShadow = true; S.add(water);
-  };
-  puddle(-29.6, -0.4, 0.9, 0.55, 3); puddle(-35.2, 2.4, 0.7, 0.5, 9); puddle(-34.8, -10.6, 0.6, 0.45, 12);
   // a bench by the well, facing the shrine (somewhere to sit with whoever is missing)
   parts.push({ pack: 'qp', name: 'Bench', m: at(-34.6, Y, -0.9, Math.PI, 1) }); c.world.box(-34.6, -0.9, 2.0, 0.7, 0, Y + 0.5);
   // ---- the archway from Lantern Lane (replaces the flat castle doorway; pier collision: plaza.ts)
   archway(c, -27.5, -3.7, 1.8, 1.15, 1.2, 3.0);
   // ---- the quay on the south edge: coping, a brick face down to the water, an iron railing
   add(texBox(10.4, 0.2, 0.5, stone, { per: 2, band: SLAB }), -32, Y + 0.1, 4.8);
-  add(texBox(10.4, Y + 1.25, 0.35, brick, { per: 1.6 }), -32, (Y - 1.25) / 2, 5.12);
+  add(texBox(10.4, Y + 1.23, 0.35, brick, { per: 1.6 }), -32, (Y - 1.27) / 2, 5.12);
   for (let k = 0; k < 9; k++) parts.push({ pack: 'graveyard', name: 'iron-fence-border', m: at(-36.5 + k * 1.125, Y + 0.2, 5.15, 0, 1.125, 1.1, 1) });
   c.world.box(-32, 4.8, 10.4, 0.5, 0, Y + 1.2);
   c.world.box(-31.5, 4.15, 2.6, 0.9, 0, Y + 1.0); // the well stands close to the quay: no slot narrower than the Diver between them

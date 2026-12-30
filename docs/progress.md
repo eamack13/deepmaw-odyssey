@@ -20,6 +20,62 @@ Reference while working on any area: [polish-notes.md](polish-notes.md) (the own
 - [x] Click/Space finishes a typing line instantly (tested in 12-explore), typing faster (75 chars/s), with a cue
 - [x] Cass redesigned on the Quaternius base body: dark coat with silver-blue hem, wine scarf, her polished helmet, short dark hair (`docs/shots/people-*.png`)
 
+**Feedback #6 (owner’s order: Iron Tide, then the hub, then the rest; `docs/feedback.md`)**
+- [x] Iron Tide finished and merged (ten missions, crew, garage, Mercy; its combat rebuild is the next list below)
+- [x] Hub: nobody can fall through or sink into the floor (find the cause; test every walkable spot)
+- [x] Hub: nothing overlaps or z-fights; every prop sits properly
+- [ ] Hub: characters never T-pose, during or after a conversation
+- [ ] Hub: the player character works (movement, animation, collar, camera)
+- [ ] Hub: natural proportions for the women NPCs
+- [x] Hub: layout redone from a whole-city plan
+- [x] Hub: a Kafkaesque city (offices, doors, forms, waiting, scale), in its look, its people and its writing
+- [ ] Hub: water, light, materials, atmosphere and camera from the polish notes
+- [ ] Later: Learn to Fly back to realistic 2D, using the 3D models flattened
+
+**Iron Tide combat (the owner’s instructions: [iron-tide-combat.md](iron-tide-combat.md)). Next after the hub; built in the order of its section 14**
+- [x] Section 2 + bugs 1, 2, 6, 7, 12: one `war/ballistics.ts` that every shell, bullet, bomb, mark and enemy calls; gun right on slopes; gun mark in the scope; honest bomb marker and lead circle; scope ×3/×5/×7/×10
+- [x] Section 13: The Range (targets, ramps, enemy tanks with armour view, moving targets, circling planes, bomb circles, predicted against real path, sliders that copy their values)
+- [x] Section 12.1: picture pipeline (half-float, 4× multisampling, one final pass; ACES against AgX; grade, exposure, bloom)
+- [x] Section 12.2: grounding (three snapped shadow cascades, contact shapes, ambient occlusion, baked darkness, cloud shadows)
+- [x] Section 12.3: trees and plants (speckling, leaf clusters, light through leaves, species, far versions, forest edges, blast sway)
+- [x] Section 11.1: AI driving (cost grid, A*, danger cost, spacing, stuck ladder). Five missions, three minutes each: crawling 19.5% before, 7.2% after; longest jam 32.5 s before, 3.9 s after; bunched 53.7% before, 10.9% after
+- [x] Section 11.2: AI seeing, hearing and remembering, with no cheating
+- [x] Section 11.4: AI gunnery (target value, drifting aim error, line of fire). Shots that hit: 18.2% before, 25.8% after; hits that hurt 62% before, 83% after; hits on friends 11 before, 1 after; still target at 400 m: 46 to 84% by gun
+- [x] Section 6 + bug 3: player driving (rolls on 15 to 28 m, brakes in under 1.4 s to half speed, 0.2 s pause before reverse, squat, dip and lean, ground types, slopes, ramming, walls give way, wheels on the drawn ground). Mud thrown by the outside track and the change of sound by ground come with sections 12.6 and 10. Enemy crawling fell from 7.2% to 4.5%, because wheel rays no longer miss the ground
+- [x] Section 5 + bugs 8, 9: armour plates cut from the drawn tank, one `shoot()` for sight, shell and enemy gunners (200 random shots: 198 agree, the other 2 graze a track edge), crew and parts inside, honest blast, hit camera
+- [x] Section 3: drop, steady glowing shells, near-miss crack, impacts by surface (earth, stone, wood, water, steel), the aiming circle (0.8 m at 800 m when still, up to five times that; no shell ever leaves it)
+- [x] Section 4: the scope (two marks, drop marks, range finder and sight setting, will-it-go-through mark in colour and shape, thin smoke on the glass so you can follow your shell)
+- [ ] Section 11.3: AI choosing positions (cover, hull-down, peek and shoot, angling, falling back): built and measured; still to be watched by an outside eye
+- [ ] Section 11.5: AI teamwork (commander, base of fire, flankers, reserve, attack limits, radio lines): built; flankers reach a side in 6 of 13 attacks (target 40%), crawling 3.7%, bunched 10.7% (target under 10% everywhere; the convoy is 21%), 5 hits on friends in 660 shots; outside eye still to come
+- [ ] Section 11.6: a personality for each enemy (crab, squid, eel and Gallow done), allies on the same brain (done), fighters that use height (done: climb, dive, a short burst, up and away; dodge or lead you over their flak when followed)
+- [x] Section 11.7: fair difficulty: reaction times, a glint and a tone, the first shell lands beside you, and enemies that do fight you (`warfair.test.ts`)
+- [ ] Section 11.8: 20-seed battle test of every target (`node tests/e2e/battles.cjs`; five missions, three seeds: crawling 3.4%, longest jam 4.1 s, bunched 9.6%, 43% hits on a still target, no friendly hits, flankers 15 of 22)
+- [x] Owner: planes must not be turned round at the edge of the map; the land has to carry on past it
+- [x] Found on the way: a Maus could be caught for good on a bridge’s end post; village windmills were a pair of sails lying in the grass with an unseen block round them (now real windmills that turn); convoy, lantern and the first missions retuned for the better enemy
+- [x] Section 12.4: ground, road, grass, mud, rock, river bank (`docs/shots/it-road.png`, `it-river.png`; ruts are shaded, decision 164)
+- [ ] Section 12.4 leftovers: ploughed lines in the fields, orchards, tall columns from shells in water, foam at the piers
+- [x] Section 12.5: the Maus and the other tanks: materials, detail, mud, dust, soot and wet by where they drive, scars where shells struck, a whipping aerial (`it-tank-wear.png`)
+- [ ] Section 12.5 leftovers: skirt flaps that move, sagging tracks
+- [x] Section 12.6: effects (muzzle blast, pressure wave through the grass, sun-lit smoke that thins into the ground, explosions in four beats, a look for every impact; `it-blast.png`)
+- [x] Section 12.8: a closer camera and a clear screen
+- [x] Section 10: weight (`war/feel.ts`), layered and late sound, a reload you can hear, a look, sound and word for every result (`warfeel.test.ts`)
+- [ ] Section 7 + bugs 4, 5: the real wing, the helper, point-to-fly, buffet and stall, the camera, launching and landing. Done: the wing (every row of the handling table is a test), the helper, point-to-fly, buffet, stall warning, wingtip streaks, the camera, a landing strip in every battlefield that mends and rearms (L lands by itself: 60 of 60 approaches), C to look at the nearest enemy, wing damage above 160 m/s, engine and wind sound. To do: a launch run as an extra
+- [x] Section 8 + bug 10: guns that meet at 350 m, one lit round in four, too hot after 5 s; bombs with a marker that knows houses and trees (300 drops, worst miss 1 cm), a 1.2 s fuse, a string by holding B, deadly to 16 m and hurting to 30; missiles that run out of breath and can be beaten by flares or a late hard turn; flak that shoves
+- [x] Section 12.7: two hazes, clouds you can fly into, wingtip streaks, a mood per mission (`it-haze.png`, `it-cloud.png`)
+- [x] Section 12.7 leftover: sun shafts on High (`it-sun-shafts.png`); found on the way: the quality setting never reached the picture, so Low and High both ran Medium's
+- [x] Section 9 + bug 11: deaths with a cause: thrown turrets, burnt-out hulls, crews that run for it, and a scene with a card when the Maus is lost (`it-deaths.png`, `it-maus-lost.png`, `wardeath.test.ts`). Planes: engine, wings and tail hurt separately; a wing or the tail breaks off, the rest falls burning, hits what is under it and stays as a wreck; the camera stays with yours for 2.5 s
+- [ ] Seen on the way: the river breaks into puddles in the valleys past the edge of the map
+- [x] Section 12.9: quality levels, draws under 250 in the nine shots (180 / 115 / 209 / 122 …), F3 overlay, shaders compiled behind an orders card, the picture shrinks before the game slows (`pace.test.ts`)
+- [ ] Section 12.9 leftover: fewer new objects made each frame in the battle loop
+- [ ] Section 14: every listed test, the new-player play-through, an outside reviewer, and the plain-English summary
+
+**Feedback #5 (from chat; `docs/feedback.md`)**
+- [ ] Skyward flying: replace the assets made in code with real models and textures (sky, clouds, landmarks, craft, bosses)
+- [ ] Skyward tower defense: replace the assets made in code with real models
+- [ ] The centre of the Nexus is the best-looking place in the game (people, shops, draw calls, one more honest look)
+- [ ] Jank hunt: play every world start to finish, list everything rough, fix it with a test for each bug
+- [ ] Go through `docs/polish-notes.md` area by area until each line is used or has a reason not to be
+
 **Characters (overhaul §3)**
 - [~] The Diver: one coherent rigged model (done: rigged, animated, Portrait looks); still to do: seated helmet/collar with no interpenetration, walk-cycle recording
 - [~] Wren, Cass and the Painter rebuilt on the base body (Wren: lantern, cape, buns; the Painter: robe, wide hat, paint smudge for a face, brush). Cass's silhouette fixed: an open, double-breasted diving coat cut at the thigh, brass buttons, a belt with a brass buckle, trousers and boots (`docs/shots/people-cass*.png`); still to do: other NPCs (Brine, passers-by)
@@ -61,9 +117,17 @@ Reference while working on any area: [polish-notes.md](polish-notes.md) (the own
 - [~] Slower, weightier planes ✓; smoothed input ✓; auto-level ✓; HUD ✓; still: the optional mouse-aim mode
 - [x] Missiles: lock warning, working flares, no one-shot deaths, hit feedback
 
+**Progression (prompt §2.16)**
+- [x] Account Level with a reward every level and titles, eight skills, three daily and two weekly challenges (`systems/account.ts`, menu → Your Account; e2e 18, shots `account-*.png`)
+- [x] Settings card: music, sound, shake and flash sliders, quality, calm motion
+- [x] Collections: 28 ladders, 144 rungs (`systems/collections.ts`)
+- [x] The Wardrobe (24 colours on your real Diver) and Trade Letters (`systems/wardrobe.ts`, e2e 19); docs/multiplayer.md
+- [x] Mother Brine and Mortimer at an open stall in the 3D Market, with her scenes and shop
+- [ ] Skill perks; a real Post Office building in the city (it opens from the menu at Lamp VII for now)
+
 **Research (overhaul §1, research-protocol.md)**
 - [x] Batch 1 (onboarding, game feel, three.js, hubs, story) and its summary
-- [~] Batch 1 changes: hints ✓, lights ✓, footsteps ✓, dialogue tests ✓, ambience ✓, honest doors ✓, barks ✓; still: shake slider
+- [~] Batch 1 changes: hints ✓, lights ✓, footsteps ✓, dialogue tests ✓, ambience ✓, honest doors ✓, barks ✓, shake slider ✓ (Deep, Nexus, crossings; Iron Tide with its next merge)
 - [x] Batch 2: Learn to Fly, tower defense, time loops, idle, and its summary (`docs/research/BATCH-2-SUMMARY.md`)
 - [~] Batch 2 changes: design rules for the Refraction and the Grotto written into design.md ✓; Learn to Fly changes 1–6 and TD changes 7–10 are the Skyward items above
 - [ ] Batch 3: tank combat, flight, naval, party games, retention
