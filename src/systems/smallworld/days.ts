@@ -8,11 +8,11 @@ export const DAYS: Day[] = [
   { id: 'post', n: 2, name: 'Post', word: 'One of them has an address on it.', do: 'Carry the letter to the Lamp City', kind: 'foot' },
   { id: 'edge', n: 3, name: 'Over the Edge', word: 'Nobody can see through a planet.', do: 'Bring down five: go round, come out behind', kind: 'air', raiders: ['moth', 'swift', 'moth', 'swift', 'swift'], most: 3, goal: 'down', need: 5 },
   { id: 'rain', n: 4, name: 'Rain for One', word: 'The Sand Triangles have been very polite about it.', do: 'Fly rings round the cloud, three times', kind: 'air', raiders: ['moth', 'moth'], most: 1, goal: 'rain', need: 3 },
-  { id: 'walls', n: 5, name: 'The Wall Behind It', word: 'It folds as it goes.', do: 'Get past six paper walls', kind: 'air', raiders: ['folder', 'moth', 'folder'], most: 3, goal: 'walls', need: 6 },
+  { id: 'walls', n: 5, name: 'The Wall Behind It', word: 'It folds as it goes.', do: 'Get past six paper walls', kind: 'air', raiders: ['folder', 'folder', 'moth'], most: 2, goal: 'walls', need: 6 },
   { id: 'sea', n: 6, name: 'The Wrong Side of the Sea', word: 'Somebody has written ahead for a berth.', do: 'Raise the Little Harbour', kind: 'foot' },
   { id: 'mirror', n: 7, name: 'What You Did Three Seconds Ago', word: 'It isn’t following you. It is remembering you.', do: 'Three Mirrors', kind: 'air', raiders: ['mirror', 'moth', 'mirror', 'moth', 'mirror'], most: 2, goal: 'down', need: 5 },
   { id: 'suns', n: 8, name: 'Two Suns', word: 'The moon is in the way.', do: 'Eight down, by lamplight', kind: 'air', raiders: ['moth', 'moth', 'swift', 'moth', 'folder', 'swift', 'moth', 'moth'], most: 3, goal: 'down', need: 8 },
-  { id: 'kites', n: 9, name: 'Kite Day', word: 'The whole city has come out. Mind where you step.', do: 'Cut both Kites loose', kind: 'air', raiders: ['kite', 'moth', 'swift', 'moth', 'kite'], most: 2, goal: 'down', need: 5 },
+  { id: 'kites', n: 9, name: 'Kite Day', word: 'The whole city has come out. Mind where you step.', do: 'Cut both Kites loose', kind: 'air', raiders: ['kite', 'moth', 'moth', 'swift', 'kite'], most: 2, goal: 'down', need: 5 },
   { id: 'unsent', n: 10, name: 'The Unsent', word: 'This one is addressed.', do: 'Find the side it can’t fold', kind: 'air', raiders: ['unsent'], most: 1, goal: 'unsent', need: 1 },
 ];
 export const nextDay = (s: SmallState): Day | null => DAYS.find((d) => !s.days[d.id]) ?? null;

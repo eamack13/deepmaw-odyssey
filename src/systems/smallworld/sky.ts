@@ -8,7 +8,7 @@ import { from, Frame, ground, place, R, SCALE } from './ball';
 export type Kind = 'moth' | 'swift' | 'folder' | 'mirror' | 'kite' | 'unsent';
 export const KINDS: Record<Kind, { name: string; hearts: number; v: number; cost: number; dust: number; r: number }> = {
   moth: { name: 'Moth', hearts: 1, v: 6, cost: 1, dust: 6, r: 1.15 }, swift: { name: 'Swift', hearts: 2, v: 7.8, cost: 2, dust: 12, r: 1.15 }, folder: { name: 'Folder', hearts: 3, v: 6, cost: 3, dust: 20, r: 1.35 },
-  mirror: { name: 'Mirror', hearts: 2, v: 8, cost: 3, dust: 20, r: 1.2 }, kite: { name: 'Kite', hearts: 6, v: 3.4, cost: 4, dust: 20, r: 1.7 }, unsent: { name: 'The Unsent', hearts: 9, v: 7, cost: 0, dust: 120, r: 4.2 },
+  mirror: { name: 'Mirror', hearts: 2, v: 8, cost: 3, dust: 20, r: 1.2 }, kite: { name: 'Kite', hearts: 4, v: 2.8, cost: 4, dust: 20, r: 1.7 }, unsent: { name: 'The Unsent', hearts: 9, v: 7, cost: 0, dust: 120, r: 4.2 },
 };
 const clampY = (v: number) => Math.max(-0.45, Math.min(0.45, v));
 export const SHAPES = ['crane', 'dart', 'boat'] as const; export type Shape = (typeof SHAPES)[number];
@@ -37,12 +37,14 @@ export interface Wall { f: Frame; h: number; t: number; side: number; done: bool
 export interface Ev { k: string; n?: THREE.Vector3; h?: number; kind?: Kind; s?: string; i?: number }
 export interface Plan { id: string; raiders: Kind[]; /** how many in the air at once */ most: number; goal: 'down' | 'walls' | 'rain' | 'unsent' | 'lap'; need: number; bite: number; hearts: number; level: 'calm' | 'easy' | 'normal' | 'hard' }
 const LEVEL = { calm: { bite: 2, aim: 0, cd: 9, take: 9, chase: 0 }, easy: { bite: 1.5, aim: 0.08, cd: 2.2, take: 7, chase: 1 }, normal: { bite: 1.2, aim: 0.045, cd: 1.5, take: 5, chase: 2 }, hard: { bite: 1, aim: 0.02, cd: 1.05, take: 3.5, chase: 2 } };
+/** how much warmth the flower has */
+export const GLOW = 6;
 export const SHOT_V = 100, REACH = 90, FLOWER = place('hill', 0, 0);
 /** can two things see each other round the curve? */
 export const sees = (a: Frame, ha: number, b: Frame, hb: number) => a.up().angleTo(b.up()) < Math.acos(R / (R + Math.max(0.2, ha))) + Math.acos(R / (R + Math.max(0.2, hb)));
 
 export class Sky {
-  me: Flyer; hearts: number; max: number; hurt = 0; crumple = 0; down = 0; raiders: Raider[] = []; shots: Shot[] = []; walls: Wall[] = []; ev: Ev[] = []; glow = 5; t = 0; over: '' | 'won' | 'lost' = ''; score = 0; passes = 0; dust = 0; cool = 0; flares = 3; flareT = 0; target: Raider | null = null; shotsFired = 0; hits = 0;
+  me: Flyer; hearts: number; max: number; hurt = 0; crumple = 0; down = 0; raiders: Raider[] = []; shots: Shot[] = []; walls: Wall[] = []; ev: Ev[] = []; glow = GLOW; t = 0; over: '' | 'won' | 'lost' = ''; score = 0; passes = 0; dust = 0; cool = 0; flares = 3; flareT = 0; target: Raider | null = null; shotsFired = 0; hits = 0;
   cloud: { f: Frame; h: number; turn: number; rings: number; was: number; raining: number } | null = null; gates: { f: Frame; h: number }[] = []; gate = 0; lap = 0; readonly L; /** the letter is open: guns do nothing, only a hand will */ open = false;
   private queue: Kind[]; private pilot = new PilotAssist(); private R: () => number; private id = 0; private trail: { f: Frame; h: number }[] = []; private trailT = 0; private spawnT = 1.5; private th = 0.7;
   constructor(public plan: Plan, at: THREE.Vector3, toward?: THREE.Vector3, seed = 1) {
@@ -136,7 +138,7 @@ export class Sky {
   }
   hit(r: Raider, dir: THREE.Vector3) {
     this.hits++; if (r.kind === 'unsent') { if (this.open) return; if (!this.openSide(r, dir)) { this.ev.push({ k: 'shut', n: r.f.up(), h: r.h }); return; } const was = r.shape; r.hearts -= this.plan.bite * this.L.bite; this.ev.push({ k: 'hit', kind: r.kind, n: r.f.up(), h: r.h }); const now = Math.min(3, Math.floor((9 - r.hearts + 1e-6) / 3)); if (now > was) { r.lit = 0; r.cd = 3; r.mode = 'come'; r.mt = 0; if (now === 3) { this.open = true; r.hearts = 1; r.shape = 2; this.walls = []; this.ev.push({ k: 'shape', i: 3 }); this.ev.push({ k: 'open' }); } else { r.shape = now; this.ev.push({ k: 'shape', i: now }); } } return; }
-    r.hearts -= this.plan.bite * this.L.bite; if (r.hearts < 0.02) r.hearts = 0; this.ev.push({ k: 'hit', kind: r.kind, n: r.f.up(), h: r.h }); if (r.hearts <= 0) { r.lit = 0; this.score++; this.dust += KINDS[r.kind].dust; this.ev.push({ k: 'letter', kind: r.kind, n: r.f.up(), h: r.h }); if (this.glow < 5) { this.glow++; this.ev.push({ k: 'warm', i: this.glow }); } if (this.plan.goal === 'walls' && !this.queue.length) this.queue.push(r.kind); }
+    r.hearts -= this.plan.bite * this.L.bite; if (r.hearts < 0.02) r.hearts = 0; this.ev.push({ k: 'hit', kind: r.kind, n: r.f.up(), h: r.h }); if (r.hearts <= 0) { r.lit = 0; this.score++; this.dust += KINDS[r.kind].dust; this.ev.push({ k: 'letter', kind: r.kind, n: r.f.up(), h: r.h }); if (this.glow < GLOW) { this.glow++; this.ev.push({ k: 'warm', i: this.glow }); } if (this.plan.goal === 'walls' && !this.queue.length) this.queue.push(r.kind); }
   }
   private goals(dt: number, k: Stick) {
     const P = this.plan, C = this.cloud, me = this.me; const win = () => { if (!this.over) { this.over = 'won'; this.ev.push({ k: 'won' }); } };
