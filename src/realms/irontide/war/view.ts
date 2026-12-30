@@ -52,7 +52,8 @@ export class BattleView3D {
   private onF3 = (e: KeyboardEvent) => { if (e.code === 'Tab') e.preventDefault(); if (e.code === 'F3') { e.preventDefault(); this.meter.on = !this.meter.on; } if (e.code === 'F4') { e.preventDefault(); this.minds = !this.minds; } };
   /** F4: every crew's thoughts drawn over the battle */
   minds = false;
-  constructor(public D: DeepAPI, public b: Battle3D, public opts: { mouse: boolean; assist: boolean; xray?: boolean } = { mouse: false, assist: true }) {
+  constructor(public D: DeepAPI, public b: Battle3D, public opts: { mouse: boolean; assist: boolean; xray?: boolean } = { mouse: false, assist: true }, quality: 'low' | 'medium' | 'high' = 'medium') {
+    this.quality = quality; // (first of all: the picture is built from it)
     this.yaw = b.player.body.heading + Math.PI;
     this.mm = this.minimap(); this.motor = new Motor(D.audio);
     const cv = D.cv;
@@ -61,7 +62,7 @@ export class BattleView3D {
     this.onUp = () => { if (this.drag?.moved) this.lastDrag = true; this.drag = null; if (this.b.plane) { /* free look springs back */ } };
     this.onWheel = (e: WheelEvent) => { if (e.ctrlKey) e.preventDefault(); if (this.b.scope) this.notch(e); else this.dist = Math.max(7, Math.min(60, this.dist * (1 + e.deltaY * 0.0012))); };
     cv.addEventListener('pointerdown', this.onDown); addEventListener('pointermove', this.onMove); addEventListener('pointerup', this.onUp); cv.addEventListener('wheel', this.onWheel, { passive: false });
-    this.picture = new Picture(this.quality); const sm = getGL().renderer.shadowMap; sm.enabled = sm.autoUpdate = true; sm.type = THREE.PCFShadowMap; b.fx.onBlast = (at, size, shell) => { b.W.shake(at.x, at.z, this.calm ? size * 0.3 : size, shell && size > 1.6 ? size * 4 : 0); if (!this.calm) this.picture.blast(size * 26 / (12 + at.distanceTo(this.camera.position))); };
+    this.picture = new Picture(this.quality); { const m = b.W.mood, low = 1 - Math.min(1, new THREE.Vector3(...m.sun).normalize().y * 1.25); if (m.glare > 0) { this.picture.shafts = { dir: new THREE.Vector3(...m.sun).normalize(), k: 0.1 * Math.min(1.2, m.glare) * (0.35 + low) * (m.fog > 0.003 ? 1.8 : 1) }; this.picture.look.sunC.value.set(m.sunC); } } const sm = getGL().renderer.shadowMap; sm.enabled = sm.autoUpdate = true; sm.type = THREE.PCFShadowMap; b.fx.onBlast = (at, size, shell) => { b.W.shake(at.x, at.z, this.calm ? size * 0.3 : size, shell && size > 1.6 ? size * 4 : 0); if (!this.calm) this.picture.blast(size * 26 / (12 + at.distanceTo(this.camera.position))); };
     b.sound = (k, at, size) => this.sound(k, at, size); b.onFire = () => { this.kick = this.calm ? 0 : WEIGHT.kick; this.lift = this.calm ? 0 : 1; this.stage = 0; this.shotAt = b.t; }; addEventListener('keydown', this.onF3);
     if (b.def.kind === 'range') { this.tools = new RangeTools(D, b); b.after = (dt) => this.tools!.step(dt); }
   }
@@ -413,6 +414,8 @@ const eye = b.sightEye(u); this.mag += (ZOOMS[this.zoom] - this.mag) * (1 - Math
   /** being hit: the edges of the screen say how bad it is */
   private hurtHud() {
     const { ctx, V } = this.D, b = this.b, f = new THREE.Vector3(0, 0, -1).applyQuaternion(this.camera.quaternion), me = b.plane ? b.plane.a.pos : b.unitPos(b.player), r = Math.min(V.w, V.h) * (b.scope && !b.plane ? 0.37 : 0.235);
+    // nearly done for: the edge of the picture goes red, and breathes (it holds still in calm mode)
+    { const h = b.plane ? b.plane.a.hp / b.plane.a.maxHp : b.player.hp / b.player.maxHp; if (h > 0 && h < 0.25 && (b.plane || b.player.alive)) { const k = (0.34 + (0.25 - h) * 1.2) * (this.calm ? 0.8 : 0.8 + 0.2 * Math.sin(b.t * 5.2)), q = ctx.createRadialGradient(V.w / 2, V.h / 2, Math.min(V.w, V.h) * 0.42, V.w / 2, V.h / 2, Math.hypot(V.w, V.h) * 0.54); q.addColorStop(0, 'rgba(150,20,10,0)'); q.addColorStop(1, `rgba(150,20,10,${k})`); ctx.fillStyle = q; ctx.fillRect(0, 0, V.w, V.h); } }
     for (const g of b.glints) { const p = b.muzzlePos(g.u); p.y += 0.5; const q = this.project(p), k = (b.t - g.t) / 0.9, s = Math.sin(Math.PI * Math.min(1, k)) * (0.75 + 0.25 * Math.sin(k * 26)); if (!q.vis) continue; ctx.save(); ctx.translate(q.x, q.y); ctx.shadowColor = '#ffffff'; ctx.shadowBlur = 10; ctx.fillStyle = `rgba(255,252,236,${s})`; for (const [L, w, a] of [[30, 2.2, 0], [22, 2.2, Math.PI / 2], [9, 1.6, Math.PI / 4], [9, 1.6, -Math.PI / 4]]) { ctx.save(); ctx.rotate(a); ctx.beginPath(); ctx.moveTo(-L * s, 0); ctx.lineTo(0, -w); ctx.lineTo(L * s, 0); ctx.lineTo(0, w); ctx.fill(); ctx.restore(); } ctx.restore(); }
     for (const h of b.hurts) {
       if (!h.felt) { h.felt = true; this.shake = Math.min(1, this.shake + 0.25 + h.amt * 0.6); }

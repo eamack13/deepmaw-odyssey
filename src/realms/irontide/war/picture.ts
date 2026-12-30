@@ -24,8 +24,8 @@ void main(){ float l = 0.0, w = 0.0; for (int j = 0; j < 4; j++) for (int i = 0;
   float want = clamp(pow(key / exp2(l / w), 0.4), 0.8, 1.45), old = texture2D(was, vec2(0.5)).r; float rate = want > old ? 1.0 : 2.2;
   gl_FragColor = vec4(first > 0.5 ? want : mix(old, want, 1.0 - exp(-dt * rate))); }` });
 const final = (curve: Curve) => new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, toneMapped: false, defines: curve === 'agx' ? { AGX: '' } : {}, vertexShader: V,
-  uniforms: { t: { value: null }, q: { value: null }, ex: { value: null }, px: { value: new THREE.Vector2() }, qpx: { value: new THREE.Vector2() }, gain: { value: 1 }, dip: { value: 1 }, bloom: { value: 0.55 }, sharp: { value: 0.22 }, vig: { value: 0.16 }, seed: { value: 0 }, warm: { value: new THREE.Vector3(1.035, 1.0, 0.955) }, cool: { value: new THREE.Vector3(0.93, 0.985, 1.08) }, sat: { value: 1 }, con: { value: 1.06 }, ao: { value: null }, apx: { value: new THREE.Vector2() }, aoK: { value: 0 } }, fragmentShader: `
-uniform sampler2D t; uniform sampler2D q; uniform sampler2D ex; uniform vec2 px; uniform vec2 qpx; uniform float gain; uniform float dip; uniform float bloom; uniform float sharp; uniform float vig; uniform float seed; uniform vec3 warm; uniform vec3 cool; uniform float sat; uniform float con; uniform sampler2D ao; uniform vec2 apx; uniform float aoK; varying vec2 vUv;
+  uniforms: { t: { value: null }, q: { value: null }, ex: { value: null }, px: { value: new THREE.Vector2() }, qpx: { value: new THREE.Vector2() }, gain: { value: 1 }, dip: { value: 1 }, bloom: { value: 0.55 }, sharp: { value: 0.22 }, vig: { value: 0.16 }, seed: { value: 0 }, warm: { value: new THREE.Vector3(1.035, 1.0, 0.955) }, cool: { value: new THREE.Vector3(0.93, 0.985, 1.08) }, sat: { value: 1 }, con: { value: 1.06 }, ao: { value: null }, apx: { value: new THREE.Vector2() }, aoK: { value: 0 }, sun: { value: new THREE.Vector4() }, sunC: { value: new THREE.Color() } }, fragmentShader: `
+uniform sampler2D t; uniform sampler2D q; uniform sampler2D ex; uniform vec2 px; uniform vec2 qpx; uniform float gain; uniform float dip; uniform float bloom; uniform float sharp; uniform float vig; uniform float seed; uniform vec3 warm; uniform vec3 cool; uniform float sat; uniform float con; uniform sampler2D ao; uniform vec2 apx; uniform float aoK; uniform vec4 sun; uniform vec3 sunC; varying vec2 vUv;
 const vec3 LUM = vec3(0.2126, 0.7152, 0.0722);
 vec3 tent(float lod){ vec2 o = qpx * exp2(lod) * 0.75; return (textureLod(q, vUv + o, lod).rgb + textureLod(q, vUv - o, lod).rgb + textureLod(q, vUv + vec2(o.x, -o.y), lod).rgb + textureLod(q, vUv + vec2(-o.x, o.y), lod).rgb) * 0.25; }
 #ifdef AGX
@@ -51,6 +51,10 @@ void main(){
     vec2 m = texture2D(ao, vUv).rg; float s = m.x, w = 1.0; for (int i = 0; i < 8; i++) { float t = float(i) * 2.39996 + 0.5; vec2 o = texture2D(ao, vUv + vec2(cos(t), sin(t)) * apx * (0.9 + float(i) * 0.24)).rg; float k = max(0.0, 1.0 - abs(o.y - m.y) / (0.25 + m.y * 0.02)); s += o.x * k; w += k; }
     c *= mix(1.0, s / w, aoK * smoothstep(170.0, 40.0, m.y) * (1.0 - smoothstep(1.0, 2.2, lc))); }
   c += (tent(0.0) * 0.34 + tent(1.0) * 0.26 + tent(2.0) * 0.2 + tent(3.0) * 0.12 + tent(4.0) * 0.08) * bloom;
+  if (sun.z > 0.0) { // shafts: how much open sky lies between this spot and the sun, twelve looks, scattered so no steps show; most of it right round the sun
+    vec2 to = sun.xy - vUv; float off = length(to * vec2(sun.w, 1.0)), sum = 0.0, j = grain(gl_FragCoord.xy); vec2 st = to * min(1.0, 0.62 / max(off, 0.001)) / 12.0;
+    for (int i = 0; i < 12; i++) { vec2 p = vUv + st * (float(i) + j); sum += (p.y > 1.0 ? 1.0 : smoothstep(1200.0, 4200.0, texture2D(ao, p).g)) * (1.0 - float(i) * 0.05); }
+    float here = smoothstep(1200.0, 4200.0, texture2D(ao, vUv).g); c += sunC * (sum / 8.7) * sun.z * smoothstep(1.05, 0.0, off) * mix(1.0, 0.35, here); }
   vec2 d = vUv - 0.5; c *= gain * dip * texture2D(ex, vec2(0.5)).r * (1.0 - vig * smoothstep(0.12, 0.62, dot(d, d) * 1.35));
   c = curve(c);
   // the grade: warm sun, cool shade; greens and browns pulled toward neutral, so fire and tracers own the colour
@@ -74,9 +78,11 @@ export class Picture {
   private mQ = quarter(); private mE = eye(); private mF: THREE.ShaderMaterial; private quad = new FullScreenQuad(); private first = 1; private hurt = 0; private size = new THREE.Vector2();
   /** how strong the closed-in shading is, 0..1 */
   aoK = 0.8;
+  /** High only: the sun (a direction), its colour, and how strongly its light stands in the air */
+  shafts: { dir: THREE.Vector3; k: number } | null = null; private sp = new THREE.Vector3(); private high: boolean;
   /** what the last frame's scene cost */
   readonly cost = { calls: 0, triangles: 0 };
-  constructor(quality: 'low' | 'medium' | 'high', curve: Curve = 'agx') { this.mF = final(curve); this.mF.uniforms.gain.value = 1.32; if (quality === 'low') this.mF.uniforms.sharp.value = 0.3; else this.mA = crease(); }
+  constructor(quality: 'low' | 'medium' | 'high', curve: Curve = 'agx') { this.high = quality === 'high'; this.mF = final(curve); this.mF.uniforms.gain.value = 1.32; if (quality === 'low') this.mF.uniforms.sharp.value = 0.3; else this.mA = crease(); }
   setCurve(c: Curve) { this.mF.dispose(); const u = this.mF.uniforms; this.mF = final(c); for (const k in u) this.mF.uniforms[k].value = u[k].value; }
   get look() { return this.mF.uniforms; }
   /** a big blast: the view dips by about a seventh for a fifth of a second */
@@ -95,7 +101,8 @@ export class Picture {
     this.fit(R); const M = this.main!, Q = this.q!, [a, b] = this.ex, i = R.info.render;
     const I = R.info; I.autoReset = false; I.reset(); R.setRenderTarget(M); R.render(scene, cam); this.cost.calls = i.calls; this.cost.triangles = i.triangles; I.autoReset = true; // (three.js leaves the shadow maps out unless told)
     this.mQ.uniforms.t.value = M.texture; this.mQ.uniforms.px.value.set(1 / M.width, 1 / M.height); this.pass(R, this.mQ, Q);
-    if (this.mA && this.ao) { const U = this.mA.uniforms, p = cam as THREE.PerspectiveCamera, ty = Math.tan((p.fov * Math.PI) / 360); U.z.value = M.depthTexture; U.px.value.set(1 / this.ao.width, 1 / this.ao.height); U.inv.value.set(ty * p.aspect, ty, p.near, p.far); this.pass(R, this.mA, this.ao); const G = this.mF.uniforms; G.ao.value = this.ao.texture; G.apx.value.copy(U.px.value); G.aoK.value = this.aoK; }
+    if (this.mA && this.ao) { const U = this.mA.uniforms, p = cam as THREE.PerspectiveCamera, ty = Math.tan((p.fov * Math.PI) / 360); U.z.value = M.depthTexture; U.px.value.set(1 / this.ao.width, 1 / this.ao.height); U.inv.value.set(ty * p.aspect, ty, p.near, p.far); this.pass(R, this.mA, this.ao); const G = this.mF.uniforms; G.ao.value = this.ao.texture; G.apx.value.copy(U.px.value); G.aoK.value = this.aoK;
+      const s = this.shafts; let k = 0; if (s && this.high) { const v = this.sp.copy(s.dir).multiplyScalar(1000).add(p.position); const f = this.sp.clone().sub(p.position).normalize().dot(p.getWorldDirection(new THREE.Vector3())); v.project(p); if (f > 0.15) { const out = Math.max(Math.abs(v.x), Math.abs(v.y)); k = s.k * Math.max(0, Math.min(1, (1.9 - out) / 0.7)); G.sun.value.set(v.x * 0.5 + 0.5, v.y * 0.5 + 0.5, k, p.aspect); } } if (!k) G.sun.value.z = 0; }
     const E = this.mE.uniforms; E.t.value = Q.texture; E.was.value = a.texture; E.dt.value = Math.min(dt, 0.1); E.first.value = this.first; this.pass(R, this.mE, b); this.first = 0; this.ex = [b, a];
     this.hurt = Math.max(0, this.hurt - dt / 0.2); const F = this.mF.uniforms; F.t.value = M.texture; F.q.value = Q.texture; F.ex.value = b.texture; F.px.value.set(1 / M.width, 1 / M.height); F.qpx.value.set(1 / Q.width, 1 / Q.height); F.dip.value = 1 - 0.15 * Math.sin(Math.min(1, this.hurt * 1.4) * Math.PI / 2); F.seed.value = (F.seed.value + 7.13) % 61;
     this.pass(R, this.mF, null);

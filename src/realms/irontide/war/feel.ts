@@ -35,6 +35,9 @@ export const SOUNDS: Record<string, Layer[]> = {
   flare: [N('highpass', 0.6, 0.06, 2600, 0.5, 0.5)],
   // a sight that catches the light: two thin notes, a warning
   glint: [T('sine', 0.16, 0.05, 2093, 1), T('sine', 0.3, 0.045, 2794, 1, { after: 0.1 })],
+  // something has worked loose; and the bell that says you are nearly done for
+  rattle: [N('bandpass', 0.035, 0.07, 2300, 2, 0, { times: [5, 0.32] }), T('triangle', 0.05, 0.022, 760, 0.85, { times: [3, 0.3] })],
+  alarm: [T('square', 0.13, 0.03, 620, 1, { cut: 1600 }), T('square', 0.13, 0.03, 620, 1, { cut: 1600, after: 0.2 })],
   // inside your own tank: the breech opens, a round is lifted, rammed home, the breech shuts; and "ready"
   case: [T('triangle', 0.16, 0.05, 1240, 0.8), T('triangle', 0.1, 0.03, 1650, 0.8, { after: 0.14 }), T('triangle', 0.08, 0.018, 1490, 0.8, { after: 0.25 })],
   load0: [N('bandpass', 0.09, 0.08, 1100, 1.4), T('square', 0.07, 0.018, 220, 0.7, { after: 0.05 })],
@@ -44,7 +47,7 @@ export const SOUNDS: Record<string, Layer[]> = {
   ready: [T('square', 0.05, 0.04, 330, 0.8, { cut: 1500 }), T('sine', 0.14, 0.14, 118, 0.6), T('triangle', 0.1, 0.035, 700, 1, { after: 0.06 })],
 };
 /** heard inside the tank, wherever the eye is: not late, not thinned by the air */
-const INSIDE = new Set(['case', 'load0', 'load1', 'load2', 'load3', 'ready', 'whip', 'glint']);
+const INSIDE = new Set(['case', 'load0', 'load1', 'load2', 'load3', 'ready', 'whip', 'glint', 'rattle', 'alarm']);
 
 interface AudioLike { AC: AudioContext | null; tone(f: number, dur: number, type?: OscillatorType, vol?: number, slide?: number, delay?: number, filt?: number): void; noise(dur: number, vol: number, f: number, q?: number, type?: BiquadFilterType, delay?: number, sweep?: number): void }
 /** what the air leaves of a layer at a distance: high notes go first */
