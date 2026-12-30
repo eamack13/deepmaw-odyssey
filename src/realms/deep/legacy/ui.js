@@ -20,7 +20,7 @@ function button(x, y, w, h, label, o = {}) {
   if (!o.primary) { rr(x, y, w, h, Math.min(14, h / 2)); ctx.strokeStyle = o.disabled ? 'rgba(160,180,200,0.2)' : 'rgba(160,220,255,0.5)'; ctx.lineWidth = 1.5; ctx.stroke(); }
   const tc = o.disabled ? 'rgba(200,215,230,0.45)' : o.primary ? '#1a1206' : '#eaf7ff';
   if (o.icon) { drawIcon(o.icon, x + 24, y + h / 2, h * 0.5, tc); txt(label, x + w / 2 + 12, y + h / 2 + 1, o.size || 17, tc, 'center', FONT_U, 700); }
-  else txt(label, x + w / 2, y + h / 2 + 1, o.size || 17, tc, 'center', FONT_U, 700);
+  else { let z = o.size || 17; ctx.font = `700 ${z}px ${FONT_U}`; const lw = ctx.measureText(label).width; if (lw > w - 14) z *= (w - 14) / lw; txt(label, x + w / 2, y + h / 2 + 1, z, tc, 'center', FONT_U, 700); } // never wider than the button
   if (o.disabled) return false;
   const c = clickIn(x, y, w, h) || (o.key && hit(o.key));
   if (c) SFX.click();

@@ -25,7 +25,7 @@ export function accountPanel(D: DeepAPI, s: GameState, x: number, y: number, w: 
   D.ui.txt('Skills', x + 30, top, 20, PARCH, 'left', FONT_G, 700);
   SKILL_IDS.forEach((k, i) => {
     const yy = top + 34 + i * 42, q = skillOf(s, k); D.ui.txt(SKILLS[k].name, x + 30, yy, 15, PARCH, 'left', undefined, 700); D.ui.txt(String(q.n), x + 30 + cw, yy, 15, COL[k], 'right', FONT_M, 600);
-    D.ui.txt(q.n ? `+${q.n}% ${SKILLS[k].gives}` : `from ${SKILLS[k].from}`, x + 124, yy, 11.5, q.n ? 'rgba(241,230,208,0.85)' : DIM); bar(x + 30, yy + 13, cw, 6, q.into / q.need, COL[k]);
+    { const l = q.n ? `+${q.n}% ${SKILLS[k].gives}` : `from ${SKILLS[k].from}`, U = '"Rubik", system-ui, sans-serif'; ctx.font = `700 15px ${U}`; const lx = Math.max(94, ctx.measureText(SKILLS[k].name).width + 14), room = cw - lx - 34; ctx.font = `500 11.5px ${U}`; const lw = ctx.measureText(l).width; D.ui.txt(l, x + 30 + lx, yy, 11.5 * Math.min(1, (room / lw) ** 1.4), q.n ? 'rgba(241,230,208,0.85)' : DIM); } bar(x + 30, yy + 13, cw, 6, q.into / q.need, COL[k]);
   });
   let yy = top;
   for (const [T, head, week, pay] of [[A.day, 'Today', false, `${DAY_XP} XP, 60 pearls each`], [A.week, 'This week', true, `${WEEK_XP} XP, 3 Tide Marks each`]] as [typeof A.day, string, boolean, string][]) {

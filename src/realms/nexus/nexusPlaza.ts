@@ -561,7 +561,7 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
   function lampPanel(x: number, y: number, w: number, h: number) {
     const ctx = D.ctx;
     D.ui.txt('The Lamp Room', x + 28, y + 42, 30, PARCH, 'left', FONT_G, 700);
-    D.ui.wrap('Fourteen lamps. Twelve are lit with what you gather; one with what you lose; one by someone else.', x + 28, y + 70, w - 56, 13.5, 'rgba(241,230,208,0.7)', 1.35, 'left', 500);
+    D.ui.wrap('Fourteen lamps. Twelve are lit with what you gather; one with what you lose; one by someone else.', x + 28, y + 66, w - 56, 12.5, 'rgba(241,230,208,0.7)', 1.3, 'left', 500);
     const cx = x + w / 2, cy = y + 210, R = Math.min(95, w * 0.2);
     D.ui.glow(cx, cy, R * 1.4, '#fff1c8', 0.08 + s.odyssey.lampsLit * 0.03);
     LAMPS.forEach((_, i) => { const a = -Math.PI / 2 + (i / 14) * Math.PI * 2, lx = cx + Math.cos(a) * R, ly = cy + Math.sin(a) * R, on = i < s.odyssey.lampsLit; if (on) D.ui.glow(lx, ly, 26, '#fff1c8', 0.9); ctx.fillStyle = on ? '#fff6d8' : i === 13 ? 'rgba(255,120,140,0.4)' : 'rgba(255,241,200,0.16)'; ctx.beginPath(); ctx.arc(lx, ly, on ? 8 : 6.5, 0, Math.PI * 2); ctx.fill(); D.ui.txt(ROMAN[i + 1], cx + Math.cos(a) * (R + 22), cy + Math.sin(a) * (R + 22), 11, on ? '#fff1c8' : 'rgba(255,241,200,0.4)', 'center', FONT_G, 700); });
@@ -645,21 +645,21 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
   }
   function menuPanel(x: number, y: number, w: number, h: number) {
     D.ui.txt('The Nexus', x + 30, y + 42, 30, PARCH, 'left', FONT_G, 700);
-    let by = y + 80; const bx = x + 30, bw = 280;
-    const row = (label: string, fn: () => void, o: { primary?: boolean; disabled?: boolean } = {}) => { if (D.ui.button(bx, by, bw, 44, label, { size: 15, ...o })) fn(); by += 54; };
-    row('Resume', () => { panel = null; }, { primary: true });
-    const pair = (a: string, fa: () => void, b: string, fb: () => void, offA = false) => { const half = bw / 2 - 5; if (D.ui.button(bx, by, half, 44, a, { size: 15, disabled: offA })) fa(); if (D.ui.button(bx + half + 10, by, half, 44, b, { size: 15 })) fb(); by += 54; };
-    pair('Portrait', () => { panel = 'studio'; }, 'Wardrobe', () => { panel = 'wardrobe'; const c = cam.position(P.x, P.y, P.z); P.heading = P3().clearHeading(P.x, P.y, P.z, Math.atan2(c[0] - P.x, c[2] - P.z)); }, !s.odyssey.flags.metPainter);
-    row('The Archive (lore)', () => { panel = 'archive'; });
-    row(`The Mystery (${cluesFound(s).length}/${CLUES.length})`, () => { panel = 'mystery'; }, { disabled: !s.odyssey.flags.arrived });
-    row('The Lamp Room', () => { panel = 'lamp'; }, { disabled: !s.odyssey.flags.metWren });
     const iron = () => { s.iron.arrived = true; toIron(); };
     const L = doorsLit(s), W: [string, () => void][] = [['The Deep', dive]]; if (L >= 1) W.push(['Skyward', climb]); W.push(['Iron Tide', iron]); if (L >= 3 && (s.odyssey.flags.sawWell || s.loops)) W.push(['The Grotto', descend]); if (L >= 5) W.push(['The Rush', toRush]); if (s.odyssey.flags.drainOpen || s.loops) W.push(['The Undertow', toUnder]); if (L >= 8) W.push(['The Grey Armada', toArmada]); if (L >= 10) W.push(['The Small World', toSmall]); if (lantern()) W.push(['The Refraction', toLantern]);
+    // as many rows as you've doors open, and all of them inside the card
+    let by = y + 76; const bx = x + 30, bw = 300, n = 6 + Math.ceil(W.length / 2) + (s.odyssey.lampsLit >= 7 ? 1 : 0), step = Math.min(54, (h - 96) / n), bh = step - Math.min(10, step * 0.17);
+    const row = (label: string, fn: () => void, o: { primary?: boolean; disabled?: boolean } = {}) => { if (D.ui.button(bx, by, bw, bh, label, { size: 15, ...o })) fn(); by += step; };
+    row('Resume', () => { panel = null; }, { primary: true });
+    const pair = (a: string, fa: () => void, b: string, fb: () => void, offA = false) => { const half = bw / 2 - 5; if (D.ui.button(bx, by, half, bh, a, { size: 15, disabled: offA })) fa(); if (D.ui.button(bx + half + 10, by, half, bh, b, { size: 15 })) fb(); by += step; };
+    pair('Portrait', () => { panel = 'studio'; }, 'Wardrobe', () => { panel = 'wardrobe'; const c = cam.position(P.x, P.y, P.z); P.heading = P3().clearHeading(P.x, P.y, P.z, Math.atan2(c[0] - P.x, c[2] - P.z)); }, !s.odyssey.flags.metPainter);
+    pair('The Archive', () => { panel = 'archive'; }, `Mystery ${cluesFound(s).length} / ${CLUES.length}`, () => { if (s.odyssey.flags.arrived) panel = 'mystery'; });
+    row('The Lamp Room', () => { panel = 'lamp'; }, { disabled: !s.odyssey.flags.metWren });
     for (let i = 0; i < W.length; i += 2) { const a = W[i], b = W[i + 1], go = (f: () => void) => () => { panel = null; f(); }; if (b) pair(a[0], go(a[1]), b[0], go(b[1])); else row(a[0], go(a[1])); }
     pair(`Account: ${levelOf(s.account.xp).shown}`, () => { panel = 'account'; }, 'Collections', () => { panel = 'collections'; });
     if (s.odyssey.lampsLit >= 7) row('The Post Office', () => openPostOffice(game));
     pair('Settings', () => game.openSettings(), 'Save codes', () => game.openSaveCodes());
-    const rx = x + 360; let yy = y + 96;
+    const rx = x + 370; let yy = y + 96;
     D.ui.txt('Controls', rx, yy, 12, 'rgba(201,162,74,0.85)', 'left', FONT_M, 600); yy += 24;
     for (const l of ['WASD: walk (relative to the camera)', '← →: turn the camera  ·  ↑ ↓: look up and down', 'Click and drag: turn the camera (optional)  ·  scroll or + −: zoom', 'Space: jump  ·  E or Enter: interact', 'Click the ground: walk there  ·  click a person: talk', '1 2 3: choose an answer  ·  Esc: this menu  ·  M: mute']) { D.ui.txt(l, rx, yy, 14, '#f4eef8'); yy += 22; }
     yy += 8; D.ui.txt(`Returned Keys: ${keyCount()} / ${KEYS.length}   ·   Notes found: ${readNotes().size} / ${NOTES.length}`, rx, yy, 13, 'rgba(255,226,138,0.85)', 'left', FONT_G, 600); yy += 10;
