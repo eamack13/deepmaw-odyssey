@@ -20,6 +20,13 @@ Reference while working on any area: [polish-notes.md](polish-notes.md) (the own
 - [x] Click/Space finishes a typing line instantly (tested in 12-explore), typing faster (75 chars/s), with a cue
 - [x] Cass redesigned on the Quaternius base body: dark coat with silver-blue hem, wine scarf, her polished helmet, short dark hair (`docs/shots/people-*.png`)
 
+**Feedback #5 (from chat; `docs/feedback.md`)**
+- [ ] Skyward flying: replace the assets made in code with real models and textures (sky, clouds, landmarks, craft, bosses)
+- [ ] Skyward tower defense: replace the assets made in code with real models
+- [ ] The centre of the Nexus is the best-looking place in the game (people, shops, draw calls, one more honest look)
+- [ ] Jank hunt: play every world start to finish, list everything rough, fix it with a test for each bug
+- [ ] Go through `docs/polish-notes.md` area by area until each line is used or has a reason not to be
+
 **Characters (overhaul §3)**
 - [~] The Diver: one coherent rigged model (done: rigged, animated, Portrait looks); still to do: seated helmet/collar with no interpenetration, walk-cycle recording
 - [~] Wren, Cass and the Painter rebuilt on the base body (Wren: lantern, cape, buns; the Painter: robe, wide hat, paint smudge for a face, brush). Cass's silhouette fixed: an open, double-breasted diving coat cut at the thigh, brass buttons, a belt with a brass buckle, trousers and boots (`docs/shots/people-cass*.png`); still to do: other NPCs (Brine, passers-by)

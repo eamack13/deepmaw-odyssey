@@ -244,3 +244,16 @@ The lantern shrine area (by the blue portal and the well) still looks bad:
 7. The blue portal needs a dramatic frame and approach (an arch, steps, lights, a sign of where it leads).
 
 Then do a city-wide pass: walk every district at eye level, screenshot each one, and fix anything that looks like a placeholder or random clutter, at the quality bar of docs/overhaul-1.md.
+
+# Owner feedback #5 (from chat, December 2026)
+
+Said in chat rather than in a playtest list; every item is in the master checklist in `docs/progress.md`.
+
+- "Especially keep getting more assets and make the game look less buggy. It's really janky in many places."
+- "Especially improve the assets of the games that just use Claude assets. Like the learn to fly. And the bloons."
+  (Skyward's flying and its tower defense: replace shapes made in code with real models and textures.)
+- "Just make the whole thing 100% improved": existing parts need enhancing, and there are new parts and assets to add.
+- The main centre of the Nexus "needs to look the absolute best".
+- Keep going from one part to the next until the whole game is finished.
+- Push to GitHub every five minutes while working.
+- Use the polish notes (`docs/polish-notes.md`) as each area is reached.
