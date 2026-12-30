@@ -1,6 +1,7 @@
 // Skyward's rules as pure functions: the plane's physics, upgrade costs, run payouts, the metamorphosis,
 // what unlocks what, and how much Light Skyward gives the Lighthouse. No canvas here, so it is unit-tested.
 // Numbers and the reasoning behind them: docs/balance/skyward.md.
+import { perk } from './account';
 import type { GameState, SkyState } from '../state/gamestate';
 
 // ---------------------------------------------------------------- upgrades
@@ -256,7 +257,7 @@ export function payout(r: RunStats): Payout {
 
 /** Apply a finished run to the save. Returns what was newly achieved (for the results screen). */
 export function recordRun(s: GameState, r: RunStats, beatRival = false): { pay: Payout; newBest: boolean; goal: boolean; far: boolean; rival: boolean } {
-  const sky = s.sky, z = r.zone, pay = payout(r);
+  const sky = s.sky, z = r.zone, pay = payout(r); pay.paper = Math.round(perk(s, 'flight', pay.paper));
   s.wallet.mats.paper = (s.wallet.mats.paper || 0) + pay.paper;
   s.deep.pearls += pay.pearls;
   sky.runs++; sky.totalDist += Math.max(0, r.dist);
@@ -284,7 +285,7 @@ export function recordDefense(s: GameState, map: number, mode: DefMode, stars: n
   if (won && mode === 'normal' && stars > prev) { newStars = stars - prev; sky.td.stars[map] = stars; }
   if (won && mode === 'heroic' && !sky.td.heroic[map]) { sky.td.heroic[map] = true; badge = true; }
   if (won && mode === 'iron' && !sky.td.iron[map]) { sky.td.iron[map] = true; badge = true; }
-  const paper = won ? 30 + 20 * map + 10 * stars + (mode !== 'normal' ? 40 : 0) : 8 + 4 * map;
+  const paper = Math.round(perk(s, 'command', won ? 30 + 20 * map + 10 * stars + (mode !== 'normal' ? 40 : 0) : 8 + 4 * map));
   const pearls = won && prev === 0 && mode === 'normal' ? 40 + 20 * map : 0;
   s.wallet.mats.paper = (s.wallet.mats.paper || 0) + paper;
   s.deep.pearls += pearls;

@@ -6,15 +6,15 @@ import { totalRelics, totalStars } from './light';
 import { hashString, mulberry32 } from '../engine/rng';
 
 export type Skill = 'swimming' | 'flight' | 'command' | 'gunnery' | 'seafaring' | 'tending' | 'heart' | 'lore';
-export const SKILLS: Record<Skill, { name: string; from: string }> = {
-  swimming: { name: 'Swimming', from: 'eating, bosses and relics in the Deep' },
-  flight: { name: 'Flight', from: 'distance, buoys and far marks in Skyward' },
-  command: { name: 'Command', from: 'nests defended, and the stars you kept' },
-  gunnery: { name: 'Gunnery', from: 'battles in Iron Tide' },
-  seafaring: { name: 'Seafaring', from: 'the grey water' },
-  tending: { name: 'Tending', from: 'the Grotto' },
-  heart: { name: 'Heart', from: 'the people who know you' },
-  lore: { name: 'Lore', from: 'fragments, lamps and questions' },
+export const SKILLS: Record<Skill, { name: string; from: string; /** each level adds 1% of this */ gives: string }> = {
+  swimming: { name: 'Swimming', from: 'eating, bosses and relics in the Deep', gives: 'pearls for finishing a dive' },
+  flight: { name: 'Flight', from: 'distance, buoys and far marks in Skyward', gives: 'paper from every flight' },
+  command: { name: 'Command', from: 'nests defended, and the stars you kept', gives: 'paper from every nest' },
+  gunnery: { name: 'Gunnery', from: 'battles in Iron Tide', gives: 'scrap from every battle' },
+  seafaring: { name: 'Seafaring', from: 'the grey water', gives: 'scrap from every mission' },
+  tending: { name: 'Tending', from: 'the Grotto', gives: 'pearls from the Basin' },
+  heart: { name: 'Heart', from: 'the people who know you', gives: 'pearls people give you' },
+  lore: { name: 'Lore', from: 'fragments, lamps and questions', gives: 'experience, in everything' },
 };
 export const SKILL_IDS = Object.keys(SKILLS) as Skill[];
 
@@ -30,8 +30,8 @@ export const METRICS: Record<string, Metric> = {
   eaten: { skill: 'swimming', xp: 0.1, get: (s) => s.deep.stats.eaten || 0, ask: ['Eat # creatures in the Deep', 120] },
   bosses: { skill: 'swimming', xp: 25, get: (s) => s.deep.stats.bosses || 0, ask: ['Beat # bosses in the Deep', 2] },
   cleared: { skill: 'swimming', xp: 40, get: (s) => s.deep.cleared },
-  relics: { skill: 'swimming', xp: 12, get: totalRelics },
-  dstars: { skill: 'swimming', xp: 8, get: totalStars },
+  relics: { skill: 'swimming', xp: 12, get: (s) => totalRelics(s) },
+  dstars: { skill: 'swimming', xp: 8, get: (s) => totalStars(s) },
   runs: { skill: 'flight', xp: 5, get: (s) => s.sky.runs, open: sky, ask: ['Launch # times', 5] },
   dist: { skill: 'flight', xp: 0.006, get: (s) => s.sky.totalDist, open: sky, ask: ['Fly # metres', 3000] },
   buoys: { skill: 'flight', xp: 25, get: (s) => count(s.sky.goal) + count(s.sky.far) },
@@ -66,6 +66,9 @@ export const SKILL_CAP = 50;
 export const skillNeed = (n: number) => 40 + 30 * n;
 export function skillOf(s: GameState, k: Skill) { let xp = s.account.skills[k] || 0, n = 0; while (n < SKILL_CAP && xp >= skillNeed(n)) { xp -= skillNeed(n); n++; } return { n, into: xp, need: skillNeed(n) }; }
 
+/** a skill's perk: `amt`, and one percent more of it for each level */
+export function perk(s: GameState, k: Skill, amt: number): number { return amt * (1 + skillOf(s, k).n / 100); }
+
 export const TITLES: Record<number, string> = { 5: 'Late Arrival', 10: 'Lamplighter', 20: 'the Unfolded', 30: 'Keeper of Small Hours', 40: 'Nobody’s Echo', 50: 'Half a Lighthouse', 60: 'the Well-Travelled Fish', 70: 'Friend of the Tide', 80: 'Fourteen Minus One', 90: 'the Recognised', 100: 'Diver' };
 /** what reaching level n pays */
 export function levelReward(n: number) { const l = ((n - 1) % 100) + 1; return { pearls: 20 + 5 * l, marks: l % 5 === 0 ? 1 + Math.floor(l / 10) : 0, title: n <= 100 ? TITLES[l] : undefined }; }
@@ -94,7 +97,7 @@ export function watch(s: GameState, now = new Date()): Notice[] {
   const before = Object.fromEntries(SKILL_IDS.map((k) => [k, skillOf(s, k).n]));
   for (const [id, m] of Object.entries(METRICS)) {
     const v = m.get(s) || 0, d = v - (A.seen[id] || 0); if (!d) continue; A.seen[id] = v; if (d < 0) continue;
-    A.xp += d * m.xp; A.skills[m.skill] = (A.skills[m.skill] || 0) + d * m.xp;
+    A.xp += d * m.xp * (1 + before.lore / 100); A.skills[m.skill] = (A.skills[m.skill] || 0) + d * m.xp;
     if (first) continue; // what an old save already did is worth experience, not today's challenges
     for (const [T, week] of [[A.day, false], [A.week, true]] as [Tasks, boolean][]) {
       if (!T.ids.includes(id) || T.done.includes(id)) continue;

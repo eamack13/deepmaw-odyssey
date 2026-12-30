@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { freshState } from '../../src/state/gamestate';
+import { freshState, withDefaults } from '../../src/state/gamestate';
 import { migrate } from '../../src/state/save';
-import { DAY_XP, METRICS, dayKey, levelNeed, levelOf, skillOf, target, taskText, watch, weekKey } from '../../src/systems/account';
+import { DAY_XP, METRICS, SKILLS, SKILL_IDS, perk, skillNeed, dayKey, levelNeed, levelOf, skillOf, target, taskText, watch, weekKey } from '../../src/systems/account';
 
 const day = (d: number, h = 9) => new Date(2026, 11, d, h);
 const state = () => { const s = freshState(0, 7); s.odyssey.revealed = true; return s; };
@@ -46,5 +46,15 @@ describe('the Account (spec 2.16)', () => {
   it('older saves get an account and the new settings', () => {
     const s = state() as any; delete s.account; s.settings = { quality: 'high', reducedMotion: true }; const m = migrate(JSON.parse(JSON.stringify(s)));
     expect(m.settings).toEqual({ quality: 'high', reducedMotion: true, music: 1, sound: 1, shake: 1, flash: 1 }); expect(() => watch(m, day(1))).not.toThrow(); expect(skillOf(m, 'heart').n).toBeGreaterThanOrEqual(0);
+  });
+
+  it('a skill gives one percent more for each of its levels, and nothing at level 0', () => {
+    const s = freshState(); expect(perk(s, 'flight', 200)).toBe(200);
+    s.account.skills.flight = skillNeed(0) + skillNeed(1); expect(skillOf(s, 'flight').n).toBe(2); expect(perk(s, 'flight', 200)).toBeCloseTo(204);
+    for (const k of SKILL_IDS) expect(SKILLS[k].gives.length).toBeGreaterThan(5);
+  });
+  it('an old save without the new worlds loads with every part of them in place', () => {
+    const old = JSON.parse(JSON.stringify(freshState())); for (const k of ['rush', 'armada', 'small', 'refraction', 'ledger']) delete old[k];
+    const s = withDefaults(old, freshState()); expect(s.rush.tickets).toBe(0); expect(s.armada.names).toEqual([]); expect(s.small.seed).toBe('none'); expect(s.refraction.turned).toBe(0); expect(s.ledger).toEqual([]);
   });
 });

@@ -44,6 +44,7 @@ function finishStage() {
   if (G.run.ambushes) rows.push({ k: `Ambushes survived ×${G.run.ambushes}`, v: G.run.ambushes * 15 });
   if (G.run.escapes) rows.push({ k: `Escapes ×${G.run.escapes}`, v: G.run.escapes * 25 });
   if (!PL.hitThisBoss) rows.push({ k: 'Flawless boss fight', v: 30 });
+  const extra = env.hooks.swimPerk(rows.reduce((a, r) => a + r.v, 0)); if (extra) rows.push({ k: 'Swimming skill', v: extra });
   const total = rows.reduce((a, r) => a + r.v, 0);
   SAVE.pearls += total; SAVE.stats.pearls += G.run.pearls;
   const rel = SAVE.relics[id] = prevRel.slice(); for (const i of G.run.relics) rel[i] = true;

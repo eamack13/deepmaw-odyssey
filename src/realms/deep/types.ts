@@ -38,6 +38,8 @@ export interface DeepEnv {
     sessionNumber(): number;
     /** how much shake and flash the player wants, 0..1 */
     feel(): { shake: number; flash: number };
+    /** extra pearls for a finished dive, from the Swimming skill (none before the Reveal) */
+    swimPerk(pearls: number): number;
   };
 }
 

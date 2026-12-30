@@ -1,4 +1,5 @@
 // The dialogue system: data-driven scenes, choices and their effects on the shared state.
+import { perk } from '../systems/account';
 import type { CharId, GameState, Traits } from '../state/gamestate';
 import { clampTrait } from '../state/gamestate';
 import { relLevel, REL_LEVELS, CHARS } from './characters';
@@ -68,7 +69,7 @@ export function applyEffects(s: GameState, fx: Effects | undefined, rep: EffectR
   if (fx.lore) for (const id of fx.lore) if (!s.lore.found.includes(id)) { s.lore.found.push(id); rep.messages.push({ text: `Lore found: ${id}`, col: '#c8b8ff' }); }
   if (fx.history) s.portrait.history.push(...fx.history);
   if (fx.tideMarks) { s.wallet.tideMarks += fx.tideMarks; rep.messages.push({ text: `+${fx.tideMarks} Tide Mark${fx.tideMarks > 1 ? 's' : ''}`, col: '#9fe0c0' }); }
-  if (fx.pearls) { s.deep.pearls += fx.pearls; rep.messages.push({ text: `${fx.pearls > 0 ? '+' : ''}${fx.pearls} pearls`, col: '#fff4d6' }); }
+  if (fx.pearls) { const n = fx.pearls > 0 ? Math.round(perk(s, 'heart', fx.pearls)) : fx.pearls; s.deep.pearls += n; rep.messages.push({ text: `${n > 0 ? '+' : ''}${n} pearls`, col: '#fff4d6' }); }
   if (fx.romance) s.rel[fx.romance].romance = true;
   if (fx.event) rep.events.push(fx.event);
   if (s.portrait.history.length > 64) s.portrait.history.splice(0, s.portrait.history.length - 64);
