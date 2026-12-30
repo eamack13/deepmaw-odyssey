@@ -17,7 +17,9 @@ import { CHAPTER13 } from '../../story/chapter13';
 import { DialogueRunner, type Scene } from '../../story/dialogue';
 import { drawDialogue } from '../../story/dialogueView';
 import { FONT_M } from '../nexus/ui';
-import { Coral, Festival, type AnyEra } from './eras';
+import { Coral, Festival, type EraPlace } from './eras';
+import { Fair, Launch } from './eras2';
+import { Soup } from './soup';
 import { Lens, OFFERS } from './lens';
 import { PANES } from './panes';
 import { Roofs, type EraId } from './roofs';
@@ -28,12 +30,14 @@ import { WAYS } from './street';
 type Mode = 'load' | 'stair' | 'lens' | 'window' | 'beam' | 'era' | 'turn' | 'login';
 type Panel = 'sheet' | 'pen' | 'hold' | null;
 const GOLD = '#ffd890', PALE = '#f4eee0', IRON = '#15171d', TERM = '#cfe9d8', HOLD = 3, TURN_T = 38;
-export const OPEN_ERAS: EraId[] = ['festival', 'coral'];
+/** two days to begin with; the other two once he has asked you to come back for him, or in any life after this one */
+export const openEras = (s: GameState): EraId[] => (s.odyssey.flags.keeperOffer || s.loops > 0 ? ['festival', 'coral', 'fair', 'launch'] : ['festival', 'coral']);
+const MET: Record<EraId, string> = { festival: 'keeperEra1', coral: 'keeperEra2', fair: 'keeperEra3', launch: 'keeperEra4' };
 const SUNG = ['deep', 'skyward', 'grotto', 'irontide', 'rush', 'undertow', 'armada', 'smallworld', 'nexus', 'deep', 'skyward', 'grotto', 'nexus'];
 
 export function refractionRealm(game: Game): Realm {
   const D = game.deep; let s: GameState = game.state, mode: Mode = 'load', t = 0, last = 0, lastAt = 0; const pace = new Pace();
-  let stair: Stair | null = null, lens: Lens | null = null, roofs: Roofs | null = null, era: AnyEra | null = null, dlg: DialogueRunner | null = null, reported = 0, queue: string[] = [], paused = false, panel: Panel = null;
+  let stair: Stair | null = null, lens: Lens | null = null, roofs: Roofs | null = null, era: EraPlace | null = null, dlg: DialogueRunner | null = null, reported = 0, queue: string[] = [], paused = false, panel: Panel = null;
   let load: { what: string; t: number; frames: number; make: () => Promise<unknown>; made: boolean; ready: boolean; then: () => void } | null = null, wipe = 0, onWipe: (() => void) | null = null, prism = false, note: { a: string; b: string; t: number; d: number } | null = null, crane = 0, noonI = -1;
   let pane = 0, plans: FacetPlan[] = [], hung: string[] = [], hookSel = 0, pen = '', held = 0, turnT = 0, sung = -1, plan: FacetPlan | null = null, noT = 0, step = -1, chime = 0, loginT = 0, typed = 0, lines: string[] = [], after = '', skip = false;
   const F = () => s.odyssey.flags, red = () => !!s.settings.reducedMotion, low = () => s.settings.quality === 'low', tone = D.audio.tone, noise = D.audio.noise, clean = () => { D.Input.pressed = {}; D.Input.clicks.length = 0; };
@@ -48,8 +52,8 @@ export function refractionRealm(game: Game): Realm {
   /** what Wren has to say, if there is something */
   function greet() { if (!F().stairWren) queue.push('stair_wren'); else if (F().keeperOffer && !F().wrenLetter) queue.push('wren_letter'); else if (F().wrenLetter && !F().tideList) queue.push('tidebound_plea'); }
   function toLens(at?: 'wheel') { open('The Lens Chamber', () => { plans = planFacets(s); lens = new Lens(D, s, mayTurn() ? plans : null, low()); if (at) { lens.start(0, FLOOR_IN, 0); } lens.onStep = () => noise(0.05, 0.03, 900, 1.4, 'bandpass'); return lens.ready(); }, () => { mode = 'lens'; D.audio.musicSet(null); if (!F().lensSeen) { say('The Lens Chamber', ''); queue.push('lens_first'); } }); }
-  function toBeam(show = '') { open('Over the roofs', () => { const e = { ...s.refraction.eras }; if (show && e.festival === show) delete e.festival; roofs = new Roofs(OPEN_ERAS, e, red()); return roofs.loaded; }, () => { mode = 'beam'; step = -1; mood('nexusLit'); after = show ? 'after_' + show : ''; if (['kelp', 'patience', 'heron'].includes(show)) { roofs!.show(show); noise(5, 0.09, 300, 0.7, 'lowpass', 0, 1.6); playLeitmotif(D, 'nexus', 0.8, 1); } }); }
-  function toEra(id: EraId) { open('', () => { era = id === 'festival' ? new Festival(D, s, low()) : new Coral(D, s, low()); era.calm = red(); era.onStep = () => noise(0.05, 0.035, id === 'coral' ? 380 : 1100, 1, 'bandpass'); return era.loaded; }, () => { mode = 'era'; crane = 0; noonI = -1; era!.shot = era!.crane; era!.cut(); mood(id === 'festival' ? 'festival' : 'coral'); say(era!.title, era!.sub, 5); }); }
+  function toBeam(show = '') { open('Over the roofs', () => { const e = { ...s.refraction.eras }; if (show && e.festival === show) delete e.festival; roofs = new Roofs(openEras(s), e, red()); return roofs.loaded; }, () => { mode = 'beam'; step = -1; mood('nexusLit'); after = show ? 'after_' + show : ''; if (['kelp', 'patience', 'heron'].includes(show)) { roofs!.show(show); noise(5, 0.09, 300, 0.7, 'lowpass', 0, 1.6); playLeitmotif(D, 'nexus', 0.8, 1); } }); }
+  function toEra(id: EraId) { open('', () => { soup = null; era = id === 'festival' ? new Festival(D, s, low()) : id === 'coral' ? new Coral(D, s, low()) : id === 'fair' ? new Fair(D, s, low()) : new Launch(D, s, low()); era.calm = red(); era.onStep = () => noise(0.05, 0.035, id === 'coral' ? 380 : 1100, 1, 'bandpass'); return era.loaded; }, () => { mode = 'era'; crane = 0; noonI = -1; era!.shot = era!.crane; era!.cut(); mood(id); say(era!.title, era!.sub, 5); }); }
   function leave() { game.save(true); game.travel('nexus3d', undefined, { kind: 'prism', fromCol: '#15171d', toCol: '#2a1a3a', world: 'nexus', label: 'The Nexus', dur: 2.4, forms: ['diver', 'diver'], rim: GOLD }); }
 
   // ---------------------------------------------------------------- talk
@@ -57,7 +61,7 @@ export function refractionRealm(game: Game): Realm {
   function flush() { if (!dlg) return; const m = dlg.report.messages; for (; reported < m.length; reported++) D.ui.showToast(m[reported].text, m[reported].col); }
   function hushed() {
     const id = dlg!.scene.id, ev = [...dlg!.report.events]; flush(); dlg = null; clean(); if (id === 'lens_first') say('', 'The wheel turns the beam', 5); if (id === 'turn_look') { lens?.setPlans(plans); toWindow(OFFERS[0]); } if (id === 'turn_not') lens?.setPlans(plans);
-    for (const e of ev) { if (e.startsWith('act:') && era) { const a = e.slice(4); era.did(a); [0, 0.16, 0.34, 0.6].forEach((d, i) => tone([392, 494, 587, 784][i], 0.9, 'triangle', 0.05, 1, d)); } if (e === 'eraEnd' && era) { const a = era.act; if (a) s.refraction.eras[era.id] = a; cut(() => toBeam(a), true); } } if (era?.cam) era.cam.dist = 6.6; game.markDirty(); game.save();
+    for (const e of ev) { if (e.startsWith('act:') && era) { const a = e.slice(4); era.did(a); F().__ask = a === 'ask'; [0, 0.16, 0.34, 0.6].forEach((d, i) => tone([392, 494, 587, 784][i], 0.9, 'triangle', 0.05, 1, d)); } if (e === 'cook' && era) { soup = new Soup(red() ? 0.6 : 1); era.shot = (era as Fair).potShot; } if (e === 'eraEnd' && era) { const a = era.act; if (a) s.refraction.eras[era.id] = a; cut(() => toBeam(a), true); } } if (era?.cam) era.cam.dist = 6.6; game.markDirty(); game.save();
   }
 
   // ---------------------------------------------------------------- the stair
@@ -94,14 +98,26 @@ export function refractionRealm(game: Game): Realm {
 
   // ---------------------------------------------------------------- a day that is over
   const lastOne = () => eras() >= 1 && !F().keeperOffer;
+  let soup: Soup | null = null, beat = 0;
+  /** salt, stir, taste */
+  function cook(dt: number) {
+    const E = era as Fair, Q = soup!, I = D.Input, P = I.pressed; E.walk(dt, false); Q.step(dt); E.stir += dt * (Q.go % 5 && Q.go < 4 ? 1 : 0.35); if (Q.over) { soup = null; E.shot = null; E.cut(); clean(); talk(Q.won ? 'act_win' : 'act_lose'); return; }
+    if (P['Escape'] && !Q.mine.length) { soup = null; E.shot = null; E.cut(); clean(); talk('fair_later'); return; } if (P['KeyE'] || P['Space'] || P['Enter'] || I.clicks.length) { clean(); const n = Q.press(); if (n !== null) tone([196, 392, 587][n], 0.5, 'triangle', 0.07, 1); }
+  }
+  /** a drum a long way off, or rain */
+  function weather(dt: number) {
+    const E = era!; if (E instanceof Fair && E.drumming > 0) { beat -= dt; if (beat <= 0) { beat = 0.56; tone(74, 0.34, 'sine', 0.22 * E.drumming, 0.6); noise(0.09, 0.1 * E.drumming, 240, 0.8, 'lowpass'); } } if (E instanceof Launch && E.raining > 0) { beat -= dt; if (beat <= 0) { beat = 0.9; noise(1.5, 0.05 * E.raining, 1900, 0.4, 'bandpass', 0, 0.8); } }
+  }
   function eraStep(dt: number) {
-    const E = era!, P = D.Input.pressed; const metKeeper = !!F()[E.id === 'festival' ? 'keeperEra1' : 'keeperEra2'];
+    weather(dt); if (soup && !dlg && !paused) { cook(dt); return; } if (era instanceof Launch) era.talking(dlg?.scene.id ?? null);
+    const E = era!, P = D.Input.pressed; const metKeeper = !!F()[MET[E.id]];
     if (crane >= 0) { crane += dt; E.walk(dt, false); if (crane > 5 || (crane > 0.6 && (P['Space'] || P['KeyE'] || P['Enter'] || P['Escape'] || D.Input.clicks.length))) { crane = -1; E.shot = null; E.cut(); clean(); if (!F()['been_' + E.id]) { F()['been_' + E.id] = true; queue.push(E.arrive); } } return; }
-    E.ready2 = !!E.act && metKeeper && (!lastOne() || !!F().keeperOffer); if (dlg && dlg.scene.id === E.finale) { if (dlg.i !== noonI) { noonI = dlg.i; E.noon(noonI + 1); if (E.id === 'festival' && noonI === 0) { [0, 0.4, 0.8, 1.2].forEach((d) => tone(330, 1.8, 'triangle', 0.07, 1, d)); } if (noonI === 2) { D.audio.musicSet(null); noise(9, 0.1, 420, 0.5, 'lowpass', 0, 1.4); } } }
+    E.ready2 = !!E.act && metKeeper && (!lastOne() || !!F().keeperOffer); if (dlg && dlg.scene.id === E.finale) { if (dlg.i !== noonI) { noonI = dlg.i; E.noon(noonI + 1); if (noonI === 1 && (E.id === 'fair' || E.id === 'launch')) D.audio.musicSet(null); if (E.id === 'festival' && noonI === 0) { [0, 0.4, 0.8, 1.2].forEach((d) => tone(330, 1.8, 'triangle', 0.07, 1, d)); } if (noonI === 2 && (E.id === 'festival' || E.id === 'coral')) { D.audio.musicSet(null); noise(9, 0.1, 420, 0.5, 'lowpass', 0, 1.4); } } }
     const free = !dlg && !paused && !onWipe; if (free && queue.length) { talk(queue.shift()!); return; } const u = E.walk(dt, free, dlg ? dlg.scene.who ?? E.folk.find((f) => dlg!.scene.id.endsWith(f.id))?.id ?? null : null); if (!u) return;
     if (u === 'home') { cut(() => toBeam(), true); return; } if (u === 'noon') { talk(E.finale); return; } if (u === 'keeper' && E.act && metKeeper && lastOne()) { talk('keeper_offer'); return; } talk(E.sceneFor(u, F()));
   }
-  const errand = () => { const E = era!, k = !!F()[E.id === 'festival' ? 'keeperEra1' : 'keeperEra2']; return !E.act ? 'One day lets you do one thing' : !k ? (E.id === 'festival' ? 'There’s a man by the fountain, mending a lamp' : 'There’s a man under a bell of air') : !E.ready2 ? 'The man with the ' + (E.id === 'festival' ? 'lamp' : 'drawings') + ' has got up' : E.id === 'festival' ? 'It’s nearly noon' : 'It’s nearly the turn of the tide'; };
+  const WHO: Record<EraId, [string, string, string]> = { festival: ['There’s a man by the fountain, mending a lamp', 'The man with the lamp has got up', 'It’s nearly noon'], coral: ['There’s a man under a bell of air', 'The man with the drawings has got up', 'It’s nearly the turn of the tide'], fair: ['There’s a man having tea with some crabs', 'The man with the tea has got up', 'It’s nearly four o’clock'], launch: ['There’s a man at the edge of the grass', 'The man at the edge has turned round', 'There’s weather coming'] };
+  const errand = () => { const E = era!, W = WHO[E.id]; return !E.act ? 'One day lets you do one thing' : !F()[MET[E.id]] ? W[0] : !E.ready2 ? W[1] : W[2]; };
 
   // ---------------------------------------------------------------- turning it
   function turn() {
@@ -166,6 +182,7 @@ export function refractionRealm(game: Game): Realm {
     } else if (mode === 'turn') { if (skip) keys('Space  on'); }
     else if (mode === 'beam' && roofs) {
       if (roofs.showing || step >= 0) return; const c = roofs.caught, h = roofs.hint(); if (c) { shade(c.what, V.w / 2, 60, 24, GOLD, 'center', ui().FONT_T, 700); shade(s.refraction.eras[c.era] ? 'You’ve been. That day is as you left it' : roofs.hold >= 2 ? 'E  step into it' : 'Hold it there', V.w / 2, 92, 16, PALE, 'center', ui().FONT_U, 700); } else if (h) shade(h.side ? (h.side < 0 ? '←  something catches the light, that way' : 'something catches the light, that way  →') : roofs.far < h.r.far ? 'It’s further out' : 'It’s nearer in', V.w / 2, 60, 16.5); keys('A D  turn the beam    ·    W S  further, nearer    ·    Q  back from the wheel');
+    } else if (mode === 'era' && era && soup && !dlg && !paused) { soup.draw(D); keys('E or a click, when the needle is on the red');
     } else if (mode === 'era' && era) { if (crane >= 0 || dlg) return; if (era.near) label(era.screen(era.near), era.near); if (!note) shade(errand(), V.w / 2, 30, 15.5, '#fff2d0', 'center', ui().FONT_U, 700); }
   }
 
@@ -183,6 +200,6 @@ export function refractionRealm(game: Game): Realm {
     exit(): RealmResult { removeEventListener('keydown', onKey, true); drop(); dlg = null; load = null; panel = null; showGL(false); return {}; },
     get capturesText() { return panel === 'pen'; }, get panelOpen() { return !!panel; }, get holdToasts() { return mode === 'load' || mode === 'turn' || mode === 'login'; }, debug: null,
   };
-  realm.debug = { get mode() { return mode; }, get plans() { return plans; }, get stair() { return stair; }, get lens() { return lens; }, get roofs() { return roofs; }, get era() { return era; }, get dlg() { return dlg; }, get panel() { return panel; }, get crane() { return crane; }, get queue() { return queue; }, get wiping() { return !!onWipe || wipe > 0; }, get lines() { return lines; }, get turnT() { return turnT; }, set turnT(x: number) { turnT = x; }, get pane() { return pane; }, get calls() { return getGL().renderer.info.render.calls; }, toStair, toLens, toBeam, toEra, toWindow, talk, cut };
+  realm.debug = { get soup() { return soup; }, get mode() { return mode; }, get plans() { return plans; }, get stair() { return stair; }, get lens() { return lens; }, get roofs() { return roofs; }, get era() { return era; }, get dlg() { return dlg; }, get panel() { return panel; }, get crane() { return crane; }, get queue() { return queue; }, get wiping() { return !!onWipe || wipe > 0; }, get lines() { return lines; }, get turnT() { return turnT; }, set turnT(x: number) { turnT = x; }, get pane() { return pane; }, get calls() { return getGL().renderer.info.render.calls; }, toStair, toLens, toBeam, toEra, toWindow, talk, cut };
   return realm;
 }

@@ -1,7 +1,7 @@
 // Chapter XIII, the other two days that are over: Kelpford Fair, and the Launch Field (docs/worlds/refraction.md, 7).
 import type { Scene, Speaker } from './dialogue';
 
-const wren: Speaker = 'wren', keeper: Speaker = 'keeper'; void wren;
+const keeper: Speaker = 'keeper';
 
 export const CHAPTER13B: Record<string, Scene> = {
   // ---------------------------------------------------------------- Era 3: Kelpford, before the war
