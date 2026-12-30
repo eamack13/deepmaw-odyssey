@@ -468,3 +468,7 @@ for 3 s and measures kit triangles (20,604 today, 15,000 required), and prints w
 187. **The Armada and the Small World come before the Refraction** (2026-12-30): the Refraction is about everything else, so it is built when everything else stands. Order: Rush and Chapter VI, the Grey Armada, the Undertow,
     the Small World, the Refraction, then romance and lore, then the last polish.
 188. **Lamp VI asks for 14 Grotto Light** (2026-12-30), reachable without the hardest meditations.
+189. **The Undertow is drawn small and shown big** (2026-12-30): 320 × 200, scaled up in whole squares and then fitted smoothly to the window, so it fills any screen. Pixel art stays there and nowhere else.
+190. **Each world has its own crossing** (2026-12-30): the Armada's is a signal lamp's shutter, the Undertow's is the picture breaking into squares. Iron Tide keeps the rivets.
+191. **Dark dives live beside the original Deep, not in it** (2026-12-30): one new file (`night.js`) that does nothing in an ordinary dive. Their records, purse and moons are separate; original stages, stars and best times are untouched, and a test checks it.
+192. **The daily dive follows the player's own clock** (2026-12-30): same stage and twist for everyone on a date, paid once a day, and missing a day costs nothing but the count.

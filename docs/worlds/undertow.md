@@ -1,6 +1,6 @@
 # The Undertow (Chapter VIII, Return to the Deep)
 
-*Build plan, written 2026-12-30. Pixel art lives here and nowhere else. An original top-down adventure in the old tradition: no maps, names, tunes, characters or pictures from any other game.*
+*Built 2026-12-30 (e2e 34 and 35). Pixel art lives here and nowhere else. An original top-down adventure in the old tradition: no maps, names, tunes, characters or pictures from any other game.*
 
 **In one line:** under the city there is a drain that was never a drain, and somebody has been trying the doors.
 

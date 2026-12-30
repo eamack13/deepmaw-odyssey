@@ -4,6 +4,7 @@
 // behind the Lighthouse that loops back to the plaza, a climbable Sky Stair, and seven Returned Keys.
 // Axes: +x east, -z north (toward the Lighthouse), y up. Plaza surface at y = 0.6.
 import { RUSH_DOOR, RushDoor } from './rushDoor';
+import { Drain } from './drain';
 import { ARMADA_PIER, ArmadaPier } from './armadaPier';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
@@ -404,7 +405,7 @@ export class Plaza {
     const c: DistrictCtx = { scene: this.scene, world: this.world, Y: GROUND_Y, quality: this.quality, spots: this.spots, flames: this.flames, lampPosts: this.lampPosts,
       solid: (cx, cz, w, d, y0, y1, mat, tag) => this.solid(cx, cz, w, d, y0, y1, mat, tag) };
     this.ready = Promise.all([...this.people.map((p) => p.model.loaded), plazaCore(c, DAIS), skyline(c), studioInterior(c, this.portrait).then((d) => { this.studioDoor = d; }), studioRow(c), bureau(c, this.crowd), market(c), harbour(c), archiveSteps(c), lanternCourt(c), saltSteps(c), Promise.resolve(archway(c, -12.4, -3.7, 3.2, 0.75, 1.21, 3.2)), this.diverModel?.loaded]).catch((e) => console.warn(String(e)))
-      .then(() => Promise.all(castleLoads)).then(() => { this.mergeStatics(); this.keepDry(); this.lightSea(); this.rushDoor = new RushDoor(this.scene, GROUND_Y, this.quality); this.armadaPier = new ArmadaPier(this.scene, this.quality); Object.assign(this.rushDoor.hit.userData, { kind: 'lm', id: 'rush' }); this.pickables.push(this.rushDoor.hit); this.stillShadows(); return this.crowd.load(this.scene); });
+      .then(() => Promise.all(castleLoads)).then(() => { this.mergeStatics(); this.keepDry(); this.lightSea(); this.rushDoor = new RushDoor(this.scene, GROUND_Y, this.quality); this.armadaPier = new ArmadaPier(this.scene, this.quality); this.drain = new Drain(this.scene, GROUND_Y, K.M.iron()); Object.assign(this.rushDoor.hit.userData, { kind: 'lm', id: 'rush' }); this.pickables.push(this.rushDoor.hit); this.stillShadows(); return this.crowd.load(this.scene); });
     this.peopleOut();
   }
 
@@ -481,7 +482,7 @@ export class Plaza {
     this.spots.push({ id: 'pier', kind: 'lm', pos: new THREE.Vector3(ARMADA_PIER.x + 0.5, 0.05, ARMADA_PIER.z), r: 1.7, label: 'The Armada Pier' });
     this.spots.push({ id: 'irongate', kind: 'lm', pos: new THREE.Vector3(12.6, Y, 4.9), r: 1.8, label: 'The Iron Gate' });
   }
-  private rushDoor: RushDoor | null = null; private armadaPier: ArmadaPier | null = null; calm = false;
+  private rushDoor: RushDoor | null = null; private armadaPier: ArmadaPier | null = null; private drain: Drain | null = null; drainOpen = false; calm = false;
   /** portals glow once their lamp is lit */
   private portalsOpen(lit: number, t: number) {
     const open = lit >= 3 && this.futureOpen;
@@ -568,7 +569,7 @@ export class Plaza {
     if (this.camera.aspect !== aspect) { this.camera.aspect = aspect; this.camera.updateProjectionMatrix(); }
     const t = o.t, dt = o.dt;
     this.setLamps(o.lit);
-    this.portalsOpen(o.lit, o.t); this.rushDoor?.update(o.t, dt, o.lit >= 5, this.renderer.domElement.height, this.calm); this.armadaPier?.update(o.t, o.lit >= 8, this.calm);
+    this.portalsOpen(o.lit, o.t); this.rushDoor?.update(o.t, dt, o.lit >= 5, this.renderer.domElement.height, this.calm); this.armadaPier?.update(o.t, o.lit >= 8, this.calm); if (this.drain) { this.drain.open = this.drainOpen; this.drain.update(dt, this.calm ? 0 : o.t); }
     const steady = o.lit >= 1 ? 1 : (Math.sin(t * 5.3) * Math.sin(t * 1.7 + 1) > -0.2 ? 1 : 0.2);
     this.lh.beam.rotation.y = t * (Math.PI * 2 / 12);
     ((this.lh.beam.children[0] as THREE.Mesh).material as THREE.MeshBasicMaterial).opacity = (0.16 + Math.min(1, o.lit / 6) * 0.24) * steady;

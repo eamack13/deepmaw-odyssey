@@ -263,7 +263,7 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
       s = state; t = 0; dlg = null; panel = null; card = null; showPortrait = 0; afterDlg = [];
       const pz = P3(); pz.quality = s.settings.quality; pz.build(s); pz.refreshDiver(s); pz.show(true); pz.snapCamera();
       for (const k of KEYS) if (s.odyssey.flags['key_' + k.id]) pz.hidePickup(k.id);
-      pz.futureOpen = !futureLocked(); pz.calm = !!s.settings.reducedMotion;
+      pz.futureOpen = !futureLocked(); pz.calm = !!s.settings.reducedMotion; pz.drainOpen = !!s.odyssey.flags.drainOpen;
       D.cv.addEventListener('pointerdown', onDown); addEventListener('pointermove', onMove); addEventListener('pointerup', onUp); D.cv.addEventListener('wheel', onWheel, { passive: false });
       pendingClicks = []; lastDrag = false;
       litShown = s.odyssey.lampsLit; document.title = 'Deepmaw: Odyssey';
