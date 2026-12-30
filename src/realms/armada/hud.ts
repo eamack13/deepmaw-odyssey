@@ -48,7 +48,7 @@ export class Hud {
     let extra = ''; if (b.def.id === 'lanterns' && b.step === 'keep') extra = b.stat.d < 75 ? 'in the line' : 'out of the line'; if (b.stat.convoy) extra = b.ships.filter((s) => s.type === 'supply').map((s) => (s.alive ? '●' : '○')).join('  ');
     const bar = b.def.id === 'lanterns' && b.step === 'keep' ? b.stat.in / 70 : b.step === 'light' ? b.stat.lit / 40 : b.step === 'hold' ? b.stepT / 180 : b.step === 'join' ? -1 : -1; let y = 100;
     if (bar >= 0) { const w = 200, x = V.w / 2 - w / 2; ctx.fillStyle = 'rgba(16,22,28,0.6)'; ctx.fillRect(x, y - 2, w, 5); ctx.fillStyle = PALE; ctx.fillRect(x, y - 2, w * Math.min(1, bar), 5); y += 18; } if (extra) this.txt(extra, V.w / 2, y, 14, b.stat.convoy ? '#d8ecff' : b.stat.d < 75 ? '#a8f0dc' : AMBER, 'center', 700);
-    if (this.hint && !b.over && this.hintT < 14) { ctx.globalAlpha = Math.min(1, this.hintT * 2, 14 - this.hintT); this.txt(this.hint, V.w / 2, V.h - 154, 17, PALE, 'center', 700); ctx.globalAlpha = 1; }
+    if (this.hint && !b.over && this.hintT < 14) { ctx.globalAlpha = Math.min(1, this.hintT * 2, 14 - this.hintT); this.txt(this.hint, V.w / 2, b.deck.flying ? (b.deck.landing ? 246 : 112) : V.h - 122 - this.said.length * 27, 17, '#ffe2a8', 'center', 700); ctx.globalAlpha = 1; }
   }
   private voices() { const V = this.D.V, ctx = this.D.ctx; this.said.forEach((s, i) => { const a = Math.min(1, s.t * 5, (5.2 - s.t) * 2), y = V.h - 112 + (i - (this.said.length - 1)) * 26, n = Math.floor(s.t * 60); ctx.globalAlpha = a * (i === this.said.length - 1 ? 1 : 0.6); this.txt(`“${s.text.slice(0, n)}${n < s.text.length ? '' : '”'}`, V.w / 2, y, 17, '#e6ebee', 'center', 600); ctx.globalAlpha = 1; }); }
 

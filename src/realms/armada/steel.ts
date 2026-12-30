@@ -22,7 +22,7 @@ export function steel(o: { rust?: number; salt?: number; lit?: number; seed?: nu
         float salt = uSalt * (0.7 + 0.5 * n3(p * 1.7)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.68, 0.68), clamp(salt, 0.0, 1.0));
         gWet = uWet * smoothstep(3.2, 0.4, vWy + n3(vec3(along * 0.5, 0.0, uSeed)) * 1.6) * (1.0 - uSalt); diffuseColor.rgb *= 1.0 - gWet * 0.45; }`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(mix(roughnessFactor, 0.95, gRust), 0.16, gWet * 0.8);').replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor *= 1.0 - gRust * 0.85;')
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(1.0, 0.32, 0.06) * uHeat * n3(vLo * 1.3) * n3(vLo * 0.6 + 4.0) * 3.0;');
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(1.0, 0.30, 0.05) * uHeat * smoothstep(0.66, 0.86, n3(vLo * 0.42 + uSeed) * 0.7 + n3(vLo * 1.9) * 0.3) * (0.4 + n3(vLo * 5.0)) * 1.9;');
   };
   return Object.assign(m, { u });
 }
