@@ -60,6 +60,20 @@ def r_cass():
     return [b, m, h, c, br, w, s] + o + arms(speck('#33405e', 0.08, 1.0), '#5a3a2a', '#9fb4ff', 9.4, 25, 13, 3.6, 3.7) + boots('#3a2620', '#1a1412', 5.2, 0.92)
 
 @model
+def r_brine():
+    """Mother Brine: a poncho knitted from whatever washed up, silver hair in a knot, and a flask that is not for you"""
+    hy, b, h, o = human('#c89a78', '#c8c4bc', '#2e4a3c', '#d8a03a', '#3a2c28', cheeks='#d0705a', shut=0.34, cross=4, iris='#4a8a6a', trousers='#3a2c28')
+    c = Part('head', 'gloss', (0, 29, 0), 2200); hc = grad('#8a8a90', '#eceae4', hy - 10, hy + 12); st = lambda p: 0.26 * np.sin(p[:, 0] * 2.1 + p[:, 1] * 0.6)
+    c.add(bump(meet(egg((0, hy + 2.4, -1.2), (11.9, 11.4, 11.4)), lambda p: (p[:, 2] - 5.4) - np.maximum(p[:, 1] - (hy + 5.6), 0) * 3.0), st), hc); c.add(bump(tube([(4, hy + 11.4, 6), (-3, hy + 11.2, 9.4), (-9, hy + 6.4, 9.0), (-11.2, hy - 2, 6.4)], [2.4, 3.2, 2.6, 0.8]), st), hc, 1.2); c.add(bump(tube([(4, hy + 11, 6), (8.6, hy + 8.6, 8.2), (11, hy + 1, 6.0)], [2.2, 2.6, 0.8]), st), hc, 1.2)
+    c.add(bump(ball((-10, hy + 8, -7), 5.4), lambda p: 0.4 * np.sin(p[:, 1] * 1.6 + p[:, 0])), hc, 0.8); c.add(ring((-7.6, hy + 6.4, -5.4), 3.6, 1.0, 0), '#d8603a', 0.2)
+    br = Part('head', 'matte', (0, 29, 0), 200); [br.add(tube([(s * 2.0, hy + 5.0, 10.5), (s * 4.7, hy + 5.8, 10.0), (s * 7.4, hy + 4.6, 8.6)], [0.8, 1.0, 0.4]), '#a8a49c') for s in (-1, 1)]
+    def band(p): y = p[:, 1]; k = np.floor((y - 11) / 3.4).astype(int) % 6; return np.stack([hexc(q).reshape(3) for q in ('#8a3a34', '#33584a', '#c08a34', '#33584a', '#2c4458', '#41705a')])[k]
+    w = Part("body", "matte", (0, 8, 0), 5200); w.add(bump(drum((0, 20.6, 0), 14.4, 9.0, 3, 6.4), lambda p: 0.7 * np.sin(np.arctan2(p[:, 2], p[:, 0]) * 9) * np.clip((27 - p[:, 1]) / 14, 0, 1)), band); w.add(ring((0, 29.4, 0), 6.4, 1.9, 1, 1.5), '#33584a', 0.6)
+    for i in range(18): a = i / 18 * 6.2832; w.add(limb((np.cos(a) * 14.2, 11.8, np.sin(a) * 14.2), (np.cos(a) * 14.9, 9.2, np.sin(a) * 14.9), 0.75, 0.5), ('#d8a03a', '#8a3a34', '#e8e0cc')[i % 3], 0.5)
+    fl = Part('flipR', 'metal', (9.4, 25, 0), 460); fl.add(box((15.8, 14.6, 7.4), (2.8, 3.8, 1.5), 1.2), '#c8ccd4'); fl.add(drum((15.8, 19.4, 7.4), 1.1, 1.0, 0.3), '#8a5a3a', 0.2); fl.add(box((15.8, 14.4, 8.7), (1.7, 1.7, 0.4), 0.3), BRASS2, 0.2)
+    return [b, w, h, c, br] + o + arms('#33584a', '#c89a78', '#d8a03a', 11.6, 24, 12, 3.6, 3.6) + [fl] + boots('#4a3428', '#1e1814', 5.2, 0.95)
+
+@model
 def r_painter():
     """the Painter: a very wide hat, a robe, and where a face would be, a smear of pink"""
     hy = 42; b = Part('body', 'matte', (0, 6, 0), 2600); robe = speck('#4a2440', 0.1, 0.9); b.add(bump(drum((0, 16, 0), 14, 15, 3, 7.0), lambda p: 0.5 * np.sin(np.arctan2(p[:, 2], p[:, 0]) * 9) * np.clip((26 - p[:, 1]) / 24, 0, 1)), robe); b.paint(lambda p: p[:, 1] - 3.4, '#e86aa0', 0.4); b.add(ring((0, 30, 0), 6.4, 1.7), '#e86aa0', 0.6)

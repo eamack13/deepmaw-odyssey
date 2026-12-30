@@ -25,7 +25,7 @@ export function freshAccount(): AccountState { return { began: false, xp: 0, pai
 
 const count = (a?: boolean[]) => (a || []).filter(Boolean).length, sum = (a?: number[]) => (a || []).reduce((x, y) => x + (y || 0), 0);
 interface Metric { skill: Skill; xp: number; get: (s: GameState) => number; open?: (s: GameState) => boolean; /** challenge: what to do, and how much of it in a day */ ask?: [string, number] }
-const sky = (s: GameState) => s.sky.runs > 0, iron = (s: GameState) => s.iron.battles > 0;
+const sky = (s: GameState) => s.sky.runs > 0, iron = (s: GameState) => s.iron.battles > 0, rush = (s: GameState) => tot(s.rush.rounds) > 0, tot = (r: Record<string, number>) => Object.values(r).reduce((a, b) => a + b, 0);
 export const METRICS: Record<string, Metric> = {
   eaten: { skill: 'swimming', xp: 0.1, get: (s) => s.deep.stats.eaten || 0, ask: ['Eat # creatures in the Deep', 120] },
   bosses: { skill: 'swimming', xp: 25, get: (s) => s.deep.stats.bosses || 0, ask: ['Beat # bosses in the Deep', 2] },
@@ -39,7 +39,11 @@ export const METRICS: Record<string, Metric> = {
   nstars: { skill: 'command', xp: 18, get: (s) => sum(s.sky.td.stars) + 2 * count(s.sky.td.heroic) + 2 * count(s.sky.td.iron) },
   battles: { skill: 'gunnery', xp: 22, get: (s) => s.iron.battles, open: iron, ask: ['Fight # battles in Iron Tide', 2] },
   won: { skill: 'gunnery', xp: 40, get: (s) => count(s.iron.won) + count(s.iron.ace) },
-  rounds: { skill: 'command', xp: 6, get: (s) => Object.values(s.rush.rounds).reduce((a, b) => a + b, 0), open: (s) => Object.keys(s.rush.rounds).length > 0, ask: ['Play # rounds in the Rush', 5] },
+  rounds: { skill: 'command', xp: 12, get: (s) => tot(s.rush.rounds), open: rush, ask: ['Play # rounds in the Rush', 5] },
+  tins: { skill: 'gunnery', xp: 15, get: (s) => s.rush.wins.tinmaus ?? 0, open: (s) => (s.rush.rounds.tinmaus ?? 0) > 0, ask: ['Win Tin Maus', 1] },
+  hearts: { skill: 'heart', xp: 15, get: (s) => (s.rush.wins.puffer ?? 0) + (s.rush.wins.sitting ?? 0) },
+  duels: { skill: 'command', xp: 15, get: (s) => s.rush.wins.duel ?? 0 },
+  tricks: { skill: 'command', xp: 100, get: (s) => Object.values(s.rush.tricks).filter(Boolean).length },
   missions: { skill: 'seafaring', xp: 45, get: (s) => count(Object.values(s.armada.won)) + count(Object.values(s.armada.mark)) },
   landings: { skill: 'seafaring', xp: 10, get: (s) => s.armada.landings, open: (s) => s.armada.landings > 0, ask: ['Land on the carrier # times', 2] },
   mercies: { skill: 'seafaring', xp: 20, get: (s) => s.armada.mercies },

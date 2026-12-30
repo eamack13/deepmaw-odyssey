@@ -459,3 +459,9 @@ for 3 s and measures kit triangles (20,604 today, 15,000 required), and prints w
 181. **Learn to Fly is side-on again, made of the 3D models** (2026-12-30): one long lens from the side, the sea cut open like an aquarium, so height, distance and what is under you read at a glance.
 182. **The Nest Defense starts over from what each creature asks of you** (2026-12-30): shells crack to pearls, backs count hits, flounders hide from towers, menders heal, sharks charge. Bosses never destroy a tower:
     they warn for 2.4 s, and a Belly Flop in that time stops them. Heroic and Iron give 5 eggs, not 1. The practice beach pays 20 paper once and no stars.
+
+183. **The Rush is a fairground seen from one seat** (2026-12-30): a street you walk along sideways and four stages with fixed cameras, like the Nest. Everyone is the chunky sculpted figure, you included. In Tin Maus
+    your rivals sit round the table as giants, because the tanks are toys. The place, the characters and the games are ours; there is no fee, no lives system and nothing to lose by leaving.
+184. **Finished worlds are no longer locked** (2026-12-30): `FIRST_RELEASE` is off. The Iron Gate and the Grotto Well open at Lamp III and the Rush at Lamp V, as the story says. (Corrects 73, whose reason was that they weren't finished.)
+185. **The Rush's door is on the Market's east quay** (2026-12-30): an arch, a plank stair over the water and a tent door, with the big wheel behind it over the roofs, seen from the plaza. Before Lamp V it is there, dark: CLOSED, for fun.
+186. **What rivals say after a round is about that round** (2026-12-30): each has a line for winning and for coming last in each booth (`QUIPS` in `src/story/rush.ts`).

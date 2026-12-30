@@ -10,7 +10,7 @@ export const RUSH: Record<string, Scene> = {
     lines: [
       { s: 'narr', t: 'Somebody has put a fair on the roof. There’s a crab on a barrel, and he has a megaphone, and he clicks into it.' },
       { s: 'brine', t: 'He says welcome. He says vote. He says the fish is not to be fed, duckling.' },
-      { s: 'narr', t: 'Mother Brine has a stool here, and a flask. She appears to be the translator.' },
+      { s: 'narr', t: 'Mother Brine is standing next to him with a flask. She appears to be the translator.' },
       { s: 'sys', t: 'Walk with A and D, or the arrows. E at a booth to play. The wheel in the middle chooses for you.' },
     ],
     choices: [{ t: '“Is it safe?”', to: 'rush_open_safe' }, { t: '“Who’s he running against?”', to: 'rush_open_vote' }],
@@ -79,6 +79,7 @@ export function rushScene(s: GameState, who: string): string {
   if (who === 'gallow' && !f.rushGallow && n >= 3) return 'rush_gallow';
   if ((who === 'pip' || who === 'bramble') && !f.rushIsland && n >= 5) return 'rush_pip_bramble';
   if (who === 'cassius' && !f.cassTrophiesKnown && (n >= 12 || (s.odyssey.lampsLit >= 7 && n >= 4))) return 'cass_trophies';
+  if (who === 'brine') who = 'mortimer';
   if (who === 'mortimer' && !f.mortimerLost && n >= 20) return 'mortimer_votes';
   return 'talk_' + who;
 }
@@ -86,3 +87,12 @@ export function rushScene(s: GameState, who: string): string {
 export const rushNews = (s: GameState, who: string) => !rushScene(s, who).startsWith('talk_');
 /** plays by itself when you walk in */
 export function rushArrival(s: GameState): string | null { const f = s.odyssey.flags; if (!f.rushOpen) return 'rush_open'; if (s.odyssey.lampsLit >= 9 && !f.wrenRush) return 'wren_rush'; return null; }
+
+/** what they say when they win, and when they come last, for each booth */
+export const QUIPS: Record<string, Record<string, [string, string]>> = {
+  cassius: { tinmaus: ['Twice. That was the second.', 'It’s a toy. I don’t practise with toys.'], duel: ['You strike like you’re late for something.', 'The sun was in my… it’s night. Fine.'], puffer: ['I just didn’t look at him.', 'He was looking at me. He has very kind eyes.'], sitting: ['Observation, Diver. It’s all I’ve ever done.', 'I was looking at the wrong thing.'] },
+  gallow: { tinmaus: ['THAT WAS A PINCH, BUCKET.', 'I WAS PUSHED BY WIND.'], duel: ['EN GARDE. THAT’S CRAB FOR SORRY.', 'THE LAMP IS A CIVILIAN. I DON’T TAKE ORDERS FROM IT.'], puffer: ['DISCIPLINE. THE FISH HAD NONE.', 'I HAVE CLAWS. IT IS A BALLOON. WHO PLANNED THIS?'], sitting: ['IT’S A MAP. IT’S ALWAYS A MAP.', 'THAT IS EXACTLY WHAT IT LOOKED LIKE FROM MY SIDE.'] },
+  pip: { tinmaus: ['Eleven degrees. I said eleven.', 'The table was not to specification.'], duel: ['Oh. Did I… do beg your pardon.', 'The plank was not to specification.'], puffer: ['It’s only geometry, if you don’t meet his eye.', 'I was calculating.'], sitting: ['It’s to scale.', 'I ran out of time at the grid.'] },
+  bramble: { tinmaus: ['Did I? Oh, Pip, look, I—', 'I was being the pie.'], duel: ['I was only pointing at something!', 'It’s warm in there, actually. The canal.'], puffer: ['He likes me. I told him a secret.', 'Poor thing. He held on as long as he could.'], sitting: ['I just did the colours it felt like.', 'It was lovely, though.'] },
+  painter: { sitting: ['I’m so sorry. I don’t know what came over me.', 'Magnificent. I’ve lost. I shall dine out on it.'] },
+};

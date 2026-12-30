@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { buildNest, loadNest, nestModel, NEST_MATS } from '../skyward/nestModels';
 import { colOf, pennantOf, type Pennant } from '../../systems/rush/bots';
 
-const MODEL: Record<string, string> = { you: 'r_you', cassius: 'r_cass', gallow: 'r_gallow', painter: 'r_painter', mortimer: 'r_mortimer', pip: 'pip', bramble: 'bramble', fennimore: 'fennimore' };
+const MODEL: Record<string, string> = { you: 'r_you', cassius: 'r_cass', gallow: 'r_gallow', painter: 'r_painter', brine: 'r_brine', mortimer: 'r_mortimer', pip: 'pip', bramble: 'bramble', fennimore: 'fennimore' };
 /** metres to a sculptor's unit: a diver stands a metre and a half */
 export const U = 0.027;
 const SIZE: Record<string, number> = { gallow: 0.8, mortimer: 0.62, pip: 0.92, bramble: 0.92, fennimore: 0.95, painter: 0.95 };
