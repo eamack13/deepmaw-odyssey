@@ -32,6 +32,8 @@ export interface PersonSpec {
   brush?: boolean; smudge?: string;
   /** the Bureau's round hat, the same for everyone */
   bowler?: string;
+  /** a naval officer's cap: a plain band and a peak, no badge */
+  cap?: string;
   /** an overcoat cut straight from the shoulder: no waist */
   box?: boolean;
   /** Mother Brine: layered shawls, and Mortimer the crab on her shoulder */
@@ -208,6 +210,13 @@ export class PersonModel {
       hat.add(new THREE.Mesh(new THREE.LatheGeometry([[0, 0.125], [0.05, 0.12], [0.085, 0.098], [0.104, 0.06], [0.108, 0.012], [0.112, 0.004], [0.15, 0.004], [0.166, 0.018], [0.168, 0.012], [0.15, -0.004], [0.1, -0.004]].map(([x, y]) => new THREE.Vector2(x, y)), 24), hm)); hat.scale.set(1, 1, 1.12);
       attach(bone('Head'), hat, W(0, 1.712, -0.012, -0.08));
     }
+    if (sp.cap) { // a soft crown, wider than its band, a dark peak, a thin brass cord
+      const cm = new THREE.MeshStandardMaterial({ color: sp.cap, roughness: 0.85 }), dark = new THREE.MeshStandardMaterial({ color: 0x14161a, roughness: 0.35 }), brass = new THREE.MeshStandardMaterial({ color: 0xa8894a, metalness: 0.8, roughness: 0.4 }), cap = new THREE.Group();
+      cap.add(new THREE.Mesh(new THREE.LatheGeometry([[0, 0.092], [0.07, 0.09], [0.125, 0.078], [0.137, 0.064], [0.128, 0.05], [0.106, 0.036], [0.106, -0.008]].map(([x, y]) => new THREE.Vector2(x, y)), 28), cm));
+      const peak = new THREE.Mesh(new THREE.CylinderGeometry(0.108, 0.158, 0.03, 20, 1, true, -0.95, 1.9), dark); (peak.material as THREE.MeshStandardMaterial).side = THREE.DoubleSide; peak.position.y = -0.018; peak.scale.z = 1.12; cap.add(peak);
+      const cord = new THREE.Mesh(new THREE.TorusGeometry(0.109, 0.0045, 6, 24, 2.0), brass); cord.rotation.set(Math.PI / 2, 0, Math.PI / 2 - 1.0); cord.position.y = 0.004; cap.add(cord); cap.scale.set(1, 1, 1.1);
+      attach(bone('Head'), cap, W(0, 1.735, -0.008, -0.06));
+    }
     if (sp.brush) {
       const bg = new THREE.Group(), wood = new THREE.MeshStandardMaterial({ color: 0x5a3a24, roughness: 0.6 });
       const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.006, 0.26, 6), wood); bg.add(handle);
@@ -321,5 +330,8 @@ export const LOOKS: Record<string, PersonSpec> = {
   brine: { hair: 'buns', hairColor: '#cfc8bc', coat: '#3a4a3a', coatTrim: '#8a6a3a', boots: '#241a16', skirt: { length: 0.92, flare: 0.26, color: '#2e3a34' }, shawls: ['#6a5a3a', '#4a5a6a', '#6a3a4a', '#3f5a44'], crab: true, scale: 0.93, girth: 1.14 },
   mara: { hair: 'long', hairColor: '#4a6a68', coat: '#27484a', coatTrim: '#8ad0d8', boots: '#1a2224', skirt: { length: 0.98, flare: 0.24, color: '#1e3a3e' }, shawls: ['#3a6a6a', '#2c5254'], scale: 1.0 },
   clerk: { hair: 'simpleparted', hairColor: '#1c1a20', coat: '#c8c8d0', coatTrim: '#3a3840', boots: '#14121a', skirt: { length: 0.56, flare: 0.075, open: 0.3 }, trousers: '#24222c', buttons: true, box: true, bowler: '#17151c' },
+  // Captain Harrow: a long naval coat kept perfectly, brass where brass should be, grey hair, and one red scarf she has never explained
+  harrow: { hair: 'buns', hairColor: '#8c8c90', coat: '#26323e', coatTrim: '#a8894a', boots: '#14161a', skirt: { length: 0.62, flare: 0.09, open: 0.7 }, trousers: '#1c232b', belt: '#3a2a20', buttons: true, scarf: '#7a1f2a', cap: '#26323e', scale: 1.04 },
+  hand: { hair: 'simpleparted', hairColor: '#3a3028', coat: '#3f4a50', coatTrim: '#59646c', boots: '#1a1a1c', skirt: { length: 0.3, flare: 0.05, open: 0.2 }, trousers: '#2a3036', buttons: true, box: true, lantern: true, scale: 0.99 },
   wren: { hair: 'buns', hairColor: '#1c1418', coat: '#2a2234', coatTrim: '#ffb35a', boots: '#241a16', skirt: { length: 0.78, flare: 0.2, color: '#221c2a' }, cape: '#1a1624', lantern: true, scale: 0.96 },
 };

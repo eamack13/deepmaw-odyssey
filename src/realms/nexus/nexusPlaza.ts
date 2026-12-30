@@ -170,7 +170,7 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
     const f = s.odyssey.flags, q = s.odyssey.quests, L = s.odyssey.lampsLit;
     if (id === 'cassius') return f.metCass ? 'cassius_idle' : 'cassius_meet';
     if (id === 'painter') return 'painter_idle';
-    if (id === 'brine') return f.metBrine ? 'brine_idle' : 'brine_meet';
+    if (id === 'brine') return f.metBrine && f.lettingGo && !f.brineName && !s.armada.names.includes('brine') ? 'brine_name' : f.metBrine ? 'brine_idle' : 'brine_meet';
     if (!f.metWren) return 'wren_meet';
     if (q.q_lamp === 'active') return canKindle(s) ? 'wren_lamp' : 'wren_lamp_short';
     for (let n = 1; n < 13; n++) if (L === n && canKindle(s) && SCENES['wren_lamp' + (n + 1)]) return 'wren_lamp' + (n + 1);

@@ -465,3 +465,6 @@ for 3 s and measures kit triangles (20,604 today, 15,000 required), and prints w
 184. **Finished worlds are no longer locked** (2026-12-30): `FIRST_RELEASE` is off. The Iron Gate and the Grotto Well open at Lamp III and the Rush at Lamp V, as the story says. (Corrects 73, whose reason was that they weren't finished.)
 185. **The Rush's door is on the Market's east quay** (2026-12-30): an arch, a plank stair over the water and a tent door, with the big wheel behind it over the roofs, seen from the plaza. Before Lamp V it is there, dark: CLOSED, for fun.
 186. **What rivals say after a round is about that round** (2026-12-30): each has a line for winning and for coming last in each booth (`QUIPS` in `src/story/rush.ts`).
+187. **The Armada and the Small World come before the Refraction** (2026-12-30): the Refraction is about everything else, so it is built when everything else stands. Order: Rush and Chapter VI, the Grey Armada, the Undertow,
+    the Small World, the Refraction, then romance and lore, then the last polish.
+188. **Lamp VI asks for 14 Grotto Light** (2026-12-30), reachable without the hardest meditations.

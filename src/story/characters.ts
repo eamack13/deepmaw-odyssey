@@ -21,6 +21,7 @@ export const CHARS: Record<string, CharDef> = {
   fennimore: { id: 'fennimore', name: 'Fennimore', title: 'the fish restaurant, Skyward', color: '#9fd8ff', romanceable: false, look: { kind: 'penguin', h: 0.85, coat: '#34405e', skin: '#fff4dc', hair: '#34405e', accent: '#ffffff' } },
   gardener: { id: 'gardener', name: 'The Gardener', title: 'keeper of the Still Grotto', color: '#9fe0c0', romanceable: false, look: { kind: 'turtle', h: 1, coat: '#5a6a4a', skin: '#a8b89a', hair: '#e8f0e0', accent: '#9ff8e8' } },
   gallow: { id: 'gallow', name: 'Sergeant Gallow', title: 'the Kelpford Crab Column, Iron Tide', color: '#ff9a6a', romanceable: false, look: { kind: 'crab', h: 1, coat: '#9a2a1a', skin: '#d8582a', hair: '#5a5a4a', accent: '#c8c0a0' } },
+  ilse: { id: 'ilse', name: 'Captain Harrow', title: 'the Second Bell, the Grey Armada', color: '#b8c8d8', romanceable: false, look: { kind: 'wren', h: 1.1, coat: '#2c3a48', skin: '#cdb8a4', hair: '#9a9a9c', accent: '#a8894a' } },
   mara: { id: 'mara', name: 'Mara Vey', title: 'of the Tidebound', color: '#8ad0d8', romanceable: false, look: { kind: 'wren', h: 1.04, coat: '#24464a', skin: '#b08a72', hair: '#3a5a5e', accent: '#8ad0d8' } },
   echo: { id: 'echo', name: 'D.', title: 'the Diver Who Came Before', color: '#ff8aa0', romanceable: false, look: { kind: 'echo', h: 1.0, coat: '#0a0a10', skin: '#ffffff', hair: '#000000', accent: '#ff8aa0' } },
 };
