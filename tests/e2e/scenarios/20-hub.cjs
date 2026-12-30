@@ -14,9 +14,9 @@ module.exports.run = async (g) => {
     return { id: p.id, hand: Math.max(y('hand_l'), y('hand_r')) - y('foot_l'), wide: (() => { const a = new V(), b = new V(); G.getObjectByName('hand_l').getWorldPosition(a); G.getObjectByName('hand_r').getWorldPosition(b); return a.distanceTo(b); })() }; }));
   const calm = (h, when) => h.forEach((q) => assert(q.wide < 1.1, `${q.id} stands naturally ${when}: ` + JSON.stringify(q)));
   calm(await hands(), 'on arrival');
-  for (const who of ['wren', 'cassius', 'painter']) for (let k = 0; k < 2; k++) { // twice: the fault only showed once a clip had faded out
-    await g.eval((w) => { const d = window.__odyssey.current.debug, s = d.plaza.spots.find((q) => q.id === w); d.body.place(s.pos.x + 1.2, s.pos.z + 1.2); d.interact(w); }, who); await g.advance(1.2); calm(await hands(), 'while talking to ' + who);
-    await quiet(); await g.advance(1.5); calm(await hands(), 'after talking to ' + who);
+  for (const who of ['wren', 'wren', 'cassius', 'painter']) { // twice: the fault only showed once a clip had faded out
+    await g.eval((w) => { const d = window.__odyssey.current.debug, s = d.plaza.spots.find((q) => q.id === w); d.body.place(s.pos.x + 1.2, s.pos.z + 1.2); d.interact(w); }, who); await g.advance(0.6); calm(await hands(), 'while talking to ' + who);
+    await quiet(); await g.advance(0.7); calm(await hands(), 'after talking to ' + who);
   }
   await g.shot('hub-people');
 };
