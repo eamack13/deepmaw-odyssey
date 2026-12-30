@@ -23,6 +23,9 @@ export class Physics {
     const data: number[][] = [];
     for (let iz = 0; iz < N; iz++) { const row: number[] = []; for (let ix = 0; ix < N; ix++) row.push(T.h[iz * N + ix]); data.push(row); }
     const hf = new CANNON.Heightfield(data, { elementSize: CELL });
+    // cannon looks at only two of a square's four corners when it asks whether a ray can touch it, so a short ray (a wheel, a
+    // shell's step) went straight through any slope whose other two corners differ. All four, then.
+    hf.getAabbAtIndex = (i: number, j: number, box: CANNON.AABB) => { const D = hf.data as number[][], e = hf.elementSize, a = D[i][j], b = D[i + 1][j], c = D[i][j + 1], d = D[i + 1][j + 1]; box.lowerBound.set(i * e, j * e, Math.min(a, b, c, d) - 0.01); box.upperBound.set((i + 1) * e, (j + 1) * e, Math.max(a, b, c, d) + 0.01); };
     this.ground = new CANNON.Body({ mass: 0, collisionFilterGroup: 1 });
     this.ground.addShape(hf);
     this.ground.quaternion.set(-0.5, -0.5, -0.5, 0.5);
@@ -80,8 +83,8 @@ export class TankBody {
     this.chassis.addShape(new CANNON.Box(new CANNON.Vec3(wid / 2, hgt / 2, len / 2)), new CANNON.Vec3(0, 0.2, 0));
     this.chassis.position.set(x, y, z); this.chassis.quaternion.setFromEuler(0, heading, 0);
     this.vehicle = new CANNON.RaycastVehicle({ chassisBody: this.chassis, indexRightAxis: 0, indexUpAxis: 1, indexForwardAxis: 2 });
-    // springs: the hull bobs about 1.2 times a second and settles in two; they sag under the weight to 0.53 m
-    const n = spec.wheels * 2, W0 = 2 * Math.PI * 1.2, stiff = (W0 * W0) / n, damp = (2 * 0.3 * W0) / n; this.stiff = stiff; // (stiffer the further they are squeezed, so a hard landing or a lean does not bottom out)
+    // springs: the Maus bobs about 1.2 times a second and settles in two; a light tank rides stiffer, or it would wallow and ground its belly; they sag under the weight to 0.53 m
+    const n = spec.wheels * 2, W0 = 2 * Math.PI * Math.min(2.3, 1.2 * Math.pow(60000 / Math.min(60000, spec.mass), 0.36)), stiff = (W0 * W0) / n, damp = (2 * 0.3 * W0) / n; this.stiff = stiff; // (stiffer the further they are squeezed, so a hard landing or a lean does not bottom out)
     const opt = {
       radius: 0.45, directionLocal: new CANNON.Vec3(0, -1, 0), suspensionStiffness: stiff, suspensionRestLength: SAG + GRAVITY / (W0 * W0), frictionSlip: 3.2,
       dampingRelaxation: damp, dampingCompression: damp, maxSuspensionForce: 1e7, rollInfluence: 0.04, axleLocal: new CANNON.Vec3(-1, 0, 0),
@@ -100,7 +103,7 @@ export class TankBody {
   get heading() { const f = this.forward(); return Math.atan2(f.x, f.z); }
   grounded() { return this.vehicle.wheelInfos.some((w) => w.isInContact); }
   /** which way it was last told to go, how long it has waited to change direction, how fast this ground lets it go */
-  private stiff: number; private pause = 0; private idle = true; going = 1; /** speed along the hull before the last step, for what it runs into */ last = 0; /** the moment the driver opened it up from a standstill, for the puff of exhaust */ opened = false;
+  private stiff: number; private pause = 0; private told = 0; private turned = false; private idle = true; going = 1; /** speed along the hull before the last step, for what it runs into */ last = 0; /** the moment the driver opened it up from a standstill, for the puff of exhaust */ opened = false;
   /**
    * throttle -1..1 (W/S), steer -1..1 (A/D). Heavy but not sluggish: it answers at once and takes time to change. Off the
    * throttle it rolls on; the other way brakes hard, waits a breath and then backs up.
@@ -112,8 +115,9 @@ export class TankBody {
     const contact = this.vehicle.wheelInfos.filter((w) => w.isInContact).length / wheels;
     // the ground, the hill and a hard turn all cost top speed; past 25 degrees it labours, past 35 it slides back
     const steep = climb > 0 ? Math.max(0, Math.min(1, (tilt - 0.436) / 0.175)) : 0, vmax = s.vmax * mods.vmax * this.going * (1 - 0.8 * steep) * (1 - 0.25 * Math.min(1, Math.abs(this.yawRate) / s.turn) * Math.min(1, Math.abs(v) / 3));
-    // braking: told to go the other way while still rolling
-    let pull = throttle; const braking = Math.abs(v) > 0.3 && throttle !== 0 && Math.sign(throttle) !== Math.sign(v); if (braking) { pull = 0; this.pause = 0.2; } else if (this.pause > 0) { this.pause -= dt; pull = 0; }
+    // braking: told to go the other way while still rolling (sliding back down a hill is not that: the engine keeps pulling)
+    let pull = throttle; if (throttle !== 0 && Math.sign(throttle) !== this.told) { this.told = Math.sign(throttle); this.turned = Math.abs(v) > 0.3 && Math.sign(v) !== this.told; } if (Math.abs(v) < 0.3 || Math.sign(v) === this.told) this.turned = false;
+    const braking = throttle !== 0 && this.turned; if (braking) { pull = 0; this.pause = 0.2; } else if (this.pause > 0) { this.pause -= dt; pull = 0; }
     const want = pull * vmax, heavy = m > 45000, x = Math.min(1, Math.abs(v) / Math.max(1, vmax)), kick = Math.abs(v) < 1.2 ? 1.5 : 1, push = Math.sign(want - v) * Math.min(1, Math.abs(want - v) / 0.8) * (1 - (heavy ? 0.6 : 0.4) * x) * kick;
     // an engine with real low-down torque: on a climb it finds the extra force to beat gravity, up to what the tracks can grip
     const grade = pull !== 0 ? -fw.y * GRAVITY : 0, hold = Math.abs(fw.y) < 0.574 ? 1 : 0.55;
