@@ -19,7 +19,7 @@ import { RANGE, RANGE_I } from './war/range';
 import { Campaign } from './campaign';
 import { BattleView3D } from './war/view';
 
-type Mode = 'camp' | 'battle' | 'results';
+type Mode = 'orders' | 'camp' | 'battle' | 'results';
 const INK = '#2a2018', PAPER = '#dccfae', SCENES = { ...CHAPTER5, ...CHAPTER7 };
 
 export function irontideRealm(game: Game): Realm {
@@ -42,6 +42,20 @@ export function irontideRealm(game: Game): Realm {
     view = new BattleView3D(D, battle, s.iron.opts); view.quality = s.settings.quality; view.calm = battle.still = s.settings.reducedMotion; view.shakeAmt = shakeOf(game); paused = false;
     mode = 'battle'; showGL(true);
     D.audio.musicSet(ODYSSEY_MOODS.ironBattle);
+  }
+  // marching orders: a card is on the screen before the field is built, and stays until the graphics card has every shader it
+  // needs, so the battle never opens on a black or stuttering picture
+  let march: { i: number; hero: boolean; t: number; frames: number; ready: boolean; built: boolean } | null = null;
+  function marchOff(i: number, hero = false) { march = { i, hero, t: 0, frames: 0, ready: false, built: false }; mode = 'orders'; camp.close(); }
+  function orders(dt: number) {
+    const m = march!; m.t += dt; if (m.frames >= 2 && !m.built) { m.built = true; startBattle(m.i, m.hero); mode = 'orders'; showGL(false); const go = () => { m.ready = true; }; view!.warm().then(go, go); return; }
+    if (m.built && (m.ready || m.t > 8) && m.t > 0.6) { march = null; mode = 'battle'; showGL(true); D.Input.pressed = {}; }
+  }
+  function ordersCard() {
+    const m = march!, V = D.V, ctx = D.ctx, M = m.i === RANGE_I ? RANGE : MISSIONS[m.i], w = Math.min(620, V.w - 40), h = 250, x = V.w / 2 - w / 2, y = V.h / 2 - h / 2; m.frames++; clear2D(ctx); D.setView(); ctx.fillStyle = '#1a1510'; ctx.fillRect(0, 0, V.w, V.h); ctx.textBaseline = 'middle';
+    ctx.fillStyle = PAPER; D.ui.rr(x, y, w, h, 4); ctx.fill(); ctx.strokeStyle = 'rgba(90,60,30,0.4)'; ctx.lineWidth = 1; ctx.strokeRect(x + 10, y + 10, w - 20, h - 20);
+    D.ui.txt(M.name, V.w / 2, y + 62, 36, INK, 'center', D.util.FONT_T, 800); D.ui.txt(M.sub, V.w / 2, y + 100, 15, '#8a3a1a', 'center', D.util.FONT_U, 700);
+    D.ui.wrap(M.tip, V.w / 2, y + 140, w - 90, 15, INK, 1.4, 'center', 600); D.ui.txt('The crew is climbing in…', V.w / 2, y + h - 34, 13, 'rgba(42,32,24,0.6)', 'center', D.util.FONT_U, 600);
   }
   function endBattle() {
     const b = battle!; if (bi === RANGE_I) { mode = 'camp'; showGL(false); D.audio.musicSet(ODYSSEY_MOODS.iron); camp.open(); return; } // the range keeps no score
@@ -70,7 +84,7 @@ export function irontideRealm(game: Game): Realm {
   }
   function goHome() { camp.close(); game.travel('nexus3d', undefined, { kind: 'unbolt', fromCol: '#5a4a36', toCol: '#3a2a4a', world: 'nexus', label: 'The Nexus', dur: 3.2, forms: ['tank', 'diver'], rim: '#fff1c8' }); }
 
-  const camp = new Campaign(game, () => s, startBattle, goHome);
+  const camp = new Campaign(game, () => s, marchOff, goHome);
 
   // ---------------- the battle (war/battle.ts, war/view.ts) ----------------
   function battleFrame(dt: number) {
@@ -115,13 +129,13 @@ export function irontideRealm(game: Game): Realm {
     const note = r.ace ? 'Not one tank lost.' : r.heroic ? 'One life was enough.' : !r.won ? 'The scrap is yours either way. The road stays open.' : ''; if (note) D.ui.txt(note, V.w / 2, y + h - 98, 14, '#8a5a1a', 'center', D.util.FONT_U, 700);
     ctx.globalAlpha = 1; const again = !r.won; // after a loss, "again" is one key away
     if (D.ui.button(V.w / 2 - (again ? 214 : 104), y + h - 76, 208, 50, 'Back to the map', { primary: !again, size: 16 }) || (!again && D.hit('confirm')) || D.hit('pause')) { result = null; mode = 'camp'; camp.open(); }
-    else if (again && (D.ui.button(V.w / 2 + 6, y + h - 76, 208, 50, 'Again', { primary: true, size: 16 }) || D.hit('confirm'))) { result = null; startBattle(bi, heroic); }
+    else if (again && (D.ui.button(V.w / 2 + 6, y + h - 76, 208, 50, 'Again', { primary: true, size: 16 }) || D.hit('confirm'))) { result = null; marchOff(bi, heroic); }
   }
 
   const realm: Realm & { debug: unknown } = {
     id: 'irontide', dim: '3d', world: 'irontide',
     enter(state) {
-      s = state; t = 0; mode = 'camp'; dlg = null; result = null; bot = false;
+      s = state; t = 0; mode = 'camp'; march = null; dlg = null; result = null; bot = false;
       document.title = 'Deepmaw: Odyssey — Iron Tide';
       D.audio.musicSet(ODYSSEY_MOODS.iron);
       s.iron.arrived = true; tidyIron(s.iron); queue.length = 0; camp.open(); calls();
@@ -131,16 +145,17 @@ export function irontideRealm(game: Game): Realm {
     update(dt) {
       t += dt;
       if (dlg) { dlg.tick(dt); flush(); }
-      if (mode === 'battle' && battle) battleFrame(dt);
+      if (mode === 'orders') orders(dt); else if (mode === 'battle' && battle) battleFrame(dt);
       if (!dlg && mode === 'camp' && queue.length && t > 0.8) startScene(queue.shift()!);
     },
     render() {
       if (mode === 'battle' && battle && view) { const dtR = Math.min(0.25, Math.max(1 / 240, t - lastDraw)); lastDraw = t; battleHud(dtR); return; }
+      if (mode === 'orders') { ordersCard(); return; }
       if (mode === 'results' && result) resultsCard(); else camp.draw(t, !!dlg);
       if (dlg) { D.setView(); if (drawDialogue(D, s, dlg, t) === 'done') closeScene(); else flush(); }
     },
     exit(): RealmResult { camp.close(); view?.dispose(); battle?.dispose(); battle = null; view = null; dlg = null; return { data: { light: ironLight(s.iron) } }; },
-    get holdToasts() { return mode === 'battle' && !paused; },
+    get holdToasts() { return (mode === 'battle' && !paused) || mode === 'orders'; },
     debug: null,
   };
   realm.debug = {

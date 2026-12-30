@@ -4,6 +4,7 @@
 // cells near the blow fly out, whatever they held up comes down after them, and every piece lands on the ground and stays.
 // The flight is worked out once, when the piece breaks off; the graphics card plays it back, so a collapse costs a few draws.
 import { G } from './ballistics';
+import type { Row } from './row';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { mulberry, type Rng } from './terrain';
@@ -116,7 +117,9 @@ interface Fall { mesh: THREE.Mesh[]; t: number; end: number; u: THREE.IUniform; 
 
 export class Building {
   readonly group = new THREE.Group(); readonly slabs: Slab[]; private chunks: Chunk[] | null = null; private still: THREE.BufferGeometry[] = []; private falls: Fall[] = []; private rest: Partial<Record<Mat, THREE.BufferGeometry[]>> = {};
-  private R: Rng; down = false;
+  private R: Rng; down = false; private row: { R: Row; key: number; had: Set<Mat> } | null = null;
+  /** stand in a row: drawn with the other houses from here on (call it once the house is in its place) */
+  join(R: Row) { this.group.updateMatrixWorld(true); this.row = { R, key: R.key(), had: new Set() }; this.show(); }
   constructor(readonly w: number, readonly d: number, readonly h: number, kind: number, seed: number) {
     this.R = mulberry(seed); this.slabs = plan(w, d, h, kind, this.R); this.show();
   }
@@ -129,7 +132,9 @@ export class Building {
     const by: Partial<Record<Mat, THREE.BufferGeometry[]>> = {}; const put = (m: Mat, g: THREE.BufferGeometry) => { (by[m] ??= []).push(g); };
     if (!this.chunks) for (const s of this.slabs) put(s.mat, prism(s.poly, s.thick, s.m, TILE[s.mat], true)); else for (const c of this.chunks) if (c.alive) put(c.mat, c.geo);
     for (const k of Object.keys(this.rest) as Mat[]) for (const g of this.rest[k]!) put(k, g);
-    const M = materials(); for (const k of Object.keys(by) as Mat[]) { const g = mergeGeometries(by[k]!, false)!, m = new THREE.Mesh(g, M[k]); m.castShadow = k !== 'glass' && k !== 'timber'; m.receiveShadow = true; m.name = 'still'; this.group.add(m); if (!this.chunks) by[k]!.forEach((x) => x.dispose()); }
+    const M = materials(), W = this.row;
+    if (W) { for (const k of W.had) if (!by[k]) W.R.put(W.key, k, M[k], null, this.group.matrixWorld, true); for (const k of Object.keys(by) as Mat[]) { const g = mergeGeometries(by[k]!, false)!; W.R.put(W.key, k, M[k], g, this.group.matrixWorld, k !== 'glass' && k !== 'timber'); W.had.add(k); g.dispose(); if (!this.chunks) by[k]!.forEach((x) => x.dispose()); } return; }
+    for (const k of Object.keys(by) as Mat[]) { const g = mergeGeometries(by[k]!, false)!, m = new THREE.Mesh(g, M[k]); m.castShadow = k !== 'glass' && k !== 'timber'; m.receiveShadow = true; m.name = 'still'; this.group.add(m); if (!this.chunks) by[k]!.forEach((x) => x.dispose()); }
   }
   private cut() {
     if (this.chunks) return this.chunks; const out: Chunk[] = [];
