@@ -187,7 +187,7 @@ export async function market(c: DistrictCtx) {
   const goods: [string, number, number, number][] = [
     ['Barrel_Apples', 26.6, 19.9, 0], ['FarmCrate_Apple', 29.4, 19.9, 0.2], ['Crate_Wooden', 33, 20.2, 0.1], ['Barrel', 36.6, 20, 0], ['Bag', 39.5, 20, 0.6],
     ['Vase_2', 43, 20.2, 0], ['Barrel', 52.9, 19.5, 0], ['Crate_Metal', 27.8, 8.2, 0.3], ['Barrel_Apples', 32.0, 8.1, 0], ['Bucket_Wooden_1', 38, 8, 0],
-    ['Crate_Wooden', 48.6, 8.1, 0.4], ['Chest_Wood', 51.4, 20.0, Math.PI],
+    ['Crate_Wooden', 48.6, 8.1, 0.4], ['Chest_Wood', 48.4, 20.2, Math.PI],
   ];
   for (const [name, x, z, r] of goods) { parts.push({ pack: 'qp', name, m: at(x, Y, z, r) }); c.world.box(x, z, 1.1, 1.1, 0, Y + 1.1); }
   // a potion seller's table, with candles
