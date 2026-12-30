@@ -12,7 +12,7 @@ export const DAYS: Day[] = [
   { id: 'sea', n: 6, name: 'The Wrong Side of the Sea', word: 'Somebody has written ahead for a berth.', do: 'Raise the Little Harbour', kind: 'foot' },
   { id: 'mirror', n: 7, name: 'What You Did Three Seconds Ago', word: 'It isn’t following you. It is remembering you.', do: 'Three Mirrors', kind: 'air', raiders: ['mirror', 'moth', 'mirror', 'moth', 'mirror'], most: 2, goal: 'down', need: 5 },
   { id: 'suns', n: 8, name: 'Two Suns', word: 'The moon is in the way.', do: 'Eight down, by lamplight', kind: 'air', raiders: ['moth', 'moth', 'swift', 'moth', 'folder', 'swift', 'moth', 'moth'], most: 3, goal: 'down', need: 8 },
-  { id: 'kites', n: 9, name: 'Kite Day', word: 'The whole city has come out. Mind where you step.', do: 'Cut both Kites loose', kind: 'air', raiders: ['kite', 'moth', 'swift', 'moth', 'kite'], most: 2, goal: 'down', need: 5 },
+  { id: 'kites', n: 9, name: 'Kite Day', word: 'The whole city has come out. Mind where you step.', do: 'Cut both Kites loose', kind: 'air', raiders: ['kite', 'moth', 'moth', 'swift', 'kite'], most: 2, goal: 'down', need: 5 },
   { id: 'unsent', n: 10, name: 'The Unsent', word: 'This one is addressed.', do: 'Find the side it can’t fold', kind: 'air', raiders: ['unsent'], most: 1, goal: 'unsent', need: 1 },
 ];
 export const nextDay = (s: SmallState): Day | null => DAYS.find((d) => !s.days[d.id]) ?? null;

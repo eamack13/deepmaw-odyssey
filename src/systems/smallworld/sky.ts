@@ -8,7 +8,7 @@ import { from, Frame, ground, place, R, SCALE } from './ball';
 export type Kind = 'moth' | 'swift' | 'folder' | 'mirror' | 'kite' | 'unsent';
 export const KINDS: Record<Kind, { name: string; hearts: number; v: number; cost: number; dust: number; r: number }> = {
   moth: { name: 'Moth', hearts: 1, v: 6, cost: 1, dust: 6, r: 1.15 }, swift: { name: 'Swift', hearts: 2, v: 7.8, cost: 2, dust: 12, r: 1.15 }, folder: { name: 'Folder', hearts: 3, v: 6, cost: 3, dust: 20, r: 1.35 },
-  mirror: { name: 'Mirror', hearts: 2, v: 8, cost: 3, dust: 20, r: 1.2 }, kite: { name: 'Kite', hearts: 5, v: 3.4, cost: 4, dust: 20, r: 1.7 }, unsent: { name: 'The Unsent', hearts: 9, v: 7, cost: 0, dust: 120, r: 4.2 },
+  mirror: { name: 'Mirror', hearts: 2, v: 8, cost: 3, dust: 20, r: 1.2 }, kite: { name: 'Kite', hearts: 4, v: 2.8, cost: 4, dust: 20, r: 1.7 }, unsent: { name: 'The Unsent', hearts: 9, v: 7, cost: 0, dust: 120, r: 4.2 },
 };
 const clampY = (v: number) => Math.max(-0.45, Math.min(0.45, v));
 export const SHAPES = ['crane', 'dart', 'boat'] as const; export type Shape = (typeof SHAPES)[number];
