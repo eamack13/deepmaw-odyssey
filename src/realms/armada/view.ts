@@ -131,12 +131,13 @@ export class SeaView {
   }
   private flyers(dt: number) {
     const D = this.b.deck, a = D.plane, g = this.plane.group; g.visible = !!a || this.parked; if (a) { g.scale.setScalar(1.15); this.planeP.lerp(a.pos, this.first ? 1 : ease(dt, 30)); if (this.planeP.distanceTo(a.pos) > 20) this.planeP.copy(a.pos); this.planeQ.slerp(a.q, ease(dt, 30)); g.position.copy(this.planeP); g.quaternion.copy(this.planeQ); this.plane.prop.rotation.z += dt * 40; if (this.b.deck.ink < 12 && Math.random() < 0.5) this.fx.ink(a.pos, 0.8); }
-    else if (this.parked) { const o = this.me; g.position.copy(this.at(o, v3.set(0, 6.6, -14))); g.quaternion.copy(o.m.group.quaternion); this.planeP.copy(g.position); this.planeQ.copy(g.quaternion); }
+    else if (this.parked) { const o = this.me; g.position.copy(this.at(o, v3.copy(this.stand))); g.quaternion.copy(o.m.group.quaternion); this.planeP.copy(g.position); this.planeQ.copy(g.quaternion); }
     while (this.gulls.length < D.gulls.length) { const p = makePlane(true); this.gulls.push(p); this.scene.add(p.group); } this.gulls.forEach((p, i) => { const q = D.gulls[i]; p.group.visible = !!q; if (!q) return; p.group.position.copy(q.p); if (q.v.lengthSq() > 1) p.group.lookAt(v3.copy(q.p).add(q.v)); p.prop.rotation.z += dt * 40; });
     this.bombM.count = Math.min(8, D.bombs.length); D.bombs.slice(0, 8).forEach((q, i) => { const m = new THREE.Matrix4().compose(q.p, new THREE.Quaternion().setFromUnitVectors(UP, v3.copy(q.v).normalize()), v4.set(1, 1, 1)); this.bombM.setMatrixAt(i, m); }); this.bombM.instanceMatrix.needsUpdate = true;
   }
   /** the plane stands on her deck when it isn't flying */
-  parked = true;
+  parked = true; /** where she stands on it, in the ship's own metres */ stand = new THREE.Vector3(0, 6.6, -14);
+  /** the camera is somebody else's: called once the ship has been put where she is this frame */ onFree?: (c: THREE.PerspectiveCamera, dt: number) => void;
   private lights(_dt: number) {
     const b = this.b, L = this.lamps, t = this.T, night = this.night, dim = night ? 1 : 0.34; L.begin(getGL().renderer.getDrawingBufferSize(new THREE.Vector2()).y); this.beamN = 0;
     for (const o of this.bodies.values()) { const { s, m } = o; if (!m.group.visible || (!s.alive && s.sinkT > 5)) continue; const c = s.side === 1 ? AMBER : s.type === 'ghost' ? GREENISH : WHITE; if (s.type === 'ghost') { this.at(o, v3.set(0, 12, 18)); L.put(v3.x, v3.y, v3.z, c, 2.4, 0.5); continue; } if (s.mode === 'struck') { this.at(o, v3.set(0, 8, 0)); L.put(v3.x, v3.y, v3.z, WHITE, 5, 0.5 + 0.5 * Math.sin(t * 5)); } for (const p of m.lamps) { this.at(o, p); L.put(v3.x, v3.y, v3.z, c, s.def.len > 100 ? 3 : 1.7, dim); }
@@ -152,7 +153,7 @@ export class SeaView {
   // ---------------------------------------------------------------- the camera
   private camera(dt: number, aspect: number) {
     const b = this.b, o = this.me, p = o.pose, c = this.cam, a = b.deck.plane; let want = v3, look = v4; let fov = this.fov;
-    if (this.shot === 'free') { c.aspect = aspect; c.updateProjectionMatrix(); return; }
+    if (this.shot === 'free') { this.onFree?.(c, dt); c.aspect = aspect; c.updateProjectionMatrix(); return; }
     if (a && this.shot !== 'walk') { const f = a.forward(), v = a.vel.clone().normalize(), up = UP.clone().applyQuaternion(this.planeQ); want = this.planeP.clone().addScaledVector(f.lerp(v, 0.5).normalize(), -17).addScaledVector(UP, 3.8).addScaledVector(up, 1.6); if (want.y < 4) want.y = 4; look = this.planeP.clone().addScaledVector(a.forward(), 60).addScaledVector(UP, 3); fov = 62; const snap = this.first || this.camP.distanceTo(want) > 160; this.camP.lerp(want, snap ? 1 : ease(dt, 9)); if (!snap) this.camP.addScaledVector(a.vel, dt * 0.9 * 0.9); this.look.lerp(look, snap ? 1 : ease(dt, 14)); this.shot = 'plane'; }
     else { if (this.shot === 'plane') { this.shot = 'orbit'; this.first = true; } const h = p.h + this.yaw, D = this.dist, y = 9 + p.y * 0.5, cp = Math.cos(this.pitch); want = new THREE.Vector3(p.x - Math.sin(h) * cp * D, y + Math.sin(this.pitch) * D, p.z - Math.cos(h) * cp * D); want.y = Math.max(want.y, seaY(want.x, want.z, this.T, b.def.swell ?? 1) + 2.4); look = new THREE.Vector3(p.x + Math.sin(h) * 22, y + 3.5, p.z + Math.cos(h) * 22); const e = this.first ? 1 : ease(dt, 7); this.camP.lerp(want, e); this.look.lerp(look, this.first ? 1 : ease(dt, 9)); }
     this.first = false; c.position.copy(this.camP); c.up.set(0, 1, 0); c.lookAt(this.look); if (a) c.rotateZ(new THREE.Euler().setFromQuaternion(this.planeQ, 'YXZ').z * -0.22); else if (!this.calm) c.rotateZ(p.roll * 0.18); if (this.shake > 0.01 && !this.calm) { c.position.x += rnd(-1, 1) * this.shake * 0.7; c.position.y += rnd(-1, 1) * this.shake * 0.5; c.rotateZ(rnd(-1, 1) * this.shake * 0.006); }
@@ -165,7 +166,7 @@ export class SeaView {
   screen(x: number, y: number, z: number) { const p = v3.set(x, y, z).project(this.cam); return { x: p.x * 0.5 + 0.5, y: 0.5 - p.y * 0.5, on: p.z < 1 && Math.abs(p.x) < 1 && Math.abs(p.y) < 1, front: p.z < 1 }; }
   render(dt: number) { const R = getGL().renderer; if (this.pic) this.pic.render(R, this.scene, this.cam, dt); else { R.setRenderTarget(null); R.render(this.scene, this.cam); } }
   get cost() { return this.pic ? this.pic.cost : { calls: getGL().renderer.info.render.calls, triangles: getGL().renderer.info.render.triangles }; }
-  warm() { const R = getGL().renderer; R.compile(this.scene, this.cam); }
+  warm() { return getGL().renderer.compileAsync(this.scene, this.cam); }
   dispose() { for (const o of this.bodies.values()) o.m.dispose(); for (const { g } of this.propsM.values()) g.traverse((q) => { const m = q as THREE.Mesh; if (m.isMesh) { m.geometry.dispose(); (Array.isArray(m.material) ? m.material : [m.material]).forEach((x) => x.dispose()); } }); this.water.dispose(); this.wakes.dispose(); this.plumes.dispose(); this.lamps.dispose(); this.fx.dispose(); this.pic?.dispose(); this.env?.dispose(); this.beamM.geometry.dispose(); this.sun.shadow.map?.dispose(); }
 }
 export type { ShipType }; export { SHIPS };
