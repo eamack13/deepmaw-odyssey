@@ -47,3 +47,34 @@ From the Deep's own map, once Lamp VII is lit: **dark dives**. The same stages w
 
 ## 9. Sound
 Four channels: two squares, a triangle, a little noise. The shared tune, small. Each place has its own key and speed.
+
+## 10. What it is supposed to be
+- **A small complete adventure**, two to three hours, that feels like a cartridge somebody left in a drawer: exact, quiet, a little unkind to look at and very kind to play.
+- **A search for somebody who isn't there.** Aurel, Wren's father, went down here and tried every door. You only ever find where he has been: chalk crosses, a good nook he sat in, a dry coat. The further down, the shorter his notes. **He is never met here, and nobody says what he was looking for.**
+- **It turns the city over.** Above, everything has a sign and an office. Below, there is one Office of Drains with one clerk and a very long queue of nobody. Same people, smaller words.
+- **Feeling, place by place:** the cistern, curious; the Sluice, orderly and cross; the Coral Choir, solemn and slightly out of tune; the Kelp Temple, shy; the First Bell, held breath.
+
+## 11. The five places
+| Place | Subtitle | Teaches | Keeper | What you leave with |
+|---|---|---|---|---|
+| The cistern, *the Undertow* | IT WAS NEVER A DRAIN | walking, cutting, reading signs; returns as each tool opens more | none | the way down, once three weights are set |
+| The Sluice | LEVEL WITH THE WATER | plates, sliding blocks, three notes | the Sluicekeeper | the hand bell, a weight |
+| The Coral Choir | PLEASE DO NOT APPLAUD | gaps and posts, iron and scales | the Choir | the anchor, a weight |
+| The Kelp Temple | NOBODY IS WATCHING. IT IS TRYING TO | darkness, torches, burning a way | the Weaver | the lamp, a weight |
+| The First Bell | a wreck | all three tools together | the Hole | the bell, the filled-in map, the coat (or not) |
+
+## 12. How it connects
+- **Entered** by the iron key from Chapter VI, turned in the drain in Lantern Court, after Lamp VII. Left the same way.
+- **Light** counts toward the Deep's total: 5 for each of the four places, 4 for the bell; dark dives a half each. With the Deep's six bosses that is exactly Lamp VIII.
+- **The bell** is what the grey ships hear; ringing it opens their pier (Chapter IX).
+- **The map, and the coat** (taken or left) are remembered (`flags.auMap` and the others in `chapter8.ts`) and spoken of later. Choices here also move traits and friendships, which the Portrait elsewhere reads.
+
+## 13. Where things are
+`src/systems/undertow/sim.ts` the rules, with no drawing · `maps.ts` every room as text · `state.ts` the save and light · `bot.ts` the walker that proves each room can be done · `src/realms/undertow/` pictures, sound, screens · `src/story/chapter8.ts` the words.
+
+## 14. Good next steps
+1. Play it start to finish; mark every room as *clear*, *dull* or *unfair*. Rework the dull and unfair ones, one idea each.
+2. Life in the picture: water that moves, a second frame for every creature, dust, drips, footsteps by floor.
+3. Each keeper announced by its room before you see it, and three clear stages in each fight.
+4. A map screen that remembers what you couldn't open yet, and with what.
+5. Large print and Low quality.

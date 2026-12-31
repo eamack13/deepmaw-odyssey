@@ -52,7 +52,7 @@ ${g.lends.length ? `\nThe larger game also uses these files of yours, so everyth
 ## When it's ready
 Fill in "What changed" in \`GAME.md\` in plain words and push. In the main chat the owner says "bring ${g.id} home", and the files above are put back into the larger game and tested there.
 `;
-const brief = (g) => `# ${g.name}
+const brief = (g, scen) => `# ${g.name}
 
 ${g.what}
 
@@ -67,7 +67,7 @@ ${list(g.has)}
 
 ## What would make it better
 Start by playing it from its first minute to its last, and list everything rough. Then:
-${list(g.next)}
+${list([...(scen.length ? [] : ['A browser test that plays it from start to finish: only one that opens it came along (`tests/e2e/scenarios/00-alone.cjs`)']), ...g.next])}
 
 ## Never change
 ${list(g.never)}
@@ -103,8 +103,11 @@ for (const g of GAMES) {
   // its unit tests come along; one that reaches into another game stays behind
   const core = closure(roots), tests = mine(g).filter((m) => m.startsWith('tests/unit/')), ok = tests.filter((t) => !/readFileSync|readdirSync/.test(read(t)) && [...closure([t])].every((f) => core.has(f) || f === t || !f.startsWith('src/realms/')));
   const held = closure([...roots, ...ok]), alien = WORLDS.filter((w) => w !== g.realm && w !== 'reveal' && w !== 'nexus3d');
-  const scen = mine(g).filter((m) => m.startsWith('tests/e2e/')).filter((f) => { const t = [...closure([f])].filter((q) => q.startsWith('tests/')).map(read).join('\n'); return g.id === 'hub' ? !/travel\('(?!nexus)/.test(t) && !/new RegExp|play\/saves/.test(t) : !new RegExp(`travel\\('(?:reveal|${alien.join('|')})'|play/saves`).test(t); });
+  const scen = mine(g).filter((m) => m.startsWith('tests/e2e/')).filter((f) => { const t = [...closure([f])].filter((q) => q.startsWith('tests/')).map(read).join('\n'); return g.id === 'hub' ? !/travel\('(?!nexus)/.test(t) && !/new RegExp|play\/saves/.test(t) : !new RegExp(`travel\\('(?:reveal|${alien.join('|')})'|play/saves`).test(t) && !/\bpz\b|\.plaza\b|debug\.P\.|__closedText|drain_first|"studio"/.test(read(f)); }); // (a test that needs the city itself stays with the whole game)
   for (const f of [...held, ...closure(scen), 'tests/e2e/lib.cjs', 'tests/e2e/run.cjs', 'vite.config.ts', 'tsconfig.json', 'index.html', 'package-lock.json']) copy(f);
+  if (g.id !== 'hub') for (const f of scen) { // a test that goes on into the city, or starts there, keeps only the part that is this game
+    const s = read(f).replace(/  assert\(await R\([^\n]*well_first[^\n]*\n  await runDialogue\(g\);\n/, '').replace(/  assert\(await R\([^\n]*irongate_open[^\n]*\n(?=  for \(let i = 0; i < 40)/, '').replace(/assert\((await runDialogue\(g\)), 'the stair narration plays'\)/, '$1').replace(/((?:returns you to the 3D city|back in the Nexus|back through the Gate to the 3D city)'\);\n)[\s\S]*$/, '$1};\n'); if (s !== read(f)) write(f, s);
+  }
   copy('play/saves/100-percent.txt', 'src/standalone/full-save.txt'); copy('tools/handoff/alone/door.ts', 'src/standalone/door.ts');
   write('src/standalone/where.ts', `// Imported before anything else: this game alone, with a save of its own.\nexport const ALONE = { id: '${g.id}', name: ${JSON.stringify(g.name.replace(/ \(.*/, ''))}, lamps: ${g.lamps} };\nif (!navigator.webdriver) (globalThis as { __alone?: string }).__alone = '.' + ALONE.id;\n`);
   const grotto = g.id === 'grotto', start = g.id === 'hub' ? 'deep' : 'nexus3d', real = [g.realm, ...(g.id === 'hub' ? ['reveal'] : [])];
@@ -149,7 +152,7 @@ exports.run = async (g) => {
 `);
   const pk = JSON.parse(read('package.json')); pk.name = 'deepmaw-' + g.id; pk.scripts = { dev: 'vite', build: 'tsc --noEmit && vite build --mode single', typecheck: 'tsc --noEmit', test: 'vitest run', e2e: 'node tests/e2e/run.cjs', check: 'node tools/check.cjs' }; write('package.json', JSON.stringify(pk, null, 2) + '\n');
   write('.gitignore', 'node_modules/\ndist/\nplay/\ntests/e2e/out/\n*.log\n.DS_Store\n'); write('tools/check.cjs', CHECK); write('tools/own.json', JSON.stringify([...mine(g), 'src/main.ts', 'src/standalone/', `src/assets/${g.id}/`], null, 1) + '\n'); write('tools/from.json', JSON.stringify({ game: g.id, base }) + '\n');
-  write('CLAUDE.md', claude(g, null, new Set([...held, ...scen]))); write('GAME.md', brief(g)); write('README.md', `# ${g.name}\n\n${g.what}\n\nStart with \`GAME.md\`.\n`);
+  write('CLAUDE.md', claude(g, null, new Set([...held, ...scen]))); write('GAME.md', brief(g, scen)); write('README.md', `# ${g.name}\n\n${g.what}\n\nStart with \`GAME.md\`.\n`);
   for (const d of [...g.docs, 'art-direction.md']) copy('docs/' + d, 'docs/' + path.basename(d));
   fs.readdirSync(at('docs/shots')).filter((f) => g.shots.some((s) => f.startsWith(s + '-'))).slice(0, 8).forEach((f) => copy('docs/shots/' + f, 'docs/pictures/' + f));
   const size = execFileSync('du', ['-sm', dir], { encoding: 'utf8' }).split('\t')[0], foreign = [...held].filter((f) => f.startsWith('src/realms/') && !owns(g, f) && !f.startsWith('src/realms/deep/'));

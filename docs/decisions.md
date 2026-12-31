@@ -517,3 +517,10 @@ The owner: too many buttons, and they should stay up without hovering. This repl
 - Tank: Scope, shell, the tank's trick, Plane. Repair joins on the left only while something is broken, so nothing else moves. In the sight, the trick's place holds Range.
 - Plane: Bomb, Missile, Flares, Back. The rest have keys, named in one quiet line above; with a finger on the screen they become buttons.
 - Health, shell and mission no longer fade. A click on a button never reaches the gun (it used to fire it).
+
+## 224. Each game can be worked on alone
+The owner wants to work on one game without the others being thought about or paid for. So each has a project of its own on a branch `game/<id>`: that game, copies of the few shared pieces, its papers, and a door where the city would be.
+- The branches share no history with `main`, so a stray merge can't delete the other nine games. `tools/handoff/bring.cjs` brings home only what the game owns, and merges it.
+- A game alone keeps its save under its own name, so trying things there never touches the real one.
+- Shared pieces change only on `main`; a game asks in its `GAME.md`.
+- Each game's long browser tests are run when that game is worked on (owner's word, 2026-12-31), not all ten at once.

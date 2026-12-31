@@ -4,6 +4,10 @@
 Ticked only when done, tested and screenshotted. Details live in the sections further down.
 Reference while working on any area: [polish-notes.md](polish-notes.md) (the owner's list of effects, feel and known bugs).
 
+**Working on one game at a time (decision 224, `tools/handoff/README.md`)**
+- [x] Ten projects, one per game, on `game/<id>` branches; each type-checks, passes its unit tests, builds and opens alone
+- [ ] As each game is worked on: run all its browser tests alone (hub, skyward 07/16/17, irontide 22 to 48 and armada 33 not yet run that way), then bring it home and release
+
 **Feedback #4 (top priority: Lantern Court and a city-wide pass; `docs/feedback.md`)**
 - [x] 1. A carved stone shrine (plinth, niche, offering ledge, candles, a note under glass) from kit pieces; the lamp post on its own base
 - [x] 2. Every large facade detailed (trim, cornices, pilasters, window frames, doors, ivy, grime, moss, texture variation, depth); no large flat untextured surface anywhere (the stone roof-garden houses first)
