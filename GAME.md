@@ -31,6 +31,7 @@ Start by playing it from its first minute to its last, and list everything rough
 - **Entered** from a city called the Nexus and left the same way. Here a plain screen stands in for it.
 - **Light**, which lights the lamps of a lighthouse there: Lamp 13, by turning the crystal once. How much this game earns must not change without an entry under Asks.
 - **Pearls** are one purse shared by every game.
+- **Choices** move traits and friendships that the Painter's Portrait and later scenes read. The whole story, its people and how the games join: `docs/larger-story.md`.
 
 ---
 ## What changed
