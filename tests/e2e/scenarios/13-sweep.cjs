@@ -16,7 +16,7 @@ function begin({ me, cuts }) {
   window.__sweep = (more) => {
     for (const [k, x, y, z] of more) if (!nodes.has(k)) { nodes.set(k, [x, y, z]); queue.push(k); } const T = performance.now();
     while (queue.length && nodes.size < 30000 && performance.now() - T < 12000) {
-      const k = queue.shift(), n = nodes.get(k), out = new Set(); b.place(n[0], n[2], n[1]); if (!b.canMoveAnywhere()) { if (!d.free(b)) stuck.push(n.map((v) => +v.toFixed(2))); out.add(add(b.x, b.y, b.z)); edges.push([k, [...out]]); continue; } // the game steps him out of it
+      const k = queue.shift(), n = [...nodes.get(k)], out = new Set(); b.place(n[0], n[2], n[1]); if (!b.canMoveAnywhere()) { if (!d.free(b)) stuck.push(n.map((v) => +v.toFixed(2))); n[0] = b.x; n[1] = b.y; n[2] = b.z; } // the game steps him out of it
       for (const [dx, dz] of dirs) for (const jump of [false, true]) {
         b.place(n[0], n[2], n[1]); sims++; let rec = '';
         for (let f = 0; f < 45; f++) { const ev = b.step(DT, dx, dz, jump && f === 0); if (ev.recovered) { rec = ev.recovered; break; } if (f > (jump ? 3 : 4) && b.grounded) break; } // off a ledge, all the way down

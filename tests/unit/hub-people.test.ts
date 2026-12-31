@@ -4,6 +4,9 @@ import { COURSE } from '../../src/realms/nexus/look/life';
 import * as THREE from 'three';
 import { Figure } from '../../src/realms/nexus/look/figure';
 import { NOTES2, SHRINE, KEYS2 } from '../../src/realms/nexus/vey/map';
+import { Body, World } from '../../src/engine/thirdPerson';
+import { free } from '../../src/realms/nexus/look/free';
+import { plainer } from '../../src/realms/nexus/vey/mason';
 import { bySize } from '../../src/realms/nexus/look/crumbs';
 import { dustOf, kind, sin, stepOf, weight } from '../../src/realms/nexus/look/dust';
 import { veyGround } from '../../src/realms/nexus/vey/map';
@@ -20,6 +23,22 @@ describe('a figure', () => {
     const f = new Figure(...someone(7)), m = new THREE.Matrix4(); f.group.updateMatrixWorld(true); let sk: THREE.SkinnedMesh | null = null; f.group.traverse((o) => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) sk ??= o as THREE.SkinnedMesh; }); const S = sk!.skeleton;
     expect(S.boneInverses.some((q) => Math.abs(q.elements[13]) > 0.3)).toBe(true); S.bones.forEach((b, i) => { m.multiplyMatrices(b.matrixWorld, S.boneInverses[i]); expect(Math.hypot(m.elements[12], m.elements[13], m.elements[14])).toBeLessThan(0.35); });
   });
+});
+describe('things from the store', () => {
+  it('are made plainer, and stay the size and the number of parts they were', () => {
+    const ball = (x: number) => new THREE.IcosahedronGeometry(1, 12).translate(x, 0, 0), a = ball(0), b = ball(1.9), p = [...a.getAttribute('position').array, ...b.getAttribute('position').array], n = p.length / 3, q = { p: Float32Array.from(p), n: Float32Array.from([...a.getAttribute('normal').array, ...b.getAttribute('normal').array]), u: new Float32Array(n * 2), l: new Uint8Array(n * 2), i: Uint16Array.from({ length: n }, (_, i) => i), size: [3.9, 2, 2] as [number, number, number] };
+    const r = plainer(q), w = (g: Float32Array, k: number) => { let lo = 9, hi = -9; for (let i = k; i < g.length; i += 3) { lo = Math.min(lo, g[i]); hi = Math.max(hi, g[i]); } return hi - lo; }; expect(r.i.length).toBeLessThan(q.i.length / 2); expect(r.i.length).toBeGreaterThan(300); for (const k of [0, 1, 2]) expect(Math.abs(w(r.p, k) - w(q.p, k))).toBeLessThan(0.15);
+  });
+});
+describe('a wicker basket', () => {
+  it('keeps its strands', () => {
+    const p: number[] = [], n: number[] = []; for (let k = 0; k < 24; k++) { const g = new THREE.CylinderGeometry(0.008, 0.008, 1, 6, 8).toNonIndexed().translate(Math.cos(k), 0, Math.sin(k)); p.push(...g.getAttribute('position').array); n.push(...g.getAttribute('normal').array); }
+    const c = p.length / 3, r = plainer({ p: Float32Array.from(p), n: Float32Array.from(n), u: new Float32Array(c * 2), l: new Uint8Array(c * 2), i: Uint16Array.from({ length: c }, (_, i) => i), size: [2, 1, 2] }); let wide = 0; for (let i = 0; i < r.p.length; i += 3) if (Math.hypot(r.p[i] - 1, r.p[i + 2]) < 0.02) wide = Math.max(wide, Math.hypot(r.p[i] - 1, r.p[i + 2])); expect(wide).toBeGreaterThan(0.005);
+  });
+});
+describe('a corner that fits him exactly', () => {
+  it('lets go of him', () => { const W = new World(() => 0); for (const [x, z, w, d] of [[-0.55, 0, 0.3, 2], [0.55, 0, 0.3, 2], [0, 0.55, 1.4, 0.3], [0, -0.55, 1.4, 0.3]]) W.box(x, z, w, d, 0, 1.2); const b = new Body(W); b.place(0, 0, 0); if (!b.canMoveAnywhere()) expect(free(b)).toBe(true); expect(b.canMoveAnywhere()).toBe(true); });
+  it('and leaves him be everywhere else', () => { const b = new Body(new World(() => 0)); b.place(3, 3, 0); expect(free(b)).toBe(false); expect(b.x).toBe(3); });
 });
 describe('what is hidden', () => {
   it('has ground under it', () => { for (const [id, [x, , z]] of Object.entries(NOTES2)) expect(veyGround(x, z), id).not.toBeNull(); for (const id of ['k1', 'k3', 'k4', 'k6']) expect(veyGround(KEYS2[id].at[0], KEYS2[id].at[2]), id).not.toBeNull(); });
