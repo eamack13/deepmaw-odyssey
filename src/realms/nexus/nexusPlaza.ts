@@ -19,9 +19,11 @@ import { flashOf } from '../../engine/settings';
 import { Hints } from '../../engine/hints';
 import type { CharId, GameState } from '../../state/gamestate';
 import { TRAIT_KEYS } from '../../state/gamestate';
+import { HERE, setCity, CITY } from './places';
+import { VeyPlaza } from './vey/city';
 import { Plaza, GROUND_Y, NOTES, KEYS, type Spot } from './plaza';
 import { auditFloors, walkable } from './floorAudit';
-import { RUN, WALK, Walker } from './own/walk';
+import { RUN, WALK, Walker, inside, type Solid } from './own/walk';
 import { FollowCam, LEVEL } from './own/follow';
 import type { Scene } from '../../story/dialogue';
 import { CLUES, MYSTERY_QUESTION, THEORY_AT, cluesFound, canAskWren } from '../../systems/mystery';
@@ -92,7 +94,7 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
   const AMB = { market: 0, harbour: 2, bell: 5, archive: 0, chimes: 1 };
   function ambience(dt: number) {
     const near = (x: number, z: number, r = 25) => Math.max(0, 1 - Math.hypot(P.x - x, P.z - z) / r);
-    const A = D.audio, mk = near(39, 15), hb = Math.max(near(-12, 15, 22), near(14, 15, 22)), ar = near(-42, -3.5, 18), sr = near(44, -7, 22);
+    const A = D.audio, H = HERE.sounds, mk = near(...H.market), hb = Math.max(near(...H.harbour), near(...H.harbour2)), ar = near(...H.archive), sr = near(...H.row);
     if (mk > 0 && (AMB.market -= dt) <= 0) { AMB.market = 0.18 + Math.random() * 0.4; A.noise(0.1 + Math.random() * 0.12, 0.014 * mk, 700 + Math.random() * 900, 1.4, 'bandpass'); if (Math.random() < 0.08) A.tone(A.midi(86 + Math.floor(Math.random() * 5)), 0.08, 'triangle', 0.02 * mk, 0, 0); }
     if (hb > 0 && (AMB.harbour -= dt) <= 0) { AMB.harbour = 2 + Math.random() * 3; A.tone(A.midi(40 + Math.floor(Math.random() * 4)), 0.6, 'triangle', 0.025 * hb, -14, 0); A.noise(0.5, 0.012 * hb, 300, 0.7, 'lowpass'); }
     if (hb > 0 && (AMB.bell -= dt) <= 0) { AMB.bell = 6 + Math.random() * 4; A.tone(A.midi(69), 1.8, 'sine', 0.035 * hb, 0, 0); A.tone(A.midi(76), 1.2, 'sine', 0.012 * hb, 0, 0.02); }
@@ -126,7 +128,7 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
   function drawBark() {
     if (!bark || dlg || panel) return;
     const sp = P3().spots.find((x) => x.id === bark!.id); if (!sp) return;
-    const p = P3().project(new THREE.Vector3(sp.pos.x, GROUND_Y + 2.85, sp.pos.z)); if (!p.vis) return;
+    const p = P3().project(new THREE.Vector3(sp.pos.x, sp.pos.y + 2.85, sp.pos.z)); if (!p.vis) return;
     const ctx = D.ctx, a = Math.min(1, bark.t * 4, (4.2 - bark.t) * 2), full = bark.text, shown = full.slice(0, Math.ceil(bark.t * 60));
     ctx.font = `italic 500 17px ${FONT_G}`; const w = ctx.measureText(full).width + 28, tip = p.x, q = placeSign(p.x, p.y, w, 16, 22, D.V, D.ui.toastBox()); p.x = q.x; p.y = q.y;
     ctx.globalAlpha = a * 0.78; D.ui.rr(p.x - w / 2, p.y - 16, w, 30, 10); ctx.fillStyle = 'rgba(10,6,18,0.85)'; ctx.fill();
@@ -141,7 +143,7 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
   let cine: { kind: 'wake' | 'kindle'; t: number } | null = null, card: { title: string; sub: string; t: number; dur: number } | null = null;
   let jarCount = 0, litShown = 0, kindled = 1, showPortrait = 0; const archive = new ArchiveRoom(() => panel === 'archive');
   const sky = { next: 7, flash: 0 };
-  const P3 = () => plaza ??= new Plaza(D);
+  const P3 = () => plaza ??= CITY === 'new' ? new VeyPlaza(D) : new Plaza(D);
   portraitOf('wren'); // have the portraits ready before the first conversation
   const say = (text: string, col = '#fff4d6') => D.ui.showToast(text, col);
   // contextual hints instead of a permanent controls bar (docs/research/onboarding-ui.md); the full list is in the menu
@@ -204,7 +206,7 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
     const R = room!; const before = roomT; if (R.ready) roomT += dt; if (before < 0.9 && roomT >= 0.9) startScene(roomKind === 'shut' ? 'ledger_door' : roomKind === 'open' ? 'wren_ledger' : 'ledger_read'); if (dlg || roomT < 1) return;
     if (sign >= 0 && sign < 1) { const on = D.Input.keys['Space'] || D.Input.keys['Enter'] || D.Input.keys['KeyE'] || D.Input.mdown; if (on) { sign = Math.min(1, sign + dt * 0.36); if ((scratch -= dt) <= 0) { scratch = 0.07 + Math.random() * 0.09; D.audio.noise(0.06, 0.035, 3200 + Math.random() * 1400, 1.4, 'bandpass'); } } if (sign >= 1) { s.ledger.push(s.odyssey.name || 'Diver'); roomT = 1; game.markDirty(); game.save(true); } return; }
     if (sign >= 1) { if (roomT > 2.6) { sign = -1; startScene('ledger_signed'); } return; }
-    leaving += dt * 1.8; if (leaving >= 1) { R.dispose(); room = null; leaving = 0; D.audio.noise(0.25, 0.1, 300, 0.8, 'lowpass'); D.audio.musicSet(ODYSSEY_MOODS.nexusLit); B().place(4.1, -12.6); P.heading = 0; cam.yaw = Math.PI; P3().snapCamera(); D.Input.pressed = {}; D.Input.clicks.length = 0; }
+    leaving += dt * 1.8; if (leaving >= 1) { R.dispose(); room = null; leaving = 0; D.audio.noise(0.25, 0.1, 300, 0.8, 'lowpass'); D.audio.musicSet(ODYSSEY_MOODS.nexusLit); B().place(HERE.cupboard.x, HERE.cupboard.z); P.heading = HERE.ledger.ry; cam.yaw = HERE.ledger.ry - Math.PI; P3().snapCamera(); D.Input.pressed = {}; D.Input.clicks.length = 0; }
   }
   function drawRoom() {
     const R = room!, ctx = D.ctx, V = D.V; showGL(true); const g = getGL().renderer; R.cam.aspect = sizeGL(s.settings.quality); R.cam.updateProjectionMatrix(); if (sign >= 0) R.write(sign); const since = Math.max(0, Math.min(0.1, t - drawnAt)); drawnAt = t; R.update(since, t, { talking: !!dlg && dlg.line?.s === 'wren', close: sign >= 0 || roomKind === 'alone' ? 1 : 0, calm: !!s.settings.reducedMotion }); if (R.ready) { g.shadowMap.needsUpdate = true; g.render(R.scene, R.cam); } clear2D(ctx); D.setView(); const dark = Math.max(1 - roomT * 1.4, leaving); if (dark > 0) { ctx.fillStyle = `rgba(6,5,10,${Math.min(1, dark)})`; ctx.fillRect(0, 0, V.w, V.h); }
@@ -332,6 +334,7 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
     id: 'nexus3d', dim: '3d', world: 'nexus',
     enter(state, from) {
       s = state; t = 0; dlg = null; panel = null; card = null; showPortrait = 0; afterDlg = [];
+      const want = s.odyssey.flags.newCity ? 'new' : 'old'; if (want !== CITY || !plaza) { if (plaza) { plaza.show(false); plaza = null; body = null; } setCity(want); }
       const pz = P3(); pz.quality = s.settings.quality; pz.build(s); pz.refreshDiver(s); pz.show(true); pz.snapCamera();
       for (const k of KEYS) if (s.odyssey.flags['key_' + k.id]) pz.hidePickup(k.id);
       pz.futureOpen = !futureLocked(); pz.calm = !!s.settings.reducedMotion; pz.drainOpen = !!s.odyssey.flags.drainOpen; pz.ledgerOpen = s.odyssey.lampsLit >= 11; pz.stairOpen = lantern(); pz.save = s; pz.setTable(tableOut());
@@ -339,21 +342,12 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
       pendingClicks = []; lastDrag = false; D.Input.pressed = {}; D.Input.clicks.length = 0; // whatever was pressed to get here is spent
       litShown = s.odyssey.lampsLit; document.title = 'Deepmaw: Odyssey';
       D.data.STAGES.forEach((st: { id: string }, si: number) => (s.deep.relics[st.id] || []).forEach((on: boolean, k: number) => { if (on) { const id = relicLoreId(si, k); if (LORE_BY_ID[id] && !s.lore.found.includes(id)) s.lore.found.push(id); } }));
-      if (from === 'deep') { B().place(0, 15.5); P.heading = Math.PI; cam.yaw = 0; }
-      else if (from === 'skyward') { B().place(9.2, -7); P.heading = -2.4; cam.yaw = 2.4 - Math.PI; }
-      else if (from === 'grotto') { B().place(-29.4, 2.6); P.heading = Math.PI / 2; cam.yaw = -Math.PI / 2; }
-      else if (from === 'irontide') { B().place(11.4, 3.6); P.heading = -2.5; cam.yaw = 0.6; }
-      else if (from === 'armada') { B().place(-19.6, 14.9); P.heading = Math.PI / 2; cam.yaw = -Math.PI / 2; }
-      else if (from === 'smallworld') { B().place(-13.6, -29.6); P.heading = 0; cam.yaw = Math.PI; }
-      else if (from === 'refraction' && !s.loops) { B().place(-4.1, -12.4); P.heading = 0; cam.yaw = Math.PI; }
-      else if (from === 'refraction') { const fresh = s.refraction.recognised !== s.loops; B().place(fresh ? 0.4 : -4.1, fresh ? 11.9 : -12.4); P.heading = fresh ? Math.PI : 0; cam.yaw = fresh ? 0 : Math.PI; P3().wren.group.position.set(fresh ? 1.9 : -2.8, GROUND_Y, fresh ? 8.8 : -11.8); }
-      else if (from === 'undertow') { B().place(-35.4, -2.2); P.heading = Math.PI / 2; cam.yaw = -Math.PI / 2; }
-      else if (from === 'rush') { B().place(51.2, 13.5); P.heading = -Math.PI / 2; cam.yaw = Math.PI / 2; }
-      else { B().place(0, 6); P.heading = Math.PI; cam.yaw = 0; }
+      const fresh = from === 'refraction' && s.loops > 0 && s.refraction.recognised !== s.loops, at = HERE.arrive[fresh ? 'fresh' : from ?? 'home'] ?? HERE.arrive.home;
+      B().place(at[0], at[1]); P.heading = at[2]; cam.yaw = at[3]; if (from === 'refraction' && s.loops) { const w = fresh ? HERE.wrenFresh : HERE.wren; P3().wren.group.position.set(w.x, GROUND_Y, w.z); }
       aims.enter(); odd.enter(); cam.pitch = LEVEL; cam.dist = 5.8; cam.snap();
       P.target = null; P.pending = null;
       D.audio.musicSet(s.odyssey.lampsLit >= 1 ? ODYSSEY_MOODS.nexusLit : ODYSSEY_MOODS.nexus);
-      if (!s.odyssey.flags.arrived) { cine = { kind: 'wake', t: 0 }; B().place(0.6, 13.4); P.heading = Math.PI; cam.yaw = 0; }
+      if (!s.odyssey.flags.arrived) { cine = { kind: 'wake', t: 0 }; B().place(HERE.wake.x, HERE.wake.z); P.heading = Math.PI; cam.yaw = 0; }
       else if (from === null) card = { title: s.refraction.ending ? 'Diver.' : `Welcome back, ${s.odyssey.name || 'Diver'}`, sub: `session ${String(s.odyssey.session).padStart(4, '0')}`, t: 0, dur: 3.2 };
       if (s.odyssey.lampsLit >= 1 && canKindle(s) && !s.loops && (s.odyssey.lampsLit !== 11 || s.odyssey.flags.ledgerSigned)) say(`Lamp ${ROMAN[s.odyssey.lampsLit + 1]} can be kindled. Find Wren at the Lighthouse.`, '#fff1c8');
     },
@@ -390,7 +384,7 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
       P3().studioDoor?.setOpen(!!s.odyssey.flags.metPainter, dt);
       ambience(dt);
       barks(dt);
-      cam.tick(dt);
+      (cam.room = P3().roomAt(P.x, P.y, P.z), cam.tick(dt));
       if (dlg) { closeUp(dt); return; } if (panel) { B().halt(); return; }
       // walking: WASD moves relative to the camera; arrows turn the camera; Space jumps; clicks set a target
       const K = D.Input.keys as Record<string, boolean>;
@@ -412,7 +406,7 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
       const ev = B().step(dt, mx, mz, !!D.Input.pressed['Space'], fast ? RUN : WALK);
       if (P.target && (mx || mz) && Math.hypot(P.x - x0, P.z - z0) < dt * 0.2 && (blockedT += dt) > 0.25) { P.target = null; blockedT = 0; } else if (P.target) blockedT = Math.max(0, blockedT - dt * 2); // walked into a wall
       // footsteps: heavy lead boots; a hollow knock on planks, a gritty scuff on stone (docs/research/game-feel.md rule 2)
-      if (B().grounded && P.moving) { stepDist += Math.hypot(P.x - x0, P.z - z0); if (stepDist > 0.8) { stepDist = 0; const plank = P.y < 0.45 || P.z < -12.6 || (P.y > 3 && P.y < 4); D.audio.noise(0.07, plank ? 0.05 : 0.035, plank ? 380 : 900, 0.8, 'bandpass'); D.audio.tone(D.audio.midi(plank ? 40 : 33), 0.09, 'sine', plank ? 0.06 : 0.045, -30, 0); } }
+      if (B().grounded && P.moving) { stepDist += Math.hypot(P.x - x0, P.z - z0); if (stepDist > 0.8) { stepDist = 0; const plank = P3().plankAt(P.x, P.y, P.z); D.audio.noise(0.07, plank ? 0.05 : 0.035, plank ? 380 : 900, 0.8, 'bandpass'); D.audio.tone(D.audio.midi(plank ? 40 : 33), 0.09, 'sine', plank ? 0.06 : 0.045, -30, 0); } }
       if (ev.jumped) { D.audio.tone(D.audio.midi(62), 0.16, 'triangle', 0.06, 180, 0); D.audio.noise(0.12, 0.05, 900, 0.8, 'bandpass'); }
       if (ev.recovered) { recoveries++; D.audio.noise(0.5, 0.12, 500, 0.6, 'bandpass'); P3().puff(P.x, P.y, P.z, 8); say(ev.recovered === 'fell' ? 'The tide sets you back on the stones.' : 'You squeeze free.', '#bfe6ff'); P.target = null; }
       if (ev.landed > 0) { P3().puff(P.x, P.y, P.z, 5 + Math.round(ev.landed * 6)); D.audio.noise(0.14, 0.05 + ev.landed * 0.08, 260, 0.7, 'lowpass'); }
@@ -423,7 +417,7 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
       // the opening mystery takes shape once two clues are in hand
       if (t > 2.5 && !s.odyssey.quests.q_late && s.odyssey.flags.arrived && cluesFound(s).length >= 2) { s.odyssey.quests.q_late = 'active'; say('A question is forming. (Menu → The Mystery)', '#ffe28a'); game.markDirty(); }
       // Cass is waiting at the top of the Salt Steps
-      if (s.odyssey.flags.arrived && !s.odyssey.flags.metCass && Math.hypot(P.x + 2.6, P.z - 9.8) < 3.4) startScene('cassius_meet');
+      if (s.odyssey.flags.arrived && !s.odyssey.flags.metCass && Math.hypot(P.x - HERE.cass.x, P.z - HERE.cass.z) < 3.4) startScene('cassius_meet');
     },
     render() {
       if (room) { drawRoom(); return; }
@@ -436,8 +430,8 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
       if (cine?.kind === 'wake') { const k = Math.min(1, cine.t / 7.2); camHigh = 1 - D.util.easeInOut(k); }
       let camMode: 'talk' | 'kindle' | 'lamp' | 'wardrobe' | 'supper' | undefined;
       if (panel === 'lamp') camMode = 'lamp'; else if (panel === 'wardrobe') camMode = 'wardrobe';
-      if (cine?.kind === 'kindle') { look = new THREE.Vector3(0, 28, -19.5); camMode = 'kindle'; }
-      if (dlg) { const who = dlg.scene.who ?? (dlg.line && dlg.line.s); const sp = who && pz.spots.find((x) => x.id === who); if (sp) { { const o = who === 'brine' ? pz.brine.group.position : sp.pos; look = sp.kind === 'npc' ? new THREE.Vector3(o.x, who === 'mara' ? sp.pos.y : GROUND_Y, o.z) : null; if (look) camMode = 'talk'; } } if (pz.supper) { look = null; camMode = 'supper'; } if (eve.on) { look = null; camMode = undefined; } }
+      if (cine?.kind === 'kindle') { look = new THREE.Vector3(HERE.light.x, HERE.light.y - 3.2, HERE.light.z); camMode = 'kindle'; }
+      if (dlg) { const who = dlg.scene.who ?? (dlg.line && dlg.line.s); const sp = who && pz.spots.find((x) => x.id === who); if (sp) { { const o = who === 'brine' ? pz.brine.group.position : sp.pos; look = sp.kind === 'npc' ? new THREE.Vector3(o.x, who === 'mara' ? sp.pos.y : pz.floorOf(o.x, o.z), o.z) : null; if (look) camMode = 'talk'; } } if (pz.supper) { look = null; camMode = 'supper'; } if (eve.on) { look = null; camMode = undefined; } }
       const step2 = eve.dance(dlg ? Math.max(0, Math.min(0.1, t - drawnAt)) : 0, dlg?.scene.id === 'w3_dance'), E = eve.on ? { ...eve.on.def, ...step2 } : undefined; if (eve.on && pz.eve) { pz.eve.def = E!; pz.evePlace(); } if (eve.on && pz.eve) Object.assign(pz.eve, eve.shot(!!s.settings.reducedMotion));
       const npcs: { wren: boolean; cassius: boolean; painter: boolean } = { wren: true, cassius: aims.cassHere, painter: !!f.metPainter }; if (eve.on) for (const k of ['wren', 'cassius', 'painter'] as const) npcs[k] = k === eve.on.who;
       // waking: the Diver lies on the Salt Steps, then stands
@@ -510,7 +504,7 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
     if (sub) D.ui.txt(sub, x, y + 20, 11, 'rgba(241,230,208,0.6)', 'center', FONT_M, 400);
   }
   function label(sp: Spot) {
-    const p = P3().project(new THREE.Vector3(sp.pos.x, (sp.kind === 'npc' ? GROUND_Y : sp.pos.y) + (sp.kind === 'npc' ? 2.4 : sp.id.startsWith('note') ? 1.4 : 3.2), sp.pos.z));
+    const p = P3().project(new THREE.Vector3(sp.pos.x, sp.pos.y + (sp.kind === 'npc' ? 2.4 : sp.id.startsWith('note') ? 1.4 : 3.2), sp.pos.z));
     if (!p.vis) return;
     plaque(p.x, p.y, sp.id === 'note' ? 'A note under a stone' : sp.id === 'wren' && sceneForNpc('wren') === 'ask_wren' ? 'Wren has twenty minutes' : sp.id === 'wren' && sceneForNpc('wren') === 'ask_dark' ? 'Wren has something to ask' : sp.id === 'cassius' && sceneForNpc('cassius') === 'ask_cassius' ? 'Cass happens to be free' : sp.label);
   }
@@ -659,7 +653,7 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
     const iron = () => { s.iron.arrived = true; toIron(); };
     const L = doorsLit(s), W: [string, () => void][] = [['The Deep', dive]]; if (L >= 1) W.push(['Skyward', climb]); W.push(['Iron Tide', iron]); if (L >= 3 && (s.odyssey.flags.sawWell || s.loops)) W.push(['The Grotto', descend]); if (L >= 5) W.push(['The Rush', toRush]); if (s.odyssey.flags.drainOpen || s.loops) W.push(['The Undertow', toUnder]); if (L >= 8) W.push(['The Grey Armada', toArmada]); if (L >= 10) W.push(['The Small World', toSmall]); if (lantern()) W.push(['The Refraction', toLantern]);
     // as many rows as you've doors open, and all of them inside the card
-    let by = y + 76; const bx = x + 30, bw = 300, n = 7 + Math.ceil(W.length / 2) + (s.odyssey.lampsLit >= 7 ? 1 : 0), step = Math.min(54, (h - 96) / n), bh = step - Math.min(10, step * 0.17);
+    let by = y + 76; const bx = x + 30, bw = 300, n = 8 + Math.ceil(W.length / 2) + (s.odyssey.lampsLit >= 7 ? 1 : 0), step = Math.min(54, (h - 96) / n), bh = step - Math.min(10, step * 0.17);
     const row = (label: string, fn: () => void, o: { primary?: boolean; disabled?: boolean } = {}) => { if (D.ui.button(bx, by, bw, bh, label, { size: 15, ...o })) fn(); by += step; };
     row('Resume', () => { panel = null; }, { primary: true });
     const pair = (a: string, fa: () => void, b: string, fb: () => void, offA = false) => { const half = bw / 2 - 5; if (D.ui.button(bx, by, half, bh, a, { size: 15, disabled: offA })) fa(); if (D.ui.button(bx + half + 10, by, half, bh, b, { size: 15 })) fb(); by += step; };
@@ -671,6 +665,7 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
     if (s.odyssey.lampsLit >= 7) row('The Post Office', () => openPostOffice(game));
     pair('Settings', () => game.openSettings(), 'Save codes', () => game.openSaveCodes());
     row(runs() ? 'Always run: on' : 'Always run: off', () => { s.odyssey.flags.alwaysRun = !runs(); game.markDirty(); });
+    row(CITY === 'new' ? 'New city (being built): on' : 'New city (being built): off', () => { s.odyssey.flags.newCity = CITY !== 'new'; game.markDirty(); panel = null; game.travel('nexus3d'); });
     const rx = x + 370; let yy = y + 96;
     D.ui.txt('Controls', rx, yy, 12, 'rgba(201,162,74,0.85)', 'left', FONT_M, 600); yy += 24;
     for (const l of ['WASD: walk  ·  Shift: run', '← →: turn the camera  ·  ↑ ↓: look up and down', 'Click and drag: turn the camera (optional)  ·  scroll or + −: zoom', 'Space: jump  ·  E or Enter: interact', 'Click the ground: walk there  ·  click a person: talk', '1 2 3: choose an answer  ·  Esc: this menu  ·  M: mute']) { D.ui.txt(l, rx, yy, 14, '#f4eef8'); yy += 22; }
@@ -685,7 +680,10 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
   realm.debug = {
     aims, odd, eve, startWait, get archiveBox() { return archive.box; }, get archiveAsking() { return archive.asking; }, get sitting() { return sitting; }, get pz() { return P3(); }, get sign() { return sign; }, set sign(v: number) { sign = v; dlg = null; }, get room() { return room; }, enterRoom,
     /** is the floor you see the floor you stand on, everywhere? (floorAudit.ts) */
-    audit() { const z = P3(), o = z.diver?.group ? [z.diver.group] : [], d = (z.diverModel as { group?: THREE.Object3D } | undefined)?.group; return auditFloors(z.renderer, z.scene, z.world, walkable(z.world, 0, 6), [...o, ...(d ? [d] : []), ...z.people.map((q) => q.model.group), ...z.people.map((q) => q.fig().group)]); },
+    audit() { const z = P3(), o = z.diver?.group ? [z.diver.group] : [], d = (z.diverModel as { group?: THREE.Object3D } | undefined)?.group; return auditFloors(z.renderer, z.scene, z.world, walkable(z.world, HERE.wake.x, HERE.wake.z), [...o, ...(d ? [d] : []), ...z.people.map((q) => q.model.group), ...z.people.map((q) => q.fig().group)]); },
+    /** everywhere he can walk to from the Steps */ walkable() { return walkable(P3().world, HERE.wake.x, HERE.wake.z); },
+    /** is the camera ever inside something? it stands at `n` of those places, pointing anywhere */
+    cameraBad(n: number) { const w = P3().world, all = walkable(w, HERE.wake.x, HERE.wake.z), bad: string[] = []; let r = 7; const R = () => (r = (r * 16807) % 2147483647) / 2147483647; for (let i = 0; i < n; i++) { const [x, y, z] = all[Math.floor(R() * all.length)]; cam.yaw = R() * 6.283; cam.pitch = LEVEL; cam.dist = 5.8; cam.room = P3().roomAt(x, y, z); cam.snap(); const c = cam.stand(w, 0, x, y, z); if ((w.near(c[0], c[2]) as Solid[]).some((b) => b.tag !== 'barrier' && c[1] > b.y0 && c[1] < b.y1 && inside(b, c[0], c[2]))) bad.push([x, y, z, ...c].map((v) => v.toFixed(1)).join(' ')); } return bad; },
     get P() { return P; }, get dlg() { return dlg; }, get panel() { return panel; }, set panel(p: Panel) { panel = p; }, get cine() { return cine; },
     get plaza() { return plaza; }, get body() { return B(); }, get cam() { return cam; }, startScene, interact, sceneForNpc, startKindle, collectKey, keyCount, get recoveries() { return recoveries; },
     walkTo(x: number, z: number) { P.target = new THREE.Vector3(x, 0, z); },

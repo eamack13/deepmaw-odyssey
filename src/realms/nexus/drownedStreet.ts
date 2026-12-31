@@ -53,9 +53,9 @@ export class DrownedStreet {
   }
   private pane(h: THREE.Object3D, x: number, y: number, z: number, w: number, t: number, at: number, seed: number) { const o = K.lancetWindow(w, t, true, (seed % 9) + 1); o.position.set(x, y, z); const gl = new THREE.Sprite(new THREE.SpriteMaterial({ map: K.softTex('glow'), color: 0xffb050, transparent: true, opacity: 0.32, depthWrite: false, blending: THREE.AdditiveBlending })); gl.scale.set(3.4, 3.4, 1); gl.position.set(0, t / 2, 0.35); o.add(gl); h.add(o); this.panes.push({ m: o, at }); }
   /** k: how far the sea's gone; since: seconds since it had */
-  update(k: number, since: number, dt: number, talking: string, light: THREE.PointLight, home: number) {
+  update(k: number, since: number, dt: number, talking: string, light: THREE.PointLight, home: THREE.Vector3) {
     this.group.visible = k > 0.01; if (!this.group.visible) { return; } const on = since / 9; let n = 0; for (const p of this.panes) { p.m.visible = on > p.at; if (p.m.visible) n++; }
     // the great lamp's own light, borrowed while it's out: adding another would cost a hitch
-    light.position.copy(this.lamp).sub(new THREE.Vector3(0, 0, home)); light.intensity = (n / this.panes.length) * 80; for (const [q, id] of [[this.gran, 'gran'], [this.mara, 'mara']] as [PersonModel, string][]) if (q.ready) q.update(dt, talking === id);
+    light.position.copy(this.lamp).add(this.group.position).sub(home); light.position.y -= 1.5; light.intensity = (n / this.panes.length) * 80; for (const [q, id] of [[this.gran, 'gran'], [this.mara, 'mara']] as [PersonModel, string][]) if (q.ready) q.update(dt, talking === id);
   }
 }

@@ -41,7 +41,9 @@ import { PersonModel, LOOKS } from './personModel';
 import { portraitCanvas } from '../../portrait/portrait';
 import { studioRow, market, harbour, archiveSteps, plazaCore, skyline, studioInterior, lanternCourt, saltSteps, archway, type DistrictCtx } from './districts';
 
-export const GROUND_Y = 0.6;
+export { GROUND as GROUND_Y } from './places';
+import { GROUND as GROUND_Y, HERE, onCity } from './places';
+import { KEYS2, NOTES2 } from './vey/map';
 /** the fountain's raised stone dais (Feedback #3: a framed centrepiece) */
 export const DAIS = 0.14;
 /** where the rain stands: x, z, half-width, half-depth */
@@ -88,16 +90,21 @@ export const KEYS: { id: string; pos: [number, number, number]; hint: string }[]
   { id: 'k7', pos: [0, 0, 0], hint: 'high on the Sky Stair' }, // placed on the stair below
 ];
 
+const NOTES1 = NOTES.map((n) => n.pos), KEYS1 = KEYS.map((k) => ({ at: k.pos, hint: k.hint }));
+onCity((c) => { const up = ([x, y, z]: [number, number, number]): [number, number, number] => [x, y + GROUND_Y, z]; NOTES.forEach((n, i) => { n.pos = c === 'new' ? up(NOTES2[n.id]) : NOTES1[i]; }); KEYS.forEach((k, i) => { k.pos = c === 'new' ? up(KEYS2[k.id].at) : KEYS1[i].at; k.hint = c === 'new' ? KEYS2[k.id].hint : KEYS1[i].hint; }); });
 /** the small door in the Lighthouse wall */
-const LEDGER = { x: 4.1, z: -14.1, ry: 0 };
+const LEDGER = HERE.ledger;
 export class Plaza {
   readonly scene = new THREE.Scene();
   readonly camera = new THREE.PerspectiveCamera(FOV, 1, 0.12, 700);
   readonly renderer: THREE.WebGLRenderer;
-  readonly world = new CityWorld(baseGround);
-  private D: DeepAPI;
+  readonly world: CityWorld = new CityWorld(baseGround);
+  /** the floor under somebody who stands at x, z */ floorOf(_x: number, _z: number): number { return GROUND_Y; }
+  /** where the rain stands */ protected get pools() { return POOLS; }
+  protected get rounds(): { path: [number, number][]; n: number }[] { return Plaza.ROUNDS.map((path, r) => ({ path, n: [7, 4, 5, 6, 3][r] })); }
+  protected D: DeepAPI;
   lh!: K.LighthouseParts;
-  private camFor = new THREE.Vector3();
+  protected camFor = new THREE.Vector3();
   wren!: K.Figure; painter!: K.Figure; cassius!: K.Figure; brine!: K.Figure;
   diver!: ReturnType<typeof K.diver>;
   /** the rigged, animated Diver (diverModel.ts); the simple one stands in until it has loaded */
@@ -107,53 +114,53 @@ export class Plaza {
   studioDoor: { setOpen(open: boolean, dt: number): void } | null = null;
   /** the rebuilt people (personModel.ts); the old figures stay as invisible stand-ins for clicks and facing */
   people: { model: PersonModel; fig: () => K.Figure; id: 'wren' | 'cassius' | 'painter' | 'brine' }[] = [];
-  private lastP = new THREE.Vector3(); private speed = 0;
+  protected lastP = new THREE.Vector3(); protected speed = 0;
   studio!: ReturnType<typeof K.studio>;
   gate!: THREE.Group;
   spots: Spot[] = [];
   pickups: Pickup[] = [];
-  private pickables: THREE.Object3D[] = [];
-  private signs: THREE.Object3D[] = [];
-  private flames: THREE.Sprite[] = [];
-  private mist: THREE.Mesh[] = [];
-  private ripples!: THREE.InstancedMesh;
-  private rippleState: { x: number; z: number; t: number }[] = [];
-  private swayT = { value: 0 };
-  private sky!: Sky; private sea!: Sea;
-  private rainMat!: THREE.ShaderMaterial;
-  private hemi!: THREE.HemisphereLight; private moon!: THREE.DirectionalLight;
-  private lampPosts: THREE.Group[] = [];
-  private beamPool!: THREE.Mesh;
+  protected pickables: THREE.Object3D[] = [];
+  protected signs: THREE.Object3D[] = [];
+  protected flames: THREE.Sprite[] = [];
+  protected mist: THREE.Mesh[] = [];
+  protected ripples!: THREE.InstancedMesh;
+  protected rippleState: { x: number; z: number; t: number }[] = [];
+  protected swayT = { value: 0 };
+  protected sky!: Sky; protected sea!: Sea;
+  protected rainMat!: THREE.ShaderMaterial;
+  protected hemi!: THREE.HemisphereLight; protected moon!: THREE.DirectionalLight;
+  protected lampPosts: THREE.Group[] = [];
+  protected beamPool!: THREE.Mesh;
   fountain!: Fountain;
-  private skyStairOpen = false; private skyStair: THREE.Group | null = null;
-  private lampsShown = -1;
-  private dust: { s: THREE.Sprite; v: THREE.Vector3; t: number }[] = [];
-  private camPos = new THREE.Vector3(); private camLook = new THREE.Vector3();
+  protected skyStairOpen = false; protected skyStair: THREE.Group | null = null;
+  protected lampsShown = -1;
+  protected dust: { s: THREE.Sprite; v: THREE.Vector3; t: number }[] = [];
+  protected camPos = new THREE.Vector3(); protected camLook = new THREE.Vector3();
   quality: 'low' | 'medium' | 'high' = 'medium';
-  private built = false;
-  private cobbleMat!: THREE.MeshStandardMaterial;
-  private stairSteps: Block[] = [];
+  protected built = false;
+  protected cobbleMat!: THREE.MeshStandardMaterial;
+  protected stairSteps: Block[] = [];
   /** how far each model's lowest point sits below its origin: lifted so feet stand ON the ground */
-  private feet = new Map<THREE.Object3D, number>();
-  private feetOf(o: THREE.Object3D) { let f = this.feet.get(o); if (f === undefined) { const p = o.position.clone(), r = o.rotation.clone(); o.position.set(0, 0, 0); o.rotation.set(0, 0, 0); o.updateMatrixWorld(true); f = Math.max(0, -new THREE.Box3().setFromObject(o).min.y); o.position.copy(p); o.rotation.copy(r); this.feet.set(o, f); } return f; }
+  protected feet = new Map<THREE.Object3D, number>();
+  protected feetOf(o: THREE.Object3D) { let f = this.feet.get(o); if (f === undefined) { const p = o.position.clone(), r = o.rotation.clone(); o.position.set(0, 0, 0); o.rotation.set(0, 0, 0); o.updateMatrixWorld(true); f = Math.max(0, -new THREE.Box3().setFromObject(o).min.y); o.position.copy(p); o.rotation.copy(r); this.feet.set(o, f); } return f; }
   /** dark windows that light up as lamps are kindled: the city visibly comes back (docs/design.md §2.2) */
-  private dimPanes: { pane: THREE.Mesh; at: number; seed: number; on: boolean }[] = [];
+  protected dimPanes: { pane: THREE.Mesh; at: number; seed: number; on: boolean }[] = [];
 
   constructor(D: DeepAPI) { this.D = D; this.renderer = getGL().renderer; }
   show(on: boolean) { showGL(on); }
 
   /** a Quaternius prop sized to an exact footprint and height (its collision is added by the caller) */
-  private prop(name: string, x: number, y: number, z: number, rot: number, w: number, h: number) {
+  protected prop(name: string, x: number, y: number, z: number, rot: number, w: number, h: number) {
     const size: Record<string, [number, number]> = { Crate_Wooden: [1.1, 1.2], Barrel: [0.7, 0.9] }, [bw, bh] = size[name] ?? [1, 1];
     void placeKit(this.scene, 'qp', name, 'nexus', x, y, z, rot, 1, (o) => o.scale.set(w / bw, h / bh, w / bw));
   }
   /** an invisible box that clicks resolve to (so the landmark's own meshes can be merged) */
-  private hitBox(x: number, y: number, z: number, w: number, h: number, d: number, id: string) {
+  protected hitBox(x: number, y: number, z: number, w: number, h: number, d: number, id: string) {
     const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ visible: false }));
     m.position.set(x, y, z); Object.assign(m.userData, { kind: 'lm', id }); this.scene.add(m); this.pickables.push(m);
   }
   /** solid collision + (optionally) a visible, walkable surface */
-  private solid(cx: number, cz: number, w: number, d: number, y0: number, y1: number, mat?: THREE.Material | null, tag?: string): Block {
+  protected solid(cx: number, cz: number, w: number, d: number, y0: number, y1: number, mat?: THREE.Material | null, tag?: string): Block {
     const b = this.world.box(cx, cz, w, d, y0, y1, tag);
     if (mat) { const m = K.box(w, y1 - y0, d, mat, mat === this.cobbleMat ? 2.6 : 2); m.position.set(cx, (y0 + y1) / 2, cz); m.userData.kind = 'ground'; this.scene.add(m); this.pickables.push(m); }
     return b;
@@ -162,7 +169,10 @@ export class Plaza {
   build(s: GameState) {
     if (this.built) return;
     this.built = true;
-    const S = this.scene, R = mulberry32(1414);
+    this.air(); this.streets(); this.finds(); this.folk(s); this.weather(); this.placeKit(); this.buildPortals(); try { this.portrait = portraitCanvas(s); } catch { this.portrait = null; } this.buildDistricts(); this.setting();
+  }
+  protected air() {
+    const S = this.scene;
     // ---------- sky and fog: a dark night sky that the distance fog fades into (no flat walls, no noise)
     S.background = new THREE.Color(HORIZON);
     S.fog = new THREE.FogExp2(HORIZON, 0.017);
@@ -176,6 +186,9 @@ export class Plaza {
       this.renderer.shadowMap.type = THREE.PCFShadowMap; this.moon.shadow.radius = 3.5; this.moon.shadow.intensity = 0.55; this.moon.shadow.bias = -0.0004; this.moon.shadow.normalBias = 0.03; }
     S.add(this.moon);
     this.sky = new Sky(); S.add(this.sky.group); this.sea = new Sea(this.quality === 'low' ? 10 : 28); S.add(this.sea.mesh);
+  }
+  protected streets() {
+    const S = this.scene, R = mulberry32(1414);
     // ---------- the plaza island, the Salt Steps, puddles, seaweed
     this.cobbleMat = A.alleyCobble();
     const shape = new THREE.Shape(); ISLAND.filter(([, z]) => z < 17).forEach(/* the ground ends at the top of the Salt Steps: it used to run on over them, and you waded down through it */ ([x, z], i) => (i ? shape.lineTo(x, -z) : shape.moveTo(x, -z)));
@@ -289,26 +302,31 @@ export class Plaza {
     for (const [x, z] of [[-12, 7.5], [11.5, 7.4]] as [number, number][]) { const b = K.bollard(); b.position.set(x, GROUND_Y, z); S.add(b); this.world.box(x, z, 0.4, 0.4, 0, GROUND_Y + 1); }
     this.prop('Crate_Wooden', -11.4, GROUND_Y, 5.6, 0.3, 0.85, 0.8); this.solid(-11.4, 5.6, 0.85, 0.85, 0, GROUND_Y + 0.8, null);
     const rc = K.ropeCoil(); rc.scale.setScalar(0.72); rc.rotation.y = 1.25; rc.position.set(2.6, GROUND_Y - 0.48, 13.98); S.add(rc);
-    const note = K.stoneNote(); note.position.set(1.8, GROUND_Y, 9.6); note.name = 'note'; S.add(note);
-    this.spots.push({ id: 'note', kind: 'lm', pos: new THREE.Vector3(1.8, GROUND_Y, 9.6), r: 1.4, label: 'A note under a stone', obj: note });
-    for (const n of NOTES) { const o = n.id === 'note:lane' ? K.noteGlow(0xc8b8ff) : K.stoneNote(0xc8b8ff); if (n.id === 'note:lane') o.position.set(-33.25, GROUND_Y + 1.25, -7.1); else o.position.set(n.pos[0], n.pos[1], n.pos[2]); o.name = n.id; S.add(o); this.spots.push({ id: n.id, kind: 'lm', pos: new THREE.Vector3(...n.pos), r: 1.2, label: n.label, obj: o }); }
+  }
+  /** notes and keys, wherever this city hides them */
+  protected finds() {
+    const S = this.scene, sn = HERE.stone;
+    const note = K.stoneNote(); note.position.set(sn.x, GROUND_Y, sn.z); note.name = 'note'; S.add(note);
+    this.spots.push({ id: 'note', kind: 'lm', pos: new THREE.Vector3(sn.x, GROUND_Y, sn.z), r: 1.4, label: 'A note under a stone', obj: note });
+    for (const n of NOTES) { const o = n.id === 'note:lane' ? K.noteGlow(0xc8b8ff) : K.stoneNote(0xc8b8ff); if (n.id === 'note:lane') o.position.set(n.pos[0] - 0.05, n.pos[1] + 1.25, n.pos[2] - 1.1); else o.position.set(n.pos[0], n.pos[1], n.pos[2]); o.name = n.id; S.add(o); this.spots.push({ id: n.id, kind: 'lm', pos: new THREE.Vector3(...n.pos), r: 1.2, label: n.label, obj: o }); }
     for (const k of KEYS) { const o = K.returnedKey(); o.position.set(k.pos[0], k.pos[1] + 0.9, k.pos[2]); S.add(o); this.pickups.push({ id: k.id, kind: 'key', pos: new THREE.Vector3(...k.pos), obj: o, hint: k.hint }); }
     this.placeStairKey();
-
-    // ---------- people
+  }
+  protected folk(s: GameState) {
+    const S = this.scene;
     this.wren = K.figure({ coat: 0x1e1a2a, skin: 0xe9ddd2, hair: 0x100c14, accent: 0xffb35a, height: 1.62, coatShape: 'long', hairStyle: 'bob', cape: true, lantern: true });
-    this.wren.group.position.set(-2.8, GROUND_Y, -11.8); this.wren.group.rotation.y = 0.5; S.add(this.wren.group);
+    this.wren.group.position.set(HERE.wren.x, GROUND_Y, HERE.wren.z); this.wren.group.rotation.y = HERE.wren.face; S.add(this.wren.group);
     this.spots.push({ id: 'wren', kind: 'npc', pos: this.wren.group.position, r: 1.6, label: 'Wren Vane', obj: this.wren.group });
     const wl = new THREE.PointLight(0xffb35a, this.quality === 'low' ? 0 : 6, 8, 1.8); this.wren.parts.lantern!.add(wl);
     this.painter = K.figure({ coat: 0x2a1420, skin: 0xd0c0d0, hair: 0x0a0608, accent: 0xe86aa0, height: 1.92, coatShape: 'robe', hairStyle: 'none', hat: 'wide', brush: true, smudge: true });
-    this.painter.group.position.set(8.4, GROUND_Y, 2.9); this.painter.group.rotation.y = -1.2; S.add(this.painter.group);
+    this.painter.group.position.set(HERE.painter.x, GROUND_Y, HERE.painter.z); this.painter.group.rotation.y = HERE.painter.face; S.add(this.painter.group);
     this.spots.push({ id: 'painter', kind: 'npc', pos: this.painter.group.position, r: 1.5, label: 'The Painter', obj: this.painter.group });
     this.cassius = K.figure({ coat: 0x22262e, skin: 0xd8c8b8, hair: 0x3a342e, accent: 0x9fb4ff, height: 1.86, coatShape: 'suit', hairStyle: 'swept', scarf: 0x7a1f2a, helmetUnderArm: true });
-    this.cassius.group.position.set(-2.6, GROUND_Y, 9.8); this.cassius.group.rotation.y = 0.4; S.add(this.cassius.group);
+    this.cassius.group.position.set(HERE.cass.x, GROUND_Y, HERE.cass.z); this.cassius.group.rotation.y = HERE.cass.face; S.add(this.cassius.group);
     this.spots.push({ id: 'cassius', kind: 'npc', pos: this.cassius.group.position, r: 1.5, label: 'Cass Thorne', obj: this.cassius.group });
     this.brine = K.figure({ coat: 0x3a4a3a, skin: 0xc8a888, hair: 0xd8d0c0, accent: 0xff8a5c, height: 1.55, coatShape: 'robe', hairStyle: 'bob' });
-    this.brine.group.position.set(48, GROUND_Y, 20.35); this.brine.group.rotation.y = Math.PI; S.add(this.brine.group); // behind her counter, facing the square
-    this.spots.push({ id: 'brine', kind: 'npc', pos: new THREE.Vector3(48, GROUND_Y, 18.3), r: 1.6, label: 'Mother Brine', obj: this.brine.group });
+    this.brine.group.position.set(HERE.brine.x, GROUND_Y, HERE.brine.z); this.brine.group.rotation.y = HERE.brine.face; S.add(this.brine.group); // behind her counter, facing the square
+    this.spots.push({ id: 'brine', kind: 'npc', pos: new THREE.Vector3(HERE.counter.x, GROUND_Y, HERE.counter.z), r: 1.6, label: 'Mother Brine', obj: this.brine.group });
     for (const [f, id] of [[this.brine, 'brine'], [this.wren, 'wren'], [this.painter, 'painter'], [this.cassius, 'cassius']] as [K.Figure, string][]) f.group.traverse((o: THREE.Object3D) => { if ((o as THREE.Mesh).isMesh) { Object.assign(o.userData, { kind: 'npc', id }); this.pickables.push(o); } });
     this.diver = K.diver(); S.add(this.diver.group);
     const dm = new DiverModel(diverLook(s)); this.diverModel = dm; dm.group.visible = false; S.add(dm.group);
@@ -320,6 +338,9 @@ export class Plaza {
     }
     this.feetOf(this.diver.group);
 
+  }
+  protected weather() {
+    const S = this.scene, R = mulberry32(77);
     // ---------- weather: rain, puddle ripples, low horizontal ground mist
     this.buildRain();
     const ripMat = new THREE.MeshBasicMaterial({ map: K.softTex('ripple'), transparent: true, opacity: 0.45, depthWrite: false, blending: THREE.AdditiveBlending, color: 0xb0a8d8 });
@@ -329,28 +350,27 @@ export class Plaza {
     for (let i = 0; i < (this.quality === 'low' ? 1 : 2); i++) { const m = new THREE.Mesh(new THREE.PlaneGeometry(160, 160), new THREE.MeshBasicMaterial({ map: mistTex, color: 0x6a6088, transparent: true, opacity: 0.16, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.set(-10, 0.4 + i * 0.7, -6); m.userData.speed = 0.004 + i * 0.003; this.mist.push(m); S.add(m); }
     this.beamPool = new THREE.Mesh(new THREE.CircleGeometry(1, 20), new THREE.MeshBasicMaterial({ map: K.softTex('glow'), color: 0xfff1c8, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
     this.beamPool.rotation.x = -Math.PI / 2; this.beamPool.position.y = GROUND_Y + 0.04; S.add(this.beamPool);
-    this.placeKit();
-    this.buildPortals();
-    try { this.portrait = portraitCanvas(s); } catch { this.portrait = null; }
-    this.buildDistricts();
+  }
+  /** once everything stands: which windows are still dark, where the sea gives you back */
+  protected setting() {
+    const S = this.scene;
     // lamp posts glow (sprites + emissive glass) but own no real lights: six point lights is the Nexus budget
     // (docs/research/threejs-art-performance.md); the Lighthouse, the fountain, the shrine, Wren's lantern, the Market and the Archive
     const RW = mulberry32(2024);
     S.traverse((o: THREE.Object3D) => { const pane = o.userData.pane as THREE.Mesh | undefined; if (pane && !((pane.material as THREE.MeshStandardMaterial).emissiveIntensity > 0)) this.dimPanes.push({ pane, at: 1 + Math.floor(RW() * 6), seed: 1 + Math.floor(RW() * 9), on: false }); });
     this.world.respawn = [0, 6];
     this.world.killY = -1.3; // the sea: a jump off the island is caught and returned to the last safe spot
-    void s;
   }
 
   /**
    * Merge every static, opaque, non-interactive mesh into one mesh per material (docs/research/threejs-art-performance.md:
    * draw calls are the first budget). Anything that animates, swaps material, is clicked or is transparent stays as is.
    */
-  private mergeStatics() {
+  protected mergeStatics() {
     const keep = new Set<THREE.Object3D>();
     const keepTree = (o: THREE.Object3D | null | undefined) => o?.traverse((c) => keep.add(c));
     // only what moves or is clicked stays separate; material *property* changes (lamps kindling) survive merging
-    [...this.people.map((p) => p.model.group), this.lh.beam, this.lh.group.getObjectByName('vane'), ...this.fountain.splashes, this.gate, this.skyStair, this.wren.group, this.painter.group, this.cassius.group, this.brine.group, this.diver.group, this.diverModel?.group, this.beamPool, this.ripples, ...this.signs, ...this.mist, ...this.pickups.map((p) => p.obj)].forEach(keepTree);
+    [...this.people.map((p) => p.model.group), this.lh.beam, this.lh.group.getObjectByName('vane'), ...(this.fountain?.splashes ?? []), this.gate, this.skyStair, this.wren.group, this.painter.group, this.cassius.group, this.brine.group, this.diver.group, this.diverModel?.group, this.beamPool, this.ripples, ...this.signs, ...this.mist, ...this.pickups.map((p) => p.obj)].forEach(keepTree);
     const click = new Set(this.pickables); this.pickables.forEach((o) => { if (o.userData.kind !== 'ground') keep.add(o); }); // floors merge like anything else: the click still finds the original, which is no longer drawn
     // meshes whose own material changes individually (lamp glass, the Lighthouse's lamp row and lantern)
     for (const p of this.lampPosts) keepTree(p.userData.glass as THREE.Object3D);
@@ -386,7 +406,7 @@ export class Plaza {
     }
     this.mergedStats = { before, after };
   }
-  mergedStats = { before: 0, after: 0 }; private smalls: { m: THREE.Mesh; c: THREE.Vector3; far: number }[] = [];
+  mergedStats = { before: 0, after: 0 }; protected smalls: { m: THREE.Mesh; c: THREE.Vector3; far: number }[] = [];
 
   /** the districts around the plaza (docs/nexus-layout.md); the kit pieces stream in, the collision is there at once */
   ready: Promise<unknown> = Promise.resolve();
@@ -401,35 +421,43 @@ export class Plaza {
     [[43.2, -7], [43.2, 7.6], [44.9, 7.6], [44.9, -7]],
   ];
   /** every lamp that stands by the water lays its light across it */
-  private lightSea() {
+  protected lightSea() {
     const wet = (x: number, z: number) => { for (let i = 0; i < 16; i++) for (const r of [4, 7.5]) { const a = (i / 16) * Math.PI * 2; if (this.world.groundAt(x + Math.cos(a) * r, z + Math.sin(a) * r, 40) === null) return true; } return false; };
-    const l: SeaLight[] = [{ p: new THREE.Vector3(0, 31, -19.5), c: new THREE.Color(3.4, 2.7, 1.7), on: () => Math.min(1, this.lh.light.intensity / 200) }];
+    const l: SeaLight[] = [{ p: new THREE.Vector3(HERE.light.x, HERE.light.y - 0.2, HERE.light.z), c: new THREE.Color(3.4, 2.7, 1.7), on: () => Math.min(1, this.lh.light.intensity / 200) }];
     for (const x of [39.95, 44.05]) l.push({ p: new THREE.Vector3(x, GROUND_Y + 3.7, -16.2), c: new THREE.Color(1.5, 0.9, 0.42), on: () => 1 });
     const near: { d: number; q: SeaLight }[] = [];
-    for (const p of this.lampPosts) { const v = (p.userData.head as THREE.Object3D).getWorldPosition(new THREE.Vector3()); const q: SeaLight = { p: v, c: new THREE.Color(1.5, 0.86, 0.4), on: () => (((p.userData.glass as THREE.Mesh).material as THREE.MeshStandardMaterial).emissiveIntensity > 0 ? 1 : 0) }; if (wet(v.x, v.z)) l.push(q); near.push({ d: Math.min(...POOLS.map((o) => Math.hypot(o[0] - v.x, o[1] - v.z))), q }); }
+    for (const p of this.lampPosts) { const v = (p.userData.head as THREE.Object3D).getWorldPosition(new THREE.Vector3()); const q: SeaLight = { p: v, c: new THREE.Color(1.5, 0.86, 0.4), on: () => (((p.userData.glass as THREE.Mesh).material as THREE.MeshStandardMaterial).emissiveIntensity > 0 ? 1 : 0) }; if (wet(v.x, v.z)) l.push(q); near.push({ d: Math.min(...this.pools.map((o) => Math.hypot(o[0] - v.x, o[1] - v.z))), q }); }
     this.sea.setLights(l); this.sea.setPoolLights([l[0], ...near.sort((a, b) => a.d - b.d).map((n) => n.q)]);
   }
   /** nobody who moves is in the kept shadows */
-  private stillShadows() { for (const g of [...this.people.map((p) => p.model.group), this.diverModel?.group, this.wren.group, this.painter.group, this.cassius.group, this.brine.group, this.diver.group, ...this.signs, ...this.pickups.map((p) => p.obj)]) g?.traverse((o) => { o.castShadow = false; }); this.shadeDue = 2; }
+  /** boards underfoot? */ plankAt(_x: number, y: number, z: number) { return y < 0.45 || z < -12.6 || (y > 3 && y < 4); }
+  /** how much space the camera takes here */ roomAt(_x: number, _y: number, _z: number) { return 1; }
+  protected runWater(t: number) { animateFountain(this.fountain, t); }
+  /** which posts are lit */ protected postOn(i: number, lit: number) { return i < 1 + Math.floor(lit) * 2; }
+  protected stillShadows() { for (const g of [...this.people.map((p) => p.model.group), this.diverModel?.group, this.wren.group, this.painter.group, this.cassius.group, this.brine.group, this.diver.group, ...this.signs, ...this.pickups.map((p) => p.obj)]) g?.traverse((o) => { o.castShadow = false; }); this.shadeDue = 2; }
   /** the rain stops at every roof (the 'barrier' columns mark them) */
-  private keepDry() {
+  protected keepDry() {
     const roofs = this.world.blocks.filter((b) => b.tag === 'barrier'); if (roofs.length > 40) console.warn(`rain: ${roofs.length} roofs, 40 kept dry`);
     roofs.sort((a, b) => (b.x1 - b.x0) * (b.z1 - b.z0) - (a.x1 - a.x0) * (a.z1 - a.z0)).slice(0, 40).forEach((b, i) => (this.rainMat.uniforms.uRoof.value as THREE.Vector4[])[i].set(b.x0, b.x1, b.z0, b.z1));
   }
-  private peopleOut() {
-    Plaza.ROUNDS.forEach((path, r) => { const n = [7, 4, 5, 6, 3][r]; for (let i = 0; i < n; i++) { const at = Math.floor((i / n) * path.length), a = path[(at + path.length - 1) % path.length], b = path[at], k = (i * 0.37) % 1; this.crowd.add({ ...soul(a[0] + (b[0] - a[0]) * k, GROUND_Y, a[1] + (b[1] - a[1]) * k, 0, 100 + r * 20 + i, path), at }); } });
+  protected peopleOut() {
+    this.rounds.forEach(({ path, n }, r) => { for (let i = 0; i < n; i++) { const at = Math.floor((i / n) * path.length), a = path[(at + path.length - 1) % path.length], b = path[at], k = (i * 0.37) % 1; this.crowd.add({ ...soul(a[0] + (b[0] - a[0]) * k, GROUND_Y, a[1] + (b[1] - a[1]) * k, 0, 100 + r * 20 + i, path), at }); } });
     this.crowd.add(soul(31.7, GROUND_Y, -25.2, 1.2, 77), soul(52.6, GROUND_Y, -29.6, -1.2, 78), soul(39.6, GROUND_Y, -36.8, 3.0, 79), soul(-9.2, GROUND_Y, 1.4, 1.9, 80), soul(37, GROUND_Y, 9.4, 2.6, 81), soul(38, GROUND_Y, 9.0, -1.2, 82));
   }
-  private buildDistricts() {
+  protected buildDistricts() {
     const c: DistrictCtx = { scene: this.scene, world: this.world, Y: GROUND_Y, quality: this.quality, spots: this.spots, flames: this.flames, lampPosts: this.lampPosts,
       solid: (cx, cz, w, d, y0, y1, mat, tag) => this.solid(cx, cz, w, d, y0, y1, mat, tag) };
     this.ready = Promise.all([...this.people.map((p) => p.model.loaded), plazaCore(c, DAIS), skyline(c), studioInterior(c, this.portrait).then((d) => { this.studioDoor = d; }), studioRow(c), bureau(c, this.crowd), market(c), harbour(c), archiveSteps(c), lanternCourt(c), saltSteps(c), Promise.resolve(archway(c, -12.4, -3.7, 3.2, 0.75, 1.21, 3.2)), this.diverModel?.loaded]).catch((e) => console.warn(String(e)))
-      .then(() => Promise.all(castleLoads)).then(() => { this.mergeStatics(); this.keepDry(); this.lightSea(); this.rushDoor = new RushDoor(this.scene, GROUND_Y, this.quality); this.armadaPier = new ArmadaPier(this.scene, this.quality); this.drain = new Drain(this.scene, GROUND_Y, K.M.iron()); this.observatory = new Observatory(this.scene, this.quality); Object.assign(this.observatory.hit.userData, { kind: 'lm', id: 'observatory' }); this.pickables.push(this.observatory.hit); this.ledgerDoor = new LedgerDoor(this.scene, LEDGER.x, GROUND_Y, LEDGER.z, LEDGER.ry); Object.assign(this.ledgerDoor.hit.userData, { kind: 'lm', id: 'ledger' }); this.pickables.push(this.ledgerDoor.hit); this.stairDoor = new StairDoor(this.scene, GROUND_Y); Object.assign(this.stairDoor.hit.userData, { kind: 'lm', id: 'lantern' }); this.pickables.push(this.stairDoor.hit); this.board = new NoticeBoard(this.scene, GROUND_Y); this.foldPlate = new FoldPlate(this.scene, GROUND_Y); Object.assign(this.foldPlate.hit.userData, { kind: 'lm', id: 'fold' }); this.pickables.push(this.foldPlate.hit); this.stall = new FlowerStall(this.scene, GROUND_Y); Object.assign(this.stall.hit.userData, { kind: 'lm', id: 'stall' }); this.pickables.push(this.stall.hit); this.did = new WhatYouDid(this.scene, this.quality === 'low'); this.table = new LongTable(this.scene, GROUND_Y); Object.assign(this.table.hit.userData, { kind: 'lm', id: 'table' }); this.pickables.push(this.table.hit); Object.assign(this.rushDoor.hit.userData, { kind: 'lm', id: 'rush' }); this.pickables.push(this.rushDoor.hit); this.stillShadows(); return this.crowd.load(this.scene); });
+      .then(() => this.finish());
     this.peopleOut();
+  }
+  /** when every model has come: join them up, and put in what moves */
+  protected finish() {
+    return Promise.all(castleLoads).then(() => { this.mergeStatics(); this.keepDry(); this.lightSea(); this.rushDoor = new RushDoor(this.scene, GROUND_Y, this.quality); this.armadaPier = new ArmadaPier(this.scene, this.quality); this.drain = new Drain(this.scene, GROUND_Y, K.M.iron()); this.observatory = new Observatory(this.scene, this.quality); Object.assign(this.observatory.hit.userData, { kind: 'lm', id: 'observatory' }); this.pickables.push(this.observatory.hit); this.ledgerDoor = new LedgerDoor(this.scene, LEDGER.x, GROUND_Y, LEDGER.z, LEDGER.ry); Object.assign(this.ledgerDoor.hit.userData, { kind: 'lm', id: 'ledger' }); this.pickables.push(this.ledgerDoor.hit); this.stairDoor = new StairDoor(this.scene, GROUND_Y); Object.assign(this.stairDoor.hit.userData, { kind: 'lm', id: 'lantern' }); this.pickables.push(this.stairDoor.hit); this.board = new NoticeBoard(this.scene, GROUND_Y); this.foldPlate = new FoldPlate(this.scene, GROUND_Y); Object.assign(this.foldPlate.hit.userData, { kind: 'lm', id: 'fold' }); this.pickables.push(this.foldPlate.hit); this.stall = new FlowerStall(this.scene, GROUND_Y); Object.assign(this.stall.hit.userData, { kind: 'lm', id: 'stall' }); this.pickables.push(this.stall.hit); this.did = new WhatYouDid(this.scene, this.quality === 'low'); this.table = new LongTable(this.scene, GROUND_Y); Object.assign(this.table.hit.userData, { kind: 'lm', id: 'table' }); this.pickables.push(this.table.hit); Object.assign(this.rushDoor.hit.userData, { kind: 'lm', id: 'rush' }); this.pickables.push(this.rushDoor.hit); this.stillShadows(); return this.crowd.load(this.scene); });
   }
 
   /** Kenney Castle Kit geometry (recoloured), kit-bashed into the district: arches, a harbour parapet, rocks, banners. */
-  private placeKit() {
+  protected placeKit() {
     const S = this.scene, Y = GROUND_Y;
     // the arch over the mouth of Lantern Lane (opening ±0.25 of its width)
     // (a brick archway: districts.ts archway, Owner Playtest Feedback #4)
@@ -469,10 +497,10 @@ export class Plaza {
   }
 
   /** Portals to worlds that wake with Lamp III: the Grotto Well (in Lantern Court) and the Iron Gate (east quay). */
-  private portalGlows: { id: string; s: THREE.Sprite; col: number }[] = [];
+  protected portalGlows: { id: string; s: THREE.Sprite; col: number }[] = [];
   /** false in the first release: the Well and the Gate stay dark, locked doors */
   futureOpen = false;
-  private buildPortals() {
+  protected buildPortals() {
     const S = this.scene, Y = GROUND_Y;
     // the Grotto Well
     const well = new THREE.Group();
@@ -485,43 +513,43 @@ export class Plaza {
     const beam = K.box(2.3, 0.14, 0.14, planks); beam.position.y = 1.95; well.add(beam);
     const rope = K.box(0.03, 1.2, 0.03, K.M.flat(0x7a6a4a)); rope.position.set(0, 1.35, 0); well.add(rope);
     const bucket = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.12, 0.24, 8), planks); bucket.position.set(0, 0.72, 0); well.add(bucket);
-    well.position.set(-31.5, Y, 2.6); S.add(well); this.world.box(-31.5, 2.6, 2.2, 2.2, 0, Y + 0.9);
-    const wg = new THREE.Sprite(K.M.glow(0x7fffe0, 0)); wg.scale.set(3.6, 3.6, 1); wg.position.set(-31.5, Y + 0.6, 2.6); S.add(wg); this.portalGlows.push({ id: 'well', s: wg, col: 0x7fffe0 });
+    well.position.set(HERE.well.x, Y, HERE.well.z); S.add(well); this.world.disc(HERE.well.x, HERE.well.z, 1.2, 0, Y + 0.9);
+    const wg = new THREE.Sprite(K.M.glow(0x7fffe0, 0)); wg.scale.set(3.6, 3.6, 1); wg.position.set(HERE.well.x, Y + 0.6, HERE.well.z); S.add(wg); this.portalGlows.push({ id: 'well', s: wg, col: 0x7fffe0 });
     well.traverse((o: THREE.Object3D) => { if ((o as THREE.Mesh).isMesh) { Object.assign(o.userData, { kind: 'lm', id: 'well' }); this.pickables.push(o); } });
-    this.spots.push({ id: 'well', kind: 'lm', pos: new THREE.Vector3(-31.5, Y, 2.6), r: 1.9, label: 'The Grotto Well', obj: well });
+    this.spots.push({ id: 'well', kind: 'lm', pos: new THREE.Vector3(HERE.well.x, Y, HERE.well.z), r: 1.9, label: 'The Grotto Well', obj: well });
     // the Iron Gate: Kenney pillars and an iron gate, scaled up and rusted
-    const gate = new THREE.Group(); gate.position.set(13.6, Y, 6.2); gate.rotation.y = -0.65; S.add(gate);
+    const gate = new THREE.Group(); const ig0 = HERE.irongate; gate.position.set(ig0.x, Y, ig0.z); gate.rotation.y = ig0.ry; S.add(gate);
     const rust = (o: THREE.Object3D) => o.traverse((m: THREE.Object3D) => { const mm = m as THREE.Mesh; if (mm.isMesh) { const c = (mm.material as THREE.MeshStandardMaterial).clone(); c.color.setHex(0xd09070); c.metalness = 0.5; mm.material = c; Object.assign(mm.userData, { kind: 'lm', id: 'irongate' }); this.pickables.push(mm); } });
     for (const sx of [-1.6, 1.6]) placeCastle(gate, 'wall-pillar', sx, 0, 0, 0, 0.9, 2.6, 0.9, rust);
     placeCastle(gate, 'metal-gate', 0, 0, 0, Math.PI / 2, 4.4, 4.0, 4.4, rust);
     const ig = new THREE.Sprite(K.M.glow(0xff8a4a, 0)); ig.scale.set(5, 5, 1); ig.position.set(0, 1.6, -0.6); gate.add(ig); this.portalGlows.push({ id: 'irongate', s: ig, col: 0xff8a4a });
-    for (const sx of [-1.6, 1.6]) { const w = new THREE.Vector3(sx, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), -0.65); this.world.box(13.6 + w.x, 6.2 + w.z, 1, 1, 0, Y + 3.4); }
-    this.spots.push({ id: 'rush', kind: 'lm', pos: new THREE.Vector3(RUSH_DOOR.x - 1.3, Y, RUSH_DOOR.z), r: 2, label: 'The Rush' });
-    this.spots.push({ id: 'observatory', kind: 'lm', pos: new THREE.Vector3(OBSERVATORY.x + 1.2, 0.5, OBSERVATORY.z + 0.2), r: 1.7, label: 'The Observatory' }); this.spots.push({ id: 'ledger', kind: 'lm', pos: new THREE.Vector3(LEDGER.x, Y, LEDGER.z + 1), r: 1.2, label: 'A cupboard' }); this.spots.push({ id: 'lantern', kind: 'lm', pos: new THREE.Vector3(STAIR.x, Y, STAIR.z + 1), r: 1.3, label: 'The Lantern Stair' }); this.spots.push({ id: 'table', kind: 'lm', pos: new THREE.Vector3(TABLE.x, Y, TABLE.z), r: 2.6, label: 'The long table' });
+    for (const sx of [-1.6, 1.6]) { const w = new THREE.Vector3(sx, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), ig0.ry); this.world.box(ig0.x + w.x, ig0.z + w.z, 1, 1, 0, Y + 3.4); }
+    this.spots.push({ id: 'rush', kind: 'lm', pos: new THREE.Vector3(RUSH_DOOR.x + Math.sin(RUSH_DOOR.ry) * 1.3, RUSH_DOOR.y, RUSH_DOOR.z + Math.cos(RUSH_DOOR.ry) * 1.3), r: 2, label: 'The Rush' });
+    this.spots.push({ id: 'observatory', kind: 'lm', pos: new THREE.Vector3(OBSERVATORY.x + 1.2, OBSERVATORY.y, OBSERVATORY.z + 0.2), r: 1.7, label: 'The Observatory' }); this.spots.push({ id: 'ledger', kind: 'lm', pos: new THREE.Vector3(LEDGER.x + Math.sin(LEDGER.ry), Y, LEDGER.z + Math.cos(LEDGER.ry)), r: 1.2, label: 'A cupboard' }); this.spots.push({ id: 'lantern', kind: 'lm', pos: new THREE.Vector3(STAIR.x + Math.sin(STAIR.ry), Y, STAIR.z + Math.cos(STAIR.ry)), r: 1.3, label: 'The Lantern Stair' }); this.spots.push({ id: 'table', kind: 'lm', pos: new THREE.Vector3(TABLE.x, Y, TABLE.z), r: 2.6, label: 'The long table' });
     this.spots.push({ id: 'stall', kind: 'lm', pos: new THREE.Vector3(STALL.x + Math.sin(STALL.face) * 2, Y, STALL.z + Math.cos(STALL.face) * 2), r: 1.4, label: 'Mr. Gallow, flowers' }); this.spots.push({ id: 'heron', kind: 'lm', pos: new THREE.Vector3(HERON.x, Y, HERON.z), r: 1.5, label: 'The old heron' });
     this.spots.push({ id: 'fold', kind: 'lm', pos: new THREE.Vector3(FOLD.x, Y, FOLD.z), r: 1.3, label: 'The founders’ plate' });
     this.spots.push({ id: 'paper', kind: 'lm', pos: new THREE.Vector3(PAPER.x + Math.sin(PAPER.face) * 1.1, Y, PAPER.z + Math.cos(PAPER.face) * 1.1), r: 1.5, label: 'The Evening Tide' });
-    this.spots.push({ id: 'drain', kind: 'lm', pos: new THREE.Vector3(-36.1, Y, -2.2), r: 1.6, label: 'The Drain' });
-    this.spots.push({ id: 'pier', kind: 'lm', pos: new THREE.Vector3(ARMADA_PIER.x + 0.5, 0.05, ARMADA_PIER.z), r: 1.7, label: 'The Armada Pier' });
-    this.spots.push({ id: 'irongate', kind: 'lm', pos: new THREE.Vector3(12.6, Y, 4.9), r: 1.8, label: 'The Iron Gate' });
+    this.spots.push({ id: 'drain', kind: 'lm', pos: new THREE.Vector3(HERE.drain.x + 0.6, Y, HERE.drain.z), r: 1.6, label: 'The Drain' });
+    this.spots.push({ id: 'pier', kind: 'lm', pos: new THREE.Vector3(ARMADA_PIER.x + Math.cos(ARMADA_PIER.ry) * 0.5, ARMADA_PIER.y, ARMADA_PIER.z - Math.sin(ARMADA_PIER.ry) * 0.5), r: 1.7, label: 'The Armada Pier' });
+    this.spots.push({ id: 'irongate', kind: 'lm', pos: new THREE.Vector3(ig0.sx, Y, ig0.sz), r: 1.8, label: 'The Iron Gate' });
   }
-  private board: NoticeBoard | null = null; private stall: FlowerStall | null = null; private stallBox = false; private rushDoor: RushDoor | null = null; private armadaPier: ArmadaPier | null = null; private drain: Drain | null = null; private observatory: Observatory | null = null; private ledgerDoor: LedgerDoor | null = null; private stairDoor: StairDoor | null = null; private did: WhatYouDid | null = null; private foldPlate: FoldPlate | null = null; table: LongTable | null = null; stairOpen = false; save: Save | null = null; supper = false; private home = new Map<string, THREE.Vector3>(); private tableBox: Block[] = []; private tableOut = false;
+  protected board: NoticeBoard | null = null; protected stall: FlowerStall | null = null; protected stallBox = false; protected rushDoor: RushDoor | null = null; protected armadaPier: ArmadaPier | null = null; protected drain: Drain | null = null; protected observatory: Observatory | null = null; protected ledgerDoor: LedgerDoor | null = null; protected stairDoor: StairDoor | null = null; protected did: WhatYouDid | null = null; protected foldPlate: FoldPlate | null = null; table: LongTable | null = null; stairOpen = false; save: Save | null = null; supper = false; protected home = new Map<string, THREE.Vector3>(); protected tableBox: Block[] = []; protected tableOut = false;
   /** the long table is out: something to walk round */
   setTable(on: boolean) { this.tableOut = on; if (!this.tableBox.length) this.tableBox = [this.world.box(TABLE.x, TABLE.z, 6.7, 2.4, -90, -89), this.world.box(TABLE.x, TABLE.z, 7.9, 0.6, -90, -89)]; for (const b of this.tableBox) { b.y0 = on ? GROUND_Y : -90; b.y1 = on ? GROUND_Y + 0.95 : -89; } }
   /** everybody sits down, or goes home again */
   /** an evening with somebody (eveningStage.ts): they stand or sit where it says, and nowhere else */
   eve: { who: string; def: StageDef; cam: [number, number, number]; look: [number, number, number] } | null = null;
   /** the Dark Hour: how far out the light is, how far out the sea is, and how long since it went */
-  dark = { out: false, away: false, k: 0, sea: 0, since: 0 }; street: DrownedStreet | null = null; private lampAt = new THREE.Vector3();
-  darkStart() { if (this.street) return; this.street = new DrownedStreet((k, c) => stoneMat(k as 'Brick', c)); this.scene.add(this.street.group); this.lampAt.copy(this.lh.light.position); }
+  dark = { out: false, away: false, k: 0, sea: 0, since: 0 }; street: DrownedStreet | null = null; protected lampAt = new THREE.Vector3();
+  darkStart() { if (this.street) return; this.street = new DrownedStreet((k, c) => stoneMat(k as 'Brick', c)); this.street.group.position.z = HERE.gate.z - 21.6; this.scene.add(this.street.group); this.lampAt.copy(this.lh.light.position); }
   /** once it's a minute every night: Mara, up to her ankles on the seventh step, waiting for nine */
-  private maraHere: PersonModel | null = null;
-  private maraWaits(dt: number, talking: boolean, px: number, pz: number) {
-    if (!this.maraHere) { if (!this.save?.odyssey.flags.darkKept) return; const m = this.maraHere = new PersonModel(LOOKS.mara, 'mara'); m.group.position.set(2.1, GROUND_Y - 6 * 0.16, 16.4); this.scene.add(m.group); this.spots.push({ id: 'mara', kind: 'npc', pos: m.group.position, r: 1.6, label: 'Mara Vey', obj: m.group }); m.loaded.then(() => { m.group.traverse((o) => { if ((o as THREE.Mesh).isMesh) Object.assign(o.userData, { kind: 'npc', id: 'mara' }); }); if (m.hitBox) this.pickables.push(m.hitBox); }).catch(() => { /* she's under */ }); }
+  protected maraHere: PersonModel | null = null;
+  protected maraWaits(dt: number, talking: boolean, px: number, pz: number) {
+    if (!this.maraHere) { if (!this.save?.odyssey.flags.darkKept) return; const m = this.maraHere = new PersonModel(LOOKS.mara, 'mara'); m.group.position.set(HERE.mara.x, HERE.mara.y, HERE.mara.z); this.scene.add(m.group); this.spots.push({ id: 'mara', kind: 'npc', pos: m.group.position, r: 1.6, label: 'Mara Vey', obj: m.group }); m.loaded.then(() => { m.group.traverse((o) => { if ((o as THREE.Mesh).isMesh) Object.assign(o.userData, { kind: 'npc', id: 'mara' }); }); if (m.hitBox) this.pickables.push(m.hitBox); }).catch(() => { /* she's under */ }); }
     const m = this.maraHere, d = Math.hypot(px - m.group.position.x, pz - m.group.position.z); m.group.visible = m.ready && !this.eve; const w = d < 6 ? Math.atan2(px - m.group.position.x, pz - m.group.position.z) : 0.15; m.group.rotation.y += Math.atan2(Math.sin(w - m.group.rotation.y), Math.cos(w - m.group.rotation.y)) * Math.min(1, dt * 3); if (m.group.visible) m.update(dt, talking);
   }
   /** the room behind the shelves: there while you're in it */
-  waiting: WaitingRoom | null = null; private inRoom = false; somebody = true;
+  waiting: WaitingRoom | null = null; protected inRoom = false; somebody = true;
   waitStart() { if (!this.waiting) { this.waiting = new WaitingRoom(); this.scene.add(this.waiting.group); this.lampAt.copy(this.lh.light.position); } this.waiting.group.visible = this.inRoom = this.somebody = true; }
   waitEnd() { if (!this.inRoom) return; this.inRoom = false; this.waiting!.group.visible = false; this.lh.light.position.copy(this.lampAt); }
   darkEnd() { Object.assign(this.dark, { out: false, away: false, k: 0, sea: 0, since: 0 }); if (this.street) { this.street.group.visible = false; this.lh.light.position.copy(this.lampAt); } }
@@ -533,30 +561,30 @@ export class Plaza {
     this.eve = { ...e, cam: e.def.cam, look: e.def.look };
   }
   evePlace() { const e = this.eve; if (!e) return; (e.who === 'wren' ? this.wren : this.cassius).group.position.set(e.def.them[0], GROUND_Y, e.def.them[2]); }
-  private eveRoof: THREE.Vector4 | null = null;
+  protected eveRoof: THREE.Vector4 | null = null;
   seat(on: boolean, who: string[]) { this.supper = on; if (this.table) this.table.full = on; for (const [f, id] of [[this.wren, 'wren'], [this.cassius, 'cassius'], [this.painter, 'painter'], [this.brine, 'brine']] as [K.Figure, string][]) { const p = f.group.position; if (!on) { const h = this.home.get(id); if (h) p.copy(h); continue; } if (!who.includes(id)) continue; if (!this.home.has(id)) this.home.set(id, p.clone()); const [x, z] = LongTable.SEATS[id]; p.set(TABLE.x + x, GROUND_Y, TABLE.z + z); } if (!on) this.home.clear(); } ledgerOpen = false; drainOpen = false; calm = false;
   /** portals glow once their lamp is lit */
-  private portalsOpen(lit: number, t: number) {
+  protected portalsOpen(lit: number, t: number) {
     const open = lit >= 3 && this.futureOpen;
     for (const g of this.portalGlows) (g.s.material as THREE.SpriteMaterial).opacity = open ? 0.55 + 0.2 * Math.sin(t * 1.3 + (g.id === 'well' ? 0 : 2)) : 0;
     const w = this.scene.getObjectByName('wellWater') as THREE.Mesh | undefined; if (w) (w.material as THREE.MeshStandardMaterial).emissiveIntensity = open ? 0.8 + 0.3 * Math.sin(t * 0.9) : 0.05;
   }
 
-  private placeSkyStair(open: boolean) {
+  protected placeSkyStair(open: boolean) {
     if (this.skyStair) this.scene.remove(this.skyStair);
-    this.skyStair = K.skyStair(open); this.skyStair.position.set(12.4, GROUND_Y, -10.6); this.scene.add(this.skyStair);
+    this.skyStair = K.skyStair(open); this.skyStair.position.set(HERE.sky.x, GROUND_Y, HERE.sky.z); this.scene.add(this.skyStair);
     if (!this.stairSteps.length) {
-      this.world.box(12.4, -10.6, 0.9, 0.9, 0, 26);
-      for (let i = 0; i < 34; i++) { const a = i * 0.42, top = GROUND_Y + 0.3 + i * 0.36 + 0.11; this.stairSteps.push(this.world.box(12.4 + Math.cos(a) * 1.3, -10.6 + Math.sin(a) * 1.3, 0.85, 0.85, top - 0.22, top, 'stair')); }
+      this.world.box(HERE.sky.x, HERE.sky.z, 0.9, 0.9, 0, 26);
+      for (let i = 0; i < 34; i++) { const a = i * 0.42, top = GROUND_Y + 0.3 + i * 0.36 + 0.11; this.stairSteps.push(this.world.box(HERE.sky.x + Math.cos(a) * 1.3, HERE.sky.z + Math.sin(a) * 1.3, 0.85, 0.85, top - 0.22, top, 'stair')); }
     }
   }
-  private placeStairKey() {
+  protected placeStairKey() {
     const i = 30, a = i * 0.42, top = GROUND_Y + 0.3 + i * 0.36 + 0.11;
     const k = this.pickups.find((p) => p.id === 'k7')!;
-    k.pos.set(12.4 + Math.cos(a) * 1.3, top, -10.6 + Math.sin(a) * 1.3); k.obj.position.set(k.pos.x, top + 0.9, k.pos.z);
+    k.pos.set(HERE.sky.x + Math.cos(a) * 1.3, top, HERE.sky.z + Math.sin(a) * 1.3); k.obj.position.set(k.pos.x, top + 0.9, k.pos.z);
   }
 
-  private buildRain() {
+  protected buildRain() {
     const n = this.quality === 'low' ? 700 : this.quality === 'high' ? 2400 : 1400;
     const pos = new Float32Array(n * 6), R = mulberry32(99);
     for (let i = 0; i < n; i++) { const x = (R() - 0.5) * 50, y = R() * 30, z = (R() - 0.5) * 50; pos.set([x, y, z, x - 0.05, y - 0.8, z + 0.02], i * 6); }
@@ -580,7 +608,7 @@ export class Plaza {
     this.lampsShown = lit;
     this.lh.lampMat.forEach((m, i) => { m.emissiveIntensity = i < Math.floor(lit) ? 2.4 : i === 13 ? 0.15 : 0; m.emissive.setHex(i === 13 ? 0xff5a6a : 0xfff1c8); });
     this.lampPosts.forEach((p, i) => {
-      const on = i < 1 + Math.floor(lit) * 2;
+      const on = this.postOn(i, lit);
       const gm = (p.userData.glass as THREE.Mesh).material as THREE.MeshStandardMaterial;
       gm.emissive.setHex(on ? 0xffb060 : 0x000000); gm.emissiveIntensity = on ? 1.6 : 0; gm.color.setHex(on ? 0xffe0a0 : 0x2a2030);
       let gl = p.userData.glow as THREE.Sprite | null; if (on && !gl) { gl = new THREE.Sprite(K.M.glow(0xffb060, 0.75)); gl.scale.set(2.4, 2.4, 1); gl.position.copy((p.userData.head as THREE.Object3D).position); p.add(gl); p.userData.glow = gl; }
@@ -613,7 +641,7 @@ export class Plaza {
     for (let i = 0; i < n; i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: K.softTex('glow'), color: 0xb8b0c8, transparent: true, opacity: 0.5, depthWrite: false })); s.scale.setScalar(0.3); s.position.set(x, y + 0.08, z); const a = (i / n) * Math.PI * 2; this.scene.add(s); this.dust.push({ s, v: new THREE.Vector3(Math.cos(a) * 1.6, 0.4, Math.sin(a) * 1.6), t: 0.6 }); }
   }
   /** a night that hasn't got light yet; and whether the Diver is sitting down */ nightK = 1; sitting = false;
-  private bellSwing = 0;
+  protected bellSwing = 0;
   ringBell() { this.bellSwing = 1; }
   hidePickup(id: string) { const p = this.pickups.find((q) => q.id === id); if (p) p.obj.visible = false; }
 
@@ -629,12 +657,12 @@ export class Plaza {
     this.lh.light.intensity = (90 + o.lit * 50) * steady;
     (this.lh.lantern.material as THREE.MeshStandardMaterial).emissiveIntensity = (0.45 + o.lit * 0.18) * steady;
     const lamp = 1 - dk.k; this.lh.beam.visible = lamp > 0.02; if (dk.k > 0) { ((this.lh.beam.children[0] as THREE.Mesh).material as THREE.MeshBasicMaterial).opacity *= lamp; this.lh.light.intensity *= lamp; (this.lh.lantern.material as THREE.MeshStandardMaterial).emissiveIntensity *= lamp; }
-    if (this.street) { if (dk.sea > 0 && dk.k > 0.5) this.street.update(dk.sea, dk.since, dt, o.talkWho ?? '', this.lh.light, this.lh.group.position.z); else { this.street.group.visible = dk.sea > 0; this.lh.light.position.copy(this.lampAt); } }
+    if (this.street) { if (dk.sea > 0 && dk.k > 0.5) this.street.update(dk.sea, dk.since, dt, o.talkWho ?? '', this.lh.light, this.lh.group.position); else { this.street.group.visible = dk.sea > 0; this.lh.light.position.copy(this.lampAt); } }
     if (this.inRoom) this.waiting!.update(t, this.lh.light, this.lh.group.position, this.somebody);
     const halo = this.lh.group.getObjectByName('halo') as THREE.Sprite; (halo.material as THREE.SpriteMaterial).opacity = (0.55 + Math.min(0.4, o.lit * 0.1)) * steady * lamp;
     const vane = this.lh.group.getObjectByName('vane'); if (vane) vane.rotation.y = Math.sin(t * 0.3) * 0.8;
     const ba = this.lh.beam.rotation.y, bd = 9 + Math.abs(Math.sin(t * 0.21)) * 6;
-    this.beamPool.position.set(Math.cos(ba) * bd, GROUND_Y + 0.04, -19.5 + Math.abs(Math.sin(ba)) * bd); this.beamPool.scale.setScalar(4.5);
+    this.beamPool.position.set(HERE.light.x + Math.cos(ba) * bd, GROUND_Y + 0.04, HERE.light.z + Math.abs(Math.sin(ba)) * bd); this.beamPool.scale.setScalar(4.5);
     (this.beamPool.material as THREE.MeshBasicMaterial).opacity = 0.18 * lamp * steady * (0.5 + Math.min(1, o.lit / 4) * 0.5);
     this.hemi.intensity = 0.95 * this.nightK + o.flash * 2.5; this.moon.intensity = 0.6 * this.nightK + o.flash * 1.6;
     this.signs.forEach((sg, i) => { const sw = sg.userData.swing as THREE.Object3D; sw.rotation.x = Math.sin(t * 1.3 + i) * 0.12 + Math.sin(t * 3.1 + i) * 0.03; });
@@ -642,16 +670,16 @@ export class Plaza {
     this.swayT.value = t;
     this.mist.forEach((m) => { const mp = (m.material as THREE.MeshBasicMaterial).map!; mp.offset.x += (m.userData.speed as number) * dt; });
     const portal = this.gate.userData.portal as THREE.Mesh, ptex = (portal.material as THREE.MeshBasicMaterial).map!; ptex.center.set(0.5, 0.5); ptex.rotation = t * 0.2; portal.visible = dk.k < 0.5;
-    this.sea.mesh.position.y = -0.2 + Math.sin(t * 0.6) * 0.05 - THREE.MathUtils.smoothstep(dk.sea, 0, 1) * 13.4; this.sea.update(t, o.flash); this.sky.update(t, o.flash, this.camPos);
+    this.sea.mesh.position.y = HERE.sea + Math.sin(t * 0.6) * 0.05 - THREE.MathUtils.smoothstep(dk.sea, 0, 1) * 13.4; this.sea.update(t, o.flash); this.sky.update(t, o.flash, this.camPos);
     const ng = this.scene.getObjectByName('note')!.getObjectByName('glow') as THREE.Sprite; ng.visible = !o.noteRead; (ng.material as THREE.SpriteMaterial).opacity = 0.35 + 0.25 * Math.sin(t * 3);
     for (const n of NOTES) { const g = this.scene.getObjectByName(n.id)?.getObjectByName('glow'); if (g) g.visible = !o.readNotes.has(n.id); }
-    animateFountain(this.fountain, t);
+    this.runWater(t);
     const bell = this.scene.getObjectByName('bell'); if (bell) { this.bellSwing = Math.max(0, this.bellSwing - dt * 0.25); bell.rotation.z = Math.sin(t * 5.5) * 0.5 * this.bellSwing + Math.sin(t * 0.7) * 0.02; }
     for (const p of this.pickups) if (p.obj.visible) { for (const c of p.obj.children) c.visible = Math.hypot(p.pos.x - o.px, p.pos.z - o.pz) < 45 && !this.eve; p.obj.rotation.y = t * 1.6; p.obj.position.y = p.pos.y + 0.9 + Math.sin(t * 2 + p.pos.x) * 0.08; }
     const m4 = new THREE.Matrix4();
     this.rippleState.forEach((r, i) => {
       r.t += dt * 1.4;
-      if (r.t > 1) { r.t = 0; const p = POOLS[i % POOLS.length]; const a = Math.random() * Math.PI * 2, d = Math.sqrt(Math.random()) * 0.85; r.x = p[0] + Math.cos(a) * d * p[2] * 0.7; r.z = p[1] + Math.sin(a) * d * p[3] * 0.7; }
+      if (r.t > 1) { r.t = 0; const p = this.pools[i % this.pools.length]; const a = Math.random() * Math.PI * 2, d = Math.sqrt(Math.random()) * 0.85; r.x = p[0] + Math.cos(a) * d * p[2] * 0.7; r.z = p[1] + Math.sin(a) * d * p[3] * 0.7; }
       const sc = 0.1 + r.t * 0.7; m4.makeScale(sc, 1, sc).setPosition(r.x, GROUND_Y + 0.05, r.z); this.ripples.setMatrixAt(i, m4);
     });
     this.ripples.instanceMatrix.needsUpdate = true;
@@ -659,10 +687,10 @@ export class Plaza {
     this.dust = this.dust.filter((d) => d.t > 0);
     const me = new THREE.Vector3(o.px, o.py, o.pz);
     const lookAt = (f: K.Figure, base: number) => { const p = f.group.position; if (this.supper) { const id = f === this.wren ? 'wren' : f === this.cassius ? 'cassius' : f === this.painter ? 'painter' : 'brine'; f.group.rotation.y = LongTable.SEATS[id][2]; return; } const d = Math.hypot(me.x - p.x, me.z - p.z); const id = f === this.wren ? 'wren' : f === this.cassius ? 'cassius' : f === this.painter ? 'painter' : 'brine', want = d < 2.8 || (o.camMode === 'talk' && o.talkWho === id) ? Math.atan2(me.x - p.x, me.z - p.z) : base; f.group.rotation.y += (((want - f.group.rotation.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI) * Math.min(1, dt * 3); };
-    for (const [f, base, i] of [[this.wren, 0.5, 0], [this.painter, -1.2, 1], [this.cassius, 0.4, 2], [this.brine, Math.PI, 3]] as [K.Figure, number, number][]) { f.parts.coat.scale.y = 1 + Math.sin(t * 1.4 + i) * 0.012; f.parts.head.rotation.z = Math.sin(t * 0.7 + i) * 0.05; f.parts.armL.rotation.x = Math.sin(t * 1.1 + i) * 0.05; lookAt(f, base); }
+    for (const [f, base, i] of [[this.wren, HERE.wren.face, 0], [this.painter, HERE.painter.face, 1], [this.cassius, HERE.cass.face, 2], [this.brine, HERE.brine.face, 3]] as [K.Figure, number, number][]) { f.parts.coat.scale.y = 1 + Math.sin(t * 1.4 + i) * 0.012; f.parts.head.rotation.z = Math.sin(t * 0.7 + i) * 0.05; f.parts.armL.rotation.x = Math.sin(t * 1.1 + i) * 0.05; lookAt(f, base); }
     this.wren.group.visible = o.npcs.wren; this.painter.group.visible = o.npcs.painter; this.cassius.group.visible = o.npcs.cassius;
     this.maraWaits(dt, o.talkWho === 'mara', o.px, o.pz);
-    for (const p of this.people) { const f = p.fig().group, g = p.model.group; if (!p.model.ready) continue; g.visible = f.visible && (o.camMode === 'talk' || o.camMode === 'supper' || this.eve?.who === p.id || this.inView(f.position, 1.6)); const ev = this.eve?.who === p.id ? this.eve.def : null; g.position.set(f.position.x, ev ? ev.them[1] - (ev.sit ? 0.52 : 0) : GROUND_Y - (this.supper ? 0.46 : 0), f.position.z); g.rotation.y = ev ? ev.them[3] : f.rotation.y; if (g.visible) p.model.update(dt, (o.camMode === 'talk' || o.camMode === 'supper' || !!this.eve) && o.talkWho === p.id); }
+    for (const p of this.people) { const f = p.fig().group, g = p.model.group; if (!p.model.ready) continue; g.visible = f.visible && (o.camMode === 'talk' || o.camMode === 'supper' || this.eve?.who === p.id || this.inView(f.position, 1.6)); const ev = this.eve?.who === p.id ? this.eve.def : null; g.position.set(f.position.x, ev ? ev.them[1] - (ev.sit ? 0.52 : 0) : this.floorOf(f.position.x, f.position.z) - (this.supper ? 0.46 : 0), f.position.z); g.rotation.y = ev ? ev.them[3] : f.rotation.y; if (g.visible) p.model.update(dt, (o.camMode === 'talk' || o.camMode === 'supper' || !!this.eve) && o.talkWho === p.id); }
     if (this.wren.parts.lantern) { this.wren.parts.lantern.rotation.z = Math.sin(t * 1.6) * 0.12; const k = 0.8 + 0.2 * Math.sin(t * 13) * Math.sin(t * 7); this.wren.parts.flame!.scale.set(0.9 * k, 0.9 * k, 1); }
     const dv = this.diver;
     dv.group.position.set(o.px, o.py + this.feetOf(dv.group), o.pz); dv.group.rotation.y = o.heading;
@@ -676,7 +704,7 @@ export class Plaza {
     // camera: the player's orbit camera, unless a scene frames the shot; pulled in so walls never hide you
     let want = new THREE.Vector3(...o.cam);
     const look = o.look ? o.look.clone() : o.camLook ? new THREE.Vector3(...o.camLook) : new THREE.Vector3(o.px, o.py + 1.5, o.pz);
-    if (o.camHigh > 0) { want.lerp(new THREE.Vector3(o.px * 0.5, 22, o.pz + 34), o.camHigh); look.lerp(new THREE.Vector3(0, 14, -12), o.camHigh); }
+    if (o.camHigh > 0) { want.lerp(new THREE.Vector3(o.px * 0.5, 22, o.pz + 34), o.camHigh); look.lerp(new THREE.Vector3(...HERE.high), o.camHigh); }
     if (o.camMode === 'talk' && o.look) { const q = this.talkSpot(o.look, o.talkWho ?? '', o.px, o.py, o.pz); want.set(...q.cam); look.set(...q.look); }
     // the Wardrobe: face to face with the Diver, who stands left of the card; walls pull the camera in
     if (o.camMode === 'wardrobe') {
@@ -686,8 +714,8 @@ export class Plaza {
     }
     if (o.camMode === 'supper') { const a = this.calm ? 0 : Math.sin(t * 0.09) * 0.7; want = new THREE.Vector3(TABLE.x + 0.3 + a, GROUND_Y + 2.3, TABLE.z + 4.6); look.set(TABLE.x + 0.1, GROUND_Y + 0.5, TABLE.z - 0.3); }
     if (this.eve) { want = new THREE.Vector3(...this.eve.cam); look.set(...this.eve.look); }
-    if (o.camMode === 'kindle') want = new THREE.Vector3(-9, 6, 0);
-    if (o.camMode === 'lamp') { const a = 2.2 + t * 0.05; want = new THREE.Vector3(Math.sin(a) * 9.5, 33.5, -19.5 + Math.cos(a) * 9.5); look.set(-1.5 + Math.cos(a) * 2, 31.2, -19.5 - Math.sin(a) * 2); }
+    if (o.camMode === 'kindle') want = new THREE.Vector3(...HERE.kindle);
+    if (o.camMode === 'lamp') { const a = 2.2 + t * 0.05; const L = HERE.light; want = new THREE.Vector3(L.x + Math.sin(a) * 9.5, L.y + 2.3, L.z + Math.cos(a) * 9.5); look.set(L.x - 1.5 + Math.cos(a) * 2, L.y, L.z - Math.sin(a) * 2); }
     if (o.camMode !== 'talk') { this.talkFor = ''; this.crowd.talk = null; }
     const mine = !o.camMode && !this.eve && o.camHigh <= 0; // the player's own camera: already kept out of the walls (own/follow.ts)
     // never inside the Tide Gate's light, when you stand on the Salt Steps with your back to it
@@ -702,23 +730,23 @@ export class Plaza {
     this.camera.position.copy(this.camPos); this.camera.lookAt(this.camLook); meltFor(this.camera, o.px, o.py + 1.1, o.pz, mine);
     // never look out from inside the Diver: when walls pull the camera right in, the Diver steps out of the shot
     if (this.diverModel?.ready) this.diverModel.group.visible = this.camPos.distanceTo(new THREE.Vector3(o.px, o.py + 1.5, o.pz)) > (o.camMode ? 0.6 : 0.8);
-    this.crowd.update(dt, o.px, o.pz, this.camera, (x, z) => !this.world.blocked(x, z, GROUND_Y) && this.world.groundAt(x, z, GROUND_Y + 0.3) !== null, this.footShade(o.px, o.py, o.pz));
+    this.crowd.update(dt, o.px, o.pz, this.camera, (x, z) => { const y = this.floorOf(x, z); return !this.world.blocked(x, z, y) && this.world.groundAt(x, z, y + 0.3) !== null; }, this.footShade(o.px, o.py, o.pz));
     this.rainMat.uniforms.uT.value = t; this.rainMat.uniforms.uC.value.copy(this.camPos);
     const sm = this.renderer.shadowMap; sm.autoUpdate = false; { const k = this.shadeDue > 0 ? 99 : [1, 0.75, 0.5][common.ease] * (this.quality === 'high' ? 1.5 : this.quality === 'low' ? 0.8 : 1); for (const q of this.smalls) q.m.visible = q.c.distanceTo(this.camPos) < q.far * k; } if (this.shadeDue > 0) { this.shadeDue--; sm.needsUpdate = true; }
     this.renderer.render(this.scene, this.camera); if (o.grey) greyPass(this.scene, this.camera, [...this.people.map((p) => p.model.group), this.diverModel?.group, this.lh.beam]); sm.autoUpdate = true; // (the renderer is shared: the other worlds redraw theirs)
   }
   /** the city's shadows are drawn once and kept (nothing in it moves); whoever walks has a soft shade underfoot instead */
-  private shadeDue = 0;
-  private footShade(x: number, y: number, z: number) {
-    const l = this.people.filter((p) => p.model.ready && p.model.group.visible).map((p) => ({ x: p.model.group.position.x, y: GROUND_Y, z: p.model.group.position.z, r: 1.3 })), g = this.world.groundAt(x, z, y + 0.1);
+  protected shadeDue = 0;
+  protected footShade(x: number, y: number, z: number) {
+    const l = this.people.filter((p) => p.model.ready && p.model.group.visible).map((p) => ({ x: p.model.group.position.x, y: p.model.group.position.y, z: p.model.group.position.z, r: 1.3 })), g = this.world.groundAt(x, z, y + 0.1);
     if (g !== null && y - g < 6) l.push({ x, y: g, z, r: 1.35 / (1 + (y - g) * 0.5) }); return l;
   }
   /** near enough and in front of the camera (last frame's): people outside it are neither posed nor drawn */
-  private inView(p: THREE.Vector3, r: number) { const c = this.camera, d = p.clone().sub(c.position), k = d.length(); if (k < 5) return true; if (k > 70) return false; c.getWorldDirection(this.fwd); return d.dot(this.fwd) > k * 0.45 - r; }
-  private fwd = new THREE.Vector3(); private mineFor = 0; /** how far south the Tide Gate's light begins */ protected gateLight = 17.4;
-  private talkFor = ''; private talkAt!: Shot;
+  protected inView(p: THREE.Vector3, r: number) { const c = this.camera, d = p.clone().sub(c.position), k = d.length(); if (k < 5) return true; if (k > 70) return false; c.getWorldDirection(this.fwd); return d.dot(this.fwd) > k * 0.45 - r; }
+  protected fwd = new THREE.Vector3(); protected mineFor = 0; /** how far south the Tide Gate's light begins */ protected gateLight = 17.4;
+  protected talkFor = ''; protected talkAt!: Shot;
   /** where a conversation is filmed from (own/twoshot.ts), chosen once per talk; whoever's in the way of it leaves */
-  private talkSpot(them: THREE.Vector3, who: string, px: number, py: number, pz: number): Shot {
+  protected talkSpot(them: THREE.Vector3, who: string, px: number, py: number, pz: number): Shot {
     const key = `${who}|${px.toFixed(1)}|${pz.toFixed(1)}`; if (this.talkFor === key) return this.talkAt; this.talkFor = key;
     const skip = new Set<THREE.Object3D>(); for (const g of [...this.people.map((p) => p.model.group), this.wren.group, this.painter.group, this.cassius.group, this.brine.group, this.diver.group, this.diverModel?.group, this.crowd.mesh, this.crowd.far]) g?.traverse((c) => skip.add(c));
     const solid: THREE.Object3D[] = []; this.scene.traverseVisible((c) => { const m = c as THREE.Mesh; if (m.isMesh && !skip.has(c) && !(m.material as THREE.Material).transparent && (m.material as THREE.Material).visible !== false) solid.push(c); });

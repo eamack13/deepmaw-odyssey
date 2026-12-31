@@ -11,9 +11,10 @@ import { M4, dye, fuse } from './own/rush-fair';
 import { DiverModel, canvasTex, diverLook } from './diverModel';
 import { softTex } from './kit3d';
 import type { Plaza } from './plaza';
+import { HERE } from './places';
 
-export const PAPER = { x: 3.7, z: -13.1, face: -0.22 };
-const SNOW = { x: -9.2, z: -2.4 };
+export const PAPER = HERE.paper;
+const SNOW = HERE.snow;
 
 const WEATHER: Record<string, string> = { still: 'None. It’s been cancelled.', storm: 'Storm, and then the storm’s friends.', snow: 'Snow. It’s not staying, it says.', 'warm rain': 'Rain, warm, from the usual direction.', fog: 'Fog. If you can read this, it’s lifted.', 'falling paper': 'Paper, falling. Please return any with writing on.', ash: 'Ash, from something that’s already over.', leaves: 'Leaves. There are no trees. Don’t write in.' };
 
@@ -69,14 +70,14 @@ export class Oddities {
   get ghost() { return this.echo; }
   step(dt: number, busy: boolean) {
     const s = this.h.save(), P = this.h.at(), A = this.h.D.audio; this.t += dt; if (!busy) this.rec.step(dt, P.x, P.z, 3); const d = this.due;
-    if (!busy && d === 'thirteen' && this.t > 45) { this.seen(d); this.h.toll(13); } if (!busy && d === 'laugh' && Math.hypot(P.x + 0.5, P.z + 9) < 14 && this.t > 25) { this.seen(d); [0, 0.13, 0.26, 0.4, 0.62].forEach((k, i) => A.tone(A.midi([74, 77, 74, 71, 69][i]), 0.12, 'triangle', 0.035, -2, k)); this.h.bark('wren', 'Ha! Oh. Oh, that’s — no. It’s nothing. Go on, go away.'); }
+    if (!busy && d === 'thirteen' && this.t > 45) { this.seen(d); this.h.toll(13); } if (!busy && d === 'laugh' && Math.hypot(P.x - HERE.wren.x, P.z - HERE.wren.z) < 14 && this.t > 25) { this.seen(d); [0, 0.13, 0.26, 0.4, 0.62].forEach((k, i) => A.tone(A.midi([74, 77, 74, 71, 69][i]), 0.12, 'triangle', 0.035, -2, k)); this.h.bark('wren', 'Ha! Oh. Oh, that’s — no. It’s nothing. Go on, go away.'); }
     if (d === 'snowroom' || this.snow) this.snowing(dt, d === 'snowroom', P); if (d === 'thirdmug' || this.mug) this.third(dt, d === 'thirdmug', P); if (s.loops > 0) this.echoes(dt, busy, P);
   }
   private snowing(dt: number, on: boolean, P: { x: number; z: number }) {
     const S = this.h.plaza().scene, y = 0.6; if (!this.snow && on) { const n = this.h.low() ? 160 : 420, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { const r = Math.sqrt((i + 0.5) / n) * 2.5, q = i * 2.4; a.set([Math.cos(q) * r, ((i * 0.618) % 1) * 5, Math.sin(q) * r], i * 3); } this.flakes = a; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(a, 3)); this.snow = new THREE.Points(g, new THREE.PointsMaterial({ map: softTex('glow'), color: '#f4f8ff', size: 0.19, transparent: true, depthWrite: false, opacity: 1 })); this.snow.position.set(SNOW.x, y, SNOW.z); this.snow.frustumCulled = false; const lie = new THREE.Mesh(new THREE.CircleGeometry(3.6, 40).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: softTex('glow'), color: '#e8f0fc', emissive: '#6a7a9a', emissiveIntensity: 0.9, transparent: true, roughness: 0.9, depthWrite: false })); lie.position.y = 0.035; this.snow.add(lie); S.add(this.snow); }
     if (!this.snow || !this.flakes) return; const a = this.flakes; for (let i = 0; i < a.length; i += 3) { a[i + 1] -= dt * (0.55 + (i % 7) * 0.05); if (a[i + 1] < 0) a[i + 1] += 5; a[i] += Math.sin(this.t * 0.7 + i) * dt * 0.05; } this.snow.geometry.getAttribute('position').needsUpdate = true; if (Math.hypot(P.x - SNOW.x, P.z - SNOW.z) < 2.6 ) this.mark = 'snowroom'; // seen once you've stood in it; it's still there until you go
   }
-  private third(_dt: number, on: boolean, P: { x: number; z: number }) { if (!this.mug && on) { this.mug = fuse([dye(new THREE.CylinderGeometry(0.055, 0.048, 0.12, 14), '#5a8a86', M4(0, 0, 0)), dye(new THREE.TorusGeometry(0.033, 0.009, 6, 12), '#5a8a86', M4(0.06, 0, 0)), dye(new THREE.CylinderGeometry(0.046, 0.046, 0.01, 12), '#5a3018', M4(0, 0.055, 0))]); this.mug.position.set(-3.13, 1.1, -13.62); this.h.plaza().scene.add(this.mug); } if (this.mug && Math.hypot(P.x + 3.13, P.z + 13.62) < 3.5) this.mark = 'thirdmug'; }
+  private third(_dt: number, on: boolean, P: { x: number; z: number }) { if (!this.mug && on) { this.mug = fuse([dye(new THREE.CylinderGeometry(0.055, 0.048, 0.12, 14), '#5a8a86', M4(0, 0, 0)), dye(new THREE.TorusGeometry(0.033, 0.009, 6, 12), '#5a8a86', M4(0.06, 0, 0)), dye(new THREE.CylinderGeometry(0.046, 0.046, 0.01, 12), '#5a3018', M4(0, 0.055, 0))]); this.mug.position.set(HERE.mug.x, HERE.mug.y, HERE.mug.z); this.h.plaza().scene.add(this.mug); } if (this.mug && Math.hypot(P.x - HERE.mug.x, P.z - HERE.mug.z) < 3.5) this.mark = 'thirdmug'; }
   /** you, on another evening, going the way you went. It waves, if you're near, and it doesn't stop for long */
   private echoes(dt: number, busy: boolean, P: { x: number; y: number; z: number }) {
     const s = this.h.save(); if (!this.echo && !this.ended && !busy && this.t > this.echoAt && s.refraction.recognised === s.loops) { const e = echoFor(s, 'nexus', UNIT.nexus!); this.ended = true; if (!e || e.pts.length < 40) return; const m = new DiverModel(diverLook(s)), E: NonNullable<Oddities['echo']> = { pts: e.pts, t: 0, model: m, ready: false, wave: 0, hd: 0 }; this.echo = E; m.group.visible = false; this.h.plaza().scene.add(m.group); void m.loaded.then(() => { m.group.traverse((o) => { const q = o as THREE.Mesh; if (q.isMesh) { q.material = WITHOUT; q.castShadow = false; q.renderOrder = 6; } const l = o as THREE.PointLight; if (l.isPointLight) l.visible = false; }); E.ready = true; }); }

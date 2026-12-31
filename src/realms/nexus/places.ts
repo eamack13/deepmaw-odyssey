@@ -1,0 +1,59 @@
+// Where everything stands. There are two cities while the new one is being built (docs/hub-build.md): `setCity` moves every
+// door, person, note and key from one to the other. Nothing else in the hub writes a position down for itself.
+export type City = 'old' | 'new';
+export const GROUND = 0.6;
+const G = GROUND;
+type At = { x: number; z: number }; type Face = At & { face: number };
+/** [x, z, heading of the Diver, yaw of the camera] */
+export type Arrive = [number, number, number, number];
+const PI = Math.PI;
+/** he looks along `h`, and the camera is behind him */
+const facing = (x: number, z: number, h: number): Arrive => [x, z, h, h - PI];
+
+const OLD = {
+  /** the lantern: over what point, how high, and how high the gallery's floor is */
+  light: { x: 0, z: -19.5, y: 31.2, foot: G - 2.1, gallery: G - 2.1 + 30.8 },
+  sea: -0.2, gate: { z: 21.6 }, sky: { x: 12.4, z: -10.6 },
+  wren: { x: -2.8, z: -11.8, face: 0.5 }, painter: { x: 8.4, z: 2.9, face: -1.2 }, cass: { x: -2.6, z: 9.8, face: 0.4 },
+  brine: { x: 48, z: 20.35, face: PI }, counter: { x: 48, z: 18.3 }, mara: { x: 2.1, y: G - 0.96, z: 16.4 },
+  /** where you wake, where you come out of the ledger's cupboard, and Wren when the crystal has been turned */
+  wake: { x: 0.6, z: 13.4 }, cupboard: { x: 4.1, z: -12.6 }, wrenFresh: { x: 1.9, z: 8.8 },
+  ledger: { x: 4.1, z: -14.1, ry: 0 }, stair: { x: -4.1, z: -14.1, ry: 0 }, table: { x: -8.4, z: 7.1 }, fold: { x: -2.95, z: 11.3 },
+  stall: { x: -7.25, z: -3.5, face: 1.0 }, heron: { x: -8.4, z: 11.2 }, paper: { x: 3.7, z: -13.1, face: -0.22 }, snow: { x: -9.2, z: -2.4 },
+  mug: { x: -3.13, y: 1.1, z: -13.62 }, home: { x: 1.6, z: -11.2 },
+  kelp: { x: -12.2, y: 0, z: -18.4, ry: 0.35 }, patience: { x: 13.5, y: -0.55, z: 21.2, ry: 0.06 }, bird: { x: -8.6, y: 0.42, z: 12.9, ry: 1.0 },
+  rush: { x: 53.9, y: G, z: 13.5, ry: -PI / 2 }, armada: { x: -21.2, y: 0.05, z: 14.9, ry: 0 }, observatory: { x: -14, y: 0.5, z: -31.4 }, drain: { x: -36.7, z: -2.2 }, well: { x: -31.5, z: 2.6 }, irongate: { x: 13.6, z: 6.2, ry: -0.65, sx: 12.6, sz: 4.9 }, stone: { x: 1.8, z: 9.6 },
+  /** the kindling shot: from here, looking at the lantern */
+  kindle: [-9, 6, 0] as [number, number, number], high: [0, 14, -12] as [number, number, number],
+  /** what you can hear, and where from */
+  sounds: { market: [39, 15, 25], harbour: [-12, 15, 22], harbour2: [14, 15, 22], archive: [-42, -3.5, 18], row: [44, -7, 22] } as Record<string, [number, number, number]>,
+  arrive: { deep: facing(0, 15.5, PI), skyward: [9.2, -7, -2.4, 2.4 - PI], grotto: facing(-29.4, 2.6, PI / 2), irontide: [11.4, 3.6, -2.5, 0.6], armada: facing(-19.6, 14.9, PI / 2), smallworld: [-13.6, -29.6, 0, PI], refraction: [-4.1, -12.4, 0, PI], fresh: [0.4, 11.9, PI, 0], undertow: facing(-35.4, -2.2, PI / 2), rush: [51.2, 13.5, -PI / 2, PI / 2], home: [0, 6, PI, 0], wake: [0.6, 13.4, PI, 0] } as Record<string, Arrive>,
+};
+type Places = typeof OLD;
+
+const NEW: Places = {
+  light: { x: 0, z: 0, y: G + 44, foot: G, gallery: G + 42.1 },
+  sea: G - 1.0, gate: { z: 42 }, sky: { x: 17, z: -11.5 },
+  wren: { x: 2.7, z: 8, face: 0.1 }, painter: { x: 14.6, z: -2.6, face: -1.2 }, cass: { x: -3, z: 28.4, face: 0.4 },
+  brine: { x: 26.5, z: 11.1, face: -2.36 }, counter: { x: 24.7, z: 9.3 }, mara: { x: 2.5, y: G - 1.05, z: 35.7 },
+  wake: { x: 0.4, z: 32.2 }, cupboard: { x: 6.1, z: 4.4 }, wrenFresh: { x: 1.9, z: 27.2 },
+  ledger: { x: 4.68, z: 3.34, ry: 0.95 }, stair: { x: -6.0, z: 0.94, ry: -1.416 }, table: { x: 9.4, z: 20.5 }, fold: { x: 3.4, z: 29.2 },
+  stall: { x: 12.2, z: 4.6, face: -0.9 }, heron: { x: 9.6, z: 29.6 }, paper: { x: 5.6, z: 6.7, face: 0.35 }, snow: { x: -11.4, z: 13.2 },
+  mug: { x: -5.9, y: 1.1, z: 2.0 }, home: { x: 0.9, z: 9.4 },
+  kelp: { x: -13.5, y: 0, z: -18.6, ry: 0.35 }, patience: { x: 12.5, y: -0.75, z: 35.6, ry: 0.06 }, bird: { x: 9.9, y: 0.42, z: 33.4, ry: 2.8 },
+  rush: { x: 58, y: G + 0.3, z: 16, ry: PI }, armada: { x: -44, y: 0, z: 47, ry: 1.2 }, observatory: { x: -8, y: G + 0.3, z: -30.5 }, drain: { x: -9, z: 8 }, well: { x: -26, z: -6 }, irongate: { x: 21, z: 25, ry: -1.75, sx: 19.6, sz: 24.8 }, stone: { x: 2.4, z: 26.8 },
+  kindle: [-13, 5, 24], high: [0, 20, 4],
+  sounds: { market: [40, 7, 25], harbour: [-32, 32, 26], harbour2: [6, 34, 20], archive: [-46, -20, 20], row: [44, -11, 22] },
+  arrive: { deep: facing(0, 33.9, PI), skyward: facing(13.8, -8.4, -1.1), grotto: facing(-23.8, -4.4, 0.2), irontide: facing(18.8, 23.2, -1.9), armada: facing(-43.1, 44.8, 0.37), smallworld: facing(-7, -27.4, 0.2), refraction: facing(-7.8, 1.3, -1.3), fresh: [0.4, 30.4, PI, 0], undertow: facing(-8.2, 9.4, 1.1), rush: facing(57.4, 13, -2.6), home: [0, 29.5, PI, 0], wake: [0.4, 32.2, PI, 0] },
+};
+
+const copy = <T,>(o: T): T => JSON.parse(JSON.stringify(o)) as T;
+/** the places of the city you're in */
+export const HERE: Places = copy(OLD);
+export let CITY: City = 'old';
+const pour = (to: Record<string, unknown>, from: Record<string, unknown>) => { for (const k of Object.keys(from)) { const v = from[k]; if (Array.isArray(v)) to[k] = [...v]; else if (v && typeof v === 'object') { if (!to[k] || typeof to[k] !== 'object') to[k] = {}; pour(to[k] as Record<string, unknown>, v as Record<string, unknown>); } else to[k] = v; } };
+const also: ((c: City) => void)[] = [];
+/** anything else that has to move with the city */
+export const onCity = (f: (c: City) => void) => { also.push(f); };
+export function setCity(c: City) { if (c === CITY) return; CITY = c; pour(HERE as unknown as Record<string, unknown>, (c === 'new' ? NEW : OLD) as unknown as Record<string, unknown>); for (const f of also) f(c); }
+export type { At, Face };

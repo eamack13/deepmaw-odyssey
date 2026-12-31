@@ -1,13 +1,14 @@
 // The way up to the Rush (docs/worlds/rush.md): a striped arch on the Market's east quay, a plank stair out over the
 // water to a tent door, and behind it, over the roofs, the big wheel. Dark until Lamp V; then every bulb in it is lit.
 import * as THREE from 'three';
+import { HERE } from './places';
 import { awning, type BulbAt, Bulbs, bunting, dye, fairArch, fuse, M4, sag, signBoard, Wheel } from './own/rush-fair';
 
-export const RUSH_DOOR = { x: 53.9, z: 13.5 };
+export const RUSH_DOOR = HERE.rush;
 export class RushDoor {
   readonly group = new THREE.Group(); readonly hit: THREE.Mesh; private bulbs: Bulbs; private wheel = new Wheel(13); private uT = { value: 0 }; private glow = new THREE.PointLight(0xffb060, 0, 13, 1.6); private shut: THREE.Mesh; private sign: THREE.Mesh; private was: boolean | null = null; private wt = 0;
   constructor(scene: THREE.Scene, Y: number, quality: string) {
-    const G = this.group, B: BulbAt[] = [], V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z); G.position.set(RUSH_DOOR.x, Y, RUSH_DOOR.z); G.rotation.y = -Math.PI / 2; scene.add(G);
+    const G = this.group, B: BulbAt[] = [], V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z); void Y; G.position.set(RUSH_DOOR.x, RUSH_DOOR.y, RUSH_DOOR.z); G.rotation.y = RUSH_DOOR.ry; scene.add(G);
     this.hit = fairArch(B, 0, 0); G.add(this.hit);
     this.sign = signBoard(3.7, 0.95, 'THE RUSH', 'up the stairs', '#7a2c34'); this.shut = signBoard(3.7, 0.95, 'CLOSED', 'for fun', '#3a3448', '#b8b0a8'); for (const s of [this.sign, this.shut]) { s.position.set(0, 4.2, 0.25); s.castShadow = false; G.add(s); }
     // the stair: planks on piles, a rope rail with bulbs on it, and a striped door at the top
