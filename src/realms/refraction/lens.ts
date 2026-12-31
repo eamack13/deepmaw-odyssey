@@ -7,7 +7,7 @@ import type { FacetPlan } from '../../refraction/plan';
 import { HEIRLOOMS } from '../../refraction/frames';
 import { canvasTex } from '../nexus/diverModel';
 import { Sky } from '../nexus/sky';
-import { M4, dye, fuse, paint } from '../rush/fair';
+import { M4, dye, fuse, paint } from './own/rush-fair';
 import { Place } from './place';
 import { Street, WAYS, dressFor } from './street';
 

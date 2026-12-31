@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import type { DeepAPI } from '../deep/types';
 import { idle, type Battle, type Cmd } from '../../systems/armada/sim';
 import { wrap } from '../../systems/armada/ships';
-import { PilotAssist, flyTo } from '../irontide/war/plane';
+import { PilotAssist, flyTo } from './own/irontide-war-plane';
 import type { SeaView } from './view';
 
 const cl = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v)), rad = Math.PI / 180;

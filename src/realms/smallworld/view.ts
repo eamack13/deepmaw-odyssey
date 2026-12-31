@@ -2,8 +2,8 @@
 import * as THREE from 'three';
 import type { GameState } from '../../state/gamestate';
 import { drawHalfShade, getGL } from '../../engine/gl';
-import { DiverModel, diverLook } from '../nexus/diverModel';
-import { LOOKS, PersonModel } from '../nexus/personModel';
+import { DiverModel, diverLook } from './own/nexus-diverModel';
+import { LOOKS, PersonModel } from './own/nexus-personModel';
 import { Frame, ground, R, type Walker } from '../../systems/smallworld/ball';
 import { SPOT } from '../../systems/smallworld/map';
 import type { Flyer, Raider, Sky } from '../../systems/smallworld/sky';

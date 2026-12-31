@@ -4,7 +4,7 @@ const fs = require('fs'), os = require('os'), path = require('path'), { execFile
 const [id, name] = process.argv.slice(2).filter((a) => !a.startsWith('--')), dry = process.argv.includes('--dry'), g = GAMES.find((x) => x.id === id);
 if (!g) { console.error('Which game? ' + GAMES.map((x) => x.id).join(', ')); process.exit(2); }
 const R = path.join(__dirname, '../..'), branch = name || 'game/' + id, git = (...a) => execFileSync('git', a, { cwd: R, maxBuffer: 1 << 28 }), lines = (b) => b.toString().split('\n').filter(Boolean);
-if (!branch.startsWith('local:')) git('fetch', '-q', 'origin', branch); const tip = branch.startsWith('local:') ? branch.slice(6) : lines(git('rev-parse', 'FETCH_HEAD'))[0], root = lines(git('rev-list', '--max-parents=0', tip)).pop();
+if (!branch.startsWith('local:')) git('fetch', '-q', 'origin', branch); const tip = branch.startsWith('local:') ? branch.slice(6) : lines(git('rev-parse', 'FETCH_HEAD'))[0], root = lines(git('log', '-1', '--format=%H', tip, '--', 'tools/from.json'))[0]; // the last time the whole was copied out to it
 if (JSON.parse(git('show', `${root}:tools/from.json`)).game !== id) throw new Error(`${branch} is not ${id}`);
 const mine = [...g.own, ...g.story.map((s) => `src/story/${s}.ts`), `src/assets/${id}/`, `tests/unit/${id}-`, `tests/e2e/scenarios/${id}-`], own = (f) => mine.some((m) => (/[/-]$/.test(m) ? f.startsWith(m) : f === m));
 const at = (ref, f) => { const r = spawnSync('git', ['show', `${ref}:${f}`], { cwd: R, maxBuffer: 1 << 28 }); return r.status ? null : r.stdout; }, same = (a, b) => (!a || !b ? a === b : a.equals(b));

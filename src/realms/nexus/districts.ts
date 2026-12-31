@@ -10,7 +10,7 @@ import { mulberry32 } from '../../engine/rng';
 import * as K from './kit3d';
 import { A } from './assets3d';
 import type { Spot } from './plaza';
-import { broadleaf, instanceTrees } from '../irontide/war/trees';
+import { broadleaf, instanceTrees } from './own/irontide-war-trees';
 
 export interface DistrictCtx {
   scene: THREE.Scene; world: World; Y: number; quality: 'low' | 'medium' | 'high';

@@ -1,6 +1,6 @@
 // The canteen at Kelpford: only there if somebody lost a soup contest, sixty years ago, on purpose or otherwise. Both sides stop at it.
 import * as THREE from 'three';
-import { M4, awning, dye, fuse, signBoard } from '../../rush/fair';
+import { M4, awning, dye, fuse, signBoard } from '../own/rush-fair';
 import { heightAt } from './terrain';
 import type { Battle3D } from './battle';
 

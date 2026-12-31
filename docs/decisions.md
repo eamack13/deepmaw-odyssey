@@ -524,3 +524,6 @@ The owner wants to work on one game without the others being thought about or pa
 - A game alone keeps its save under its own name, so trying things there never touches the real one.
 - Shared pieces change only on `main`; a game asks in its `GAME.md`.
 - Each game's long browser tests are run when that game is worked on (owner's word, 2026-12-31), not all ten at once.
+
+## 225. No game runs on another game's code
+The Armada was drawn with the tank game's effects, and several games with the hub's kit, so changing one could change another. Each now has its own copy in `src/realms/<game>/own/`, free to drift. The games meet only at the plug, and at the hub (owner's wish, 2026-12-31). It costs about 1 MB of code in the full game.

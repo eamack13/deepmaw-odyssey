@@ -6,7 +6,7 @@ import { mulberry32 } from '../../engine/rng';
 import { loadKit } from '../../engine/kit';
 import { canvasTex } from '../nexus/diverModel';
 import { Sky } from '../nexus/sky';
-import { M4, dye } from '../rush/fair';
+import { M4, dye } from './own/rush-fair';
 
 export type EraId = 'festival' | 'coral' | 'fair' | 'launch';
 export interface Ruin { era: EraId; name: string; yaw: number; far: number; y: number; what: string }

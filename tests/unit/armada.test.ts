@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Aircraft } from '../../src/realms/irontide/war/plane';
+import { Aircraft } from '../../src/realms/armada/own/irontide-war-plane';
 import { homeward } from '../../src/systems/armada/deck';
 import { Bot, playOut } from '../../src/systems/armada/bot';
 import { MISSIONS, patrol } from '../../src/systems/armada/missions';

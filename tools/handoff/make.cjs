@@ -1,4 +1,4 @@
-// Makes each game its own project, holding that game and the few shared pieces it cannot run without, and nothing else.
+// Makes each game its own project, holding that game and the plug that joins it to the hub, and nothing else.
 //   node tools/handoff/make.cjs <out folder> [game,game]
 const fs = require('fs'), path = require('path'), { execFileSync } = require('child_process'), GAMES = require('./games.cjs');
 const R = path.join(__dirname, '../..'), OUT = path.resolve(process.argv[2]), only = process.argv[3]?.split(','), at = (...p) => path.join(R, ...p), J = path.posix;
@@ -21,6 +21,7 @@ const VOICE = `> A person can change without becoming unworthy of recognition.
 
 That is what the whole game is about, and it is **never said out loud**. It shows in small things: a beak nobody mentions, a form filled in before you arrived, somebody who knows your face. The voice is short plain sentences, dry and kind; jokes come from people being serious; no lectures.`;
 
+const FILE = { hub: 'TheNexus', deep: 'TheDeep', skyward: 'Skyward', irontide: 'IronTide', grotto: 'TheStillGrotto', rush: 'TheRush', armada: 'TheGreyArmada', smallworld: 'TheSmallWorld', undertow: 'TheUndertow', refraction: 'TheRefraction' };
 const claude = (g, borrowed, held) => `# ${g.name}
 
 This project is **one game and nothing else**. It belongs to a larger game, Deepmaw: Odyssey, that is looked after somewhere else. Do not think about the rest of it, do not look for it, do not spend anything on it.
@@ -29,11 +30,11 @@ Read \`GAME.md\` first: what this game is, what would make it better, what must 
 
 ## Working on it
 - \`npm install\`, then \`npm run dev\`. The first screen offers Play, A new game, and Everything unlocked.
-- \`npm run build\` makes \`play/DeepmawOdyssey.html\`, one file that opens with a double-click. The browser tests use it.
+- \`npm run build\` makes \`play/${FILE[g.id]}.html\`, the whole game in one file that opens with a double-click, and \`play/${FILE[g.id]}.zip\`, which the owner downloads from this branch. The browser tests use the first. Build and push the zip whenever there is something new worth playing, and tell the owner it's there.
 - Before a push: \`npx tsc --noEmit\`. Before you call a piece of work done: also \`npx vitest run\`, \`npm run build\`, the browser tests for what you touched (\`node tests/e2e/run.cjs <name>\`), and \`node tools/check.cjs\`. Before you say the game is ready to go home: every test.
 - The game's browser tests may never have been run on this project alone. Run them all once near the start, in the background, and fix any that expect something that isn't here.
 - Every bug you fix gets a test. Look at screenshots (\`tests/e2e/out/\`) and judge them honestly.
-- **Commit and push to this branch at least every five minutes while you work**, even when something is half done, as long as it type-checks. Never push to \`main\`, and never force a push.
+- **Commit and push to this branch after every noticeable change**, as long as it type-checks. Never push to \`main\`, and never force a push.
 - Keep going without stopping to ask; note decisions in \`GAME.md\`.
 
 ## Yours, and not yours
@@ -41,7 +42,9 @@ Change only this game's own files:
 ${list(mine(g).filter((m) => m.endsWith('/') ? true : held.has(m)).map((m) => `\`${m}\``))}
 - new files inside those, or in \`src/assets/${g.id}/\`, \`tests/unit/${g.id}-*.test.ts\`, \`tests/e2e/scenarios/${g.id}-*.cjs\`
 
-Everything else in \`src/\` is a **copy** of a shared piece (the engine, the drawing, the save, a few characters). Changes to a copy are lost when this game goes home. If you need one changed, write it under "Asks" in \`GAME.md\` and find another way for now. \`node tools/check.cjs\` tells you if you touched one.
+**The \`own/\` folder** holds models and scene code that began in another game. They are this game's now: nothing else uses these copies, so change them, rewrite them or throw them away. **This game should look, move and sound like nothing but itself.** Where something in \`own/\` or in the shared art makes it feel like another game, replacing it is good work.
+
+Everything else in \`src/\` is **the plug**: what joins this game to the hub (starting up, saves, light, pearls, choices, dialogue, coming and going) and basic drawing. Don't edit it here; those changes don't go home. If the game needs one of those pieces to work differently, copy it into \`own/\` and use your copy. Only if the plug itself is wrong, write it under "Asks" in \`GAME.md\`. \`node tools/check.cjs\` tells you if you touched it.
 ${g.lends.length ? `\nThe larger game also uses these files of yours, so everything they export must keep its name and meaning:\n${list(g.lends.map((f) => `\`${f}\``))}\n` : ''}
 ## Rules
 1. **Original.** Nothing copied from another game, or from a real army, navy or company: no models, maps, names, music, characters or insignia. New assets are CC0 only, with the licence checked on the live page, put in \`src/assets/${g.id}/\` and listed in \`GAME.md\` with name, link and licence.
@@ -90,11 +93,17 @@ ${list(g.never)}
 ## Assets added
 `;
 const CHECK = `// Did the work keep to this game's own files?
-const { execFileSync } = require('child_process'), own = require('./own.json'), first = execFileSync('git', ['rev-list', '--max-parents=0', 'HEAD'], { encoding: 'utf8' }).trim().split('\\n').pop();
+const { execFileSync } = require('child_process'), own = require('./own.json'), first = execFileSync('git', ['log', '-1', '--format=%H', '--', 'tools/from.json'], { encoding: 'utf8' }).trim();
 const git = (...a) => execFileSync('git', a, { encoding: 'utf8', maxBuffer: 1 << 27 }).split('\\n').filter(Boolean);
 const out = [...new Set([...git('diff', '--name-only', '--no-renames', first), ...git('ls-files', '--others', '--exclude-standard')])].filter((f) => f.startsWith('src/') && !own.some((m) => (/[/-]$/.test(m) ? f.startsWith(m) : f === m)));
 if (out.length) { console.log('These are shared copies; changes to them will not go home:\\n' + out.map((f) => '  ' + f).join('\\n')); process.exit(1); }
 console.log('Only this game\\'s own files were changed.');
+`;
+const ZIP = (g) => `// Packs the built game: unzip, double-click, play. Everything is inside the one file.
+const fs = require('fs'), os = require('os'), path = require('path'), { execFileSync } = require('child_process'), N = '${FILE[g.id]}', R = path.join(__dirname, '../play'), t = fs.mkdtempSync(path.join(os.tmpdir(), 'pack-')), out = path.join(R, N + '.zip');
+fs.mkdirSync(path.join(t, N)); fs.copyFileSync(path.join(R, N + '.html'), path.join(t, N, N + '.html'));
+fs.writeFileSync(path.join(t, N, 'How to play.txt'), ${JSON.stringify(g.name + '\n\nDouble-click the .html file. It opens in your browser and plays by itself: no install and no internet needed.\nIt saves in that browser, apart from every other game.\nIf it feels slow, press Esc and set Quality to low.\n')});
+fs.rmSync(out, { force: true }); execFileSync('zip', ['-q', '-X', '-r', '-9', out, N], { cwd: t }); fs.rmSync(t, { recursive: true }); console.log('play/' + N + '.zip ' + (fs.statSync(out).size / 1048576).toFixed(1) + ' MB');
 `;
 const everything = files('src').filter((f) => /\.(ts|js)$/.test(f)), base = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: R, encoding: 'utf8' }).trim();
 for (const g of GAMES) {
@@ -153,8 +162,8 @@ exports.run = async (g) => {
   await g.eval(() => window.__odyssey.travel('${start}')); await g.advance(0.5); await g.shot('alone-door');
 };
 `);
-  const pk = JSON.parse(read('package.json')); pk.name = 'deepmaw-' + g.id; pk.scripts = { dev: 'vite', build: 'tsc --noEmit && vite build --mode single', typecheck: 'tsc --noEmit', test: 'vitest run', e2e: 'node tests/e2e/run.cjs', check: 'node tools/check.cjs' }; write('package.json', JSON.stringify(pk, null, 2) + '\n');
-  write('.gitignore', 'node_modules/\ndist/\nplay/\ntests/e2e/out/\n*.log\n.DS_Store\n'); write('tools/check.cjs', CHECK); write('tools/own.json', JSON.stringify([...mine(g), 'src/main.ts', 'src/standalone/', `src/assets/${g.id}/`], null, 1) + '\n'); write('tools/from.json', JSON.stringify({ game: g.id, base }) + '\n');
+  const pk = JSON.parse(read('package.json')); pk.name = 'deepmaw-' + g.id; pk.scripts = { dev: 'vite', build: 'tsc --noEmit && vite build --mode single && node tools/zip.cjs', typecheck: 'tsc --noEmit', test: 'vitest run', e2e: 'node tests/e2e/run.cjs', check: 'node tools/check.cjs' }; write('package.json', JSON.stringify(pk, null, 2) + '\n');
+  write('.gitignore', 'node_modules/\ndist/\nplay/*.html\ntests/e2e/out/\n*.log\n.DS_Store\n'); write('tools/check.cjs', CHECK); write('tools/zip.cjs', ZIP(g)); for (const f of ['vite.config.ts', 'tests/e2e/lib.cjs', 'tests/e2e/run.cjs']) write(f, read(f).replaceAll('DeepmawOdyssey.html', FILE[g.id] + '.html')); write('tools/own.json', JSON.stringify([...mine(g), 'src/main.ts', 'src/standalone/', `src/assets/${g.id}/`], null, 1) + '\n'); write('tools/from.json', JSON.stringify({ game: g.id, base }) + '\n');
   write('CLAUDE.md', claude(g, null, new Set([...held, ...scen]))); write('GAME.md', brief(g, scen)); write('README.md', `# ${g.name}\n\n${g.what}\n\nStart with \`GAME.md\`.\n`);
   for (const d of [...g.docs, 'art-direction.md']) copy('docs/' + d, 'docs/' + path.basename(d));
   write('docs/larger-story.md', read('tools/handoff/alone/larger-story.md') + read('docs/story.md').replace('# Story bible', '# The story notes'));

@@ -1,9 +1,9 @@
 // The street of the Rush: an arch, a mayor on a barrel, four striped booths with their game turning on the roof,
 // the wheel that chooses for you, and a stall of hats. You walk along it; the camera walks with you.
 import * as THREE from 'three';
-import { A } from '../nexus/assets3d';
-import { woodMat } from '../skyward/rock';
-import { buildNest, nestModel } from '../skyward/nestModels';
+import { A } from './own/nexus-assets3d';
+import { woodMat } from './own/skyward-rock';
+import { buildNest, nestModel } from './own/skyward-nestModels';
 import { awning, Bulbs, type BulbAt, bunting, BUNT, Crowd, dye, type Fair, fairLetters, fuse, lathe, M4, mat, mesh, paint, sag, signBoard, fairArch } from './fair';
 import { Brolly, Figure, marker, TinTank } from './figures';
 import { HATS } from '../../systems/rush/score';

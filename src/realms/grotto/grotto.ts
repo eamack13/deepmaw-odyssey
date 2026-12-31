@@ -9,7 +9,7 @@ import { CHARS, relName } from '../../story/characters';
 import { CHAPTER4, DREAMS } from '../../story/chapter4';
 import { CHAPTER6, rootsScene } from '../../story/chapter6';
 import { DialogueRunner, applyEffects, resolve, questName } from '../../story/dialogue';
-import { typeText } from '../nexus/ui';
+import { typeText } from './own/nexus-ui';
 import { LAMPS } from '../../systems/light';
 import { ODYSSEY_MOODS } from '../../engine/music';
 import {

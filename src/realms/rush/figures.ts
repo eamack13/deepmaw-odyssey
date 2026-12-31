@@ -1,7 +1,7 @@
 // Who's at the fair: the sculpted figures of tools/assets/rush_models.py (and Pip and Bramble from the Nest), moved by
 // hand. One class for everybody, crabs included: legs, arms, a head that looks about, and whatever they're holding.
 import * as THREE from 'three';
-import { buildNest, loadNest, nestModel, NEST_MATS } from '../skyward/nestModels';
+import { buildNest, loadNest, nestModel, NEST_MATS } from './own/skyward-nestModels';
 import { colOf, pennantOf, type Pennant } from '../../systems/rush/bots';
 
 const MODEL: Record<string, string> = { you: 'r_you', cassius: 'r_cass', gallow: 'r_gallow', painter: 'r_painter', brine: 'r_brine', mortimer: 'r_mortimer', pip: 'pip', bramble: 'bramble', fennimore: 'fennimore' };

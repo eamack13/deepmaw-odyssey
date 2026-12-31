@@ -6,7 +6,7 @@ import { mulberry32 } from '../../engine/rng';
 import { SHIPS, type ShipType } from '../../systems/armada/ships';
 import { DECK_Y, TURRET_AT } from '../../systems/armada/deck';
 import { steel, type Steel } from './steel';
-import { dye, M4 } from '../rush/fair';
+import { dye, M4 } from './own/rush-fair';
 
 type Geo = THREE.BufferGeometry;
 export interface Turret { group: THREE.Group; barrels: THREE.Mesh; at: THREE.Vector3; /** which way it rests, radians */ rest: number; reach: number; kick: number }
