@@ -17,6 +17,7 @@ That is what the whole game is about, and it is **never said out loud**. It show
 
 ## What would make it better
 Start by playing it from its first minute to its last, and list everything rough. Then:
+- A browser test that plays it from start to finish: only one that opens it came along (`tests/e2e/scenarios/00-alone.cjs`)
 - A second look at every room: one clear idea each
 - More life in the tiles and creatures
 - Large print, Low quality

@@ -17,7 +17,6 @@ Change only this game's own files:
 - `src/systems/undertow/`
 - `src/story/chapter8.ts`
 - `tests/unit/undertow.test.ts`
-- `tests/e2e/scenarios/34-undertow.cjs`
 - new files inside those, or in `src/assets/undertow/`, `tests/unit/undertow-*.test.ts`, `tests/e2e/scenarios/undertow-*.cjs`
 
 Everything else in `src/` is a **copy** of a shared piece (the engine, the drawing, the save, a few characters). Changes to a copy are lost when this game goes home. If you need one changed, write it under "Asks" in `GAME.md` and find another way for now. `node tools/check.cjs` tells you if you touched one.
