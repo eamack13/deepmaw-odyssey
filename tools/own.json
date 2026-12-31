@@ -1,0 +1,12 @@
+[
+ "src/realms/grotto/",
+ "src/systems/grotto.ts",
+ "src/story/chapter4.ts",
+ "src/story/chapter6.ts",
+ "tests/unit/grotto.test.ts",
+ "tests/e2e/scenarios/09-grotto.cjs",
+ "tests/e2e/scenarios/32-roots.cjs",
+ "src/main.ts",
+ "src/standalone/",
+ "src/assets/grotto/"
+]
