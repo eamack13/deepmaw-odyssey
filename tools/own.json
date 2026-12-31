@@ -1,0 +1,12 @@
+[
+ "src/realms/armada/",
+ "src/systems/armada/",
+ "src/story/chapter9.ts",
+ "src/story/chapter10.ts",
+ "tests/unit/armada.test.ts",
+ "tests/unit/armadaRecord.test.ts",
+ "tests/e2e/scenarios/33-armada.cjs",
+ "src/main.ts",
+ "src/standalone/",
+ "src/assets/armada/"
+]
