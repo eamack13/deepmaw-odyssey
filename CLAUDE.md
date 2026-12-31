@@ -20,9 +20,7 @@ Change only this game's own files:
 - `tests/unit/refraction.test.ts`
 - `tests/unit/facetrules.test.ts`
 - `tests/unit/leaves.test.ts`
-- `tests/e2e/scenarios/39-turn-the-crystal.cjs`
 - `tests/e2e/scenarios/41-days-that-are-over.cjs`
-- `tests/e2e/scenarios/42-three-other-loops.cjs`
 - new files inside those, or in `src/assets/refraction/`, `tests/unit/refraction-*.test.ts`, `tests/e2e/scenarios/refraction-*.cjs`
 
 Everything else in `src/` is a **copy** of a shared piece (the engine, the drawing, the save, a few characters). Changes to a copy are lost when this game goes home. If you need one changed, write it under "Asks" in `GAME.md` and find another way for now. `node tools/check.cjs` tells you if you touched one.
