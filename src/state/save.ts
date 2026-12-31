@@ -3,7 +3,8 @@ import { crc32, fromB64Url, toB64Url } from './codec';
 export { crc32 };
 import { freshState, freshDeep, withDefaults, SAVE_VERSION, type GameState } from './gamestate';
 
-export const SAVE_KEY = 'deepmaw.odyssey';
+/** a game being worked on alone (tools/handoff) keeps its save apart from the real one */
+export const SAVE_KEY = 'deepmaw.odyssey' + ((globalThis as { __alone?: string }).__alone ?? '');
 export const LEGACY_KEY = 'deepmaw.v2';
 
 /** Minimal storage interface so tests can pass a fake. */
