@@ -1,0 +1,10 @@
+// The game opens on its own, new and with everything unlocked, and nothing complains.
+const { assert } = require('../lib.cjs');
+exports.run = async (g) => {
+  await g.eval(() => { const G = window.__odyssey, s = G.state; s.odyssey.revealed = true; s.odyssey.name = 'Diver'; s.odyssey.lampsLit = 0; s.settings.quality = 'low'; });
+  for (const k of [0, 1]) {
+    await g.eval((k) => { const G = window.__odyssey; G.travel('deep'); if (k) { const B = G.current; } G.travel('nexus3d'); }, k); await g.advance(3); await g.page.waitForTimeout(1500); await g.advance(1);
+    assert(await g.realm() === 'nexus3d', 'it opens'); await g.shot('alone-' + (k ? 'again' : 'new'));
+  }
+  await g.eval(() => window.__odyssey.travel('deep')); await g.advance(0.5); await g.shot('alone-door');
+};
