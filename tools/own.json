@@ -1,0 +1,18 @@
+[
+ "src/realms/skyward/",
+ "src/systems/skyward.ts",
+ "src/story/chapter2.ts",
+ "src/story/island.ts",
+ "src/assets/textures/sky/",
+ "src/assets/models/sky/",
+ "src/assets/models/nest/",
+ "tests/unit/skyward.test.ts",
+ "tests/e2e/scenarios/07-skyward.cjs",
+ "tests/e2e/scenarios/14-flight.cjs",
+ "tests/e2e/scenarios/15-nest-defense.cjs",
+ "tests/e2e/scenarios/16-zones.cjs",
+ "tests/e2e/scenarios/17-zones-far.cjs",
+ "src/main.ts",
+ "src/standalone/",
+ "src/assets/skyward/"
+]
