@@ -34,3 +34,12 @@ Nothing yet.
 - **Dust** is counted already (`odyssey.flags.dust`, absent in old saves). The Portrait, Wren, the Painter and the Bureau's file don't react to it yet: step 2.
 - **Not in the corner yet:** named people who duck, the gull, the other eleven strangers, doors that open, the notes. The settings page belongs to the shared engine, so the blood or rainbow choice is in this game's own menu.
 - **Where it stopped:** step 1 built, tested (`hub-corner`), pictures taken. Next is step 2, in the plan's order: shared materials everywhere, ground and canals, move the buildings, then the people.
+
+## After Emmet saw the corner
+His words: much better, likes the continuity, expand it, same camera; but a little too happy. The blood must be disturbingly large and graphic, and all of it more Kafkaesque and gritty.
+
+- **The plan's six materials stay, weathered.** Same hues, darker and greyer (`palette.ts`). The plan's "clean, no grime" is reversed on his word: plaster peels to brick, stone streaks, slabs crack, paint comes off. It's still drawn, not photographed, so it still matches.
+- **The office is everywhere.** Pipes along every house and over the canals to the Bureau, notices, clocks that disagree (they all have a 13), horns that announce things, and in every lit window of the Bureau the same man. Washing is the same shirt forty times. Stalls sell papers, eels and turnips.
+- **The queue** at Window 9, which is shut. They turn their heads when you're near. If one dies the rest step forward.
+- **J:** about nine seconds of it, on the heartbeat, higher than the first floor; it runs down walls, pools, gets on the camera and stays on him for two minutes. The body twitches. The head has something to say. Rainbow dust still replaces all of it.
+- **Kept from before:** no flashing, no children, nobody with a name.
