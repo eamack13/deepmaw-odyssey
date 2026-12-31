@@ -4,7 +4,7 @@
 `game/hub`, `game/deep`, `game/skyward`, `game/irontide`, `game/grotto`, `game/rush`, `game/armada`, `game/smallworld`, `game/undertow`, `game/refraction`.
 
 1. **Start:** a new Claude Code session on this repository, with the game's branch chosen. `CLAUDE.md` there tells it what to do; "read GAME.md and make this game as good as it can be" is enough of a first message.
-2. **Finish:** in the main chat, "bring irontide home". That runs `node tools/handoff/bring.cjs irontide`, then every check, then a release.
+2. **Finish:** automatic. When a game's branch gets a new `play/<Game>.zip`, `.github/workflows/home.yml` runs `tools/handoff/home.sh`: bring the game's files in, type-check, unit tests, build, open the game from the full build, push to `main`. If any step fails, `main` stays as it was. By hand, in the main chat: "bring irontide home".
 
 - The branches share no history with `main` on purpose: **never merge one with git**, it would mix two different projects. Always use `bring.cjs`.
 - While a game is out on its branch, leave its files alone on `main` where possible (`games.cjs` lists them). `bring.cjs` merges small changes.

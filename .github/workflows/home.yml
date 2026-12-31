@@ -1,0 +1,24 @@
+# A game that is worked on alone goes into the full game when its branch gets a new playable zip.
+# The steps are in tools/handoff/home.sh on main. If one fails, main stays as it was.
+name: Bring a finished game home
+on:
+  push:
+    branches: ['game/**']
+    paths: ['play/*.zip']
+permissions:
+  contents: write
+concurrency:
+  group: home-${{ github.ref_name }}
+jobs:
+  home:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: main, fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci && npm install --no-save playwright && npx playwright install --with-deps chromium
+      - run: bash tools/handoff/home.sh "$BRANCH"
+        env:
+          BRANCH: ${{ github.ref_name }}

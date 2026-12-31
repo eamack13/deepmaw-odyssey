@@ -54,8 +54,12 @@ ${g.lends.length ? `\nThe larger game also uses these files of yours, so everyth
 5. **Old saves always open.** Its save is \`${g.save}\` in \`src/state/gamestate.ts\`. Never rename or remove what is in it; new things go in this game's own state with a starting value.
 6. The game's own name for its world, and how it is entered and left, stay: it leaves by \`game.travel('nexus3d', …)\`.
 
-## When it's ready
-Fill in "What changed" in \`GAME.md\` in plain words and push. In the main chat the owner says "bring ${g.id} home", and the files above are put back into the larger game and tested there.
+## When something is finished
+Two levels, and both are automatic:
+1. **Every noticeable change** is pushed to this branch. Nothing else happens; half-done work is fine here.
+2. **When a piece of work is finished and good to play**, say in plain words under "What changed" in \`GAME.md\` what is new, run the checks above and \`npm run build\`, and push **with the new \`play/${FILE[g.id]}.zip\`**. That zip is the signal: GitHub then copies this game's own files into the full game, checks it, opens it, rebuilds the owner's one big file and pushes it. It takes several minutes.
+
+So never push the zip with something broken or half done in it. After pushing one, look once, later, whether it worked: \`gh api 'repos/eamack13/deepmaw-odyssey/actions/runs?branch=game/${g.id}&per_page=1' --jq '.workflow_runs[0] | .status, .conclusion'\`. If it failed, the full game has simply kept its last working version: \`gh api repos/eamack13/deepmaw-odyssey/commits/<sha>/check-runs\` says what went wrong; fix it here and push a new zip. A clash with \`main\` is for the main chat: tell the owner. Leave \`.github/\` and \`tools/\` as they are.
 `;
 const brief = (g, scen) => `# ${g.name}
 
@@ -120,7 +124,7 @@ for (const g of GAMES) {
   if (g.id !== 'hub') for (const f of scen) { // a test that goes on into the city, or starts there, keeps only the part that is this game
     const s = read(f).replace(/  assert\(await R\([^\n]*well_first[^\n]*\n  await runDialogue\(g\);\n/, '').replace(/  assert\(await R\([^\n]*irongate_open[^\n]*\n(?=  for \(let i = 0; i < 40)/, '').replace(/assert\((await runDialogue\(g\)), 'the stair narration plays'\)/, '$1').replace(/((?:returns you to the 3D city|back in the Nexus|back through the Gate to the 3D city)'\);\n)[\s\S]*$/, '$1};\n'); if (s !== read(f)) write(f, s);
   }
-  copy('play/saves/100-percent.txt', 'src/standalone/full-save.txt'); copy('tools/handoff/alone/door.ts', 'src/standalone/door.ts');
+  copy('.github/workflows/home.yml'); copy('play/saves/100-percent.txt', 'src/standalone/full-save.txt'); copy('tools/handoff/alone/door.ts', 'src/standalone/door.ts');
   write('src/standalone/where.ts', `// Imported before anything else: this game alone, with a save of its own.\nexport const ALONE = { id: '${g.id}', name: ${JSON.stringify(g.name.replace(/ \(.*/, ''))}, lamps: ${g.lamps} };\nif (!navigator.webdriver) (globalThis as { __alone?: string }).__alone = '.' + ALONE.id;\n`);
   const grotto = g.id === 'grotto', start = g.id === 'hub' ? 'deep' : 'nexus3d', real = [g.realm, ...(g.id === 'hub' ? ['reveal'] : [])];
   write('src/main.ts', `// ${g.name}, on its own. The rest of the world is a door (standalone/door.ts).
