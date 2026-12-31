@@ -2,7 +2,7 @@
 // Everything goes into a few large pieces (one per patch of the city) so that the whole of Vey is drawn in a handful of strokes.
 import * as THREE from 'three';
 import { GROUND } from '../places';
-import { glass, halo, LAYERS, mean, propMat, SPAN, stone, type Stuff } from './stuff';
+import { glass, halo, LAYERS, mean, propMat, SPAN, stone, post, type Stuff } from './stuff';
 import HEADS from '../../../assets/hub/props/props.json';
 import BIN from '../../../assets/hub/props/props.bin?url';
 
@@ -93,7 +93,7 @@ export class Mason {
   }
   /** put it all up */
   async raise(scene: THREE.Object3D) {
-    const out: THREE.Mesh[] = []; for (const [k, B] of this.bins) if (B.v) out.push(this.mesh(B, stone(), scene, 'stone:' + k)); this.bins.clear(); this.at(0, 0);
+    const out: THREE.Mesh[] = []; for (const [k, B] of this.bins) if (B.v) out.push(this.mesh(B, k === 'posts' ? post() : stone(), scene, 'stone:' + k)); this.bins.clear(); this.at(0, 0);
     for (const B of this.panes) { const g = new THREE.BufferGeometry(); for (const [k, a, n] of [['position', B.p, 3], ['normal', B.n, 3], ['uv', B.u, 2], ['aR', B.r, 4], ['aK', B.k, 4], ['aC', B.c, 3]] as [string, number[], number][]) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(a), n)); g.setIndex(B.i); const m = new THREE.Mesh(g, glass()); m.name = 'glass'; scene.add(m); out.push(m); } this.panes = []; this.pc.clear();
     for (const [k, h] of this.halos) { const n = h.length / 7, p = new Float32Array(n * 3), c = new Float32Array(n * 4); for (let i = 0; i < n; i++) { p.set(h.slice(i * 7, i * 7 + 3), i * 3); c.set(h.slice(i * 7 + 3, i * 7 + 7), i * 4); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('aC', new THREE.BufferAttribute(c, 4)); const m = new THREE.Points(g, halo()); m.name = 'halo:' + k; m.renderOrder = 6; scene.add(m); out.push(m as unknown as THREE.Mesh); } this.halos.clear();
     if (this.signs.i.length) { const B = this.signs, g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(B.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(B.n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(B.u, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(B.g.flatMap((v) => [v, v, v]), 3)); g.setIndex(B.i); const t = new THREE.CanvasTexture(this.sheet); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 6; const m = new THREE.MeshStandardMaterial({ map: t, roughness: 0.75, alphaTest: 0.5 }); m.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 color; varying float vG;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvG = color.r;'); sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vG;').replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += diffuseColor.rgb * vG;'); }; m.customProgramCacheKey = () => 'veysign'; const s = new THREE.Mesh(g, m); s.name = 'signs'; s.receiveShadow = true; scene.add(s); out.push(s); this.signs = { p: [], n: [], u: [], i: [], g: [] }; const old = this.sheet; this.sheet = document.createElement('canvas'); this.sheet.width = 2048; this.sheet.height = 4096; this.pen = this.sheet.getContext('2d')!; this.sx = this.sy = this.sh = 0; void old; }

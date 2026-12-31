@@ -541,7 +541,7 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
   function label(sp: Spot) {
     const p = P3().project(new THREE.Vector3(sp.pos.x, sp.pos.y + (sp.kind === 'npc' ? 2.4 : sp.id.startsWith('note') ? 1.4 : 3.2), sp.pos.z));
     if (!p.vis) return;
-    plaque(p.x, p.y, sp.id === 'note' ? 'A note under a stone' : sp.id === 'wren' && sceneForNpc('wren') === 'ask_wren' ? 'Wren has twenty minutes' : sp.id === 'wren' && sceneForNpc('wren') === 'ask_dark' ? 'Wren has something to ask' : sp.id === 'cassius' && sceneForNpc('cassius') === 'ask_cassius' ? 'Cass happens to be free' : sp.label);
+    plaque(p.x, p.y, sp.id === 'note' ? 'A note under a stone' : sp.id === 'wren' && s.odyssey.flags.metWren && lampReady() && !eve.on && late() ? (s.loops ? 'Light the lamps, with Wren' : 'Light the lamp, with Wren') : sp.id === 'wren' && sceneForNpc('wren') === 'ask_wren' ? 'Wren has twenty minutes' : sp.id === 'wren' && sceneForNpc('wren') === 'ask_dark' ? 'Wren has something to ask' : sp.id === 'cassius' && sceneForNpc('cassius') === 'ask_cassius' ? 'Cass happens to be free' : sp.label);
   }
   /** when the errand changes, one line says so; then it goes away */
   let said = '', saidT = 9, onward: { spot: string; name: string; t: number } | null = null;

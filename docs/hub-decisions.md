@@ -15,6 +15,8 @@ The plan is `hub-build.md`. Newest at the bottom of each part.
 - **The passage from the Market to the quay is always open.** The plan opened it at Lamp II. Closing it only made early trips longer, and gave nobody anything when it opened. Lamp II still lights the windows and strings the lamps between the tower and the Hill.
 - **Lamp Square is fuller than the map.** Emmet saw it and said it looked open. There’s an old tree, a chestnut stove, a kiosk, a boat being mended and strings of lamps, and still a clear run to the tower.
 - **The wheel stands across the pier, not along it,** so that from the top of the Steps you see it as a circle and not a line.
+- **“Light the lamp” is on Wren’s own prompt, not a choice inside the talk.** Each lamp has one short scene with her and it’s only ever played once. A choice that jumped past it would lose you a piece of the story you can’t get back. A key still hurries it.
+- **The Cheese faces the Well court, not the lane.** On the lane the hill climbed over its own shop window.
 - **Overheard remarks happen once, ever.** After that people nod. Between any two there are at least twenty seconds.
 
 ## For Emmet

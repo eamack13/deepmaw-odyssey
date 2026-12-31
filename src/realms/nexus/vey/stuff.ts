@@ -1,6 +1,7 @@
 // What the new city is made of. One material draws every stone, brick, plank and slate in it: the pictures sit in a stack, and each
 // corner of each block says which picture it wants. The same light (glow.ts) falls on people and props through `lit()`.
 import * as THREE from 'three';
+import { melts } from '../own/fade';
 import { GROUND } from '../places';
 import { Glow } from './glow';
 
@@ -54,7 +55,7 @@ ${paving ? /* glsl */ `
     vec3 rn = normalize(mix(vec3(0., 1., 0.), wn, mix(.34, .03, pud))), R = reflect(-wv, rn); R.y = max(R.y, .01); float F = min(.035 + .965 * pow(1. - max(dot(rn, wv), 0.), 5.), .42); vec3 add = vec3(0.); vec2 rh = normalize(R.xz + 1e-4); float re = R.y / max(length(R.xz), .001);
     float tight = mix(90., 700., pud), tall = mix(2.4, 26., pud);
     for (int i = 0; i < ${S}; i++) { vec3 L = uLP[i].xyz - vWP; float hd = length(L.xz); if (uLP[i].w <= 0. || hd > 34.) continue; vec2 lh = L.xz / max(hd, .01); float c = dot(rh, lh); if (c < 0.) continue; float s = rh.x * lh.y - rh.y * lh.x, e = re - L.y / max(hd, .3); add += uLC[i] * exp(-s * s * tight * (.35 + hd * .09) - e * e * tall) / (1. + hd * hd * .012); }
-    add *= mix(.25 + 1.5 * smoothstep(.12, .42, dot(tx.rgb, vec3(.33))) * smoothstep(.2, .75, ns(vWP.xz * 5.5) * .5 + ns(vWP.xz * 1.7 + 4.) * .6), 1., pud); // broken by the stones; whole only where there's a puddle to lie in
+    add *= mix(.25 + 1.5 * smoothstep(.12, .42, dot(tx.rgb, vec3(.33))) * smoothstep(.2, .75, ns(vWP.xz * 5.5) * .5 + ns(vWP.xz * 1.7 + 4.) * .6), .18 + .62 * smoothstep(.18, .8, ns(vec2(length(cameraPosition.xz - vWP.xz) * 6.5 - uT * .3, dot(vWP.xz, vec2(.7, -.7)) * 1.6))), pud); // broken by the stones, and by the rain where there's a puddle to lie in
     // the tower stands in the puddles too
     vec2 o = vWP.xz; float b = dot(o, rh), cc = dot(o, o) - 20., q = b * b - cc; float tw = 0.; if (q > 0. && b < 0.) { float tt = -b - sqrt(q), hh = tt * re; tw = smoothstep(47., 44., hh) * smoothstep(0., 7., q); add += (vec3(.055, .06, .075) * tw + vec3(2.2, 1.75, 1.05) * smoothstep(41., 42.5, hh) * tw * uBeam.w) * mix(.15, 1., pud); }
     vec3 sk = mix(vec3(.012, .019, .030), vec3(.012, .02, .05), smoothstep(.03, .3, R.y)) + vec3(.4, .45, .7) * uFlash; add += sk * mix(.3, .7, pud) * (1. - tw) * op; add += E * .1 * pud; add /= 1. + .3 * max(add.r, add.g);
@@ -102,7 +103,7 @@ ${props ? 'diffuseColor.rgb *= mix(1., .72, open * up * uWet); wetK = 0.;' : `
   m.customProgramCacheKey = () => 'veycity' + props; m.userData.vey = true; return m;
 }
 let city: THREE.MeshStandardMaterial | null = null, prop: THREE.MeshStandardMaterial | null = null;
-export const stone = () => city ??= cityMat(false); export const propMat = () => prop ??= cityMat(true);
+export const stone = () => city ??= cityMat(false); export const propMat = () => prop ??= cityMat(true); let thin: THREE.Material | null = null; /** for posts: it melts when it stands between you and the Diver */ export const post = () => thin ??= melts(cityMat(false) as THREE.MeshStandardMaterial);
 
 /** lit rooms behind glass: a painted box for each window, seen from where you stand */
 let panes: THREE.ShaderMaterial | null = null;
