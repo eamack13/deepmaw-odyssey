@@ -527,3 +527,6 @@ The owner wants to work on one game without the others being thought about or pa
 
 ## 225. No game runs on another game's code
 The Armada was drawn with the tank game's effects, and several games with the hub's kit, so changing one could change another. Each now has its own copy in `src/realms/<game>/own/`, free to drift. The games meet only at the plug, and at the hub (owner's wish, 2026-12-31). It costs about 1 MB of code in the full game.
+
+## 226. A finished game goes into the full game by itself
+A new `play/<Game>.zip` on a game's branch is the signal that a change is finished. GitHub then brings that game into `main`, type-checks, runs the unit tests, rebuilds the full game, opens the game from it, and pushes. If a step fails, or a shared file clashes, `main` stays as it was. Tried for real with the Grotto on 2026-12-31: it worked (owner's wish).

@@ -6,6 +6,8 @@ Reference while working on any area: [polish-notes.md](polish-notes.md) (the own
 
 **Working on one game at a time (decision 224, `tools/handoff/README.md`)**
 - [x] Ten projects, one per game, on `game/<id>` branches; each type-checks, passes its unit tests, builds and opens alone
+- [x] A finished game goes into the full game by itself (decision 226), tried for real with the Grotto
+- [x] `docs/the-hub.md`: the hub explained in full, for people, not programmers
 - [ ] As each game is worked on: run all its browser tests alone (hub, skyward 07/16/17, irontide 22 to 48 and armada 33 not yet run that way), then bring it home and release
 
 **Feedback #4 (top priority: Lantern Court and a city-wide pass; `docs/feedback.md`)**
