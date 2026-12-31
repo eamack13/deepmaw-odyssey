@@ -17,6 +17,7 @@ That is what the whole game is about, and it is **never said out loud**. It show
 
 ## What would make it better
 Start by playing it from its first minute to its last, and list everything rough. Then:
+- A browser test that plays it from start to finish: only one that opens it came along (`tests/e2e/scenarios/00-alone.cjs`)
 - The three games in worlds/rush.md section 8 that are not built yet
 - More polish and more tables in each game
 - Low quality, speed and click-to-walk checks
