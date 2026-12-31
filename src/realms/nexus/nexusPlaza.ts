@@ -728,7 +728,7 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
     menu(D, fr, { left: L, mid: M, errand: e.text, sub: [e.sub, `Returned Keys: ${keyCount()} of ${KEYS.length}. Notes: ${readNotes().size} of ${NOTES.length}.`].filter(Boolean).join(' '), people, help: ['W A S D or click: walk.  Shift: run.  Space: jump.  E: talk or open.  R: sit down.', 'Arrows or drag: look round.  + and − or scroll: closer, further.  Tab: the map.  M: quiet.' + (late() ? '  J: punch.' : '')] });
   }
 
-  realm.debug = {
+  realm.debug = { get here() { return HERE; },
     aims, odd, eve, startWait, get archiveBox() { return archive.box; }, get archiveAsking() { return archive.asking; }, get sitting() { return sitting; }, get pz() { return P3(); }, get sign() { return sign; }, set sign(v: number) { sign = v; dlg = null; }, get room() { return room; }, enterRoom, get life() { return life(); },
     /** is the floor you see the floor you stand on, everywhere? (floorAudit.ts) */
     audit() { const z = P3(), o = z.diver?.group ? [z.diver.group] : [], d = (z.diverModel as { group?: THREE.Object3D } | undefined)?.group; return auditFloors(z.renderer, z.scene, z.world, walkable(z.world, HERE.wake.x, HERE.wake.z), [...o, ...(d ? [d] : []), ...z.people.map((q) => q.model.group), ...z.people.map((q) => q.fig().group), ...z.scene.children.filter((q) => q.name === 'life' || q.name === 'folk')]); },
