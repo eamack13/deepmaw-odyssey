@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import type { Ev } from '../../../systems/rush/game';
 import { aimAt, HP, type PufferState, swell } from '../../../systems/rush/puffer';
-import { buildNest, nestModel } from '../../skyward/nestModels';
+import { buildNest, nestModel } from '../own/skyward-nestModels';
 import { Bulbs, type BulbAt, bunting, Crowd, dye, type Fair, fuse, lathe, M4, mat, mesh, paint, sag } from '../fair';
 import { Figure, marker, youRing } from '../figures';
 import { type Arena, light, mix, mixA, shot } from './arena';

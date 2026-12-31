@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
-const URLS = import.meta.glob('../../assets/models/nest/*.glb', { query: '?url', import: 'default', eager: true }) as Record<string, string>;
+const URLS = import.meta.glob('../../../assets/models/nest/*.glb', { query: '?url', import: 'default', eager: true }) as Record<string, string>;
 export type MatName = 'matte' | 'gloss' | 'metal' | 'glow' | 'glass';
 export interface Piece { name: string; parent: number; at: THREE.Vector3; meshes: { geo: THREE.BufferGeometry; mat: MatName }[] }
 export interface NestModel { name: string; pieces: Piece[]; height: number; radius: number }

@@ -2,14 +2,14 @@
 // band at the waterline; and the shapes themselves (boulders, stacks, the home island), smooth-shaded so no facet goes black.
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { mulberry32 } from '../../engine/rng';
-import type { AirLook } from './zoneLooks';
-import cliffC from '../../assets/textures/sky/cliff_color.webp?url';
-import cliffN from '../../assets/textures/sky/cliff_normal.webp?url';
-import plankC from '../../assets/textures/sky/plank_color.webp?url';
-import plankN from '../../assets/textures/sky/plank_normal.webp?url';
-import grassC from '../../assets/textures/sky/grass_color.jpg?url';
-import sandC from '../../assets/textures/sky/sand_color.jpg?url';
+import { mulberry32 } from '../../../engine/rng';
+import type { AirLook } from './skyward-zoneLooks';
+import cliffC from '../../../assets/textures/sky/cliff_color.webp?url';
+import cliffN from '../../../assets/textures/sky/cliff_normal.webp?url';
+import plankC from '../../../assets/textures/sky/plank_color.webp?url';
+import plankN from '../../../assets/textures/sky/plank_normal.webp?url';
+import grassC from '../../../assets/textures/sky/grass_color.jpg?url';
+import sandC from '../../../assets/textures/sky/sand_color.jpg?url';
 
 const cache = new Map<string, THREE.Texture>();
 /** a repeating texture, loaded once and kept (materials that use it are marked shared, so scenes don't dispose it) */

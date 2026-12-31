@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { Bulbs, type BulbAt, bunting, Crowd, dye, type Fair, fairLetters, fuse, M4, mat, mesh, paint, sag } from '../fair';
 import { Figure, marker } from '../figures';
-import { A } from '../../nexus/assets3d';
+import { A } from '../own/nexus-assets3d';
 import { light, shot } from './arena';
 
 export class Podium {

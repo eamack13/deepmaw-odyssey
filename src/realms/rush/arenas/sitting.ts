@@ -2,7 +2,7 @@
 // Your own canvas is large and flat on the 2D layer (rush.ts); here are the others', being painted as you watch.
 import * as THREE from 'three';
 import { LINEN, N, phaseOf, type SittingState } from '../../../systems/rush/sitting';
-import { woodMat } from '../../skyward/rock';
+import { woodMat } from '../own/skyward-rock';
 import { awning, Bulbs, type BulbAt, dye, type Fair, fuse, M4, mat, mesh, sag, bunting, paint } from '../fair';
 import { Figure, marker } from '../figures';
 import { type Arena, light, shot } from './arena';

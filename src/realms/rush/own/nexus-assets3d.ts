@@ -2,18 +2,18 @@
 // the Nexus palette before it was committed (docs/art-direction.md §1). The Lighthouse never uses any of them.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import plazaC from '../../assets/textures/plaza-cobble_color.jpg?url';
-import plazaN from '../../assets/textures/plaza-cobble_normal.jpg?url';
-import plazaR from '../../assets/textures/plaza-cobble_rough.jpg?url';
-import alleyC from '../../assets/textures/alley-cobble_color.jpg?url';
-import alleyN from '../../assets/textures/alley-cobble_normal.jpg?url';
-import plankC from '../../assets/textures/wet-planks_color.jpg?url';
-import plankN from '../../assets/textures/wet-planks_normal.jpg?url';
-import metalC from '../../assets/textures/patina-metal_color.jpg?url';
-import metalN from '../../assets/textures/patina-metal_normal.jpg?url';
-import castleMap from '../../assets/textures/castle-colormap.png?url';
+import plazaC from '../../../assets/textures/plaza-cobble_color.jpg?url';
+import plazaN from '../../../assets/textures/plaza-cobble_normal.jpg?url';
+import plazaR from '../../../assets/textures/plaza-cobble_rough.jpg?url';
+import alleyC from '../../../assets/textures/alley-cobble_color.jpg?url';
+import alleyN from '../../../assets/textures/alley-cobble_normal.jpg?url';
+import plankC from '../../../assets/textures/wet-planks_color.jpg?url';
+import plankN from '../../../assets/textures/wet-planks_normal.jpg?url';
+import metalC from '../../../assets/textures/patina-metal_color.jpg?url';
+import metalN from '../../../assets/textures/patina-metal_normal.jpg?url';
+import castleMap from '../../../assets/textures/castle-colormap.png?url';
 
-const GLB = import.meta.glob('../../assets/models/castle/*.glb', { query: '?url', import: 'default', eager: true }) as Record<string, string>;
+const GLB = import.meta.glob('../../../assets/models/castle/*.glb', { query: '?url', import: 'default', eager: true }) as Record<string, string>;
 
 const loader = new THREE.TextureLoader();
 const texCache = new Map<string, THREE.Texture>();

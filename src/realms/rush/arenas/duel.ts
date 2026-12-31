@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import type { Ev } from '../../../systems/rush/game';
 import { BD, type Bout, type DuelState, lampOf } from '../../../systems/rush/duel';
 import { colOf } from '../../../systems/rush/bots';
-import { woodMat } from '../../skyward/rock';
+import { woodMat } from '../own/skyward-rock';
 import { Bulbs, type BulbAt, bunting, Crowd, dye, type Fair, fuse, M4, mat, mesh, sag, stoneMat, texBox } from '../fair';
 import { Brolly, Figure, marker, type Pose, youRing } from '../figures';
 import { type Arena, light, mix, shot } from './arena';
