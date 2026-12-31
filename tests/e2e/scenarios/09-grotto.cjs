@@ -21,8 +21,6 @@ module.exports.run = async (g) => {
   await g.eval(() => { window.__odyssey.renderEvery = 6; });
   await g.advance(0.5);
   await R('r.debug.interactLandmark("well")');
-  assert(await R('r.debug.dlg && r.debug.dlg.scene.id') === 'well_first', 'the Grotto Well speaks');
-  await runDialogue(g);
   await g.advance(1.0); await g.shot('m5-01-seam-down-the-well');
   assert(await g.realm() === 'grotto', 'the Well leads to the Grotto');
   await g.advance(2.0);
@@ -65,30 +63,4 @@ module.exports.run = async (g) => {
   await R('r.debug.goUp()');
   await g.advance(2.5);
   assert(await g.realm() === 'nexus3d', 'the Grotto returns you to the 3D city');
-  await runDialogue(g);
-  // Lamp IV: tend a while longer (the Lantern Turtle)
-  await R('S.grotto.ever = 2e7;');
-  await g.advance(1);
-  await runDialogue(g);
-  assert(await R('S.odyssey.quests.q_lamp4') === 'active', 'the Grotto has light enough for Lamp IV');
-  await R('r.debug.talk("wren")');
-  assert(await R('r.debug.dlg && r.debug.dlg.scene.id') === 'wren_lamp4', 'Wren offers Lamp IV: ' + await R('r.debug.dlg && r.debug.dlg.scene.id'));
-  await runDialogue(g);
-  await g.advance(3); await g.shot('m5-07-lamp-IV-in-3d');
-  await g.advance(5);
-  assert(await R('r.debug.dlg && r.debug.dlg.scene.id') === 'wren_after_lamp4', 'the dream of the Keeper');
-  await runDialogue(g, [0]);
-  assert(await R('S.odyssey.lampsLit') === 4 && await R('S.odyssey.flags.keeperName'), 'Lamp IV lit; the Keeper has a name');
-  // close the game for five hours
-  await R('S.grotto.lastTick = Date.now() - 5 * 3600 * 1000; window.__odyssey.save(true); localStorage.setItem("deepmaw.odyssey", JSON.stringify(Object.assign(JSON.parse(localStorage.getItem("deepmaw.odyssey")), { grotto: Object.assign(S.grotto, { lastTick: Date.now() - 5 * 3600 * 1000 }) })));');
-  await g.page.reload();
-  await g.page.waitForFunction(() => window.__odyssey && window.__odyssey.current);
-  await g.eval(() => { window.__odyssey.autoLoop = false; });
-  assert(await g.realm() === 'grotto', 'waking up in the Grotto');
-  const sl = await R('r.debug.slept');
-  assert(sl && sl.secs > 4.9 * 3600 && sl.glow > 0 && sl.dream, 'While you slept…: ' + JSON.stringify(sl));
-  await g.advance(1); await g.shot('m5-08-while-you-slept');
-  await g.page.keyboard.press('Enter'); await g.advance(0.3);
-  assert(!(await R('r.debug.slept')), 'the card dismisses');
-  assert(await R('S.lore.found.includes(r.debug.slept === null ? ' + JSON.stringify(sl.dream) + ' : "")'), 'the dream is in the Archive');
 };

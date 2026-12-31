@@ -19,7 +19,6 @@ Change only this game's own files:
 - `src/story/chapter6.ts`
 - `tests/unit/grotto.test.ts`
 - `tests/e2e/scenarios/09-grotto.cjs`
-- `tests/e2e/scenarios/32-roots.cjs`
 - new files inside those, or in `src/assets/grotto/`, `tests/unit/grotto-*.test.ts`, `tests/e2e/scenarios/grotto-*.cjs`
 
 Everything else in `src/` is a **copy** of a shared piece (the engine, the drawing, the save, a few characters). Changes to a copy are lost when this game goes home. If you need one changed, write it under "Asks" in `GAME.md` and find another way for now. `node tools/check.cjs` tells you if you touched one.
