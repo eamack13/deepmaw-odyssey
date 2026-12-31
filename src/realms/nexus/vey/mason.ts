@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { GROUND } from '../places';
 import { glass, halo, hues, LAYERS, mean, propMat, SPAN, stone, post, type Stuff } from './stuff';
+import { bySize, sparing } from '../look/crumbs';
 import { aim, carry, carryAll, to } from '../own/move';
 import HEADS from '../../../assets/hub/props/props.json';
 import BIN from '../../../assets/hub/props/props.bin?url';
@@ -90,8 +91,8 @@ export class Mason {
   prop(name: string, x: number, y: number, z: number, ry = 0, s: number | V3 = 1, c = 0xffffff, tilt: V3 = [0, 0, 0]) { const m = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(tilt[0], ry, tilt[2], 'YXZ')), new THREE.Vector3(...((typeof s === 'number' ? [s, s, s] : s) as V3))); const g = this.mat ? this.mat.clone().multiply(m) : m; if (this.bend) { const p = new THREE.Vector3().setFromMatrixPosition(g), q = p.clone(); this.bend(q); g.premultiply(new THREE.Matrix4().makeTranslation(q.x - p.x, q.y - p.y, q.z - p.z)); } carryAll(g); this.wants.push({ name, m: g, c, group: /^-?\d+,-?\d+$/.test(this.group) ? `~${Math.floor(g.elements[12] / 17)},${Math.floor(g.elements[14] / 17)}` : this.group }); return this; }
 
   private mesh(B: Bin, mat: THREE.Material, scene: THREE.Object3D, name: string) {
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(B.p), 3)); g.setAttribute('normal', new THREE.BufferAttribute(Int8Array.from(B.n, (v) => Math.round(v * 127)), 3, true)); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(B.u), 2)); g.setAttribute('color', new THREE.BufferAttribute(Uint8Array.from(B.c, (v) => Math.max(0, Math.min(255, Math.round(v)))), 3, true)); g.setAttribute('aS', new THREE.BufferAttribute(Uint8Array.from(B.s, (v) => Math.max(0, Math.min(255, Math.round(v)))), 4, true)); g.setIndex(B.v > 65535 ? new THREE.BufferAttribute(new Uint32Array(B.i), 1) : new THREE.BufferAttribute(new Uint16Array(B.i), 1));
-    const m = new THREE.Mesh(g, mat); m.name = name; m.castShadow = m.receiveShadow = true; scene.add(m); return m;
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(B.p), 3)); g.setAttribute('normal', new THREE.BufferAttribute(Int8Array.from(B.n, (v) => Math.round(v * 127)), 3, true)); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(B.u), 2)); g.setAttribute('color', new THREE.BufferAttribute(Uint8Array.from(B.c, (v) => Math.max(0, Math.min(255, Math.round(v)))), 3, true)); g.setAttribute('aS', new THREE.BufferAttribute(Uint8Array.from(B.s, (v) => Math.max(0, Math.min(255, Math.round(v)))), 4, true)); const z = bySize(B.p, B.i); g.setIndex(new THREE.BufferAttribute(B.v > 65535 ? z.index : Uint16Array.from(z.index), 1));
+    const m = new THREE.Mesh(g, mat); m.name = name; m.castShadow = m.receiveShadow = true; sparing(m, z.upto); scene.add(m); return m;
   }
   /** put it all up */
   async raise(scene: THREE.Object3D) {

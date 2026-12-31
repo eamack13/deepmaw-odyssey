@@ -8,8 +8,8 @@ import type { Around } from './strangers';
 import { Death, fate } from './deaths';
 import { C } from './palette';
 
-const CLERK: Shape = { leg: 0.94, body: 0.66, top: 0.175, belly: 0.16, hem: 0.2, skirt: 0.62, arm: 0.72, head: 0.122, coat: C.ink, legs: C.ink, trim: C.linen, hair: C.ink, hat: 'bowl', hatC: C.ink, nose: 0.2 };
-const STAND = { cad: 1, swing: 0.4, bounce: 0, lean: 0, arms: 0, sway: 0 }, GAP = 0.86, G = GROUND, turn = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+export const CLERK: Shape = { leg: 0.94, body: 0.66, top: 0.175, belly: 0.16, hem: 0.2, skirt: 0.62, arm: 0.72, head: 0.122, coat: C.ink, legs: C.ink, trim: C.linen, hair: C.ink, hat: 'bowl', hatC: C.ink, nose: 0.2 };
+export const STAND = { cad: 1, swing: 0.4, bounce: 0, lean: 0, arms: 0, sway: 0 }, GAP = 0.86, G = GROUND, turn = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 /** one of them. He has a number and it isn't his */
 export class Clerk {
   x = 0; y = G; z = 0; h = 0; look = 0; tilt = 0; t = 0; mood: 'wait' | 'headless' | 'down' = 'wait'; step = 0; place = 0; crooked = 0; readonly round = true; death: Death | null = null;
@@ -26,8 +26,8 @@ export class Queue {
   /** from (x,z), standing back along (dx,dz) */
   constructor(readonly A: Around, private x: number, private z: number, private dx: number, private dz: number, n: number) {
     const f = new Figure(CLERK, STAND); this.neck = f.neck; const b = f.mesh.geometry.clone(); b.deleteAttribute('skinIndex'); b.deleteAttribute('skinWeight'); this.headG = f.head.geometry; this.hatG = f.hat!.geometry;
-    const mk = (g: THREE.BufferGeometry, name: string) => { const m = new THREE.InstancedMesh(g, painted(), n); m.frustumCulled = false; m.name = name; A.scene.add(m); return m; }; this.bodies = mk(b, 'queue'); this.heads = mk(this.headG, 'queue heads'); this.hats = mk(this.hatG, 'queue hats');
-    for (let i = 0; i < n; i++) { const c = new Clerk(this, (i * 0.37) % 1); c.place = i; [c.x, c.z] = this.spot(i); c.h = Math.atan2(-dx, -dz); c.y = A.floor(c.x, c.z, G + 2) ?? G; this.men.push(c); this.line.push(c); }
+    const mk = (g: THREE.BufferGeometry, name: string) => { const m = new THREE.InstancedMesh(g, painted(), n); m.frustumCulled = false; m.name = name; const c = new THREE.Vector3(x + (dx * n) / 2, 1.5, z + (dz * n) / 2), e = new THREE.Vector3(); m.onBeforeRender = (R, _s, cam) => { const d = e.setFromMatrixPosition(cam.matrixWorld).distanceTo(c); m.count = d > (R.getRenderTarget() ? 16 : 48) ? 0 : n; }; A.scene.add(m); return m; }; this.bodies = mk(b, 'queue'); this.heads = mk(this.headG, 'queue heads'); this.hats = mk(this.hatG, 'queue hats');
+    for (let i = 0; i < n; i++) { const c = new Clerk(this, (i * 0.37) % 1); c.place = i; [c.x, c.z] = this.spot(i); c.h = Math.atan2(-dx, -dz); c.y = A.floor(c.x, c.z, G + 0.35) ?? G; this.men.push(c); this.line.push(c); }
   }
   private spot(i: number): [number, number] { return [this.x + this.dx * GAP * i + Math.sin(i * 5.1) * 0.05, this.z + this.dz * GAP * i]; }
   gone(c: Clerk) { this.line = this.line.filter((q) => q !== c); }
