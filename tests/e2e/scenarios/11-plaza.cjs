@@ -5,8 +5,8 @@ module.exports.options = { storage: { 'deepmaw.v2': JSON.stringify(old) } };
 const R = (g, expr) => g.eval(new Function('return (() => { const r = window.__odyssey.current; return ' + expr + '; })()'));
 module.exports.run = async (g) => {
   await g.eval(() => { window.__odyssey.renderEvery = 6; });
-  await g.advance(0.3); await g.page.keyboard.press('Enter'); await g.advance(8.5);
-  assert(await g.realm() === 'reveal', 'the ending breaks into the Reveal');
+  await g.advance(0.3); await g.eval(() => window.__odyssey.travel('reveal')); await g.advance(8.5); // on its own this game has no Deep to end: go straight to its last crack
+  assert(await g.realm() === 'reveal', 'the Reveal plays');
   for (let i = 0; i < 40 && (await R(g, 'r.debug.phase')) !== 'name'; i++) await g.advance(0.5);
   await g.page.keyboard.type('Ada'); await g.page.keyboard.press('Enter');
   for (let i = 0; i < 30 && (await g.realm()) !== 'nexus3d'; i++) await g.advance(0.25);

@@ -29,6 +29,9 @@ Start by playing it from its first minute to its last, and list everything rough
 - Never say outright what the notes really are
 - Cass is a woman; her id in the code stays `cassius`
 
+## The plan being built
+The city is being rebuilt from the ground up. The plan is `docs/hub-build.md`; the mood and detail of every place is in `docs/hub-design-2.md`, and the map is `docs/pictures/hub-map-2.png`. What already exists and mustn't be lost: `docs/the-hub.md`. Every change from the plan, and why: `docs/hub-decisions.md`. Until the new city is finished it sits behind a setting, switched off.
+
 ## How it plugs into the larger game
 - **Entered** from a city called the Nexus and left the same way. Here a plain screen stands in for it.
 - **Light**, which lights the lamps of a lighthouse there: none: this is where Light is spent. Fourteen lamps, twelve lit by the worlds, the 13th by the Refraction, the 14th never. How much this game earns must not change without an entry under Asks.
