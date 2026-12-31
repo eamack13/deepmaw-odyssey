@@ -10,8 +10,8 @@ import type { Paint, V3 } from '../vey/mason';
 export interface Shape { /** legs, body: metres */ leg: number; body: number; /** half widths at the shoulder, the belly, the hem */ top: number; belly: number; hem: number; /** how far below the hips the coat goes */ skirt: number; arm: number; head: number; coat: number; legs: number; trim: number; hair?: number; hat?: 'top' | 'bowl' | 'scarf' | 'none'; hatC?: number; nose: number; tash?: number; apron?: boolean; bow?: boolean }
 export interface Gait { /** steps to the metre */ cad: number; swing: number; bounce: number; lean: number; arms: number; sway: number }
 export interface Pose { phase: number; go: number; t: number; /** what the hands are doing */ act: 'swing' | 'watch' | 'sweep' | 'tray' | 'panic' | 'feel' | 'swim' | 'form' | 'twitch'; k: number }
-const N = { hip: 0, chest: 1, neck: 2, ul: 3, fl: 4, ur: 5, fr: 6, tl: 7, sl: 8, tr: 9, sr: 10 };
-const cloth = (c: number) => Q('skin', c), P2 = (p: [number, number][]) => p.map(([a, b]) => new THREE.Vector2(a, b));
+/** the bones, by number */ export const JOINT = { hip: 0, chest: 1, neck: 2, ul: 3, fl: 4, ur: 5, fr: 6, tl: 7, sl: 8, tr: 9, sr: 10 };
+const N = JOINT, cloth = (c: number) => Q('skin', c), P2 = (p: [number, number][]) => p.map(([a, b]) => new THREE.Vector2(a, b));
 /** a tapering limb from a to b */
 const limb = (a: V3, b: V3, r0: number, r1: number) => { const A = new THREE.Vector3(...a), D = new THREE.Vector3(...b).sub(A), l = D.length(), g = new THREE.LatheGeometry(P2([[0.001, -r0 * 0.7], [r0 * 0.75, -r0 * 0.5], [r0, 0], [r1, l], [r1 * 0.75, l + r1 * 0.5], [0.001, l + r1 * 0.7]]), 10); g.applyMatrix4(new THREE.Matrix4().compose(A, new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), D.normalize()), new THREE.Vector3(1, 1, 1))); return g; };
 

@@ -43,3 +43,11 @@ His words: much better, likes the continuity, expand it, same camera; but a litt
 - **The queue** at Window 9, which is shut. They turn their heads when you're near. If one dies the rest step forward.
 - **J:** about nine seconds of it, on the heartbeat, higher than the first floor; it runs down walls, pools, gets on the camera and stays on him for two minutes. The body twitches. The head has something to say. Rainbow dust still replaces all of it.
 - **Kept from before:** no flashing, no children, nobody with a name.
+
+## J, after "make it more"
+
+Emmet: more blood, real pieces, properly gross, and different each time. So there are eight ways of it (`look/deaths.ts`): the head comes off whole; it bursts; it swells and then bursts; everything between the chin and the belt goes; he comes in half and the top half crawls to you; the top of the head comes off; it hangs by a strap; there are only boots. They come out of a shuffled bag, so all eight turn up before any repeats, and an arm sometimes goes as well. How they fall, and when, varies too.
+
+- Pieces (`look/chunks.ts`): meat, ribs, bones, skull, brain, eyes, teeth, jaw, gut, coat and a heart that takes a while to stop. They bounce, stain, stick to walls and slide down, and can be kicked.
+- The settled lines still hold: strangers only, never children, nothing flashes, everybody comes back from the Bureau, and rainbow dust replaces all the red.
+- It is held to a budget by `hub-deaths`, straight after the worst of the eight.

@@ -1,0 +1,17 @@
+// J, all eight ways (src/realms/nexus/look/deaths.ts): each makes a mess, each ends on the floor, and all of them come back whole. Then the
+// same with the men in the queue, and in rainbow dust.
+const { assert } = require('../lib.cjs');
+module.exports.run = async (g) => {
+  await g.eval(() => { const o = window.__odyssey, s = o.state; s.odyssey.revealed = true; s.odyssey.lampsLit = 9; Object.assign(s.odyssey.flags, { newCity: true, arrived: true, metWren: true }); s.settings.quality = 'medium'; o.travel('nexus3d'); });
+  await g.advance(2); for (let i = 0; i < 60 && !(await g.eval(() => window.__odyssey.current.debug.plaza?.ready)); i++) await g.page.waitForTimeout(200);
+  await g.eval(() => { window.__odyssey.renderEvery = 40; window.__odyssey.current.debug.enterCorner(); }); for (let i = 0; i < 80 && !(await g.eval(() => window.__odyssey.current.debug.corner.ready)); i++) await g.page.waitForTimeout(200);
+  const C = (f, a) => g.eval(new Function('a', 'const c = window.__odyssey.current.debug.corner; ' + f), a); assert(await C('return c.ready'), 'the corner opens'); await g.advance(0.5);
+  { // every way of it: something comes off, they end up on the floor, and then all of them is there again
+    const wrong = await C(`const bad = [], p = c.people[1], go = (s) => { for (let i = 0; i < s * 60; i++) c.step(1 / 60, true, false); }, whole = p.fig.mesh.geometry; for (const e of ['pop', 'burst', 'swell', 'torso', 'halves', 'lid', 'hang', 'all']) { p.wary = 0; c.next = e; p.hit(1, 0); go(0.5); if (c.gore.count < 300) bad.push(e + ': where is it all'); go(5); if (p.mood !== 'down') bad.push(e + ': still ' + p.mood); if (['burst', 'swell', 'torso', 'halves', 'lid', 'all'].includes(e) && c.bits.count < 20) bad.push(e + ': no pieces, ' + c.bits.count); p.hurry(); go(0.1); p.hurry(); go(0.2); if (p.death || p.fig.mesh.geometry !== whole || !p.fig.head.visible || p.fig.head.scale.x !== 1) bad.push(e + ': not all of them came back'); } return bad.join('; ');`); assert(!wrong, wrong);
+  }
+  const queue = await C(`window.__odyssey.state.odyssey.flags.rainbowDust = true; const bad = [], go = (s) => { for (let i = 0; i < s * 60; i++) c.step(1 / 60, true, false); }; c.queue.men.slice(0, 8).forEach((m, i) => { c.next = ['pop', 'burst', 'swell', 'torso', 'halves', 'lid', 'hang', 'all'][i]; m.hit(0, 1); }); go(6); for (const m of c.queue.men.slice(0, 8)) { if (m.mood !== 'down') bad.push('still ' + m.mood); m.t = 60; } go(0.2); for (const m of c.queue.men.slice(0, 8)) if (m.mood !== 'wait' || m.death) bad.push('not back in the queue'); window.__odyssey.state.odyssey.flags.rainbowDust = false; return bad.join('; ');`); assert(!queue, queue);
+  // and what it costs, on Medium, straight after the worst of them
+  await C('c.next = "all"; const p = c.people[1]; p.hit(1, 0); for (let i = 0; i < 20; i++) c.step(1 / 60, true, false); c.body.place(p.x - 3, p.z, 0.6)');
+  const [n, t, ms] = await C('const T = performance.now(); for (let i = 0; i < 30; i++) c.step(1 / 60, true, false); const ms = (performance.now() - T) / 30; let n = 0, t = 0; const R = c.R, was = R.render, r = was.bind(R); R.render = (s, k) => { r(s, k); n += R.info.render.calls; t += R.info.render.triangles; }; c.render(0.016, 1, 1.6, "medium", 0, false); R.render = was; return [n, t, ms]'); console.log('    worst case: ' + n + ' things, ' + t + ' triangles, ' + ms.toFixed(1) + ' ms to work out'); assert(n <= 400 && t <= 2200000 && ms < 12, `too much: ${n} things, ${t} triangles, ${ms} ms`);
+  assert(!g.errors.length, g.errors.join('; '));
+};

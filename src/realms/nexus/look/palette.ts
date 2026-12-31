@@ -16,7 +16,7 @@ export const C = {
   // the lagoon
   shallow: 0x3a6656, deep: 0x0f2a2b, foam: 0x9db0a0,
   // J
-  blood: 0xa8060f, bloodDark: 0x4e0208, meat: 0x7a1a1c, dust: 0xff7a3a,
+  blood: 0xa8060f, bloodDark: 0x4e0208, meat: 0x7a1a1c, gut: 0xa2504c, fat: 0xa98f6c, brain: 0xb07a72, dust: 0xff7a3a,
 } as const;
 /** the four plasters, in the order a street uses them */
 export const PLASTER = [C.ochre, C.rose, C.cream, C.terra] as const;
