@@ -102,7 +102,7 @@ export class Crowd {
     for (const s of this.souls) { // only the people in front of the camera and near enough to be people
       if (this.hush && Math.hypot(s.x - this.hush.x, s.z - this.hush.z) < this.hush.r) continue;
       if (this.talk && inTheWay(s.x, s.z, this.talk.cam, this.talk.me, this.talk.them)) continue;
-      const dx = s.x - cam.position.x, dz = s.z - cam.position.z, d = Math.hypot(dx, dz); if (d > 62 || (d > 4 && dx * f.x + dz * f.z < d * 0.2 * Math.hypot(f.x, f.z))) continue;
+      const dx = s.x - cam.position.x, dz = s.z - cam.position.z, d = Math.hypot(dx, dz); if (d < 2.5 || d > 62 || (d > 4 && dx * f.x + dz * f.z < d * 0.2 * Math.hypot(f.x, f.z))) continue;
       const L = d < 8 ? 0 : d < 21 ? 1 : 2, g = G[L], i = n[L]++; (g.getAttribute('iA') as THREE.BufferAttribute).setXYZW(i, s.x, s.y, s.z, s.h); (g.getAttribute('iB') as THREE.BufferAttribute).setXYZ(i, s.phase, s.walk < 0.02 ? 0 : s.walk, s.size); c.setHex(s.tint); (g.getAttribute('iT') as THREE.BufferAttribute).setXYZ(i, c.r, c.g, c.b);
       this.blobs.setMatrixAt(all++, m.makeScale(1.15, 1, 1.15).setPosition(s.x, s.y + 0.03, s.z));
     }

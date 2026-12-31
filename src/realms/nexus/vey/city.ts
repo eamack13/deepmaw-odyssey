@@ -19,6 +19,8 @@ import { Ball } from './ball';
 import { cabins, FLUME_AT, flume, LIFT, paternoster, Rides, rushPier, WHEEL, wheelParts } from './rides';
 import { wakes } from './wakes';
 import { dress, dressing } from './dressing';
+import { lived } from './hill';
+import { quayLife } from './quay';
 import { REGULARS, type RegId } from './regulars';
 import { SCENES2, square, STANDING } from './square';
 import { market, STALLS } from './market';
@@ -49,6 +51,7 @@ export class VeyPlaza extends Plaza {
       { path: [[-11, 10.4], [-11.6, 22.4], [-7, 25.8], [4, 25], [9.4, 17], [9, 9], [2, 11.4]], n: 7 }, { path: [[-3, -9.6], [9, -9.4], [11.4, 0], [10.8, 9.6], [7.6, 1.6], [6.8, -7.4]], n: 4 },
       { path: [m(22, 0.8), m(28, 0.9), m(36, 1), m(44, 0.9), m(52, 0.8), m(56, -0.6), m(48, -1), m(40, -0.9), m(32, -1), m(22, -0.9)], n: 9 },
       { path: [[22, -10.2], [34, -10.2], [46, -10.3], [59, -10.4], [59.4, -12], [46, -11.9], [30, -11.6], [22, -11.8]], n: 5 }, { path: [[37, -12], [37, -20], [37, -23.4], [31, -23.4], [31, -22.4], [39, -22.6], [39, -20], [39, -12]], n: 4 },
+      { path: [[-21, 11.4], [-30, 10.2], [-36.4, 6.4], [-37.4, -1.6], [-39, 1], [-38, 8], [-31, 11.6]], n: 4 }, { path: [[-28, 30], [-37, 30.4], [-43.6, 29.6], [-43.4, 34.4], [-37, 34.6], [-34, 32]], n: 3 },
     ];
   }
 
@@ -122,7 +125,7 @@ export class VeyPlaza extends Plaza {
   /** boats that ride at their ropes, each hung on its own */
   private afloat: { g: THREE.Object3D; k: number; y: number }[] = []; private floats = new Mason();
   private harbourThings() {
-    C.harbour(this.M, this.glow, this.world, this.scene); const F = this.floats, at: [number, number, number, number, number, boolean][] = [[-24, 40.6, 0.3, 4.6, 0x7a3a30, false], [-34.5, 41.4, -0.25, 6.4, 0x2f5a5f, true], [-52.6, 31, 1.4, 5, 0xa8843a, true], [-13, 38.8, 0.12, 3.8, 0x44546a, false], [28, -17.6, 0.06, 3.4, 0x6a3a4a, false], [50, -15.4, 3.2, 4, 0x3a5f4a, false]];
+    C.harbour(this.M, this.glow, this.world, this.scene); quayLife(this.M, this.glow, this.world); lived(this.M, this.glow, this.world); this.hoop = [this.world.box(WHEEL.x, WHEEL.z, 3.6, 7.4, G + 2.35, G + 16), this.world.box(WHEEL.x, WHEEL.z, 3.6, 14.4, G + 4.8, G + 16)]; const F = this.floats, at: [number, number, number, number, number, boolean][] = [[-24, 40.6, 0.3, 4.6, 0x7a3a30, false], [-34.5, 41.4, -0.25, 6.4, 0x2f5a5f, true], [-52.6, 31, 1.4, 5, 0xa8843a, true], [-13, 38.8, 0.12, 3.8, 0x44546a, false], [28, -17.6, 0.06, 3.4, 0x6a3a4a, false], [50, -15.4, 3.2, 4, 0x3a5f4a, false]];
     at.forEach(([x, z, ry, l, c, mast], i) => { F.at(0, 0, 'boat' + i); F.push(new THREE.Matrix4().makeRotationY(ry)); C.boat(F, l, c, undefined, { mast, tarp: i % 2 ? 0x9a5a40 : 0x5a6a70 }); F.pop(); this.afloat.push({ g: new THREE.Group(), k: i * 1.7, y: HERE.sea - 0.16 }); this.afloat[i].g.position.set(x, 0, z); this.scene.add(this.afloat[i].g); });
   }
   /** a gap in the lane houses, easy to miss */
@@ -168,7 +171,7 @@ export class VeyPlaza extends Plaza {
     };
     const A = HERE;
     arch('irongate', A.irongate.x, 0, A.irongate.z, A.irongate.ry, 2.6, 3.6, 0xff8a4a, 'The Iron Gate', (n) => n >= 3); arch('rush', A.rush.x, 0.3, A.rush.z, A.rush.ry, 3.2, 3.8, 0xffc050, 'The Rush', (n) => n >= 5, 2, 1.3);
-    arch('pier', A.armada.x, -0.6, A.armada.z, A.armada.ry - Math.PI / 2 + Math.PI, 2.2, 3.2, 0xbcd0ff, 'The Armada Pier', (n) => n >= 8); arch('observatory', A.observatory.x, 0.3, A.observatory.z - 2.2, 0, 1.6, 2.6, 0x9ad0ff, 'The Observatory', (n) => n >= 10, 1.7, 1.2);
+    arch('pier', A.armada.x, -0.6, A.armada.z, A.armada.ry - Math.PI / 2 + Math.PI, 2.2, 3.2, 0xbcd0ff, 'The Armada Pier', (n) => n >= 8); arch('observatory', A.observatory.x, 0.3, A.observatory.z - 1.75, 0, 1.6, 2.6, 0x9ad0ff, 'The Observatory', (n) => n >= 10, 1.7, 1.2);
     this.world.disc(A.observatory.x, A.observatory.z - 4.7, 2.8, 0, G + 6);
     const lan = arch('lantern', A.stair.x, 0, A.stair.z, A.stair.ry, 1.1, 2.3, 0xffe2b0, 'The Lantern Stair', () => true, 1.3); lan.hidden = () => !this.stairOpen; const led = arch('ledger', A.ledger.x, 0, A.ledger.z, A.ledger.ry, 0.9, 2, 0xffb870, 'A cupboard', () => true, 1.2); led.hidden = () => !this.ledgerOpen;
     // the Well, the Drain, and the foot of the Sky Stair
@@ -216,6 +219,7 @@ export class VeyPlaza extends Plaza {
     const c = this.camPos; for (const q of this.specks) { const on = Math.hypot(q.at.x - c.x, q.at.y - c.y, q.at.z - c.z) < q.far * k; if (on !== q.on) { q.on = on; for (const o of q.l) if (on) o.layers.enable(0); else o.layers.disable(0); } }
   }
   protected override inView(p: THREE.Vector3, r: number) { return p.distanceTo(this.camera.position) < (this.quality === 'high' ? 60 : 44) && super.inView(p, r); }
+  private hoop: { y0: number; y1: number }[] = [];
   private close: { m: THREE.Mesh; x: number; z: number; far: number }[] = [];
   private nearby(l: THREE.Mesh[]) { for (const m of l) { const room = /:(innroom|innup)$/.test(m.name); if (!room && !/^props:/.test(m.name)) continue; m.geometry.computeBoundingSphere(); const b = m.geometry.boundingSphere!; this.close.push({ m, x: b.center.x, z: b.center.z, far: room ? 19 : b.radius + 30 }); } }
   /** people and things that came with materials of their own take the city's light too */
@@ -277,6 +281,7 @@ export class VeyPlaza extends Plaza {
     const lit = o.doors ?? o.lit; for (const w of this.ways.values()) { const hid = w.hidden?.() ?? false, on = w.open(lit); w.group.visible = !hid; w.glow.visible = on; if (w.pane) (w.pane.material as THREE.ShaderMaterial).uniforms.on.value = on ? 1 : 0; }
     if (this.staff.length) this.staff = this.staff.filter((q) => { if (lit >= q.from) this.crowd.add(q.s); return lit < q.from; });
     { const c = this.camPos, k = this.shadeDue > 0 ? 9 : this.quality === 'low' ? 0.7 : this.quality === 'high' ? 1.6 : 1; for (const q of this.close) q.m.visible = Math.hypot(q.x - c.x, q.z - c.z) < q.far * k; this.far(k); }
+    for (const q of this.hoop) q.y1 = this.rides.on === 'wheel' ? q.y0 : G + 16; // the camera keeps out of the wheel, unless you're on it
     this.turnings(lit, o.t); this.beckon(o); for (const q of this.states) q.m.visible = (lit >= q.from) === q.open; for (const a of this.afloat) { a.g.rotation.z = Math.sin(o.t * 0.9 + a.k) * 0.035; a.g.rotation.x = Math.sin(o.t * 0.7 + a.k * 2) * 0.03; a.g.position.y = a.y + this.sea.mesh.position.y - HERE.sea + Math.sin(o.t * 0.8 + a.k) * 0.05; }
     if (this.ball) this.wetBall(this.ball.draw(this.scene)); super.render(o);
   }

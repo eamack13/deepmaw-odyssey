@@ -49,14 +49,15 @@ const LIGHT = (paving: boolean) => /* glsl */ `
   float bm = beamAt(vWP); if (bm > .003) { vec3 L = normalize(vec3(0., ${(GROUND + 44).toFixed(1)}, 0.) - vWP); reflectedLight.indirectDiffuse += material.diffuseColor * vec3(1., .86, .6) * bm * 1.5 * (.15 + max(dot(wn, L), 0.)) * (.3 + .7 * op); reflectedLight.indirectSpecular += material.specularColor * vec3(1., .86, .6) * bm * 5. * pow(max(dot(wn, normalize(L + wv)), 0.), 30.); }
   reflectedLight.indirectDiffuse += material.diffuseColor * vec3(.5, .55, .8) * uFlash * .35 * op;
 ${paving ? /* glsl */ `
-  reflectedLight.directSpecular *= mix(1., .12, pud); reflectedLight.indirectSpecular *= mix(1., .2, pud);
+  reflectedLight.directSpecular *= mix(1., .12, pud); reflectedLight.indirectSpecular *= mix(1., .07, pud);
   if (wetK > .02) { // every lamp lies down across the wet stone, in a long smear that comes with you
     vec3 rn = normalize(mix(vec3(0., 1., 0.), wn, mix(.34, .03, pud))), R = reflect(-wv, rn); R.y = max(R.y, .01); float F = min(.035 + .965 * pow(1. - max(dot(rn, wv), 0.), 5.), .42); vec3 add = vec3(0.); vec2 rh = normalize(R.xz + 1e-4); float re = R.y / max(length(R.xz), .001);
     float tight = mix(90., 700., pud), tall = mix(2.4, 26., pud);
-    for (int i = 0; i < ${S}; i++) { vec3 L = uLP[i].xyz - vWP; float hd = length(L.xz); if (uLP[i].w <= 0. || hd > 34.) continue; vec2 lh = L.xz / max(hd, .01); float c = dot(rh, lh); if (c < 0.) continue; float s = rh.x * lh.y - rh.y * lh.x, e = re - L.y / max(hd, .3); add += uLC[i] * exp(-s * s * tight * (.35 + hd * .09) - e * e * tall) / (1. + hd * hd * .006); }
+    for (int i = 0; i < ${S}; i++) { vec3 L = uLP[i].xyz - vWP; float hd = length(L.xz); if (uLP[i].w <= 0. || hd > 34.) continue; vec2 lh = L.xz / max(hd, .01); float c = dot(rh, lh); if (c < 0.) continue; float s = rh.x * lh.y - rh.y * lh.x, e = re - L.y / max(hd, .3); add += uLC[i] * exp(-s * s * tight * (.35 + hd * .09) - e * e * tall) / (1. + hd * hd * .012); }
+    add *= mix(.25 + 1.5 * smoothstep(.12, .42, dot(tx.rgb, vec3(.33))) * smoothstep(.2, .75, ns(vWP.xz * 5.5) * .5 + ns(vWP.xz * 1.7 + 4.) * .6), 1., pud); // broken by the stones; whole only where there's a puddle to lie in
     // the tower stands in the puddles too
     vec2 o = vWP.xz; float b = dot(o, rh), cc = dot(o, o) - 20., q = b * b - cc; float tw = 0.; if (q > 0. && b < 0.) { float tt = -b - sqrt(q), hh = tt * re; tw = smoothstep(47., 44., hh) * smoothstep(0., 7., q); add += (vec3(.055, .06, .075) * tw + vec3(2.2, 1.75, 1.05) * smoothstep(41., 42.5, hh) * tw * uBeam.w) * mix(.15, 1., pud); }
-    vec3 sk = mix(vec3(.012, .019, .030), vec3(.012, .02, .05), smoothstep(.03, .3, R.y)) + vec3(.4, .45, .7) * uFlash; add += sk * mix(.3, 1.25, pud) * (1. - tw) * op; add += E * .1 * pud; add /= 1. + .3 * max(add.r, add.g);
+    vec3 sk = mix(vec3(.012, .019, .030), vec3(.012, .02, .05), smoothstep(.03, .3, R.y)) + vec3(.4, .45, .7) * uFlash; add += sk * mix(.3, .7, pud) * (1. - tw) * op; add += E * .1 * pud; add /= 1. + .3 * max(add.r, add.g);
     reflectedLight.indirectSpecular += add * (F * 1.25 + .035) * wetK * mix(.55, 1.3, pud) * 1.6; }` : ''}
 }`;
 /** the city's mist takes the colour of the place it hangs in */
@@ -90,7 +91,7 @@ ${props ? 'diffuseColor.rgb *= mix(1., .72, open * up * uWet); wetK = 0.;' : `
 { float n1 = ns(vWP.xz * .23 + vWP.y * .11), n2 = ns(vWP.xz * 1.1 + vWP.y * .7 + 9.); diffuseColor.rgb *= .78 + .34 * n1 + .14 * n2;
   if (up < .5) { float run = ns(vec2(dot(vWP.xz, vec2(1.7, 1.31)) * 2.1, vWP.y * .22)), foot = exp(-max(vWP.y - ${GROUND.toFixed(2)}, 0.) * .9); diffuseColor.rgb *= mix(1., .62 + .55 * run, .6) * (1. - .34 * foot * (.5 + n2)); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(.62, .86, .58), smoothstep(.55, .95, run * .6 + foot * .7) * .45); }
   else diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(.68, .86, .55), smoothstep(.6, .85, n1) * .4);
-  wetK = up * open * uWet; if (pav > .5) { float lum = dot(tx.rgb, vec3(.33)); float dip = ns(vWP.xz * .31 + 3.) * .62 + ns(vWP.xz * .83 + 11.) * .28 + (.2 - lum) * .9; pud = smoothstep(.555, .60, dip) * open * uWet; rip = (ring(vWP.xz * 2.3, 0.) + ring(vWP.xz * 3.7 + 5., 2.)) * wetK; }
+  wetK = up * open * uWet; if (pav > .5) { float lum = dot(tx.rgb, vec3(.33)); float dip = ns(vWP.xz * .31 + 3.) * .62 + ns(vWP.xz * .83 + 11.) * .28 + (.2 - lum) * .9; pud = smoothstep(.575, .66, dip) * open * uWet; rip = (ring(vWP.xz * 2.3, 0.) + ring(vWP.xz * 3.7 + 5., 2.)) * wetK; }
   diffuseColor.rgb *= mix(1., mix(.62, .34, pud), wetK); diffuseColor.rgb *= mix(1., .82, (1. - up) * open * uWet); }`}`)
       .replace('#include <roughnessmap_fragment>', `vec3 nr = texture(tN, vec3(vT, vS.x)).rgb; float roughnessFactor = clamp(nr.b * vS.z, .06, 1.); roughnessFactor = mix(roughnessFactor, mix(.3 + .3 * nr.b, .05, pud), max(wetK, pud) * .85);`)
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vS.y;')
