@@ -1,7 +1,7 @@
 // The air over the Small World: dogfights round a ball. Everyone flies the same plane as in Iron Tide, eight times smaller, over a
 // Frame that slides along the curve (ball.ts). Nobody can see through the planet, and that is the whole tactic here.
 import * as THREE from 'three';
-import { AIR, Aircraft, flyTo, PilotAssist, type Ctrl } from '../../realms/irontide/war/plane';
+import { AIR, Aircraft, flyTo, PilotAssist, type Ctrl } from '../../realms/smallworld/own/irontide-war-plane';
 import { mulberry32 } from '../../engine/rng';
 import { from, Frame, ground, place, R, SCALE } from './ball';
 

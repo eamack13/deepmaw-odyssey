@@ -2,8 +2,8 @@
 // callers flip with scale(face, 1). Feet are at (0, 0). Heights are in pixels at scale 1 (~ 96px).
 import type { DeepAPI } from '../deep/types';
 import type { CharDef } from '../../story/characters';
-import { drawPenguin, drawPilot, type PenguinKind } from '../skyward/art';
-import { drawTurtle } from '../grotto/art';
+import { drawPenguin, drawPilot, type PenguinKind } from './own/skyward-art';
+import { drawTurtle } from './own/grotto-art';
 
 const TAU = Math.PI * 2;
 

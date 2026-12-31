@@ -39,7 +39,7 @@ function renameSingle(): Plugin {
     name: 'rename-single',
     closeBundle() {
       const from = path.resolve(__dirname, 'play/index.html');
-      const to = path.resolve(__dirname, 'play/DeepmawOdyssey.html');
+      const to = path.resolve(__dirname, 'play/TheSmallWorld.html');
       if (fs.existsSync(from)) fs.renameSync(from, to);
     },
   };

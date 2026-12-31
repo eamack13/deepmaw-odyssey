@@ -1,6 +1,6 @@
 // Folded things that fly. Yours is cream, with a pilot in it. Theirs are black, and written on.
 import * as THREE from 'three';
-import { canvasTex } from '../nexus/diverModel';
+import { canvasTex } from './own/nexus-diverModel';
 import type { Kind } from '../../systems/smallworld/sky';
 import { Clay, clayMat, onBall, T } from './look';
 

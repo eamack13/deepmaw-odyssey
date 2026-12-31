@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { flyTo } from '../../src/realms/irontide/war/plane';
+import { flyTo } from '../../src/realms/smallworld/own/irontide-war-plane';
 import { Frame, from, ground, grid, gridAt, LANDS, landAt, N, place, R, Walker } from '../../src/systems/smallworld/ball';
 import { DAYS, freeDay, lapPlan, planFor } from '../../src/systems/smallworld/days';
 import { ERRAND } from '../../src/systems/smallworld/map';
