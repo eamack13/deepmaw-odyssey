@@ -1,0 +1,17 @@
+[
+ "src/realms/refraction/",
+ "src/refraction/",
+ "src/story/chapter13.ts",
+ "src/story/chapter13b.ts",
+ "tests/unit/refraction.test.ts",
+ "tests/unit/facetrules.test.ts",
+ "tests/unit/chapters.test.ts",
+ "tests/unit/leaves.test.ts",
+ "tests/e2e/scenarios/39-turn-the-crystal.cjs",
+ "tests/e2e/scenarios/41-days-that-are-over.cjs",
+ "tests/e2e/scenarios/42-three-other-loops.cjs",
+ "tests/e2e/scenarios/43-last-chapters.cjs",
+ "src/main.ts",
+ "src/standalone/",
+ "src/assets/refraction/"
+]
