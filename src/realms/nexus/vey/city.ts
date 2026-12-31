@@ -11,10 +11,9 @@ import { NoticeBoard } from '../tidings';
 import { Grey } from './grey';
 import { dinosaur } from './dinosaur';
 import { Glow, KIND } from './glow';
-import { house } from './houses';
-import { INN, innFront, innRoom } from './inn';
+import { AT, INN, innFront, innRoom } from './inn';
 import * as C from './corners';
-import { KIT } from './houses';
+import { KIT, rng } from './houses';
 import { Ball } from './ball';
 import { cabins, FLUME_AT, flume, LIFT, paternoster, Rides, rushPier, WHEEL, wheelParts } from './rides';
 import { wakes } from './wakes';
@@ -23,8 +22,11 @@ import { lived } from './hill';
 import { quayLife } from './quay';
 import { REGULARS, type RegId } from './regulars';
 import { SCENES2, square, STANDING } from './square';
-import { market, STALLS } from './market';
-import { bureauHall, bureauOut } from './office';
+import { keeper, market, STALLS } from './market';
+import { bureauDoor, bureauHall } from './office';
+import { canalside } from './canalside';
+import * as B from '../look/build';
+import { carry, moved, to, up, type Shift } from '../own/move';
 import { Mason, P } from './mason';
 import { reflections } from './night';
 import { Heaven, Sound } from '../look/out';
@@ -35,10 +37,11 @@ import { rill, streets } from './streets';
 import { glass, halo, lit, pictures, U } from './stuff';
 import { lighthouse } from './tower';
 import { town } from './town';
-import { GROUNDS, HOUSES, POSTS, STAIRS, stairAt, steps, placeAt, street, veyGround, type P2 } from './map';
+import { GROUNDS, HOUSES, POSTS, STAIRS, stairAt, steps, placeAt, TERRACE, veyGround, type P2 } from './map';
 
 const G = GROUND, V = (x: number, y: number, z: number) => new THREE.Vector3(x, G + y, z);
-const TINT: Record<string, number> = { steps: 0xb8b4a4, square: 0xa69e8e, inn: 0xa69e8e, market: 0xc79a55, rushpier: 0xb8586a, quay: 0xc48f8a, passage: 0xc48f8a, studio: 0xa69e8e, bridge: 0x8f887a, bureau: 0x8aa394, terrace: 0xa07650, lane: 0xb98258, observatory: 0x6c93b8, walk: 0x8f887a, harbour: 0x5d9a8c, pier: 0x5d9a8c };
+/** where each finished piece went, from where it was first drawn */
+const HALL: Shift = { dx: -8, dz: 5 }, OPEN: Shift = { dx: 13.15, dz: 16, q: 1 };
 type DoorId = 'tidegate' | 'skystair' | 'irongate' | 'drain' | 'well' | 'rush' | 'pier' | 'observatory' | 'lantern' | 'ledger';
 interface Way { glow: THREE.Sprite; pane?: THREE.Mesh; open: (lit: number) => boolean; group: THREE.Group; hidden?: () => boolean }
 
@@ -46,23 +49,22 @@ export class VeyPlaza extends Plaza {
   override readonly world: CityWorld = new CityWorld((x, z) => { const h = veyGround(x, z); return h === null ? null : G + h; });
   private grey!: Grey; private M = new Mason(whole); readonly glow = new Glow(); private ways = new Map<DoorId, Way>(); private beamMat: THREE.ShaderMaterial | null = null; 
   override floorOf(x: number, z: number) { return G + (veyGround(x, z) ?? 0); }
-  override plankAt(x: number, y: number, z: number) { const p = placeAt(x, z); return p === 'rushpier' || p === 'walk' || p === 'pier' || p === 'observatory' || (p === 'inn' && x < -15.4) || (p === 'harbour' && z > 33) || y > G + 9; }
-  override roomAt(x: number, y: number, z: number) { const p = placeAt(x, z); if (p === 'inn' && x < -15.4) return 0.58; if (p === 'bureau') return z < -25 ? 0.85 : 0.95; return y > G + 7 ? 1 : ({ studio: 0.62, market: 0.82, lane: 0.8, quay: 0.88, passage: 0.6 } as Record<string, number>)[p] ?? 1.05; }
-  protected override get pools(): [number, number, number, number][] { return [[1.5, 20, 2.6, 1.6], [-9, 24.6, 1.9, 1.2], [11, 13, 2.4, 1.5], [9, -8, 2, 1.2], [-11.5, -6, 1.7, 1], [6, 24, 1.8, 1.1], [31, -11.4, 2, 0.9], [50, -11.6, 2.2, 0.9], [-23, -8.6, 1.4, 0.8]]; }
+  override plankAt(x: number, y: number, z: number) { const p = placeAt(x, z); return p === 'rushpier' || p === 'pier' || (p === 'inn' && x < -19.4) || y > G + TERRACE + 3; }
+  override roomAt(x: number, y: number, z: number) { const p = placeAt(x, z); if (p === 'inn' && x < -19.4) return 0.58; if (p === 'bureau' && z < -20.6) return 0.88; if (y > G + 7) return 1; if (x > 7.3 && x < 14 && z > -7 && z < -1) return 0.62; if (x < -18 && x > -33.4 && z > -8 && z < 8) return 0.78; return ({ market: 0.92, row: 0.95 } as Record<string, number>)[p] ?? 1.05; }
+  protected override get pools(): [number, number, number, number][] { return [[1.5, 20, 2.6, 1.6], [-9.4, 22.6, 1.9, 1.2], [11, 13, 2.4, 1.5], [4.6, -10, 2, 1.1], [-11.2, -6, 1.7, 1], [6, 23, 1.8, 1.1], [33, -10.2, 2, 0.9], [41, 1.3, 1.8, 0.7], [-24.6, -3, 1, 1.6], [30, -19.2, 2.4, 0.7], [-27, 11, 2.2, 1]]; }
   protected override get rounds(): { path: P2[]; n: number }[] {
-    const m = (x: number, d: number): P2 => [x, street(x) + d];
     return [
-      { path: [[-11, 10.4], [-11.6, 22.4], [-7, 25.8], [4, 25], [9.4, 17], [9, 9], [2, 11.4]], n: 7 }, { path: [[-3, -9.6], [9, -9.4], [11.4, 0], [10.8, 9.6], [7.6, 1.6], [6.8, -7.4]], n: 4 },
-      { path: [m(22, 0.8), m(28, 0.9), m(36, 1), m(44, 0.9), m(52, 0.8), m(56, -0.6), m(48, -1), m(40, -0.9), m(32, -1), m(22, -0.9)], n: 9 },
-      { path: [[22, -10.2], [34, -10.2], [46, -10.3], [59, -10.4], [59.4, -12], [46, -11.9], [30, -11.6], [22, -11.8]], n: 5 }, { path: [[37, -12], [37, -20], [37, -23.4], [31, -23.4], [31, -22.4], [39, -22.6], [39, -20], [39, -12]], n: 4 },
-      { path: [[-21, 11.4], [-30, 10.2], [-36.4, 6.4], [-37.4, -1.6], [-39, 1], [-38, 8], [-31, 11.6]], n: 4 }, { path: [[-28, 30], [-37, 30.4], [-43.6, 29.6], [-43.4, 34.4], [-37, 34.6], [-34, 32]], n: 3 },
+      { path: [[-11, 10.4], [-11.6, 22.2], [-7, 24.6], [4, 24.4], [9.4, 17], [9, 9], [2, 11.4]], n: 6 }, { path: [[-6, -9.8], [4.5, -10.2], [6.2, -6], [6.9, 1.6], [9.8, 9], [6.4, 5], [6.1, -5.4]], n: 3 },
+      { path: [[12.4, 1.75], [22, 1.75], [31, 1.0], [39, 1.0], [39, 9.4], [28, 9.4], [22, 8.75], [12.4, 8.75]], n: 7 }, { path: [[43.6, 9.5], [28, 9.7], [28, 1.2], [43.8, 1.1], [39, 0.9], [39, 9.6]], n: 4 },
+      { path: [[22, -9.4], [33, -9.4], [43.8, -9.3], [44.2, -1], [43.8, -10.8], [30, -10.9], [30, -22.4], [26, -23.3], [30, -19.4], [30, -11]], n: 5 }, { path: [[12.4, -10], [21.9, -10], [22, 1.75], [12.6, 1.75], [6.7, 2.6], [6.3, -9.4]], n: 4 },
+      { path: [[-12.6, 10.4], [-20, 10.5], [-31, 11], [-34.6, 6.4], [-34.6, -4], [-29.8, -10], [-24.6, -8.6], [-24.6, 9.4], [-20, 10.4]], n: 5 }, { path: [[-12, 25.4], [-20, 25.6], [-29, 29.8], [-36, 29.8], [-36, 32.8], [-28, 31.2], [-21, 29.4]], n: 4 },
     ];
   }
 
   /** what the water needn't hold: rain, blurs, shades */ private get unmirrored(): THREE.Object3D[] { return this.scene.children.filter((o) => (o as THREE.Points).isPoints || (o as THREE.LineSegments).isLineSegments || o.name === 'umbrellas' || o.name === 'rain'); }
   protected override air() {
     super.air(); const S = this.scene; this.sky.group.removeFromParent(); this.sea.mesh.removeFromParent();
-    const sky = new Heaven(), sea = new Sound(S, [...GROUNDS.filter((g) => !['pier', 'rushpier', 'walk', 'bridge'].includes(g.id)).map((g) => g.poly), ...STAIRS.map((q): P2[] => [[q.x0, q.z0], [q.x1, q.z0], [q.x1, q.z1], [q.x0, q.z1]])], !!this.calm, () => this.unmirrored); sea.quality = this.quality; this.sky = sky as unknown as typeof this.sky; this.sea = sea as unknown as typeof this.sea; S.add(sky.group, sea.mesh);
+    const sky = new Heaven(), sea = new Sound(S, [...GROUNDS.filter((g) => !['pier', 'rushpier'].includes(g.id)).map((g) => g.poly), ...STAIRS.map((q): P2[] => [[q.x0, q.z0], [q.x1, q.z0], [q.x1, q.z1], [q.x0, q.z1]])], !!this.calm, () => this.unmirrored); sea.quality = this.quality; this.sky = sky as unknown as typeof this.sky; this.sea = sea as unknown as typeof this.sea; S.add(sky.group, sea.mesh);
     (S.background as THREE.Color).copy(HOR); S.fog = new THREE.FogExp2(HOR.getHex(), 0.0165); S.environment = reflections(this.renderer); S.environmentIntensity = 0.55;
     this.hemi.color.set(0x5f7fae); this.hemi.groundColor.set(0x171310); this.hemi.intensity = 0.62; this.moon.color.set(0x9fbcff); this.moon.intensity = 0.85; this.moon.position.set(-42, 34, -60);
     U.tL.value = this.glow.light; U.tD.value = this.glow.from; const g = glass(); (g.uniforms.fogColor.value as THREE.Color).copy(HOR); g.uniforms.fogDensity.value = 0.0125;
@@ -71,31 +73,32 @@ export class VeyPlaza extends Plaza {
     const S = this.scene, g = (this.grey = new Grey(this.world));
     g.draw = false; // solid here; the masons draw it (streets.ts, town.ts, tower.ts)
     // the land
-    GROUNDS.forEach((q, i) => { if (q.id === 'steps' || q.id === 'bridge') return; const rolling = ['lane', 'rushpier', 'harbour', 'walk'].includes(q.id); g.ground(q.poly, q.h, veyGround, TINT[q.id], i, rolling ? 0.75 : 12); });
-    { const q = GROUNDS.find((v) => v.id === 'bridge')!; g.ground(q.poly, q.h, veyGround, TINT.bridge, 0, 0.5, false); for (const x of [35.6, 40.4]) g.box(x, -17.3, 0.4, 7.4, -1.6, 2.9, 0x8f887a); }
-    for (let i = 0; i < steps.n + 2; i++) g.box(0, steps.z0 + (i + 0.5) * steps.run, 8, steps.run, -3.4, 3.4 - (i + 1) * steps.rise, TINT.steps, { walk: true, ghost: true });
+    const site: B.Site = { M: this.M, glow: this.glow, W: this.world, rnd: rng(11) }; this.site = site;
+    GROUNDS.forEach((q, i) => { if (q.id !== 'steps') g.ground(q.poly, q.h, veyGround, 0, i, q.id === 'lane' ? 0.75 : 12); });
+    for (let i = 0; i < steps.n + 2; i++) g.box(0, steps.z0 + (i + 0.5) * steps.run, 8, steps.run, -3.4, 3.4 - (i + 1) * steps.rise, 0, { walk: true, ghost: true });
     for (const q of STAIRS) {
       const along = q.up === 'n' || q.up === 's', len = along ? q.z1 - q.z0 : q.x1 - q.x0, r = len / q.n;
       for (let i = 0; i < q.n; i++) { const c = (q.up === 'n' ? q.z1 - (i + 0.5) * r : q.up === 'w' ? q.x1 - (i + 0.5) * r : (along ? q.z0 : q.x0) + (i + 0.5) * r), x = along ? (q.x0 + q.x1) / 2 : c, z = along ? c : (q.z0 + q.z1) / 2, top = stairAt(q, x, z); g.box(x, z, along ? q.x1 - q.x0 : r, along ? r : q.z1 - q.z0, -4, top + 4, 0xa89c88, { walk: true, ghost: true }); }
       const e: P2[] = [[q.x0, q.z0], [q.x1, q.z0], [q.x1, q.z1], [q.x0, q.z1]]; this.edges(e, (x, z) => stairAt(q, x, z));
     }
-    // the houses
-    for (const h of HOUSES) { if (h.id === 'inn') continue; g.house(h.x0, h.x1, h.z0, h.z1, h.y, h.h, h.tint, h.id.startsWith('roof')); }
-    streets(this.M); rill(this.M, S); town(this.M, this.glow);
-    innFront(this.M, this.glow); innRoom(this.M, this.glow, S, this.world); { const c = HERE.irongate; for (const e of [-1, 1]) { const a = c.ry + e * 1.95, hx = c.x + Math.cos(c.ry) * e * 1.3, hz = c.z - Math.sin(c.ry) * e * 1.3; this.world.turned(hx - Math.cos(a) * e * 0.72 + Math.sin(c.ry) * 0.35, hz + Math.sin(a) * e * 0.72 + Math.cos(c.ry) * 0.35, 1.5, 0.14, a, G, G + 3.1); } } this.bureau(g); this.studioBlock(g); this.roofs(g); this.niche(g); this.harbourThings();
-    market(this.M, this.glow, S, this.world); C.studio(this.M, this.glow); C.roofs(this.M); C.niche(this.M, this.glow); C.archive(this.M, this.glow); C.court(this.M, this.glow, this.world); C.lane(this.M, this.glow); C.bellArch(this.M, this.glow); C.rails(this.M, this.world); C.observatory(this.M, this.glow); bureauOut(this.M, this.glow, S); bureauHall(this.M, this.glow); C.posts(this.M, this.glow); square(this.M, this.glow, this.world, S);
+    // the houses, the bridges and everything along the water
+    this.climbs = streets(site); rill(this.M, S); town(site); this.lap = canalside(site, S); B.lagoon(site);
+    moved(AT, () => { innFront(this.M, this.glow); innRoom(this.M, this.glow, S, this.world); }, S); { const c = HERE.irongate; for (const e of [-1, 1]) { const a = c.ry + e * 1.95, hx = c.x + Math.cos(c.ry) * e * 1.3, hz = c.z - Math.sin(c.ry) * e * 1.3; this.world.turned(hx - Math.cos(a) * e * 0.72 + Math.sin(c.ry) * 0.35, hz + Math.sin(a) * e * 0.72 + Math.cos(c.ry) * 0.35, 1.5, 0.14, a, G, G + 3.1); } }
+    moved(HALL, () => this.bureau(g)); moved(OPEN, () => this.studioBlock(g)); moved({ dx: 4.4, dy: TERRACE - 5, dz: -4.5 }, () => this.roofs(g)); moved({ dx: 1, dy: -0.2, dz: -1 }, () => this.niche(g)); this.harbourThings();
+    market(this.M, this.glow, this.world); C.studio(this.M, this.glow); C.roofs(this.M); C.niche(this.M, this.glow); C.archive(this.M, this.glow); C.court(this.M, this.glow, this.world); C.lane(this.M, this.glow); C.bellArch(this.M, this.glow); C.rails(this.M, this.world); C.observatory(this.M, this.glow); B.bureau(site, 14, 48, -38, -20, { x: 30, w: 3.2, h: 6 }); bureauDoor(this.M, this.glow); bureauHall(this.M, this.glow); C.posts(this.M, this.glow); square(this.M, this.glow, this.world, S);
     const bx = (x: number, z: number, w: number, d: number, y: number, h: number, walk = true) => { g.box(x, z, w, d, y, h, 0x9a8a78, { walk }); };
     rushPier(this.M, this.glow, this.world, bx); paternoster(this.M, this.glow, this.world, bx); this.slide = flume(this.M, this.glow, S, this.world); this.woken = wakes(this.M, this.glow, this.world, S); wheelParts(this.moving); cabins(this.moving); dressing(this.moving);
-    this.spot('wheel', WHEEL.foot[0], 0.3, WHEEL.foot[1], 1.5, 'The Wheel'); this.spot('lift_up', LIFT.foot[0], 0, LIFT.foot[1], 1.3, 'The Paternoster: up'); this.spot('lift_down', LIFT.head[0], 5, LIFT.head[1], 1.2, 'The Paternoster: down'); this.spot('flume', FLUME_AT.top[0], 5, FLUME_AT.top[1], 1.4, 'The Flume'); this.hitBox(LIFT.foot[0], G + 1.2, LIFT.z + 0.4, 2.9, 2.4, 1.4, 'lift_up'); this.hitBox(WHEEL.x, G + 1.5, WHEEL.z, 2.4, 2.4, 2.4, 'wheel');
+    this.spot('wheel', WHEEL.foot[0], 0, WHEEL.foot[1], 1.5, 'The Wheel'); this.spot('lift_up', LIFT.foot[0], 0, LIFT.foot[1], 1.3, 'The Paternoster: up'); this.spot('lift_down', LIFT.head[0], LIFT.top, LIFT.head[1], 1.2, 'The Paternoster: down'); this.spot('flume', FLUME_AT.top[0], TERRACE, FLUME_AT.top[1], 1.4, 'The Flume'); this.hitBox(LIFT.foot[0], G + 1.2, LIFT.z + 0.4, 2.9, 2.4, 1.4, 'lift_up'); this.hitBox(WHEEL.x, G + 1.5, WHEEL.z, 2.4, 2.4, 2.4, 'wheel');
     this.tower(); this.dinosaur(g); this.gateOut(); this.posts();
     // the arch at the foot of Lantern Lane, with the bell in it
-    for (const z of [9.55, 13.25]) g.box(-15.7, z, 1.15, 0.75, 0, 3.4); g.box(-15.7, 11.4, 1.3, 5.2, 3.4, 0.8, 0x8a8478);
-    { const b = new THREE.Group(), m = new THREE.Mesh(new THREE.LatheGeometry([[0.02, 0], [0.2, -0.05], [0.24, -0.4], [0.38, -0.6]].map(([r, y]) => new THREE.Vector2(r, y)), 18), new THREE.MeshStandardMaterial({ color: 0xc9a24a, metalness: 0.7, roughness: 0.4, side: THREE.DoubleSide })); b.add(m); b.name = 'bell'; b.position.copy(V(-15.7, 3.35, 11.4)); S.add(b); this.spot('bell', -15.7, 0, 11.4, 1.3, 'The Bell Without a Rope', b); }
-    this.spot('archive', -45, 5, -20, 1.8, 'The Archive'); g.box(-45.9, -20, 0.4, 2.2, 5, 3.4, 0x3a3228, { ghost: true }); 
-    this.spot('tidewatch', 61, 0, -11.4, 1.6, 'The Tidewatch');
+    moved({ dx: -2.9, dz: -0.9 }, () => { for (const z of [9.55, 13.25]) g.box(-15.7, z, 1.15, 0.75, 0, 3.4); g.box(-15.7, 11.4, 1.3, 5.2, 3.4, 0.8, 0x8a8478);
+    { const b = new THREE.Group(), m = new THREE.Mesh(new THREE.LatheGeometry([[0.02, 0], [0.2, -0.05], [0.24, -0.4], [0.38, -0.6]].map(([r, y]) => new THREE.Vector2(r, y)), 18), new THREE.MeshStandardMaterial({ color: 0xc9a24a, metalness: 0.7, roughness: 0.4, side: THREE.DoubleSide })); b.add(m); b.name = 'bell'; b.position.copy(carry(V(-15.7, 3.35, 11.4))); S.add(b); this.spot('bell', -15.7, 0, 11.4, 1.3, 'The Bell Without a Rope', b); } });
+    this.spot('archive', -29, TERRACE, -20, 1.8, 'The Archive'); this.spot('tidewatch', 44, 0, -10, 1.6, 'The Tidewatch');
     const made = g.done(S); this.glow.bake(0); for (const m of made.floors) { m.userData.kind = 'ground'; this.pickables.push(m); }
   }
-  private spot(id: string, x: number, y: number, z: number, r: number, label: string, obj?: THREE.Object3D) { this.spots.push({ id, kind: 'lm', pos: V(x, y, z), r, label, obj } as Spot); }
+  private spot(id: string, x: number, y: number, z: number, r: number, label: string, obj?: THREE.Object3D) { this.spots.push({ id, kind: 'lm', pos: carry(V(x, y, z)), r, label, obj } as Spot); }
+  protected override hitBox(x: number, y: number, z: number, w: number, h: number, d: number, id: string) { const [a, b] = to(x, z); super.hitBox(a, up(y), b, w, h, d, id); }
+  private site!: B.Site; /** the ways up out of the water */ climbs: ReturnType<typeof streets> = []; private lap: ((t: number) => void) | null = null;
   /** a stair's sides, where they stand above what's beside them */
   private edges(poly: P2[], h: (x: number, z: number) => number) {
     const cx = (poly[0][0] + poly[2][0]) / 2, cz = (poly[0][1] + poly[2][1]) / 2;
@@ -105,7 +108,7 @@ export class VeyPlaza extends Plaza {
   /** the Bureau of Arrivals: too wide, too tall a door, and a hall with seven windows */
   private bureau(g: Grey) {
     const t = 0x7d9488, x0 = 22, x1 = 56, z0 = -43, z1 = -25, T = 0.6, h = 9, W = (x: number, z: number, w: number, d: number, y: number, hh: number) => g.box(x, z, w, d, y, hh, t);
-    W(39, z0 + T / 2, 34, T, 0, h); W(x0 + T / 2, -34, T, 18, 0, h); W(x1 - T / 2, -34, T, 18, 0, h); W(29.2, z1 - T / 2, 14.4, T, 0, h); W(47.8, z1 - T / 2, 16.4, T, 0, h); W(38, z1 - T / 2, 3.2, T, 6, h - 6); g.box(39, -34, 34, 18, h, 25, t); this.world.box(39, -34, 34, 18, G + h, 90, 'barrier');
+    W(39, z0 + T / 2, 34, T, 0, h); W(x0 + T / 2, -34, T, 18, 0, h); W(x1 - T / 2, -34, T, 18, 0, h); W(29.2, z1 - T / 2, 14.4, T, 0, h); W(47.8, z1 - T / 2, 16.4, T, 0, h); W(38, z1 - T / 2, 3.2, T, 6, h - 6); g.box(39, -34, 34, 18, h, 21.5, t); this.world.box(39, -34, 34, 18, G + h, 90, 'barrier');
     g.box(39, -38.4, 32.6, 0.8, 0, 1.15, 0x6a4a38); g.box(39, -38.4, 32.6, 0.6, 3.3, h - 3.3, 0x6a4a38); this.world.box(39, -40.2, 33, 4.2, G, G + h);
     for (let i = 0; i < 8; i++) g.box(28.5 + i * 3, -38.4, 0.4, 0.7, 1.15, 2.15, 0x5a3c2c, { ghost: true });
     for (const x of [30, 48]) for (const z of [-29.5, -34]) g.round(x, z, 0.5, 0, h, 0x9aa89e); g.box(34, -27.2, 0.7, 0.6, 0, 1.5, 0x9a3a34);
@@ -113,12 +116,12 @@ export class VeyPlaza extends Plaza {
     this.world.box(42, -32.8, 1.5, 9.6, G, G + 1.9); for (const s of [-1, 1]) g.box(42 + s * 0.7, -32.8, 0.05, 9.4, 0.85, 0.06, 0x7a2430, { ghost: true });
     this.spot('b_ticket', 34, 0, -28.2, 1.1, 'Take a number'); this.spot('b_queue', 42, 0, -27, 1.2, 'The end of the line'); this.spot('b_window', 40.2, 0, -37.2, 1.0, 'Window 11'); this.spot('b_shut', 33, 0, -37.2, 1.2, 'Window 1'); this.spot('b_appeals', 54.4, 0, -28, 1.0, 'Appeals'); this.spot('b_noentry', 23.6, 0, -28, 1.0, 'No Entry'); this.world.box(23.0, -34, 0.8, 5.2, G, G + 1.9); for (const z of [-31.6, -34, -36.4]) this.world.box(53.05, z, 0.62, 1.32, G, G + 0.95); this.spot('b_file', 23.9, 0, -34, 1.1, 'A drawer, slightly open'); this.hitBox(23, G + 0.9, -34, 1, 1.9, 5, 'b_file');
     { const M = this.M, c = P('metal', 0x5f6e68, { m: 0.3, r: 1.2 }), h = P('metal', 0xa89a70, { m: 0.8 }); M.at(23, -34, 'office:file'); for (let i = 0; i < 6; i++) { const z = -36.2 + i * 0.88; M.box(22.95, G, z, 0.62, 1.86, 0.84, c, { b: 0.02 }); for (let k = 0; k < 4; k++) { const out = i === 2 && k === 2 ? 0.13 : 0.012; M.box(23.26 + out / 2, G + 0.09 + k * 0.44, z, out + 0.02, 0.4, 0.76, P('metal', i === 2 && k === 2 ? 0x7c8c84 : 0x687870, { m: 0.3, r: 1.1 }), { b: 0.008 }).box(23.3 + out, G + 0.2 + k * 0.44, z, 0.03, 0.03, 0.24, h).box(23.275 + out, G + 0.33 + k * 0.44, z, 0.012, 0.08, 0.2, P('plaster', 0xe4dcc0, { k: 0.3 })); } } M.box(23.33, G + 1.42, -34.44, 0.1, 0.06, 0.6, P('plaster', 0xe8dfc4, { k: 0.3 })); }
-    this.crowd.add(person(42, G, -39.6, 0, 11, LOOK.clerk)); for (let k = 0; k < 9; k++) this.crowd.add(person(42 + Math.sin(k * 9) * 0.08, G, -37.1 + k * 1.05, Math.PI, 40 + k, k % 4 === 2 ? undefined : LOOK.clerk));
+    const at = (x: number, z: number, h: number, n: number, l?: number) => { const [a, b] = to(x, z); this.crowd.add(person(a, G, b, h, n, l)); }; at(42, -39.6, 0, 11, LOOK.clerk); for (let k = 0; k < 9; k++) at(42 + Math.sin(k * 9) * 0.08, -37.1 + k * 1.05, Math.PI, 40 + k, LOOK.clerk);
   }
   /** the Painter's house: its whole front stands open to the square, and a porch roof you can climb onto */
   private studioBlock(g: Grey) {
     const t = 0xa8788a; g.box(20, -5.85, 6, 0.3, 0, 7, t); g.box(20, 0.85, 6, 0.3, 0, 7, t); g.box(22.85, -2.5, 0.3, 6.6, 0, 7, t); g.box(20, -2.5, 6, 6.8, 3.2, 3.8, t); this.world.box(20, -2.5, 6, 6.8, G + 3.2, 80, 'barrier');
-    g.box(16.3, -2.5, 1.5, 6.4, 2.7, 0.2, 0x7a5a48, { walk: true }); for (const z of [-5.5, 0.5]) g.box(15.7, z, 0.18, 0.18, 0, 2.7, 0x4a3a34); g.box(16.4, 1.35, 1, 0.9, 0, 1.85, 0x8a6a4a, { walk: true }); g.box(16.4, 2.3, 1, 0.9, 0, 0.95, 0x8a6a4a, { walk: true });
+    g.box(16.3, -2.5, 1.5, 6.4, 2.7, 0.2, 0x7a5a48, { walk: true }); for (const z of [-5.5, 0.5]) g.box(15.7, z, 0.18, 0.18, 0, 2.7, 0x4a3a34); g.box(16.3, -6.35, 0.92, 1, 0, 1.85, 0x8a6a4a, { walk: true }); g.box(15.35, -6.35, 0.92, 1, 0, 0.95, 0x8a6a4a, { walk: true });
     g.box(21, -2.5, 0.12, 1.2, 0.8, 1.5, 0xc9a24a, { ghost: true, ry: 0.15 }); this.world.disc(21, -2.5, 0.6, G, G + 2.2); this.spot('studio', 19.8, 0, -2.5, 1.4, 'The Painter’s Studio'); this.spot('studio', 17.2, 0, -2.5, 1.0, 'The Painter’s Studio');
   }
   /** over the roofs of the Hill: up the side of one house, a plank, a gap that looks worse than it is, and down again */
@@ -130,7 +133,7 @@ export class VeyPlaza extends Plaza {
   /** boats that ride at their ropes, each hung on its own */
   private afloat: { g: THREE.Object3D; k: number; y: number }[] = []; private floats = new Mason(whole);
   private harbourThings() {
-    C.harbour(this.M, this.glow, this.world, this.scene); quayLife(this.M, this.glow, this.world); lived(this.M, this.glow, this.world); this.hoop = [this.world.box(WHEEL.x, WHEEL.z, 3.6, 7.4, G + 2.35, G + 16), this.world.box(WHEEL.x, WHEEL.z, 3.6, 14.4, G + 4.8, G + 16)]; const F = this.floats, at: [number, number, number, number, number, boolean][] = [[-24, 40.6, 0.3, 4.6, 0x7a3a30, false], [-34.5, 41.4, -0.25, 6.4, 0x2f5a5f, true], [-52.6, 31, 1.4, 5, 0xa8843a, true], [-13, 38.8, 0.12, 3.8, 0x44546a, false], [28, -17.6, 0.06, 3.4, 0x6a3a4a, false], [50, -15.4, 3.2, 4, 0x3a5f4a, false]];
+    C.harbour(this.M, this.glow, this.world, this.scene); quayLife(this.M, this.glow, this.world); lived(this.M, this.glow, this.world); this.hoop = [this.world.box(WHEEL.x, WHEEL.z, 3.6, 7.4, G + 2.35, G + 16), this.world.box(WHEEL.x, WHEEL.z, 3.6, 14.4, G + 4.8, G + 16)]; const F = this.floats, at: [number, number, number, number, number, boolean][] = [[-23.6, 37.6, 0.3, 4.6, 0x6e2420, false], [-29, 39.6, -0.25, 6.4, 0x2f4a4a, true], [-43.4, 29.2, 1.4, 5, 0x9a7b3c, true], [-12.4, 35.4, 0.12, 3.8, 0x44546a, false], [38.6, -16.2, 0.06, 3.4, 0x4a3a40, false], [48.4, -3.4, 1.7, 4, 0x2c4f42, false]];
     at.forEach(([x, z, ry, l, c, mast], i) => { F.at(0, 0, 'boat' + i); F.push(new THREE.Matrix4().makeRotationY(ry)); C.boat(F, l, c, undefined, { mast, tarp: i % 2 ? 0x9a5a40 : 0x5a6a70 }); F.pop(); this.afloat.push({ g: new THREE.Group(), k: i * 1.7, y: HERE.sea - 0.16 }); this.afloat[i].g.position.set(x, 0, z); this.scene.add(this.afloat[i].g); });
   }
   /** a gap in the lane houses, easy to miss */
@@ -151,7 +154,7 @@ export class VeyPlaza extends Plaza {
     const S = this.scene, g = new THREE.Group(), z = HERE.gate.z; C.tideGate(this.M, this.glow, z);
     const pane = new THREE.Shape(); pane.moveTo(-2.7, -1.4); pane.lineTo(2.7, -1.4); pane.lineTo(2.7, 5.4); pane.absarc(0, 5.4, 2.7, 0, Math.PI, false); pane.lineTo(-2.7, -1.4); const pg = new THREE.ShapeGeometry(pane, 24), uv = pg.getAttribute('uv') as THREE.BufferAttribute, p = pg.getAttribute('position'); for (let i = 0; i < uv.count; i++) uv.setXY(i, p.getX(i) / 7.6 + 0.5, (p.getY(i) - 3.9) / 9 + 0.5);
     const portal = new THREE.Mesh(pg, Object.assign(C.veil(0x1272a8), { map: new THREE.Texture() })); g.add(portal); const glow = new THREE.Sprite(K.M.glow(0x3fa8e0, 0.2)); glow.scale.set(12, 13, 1); glow.position.y = 4; g.add(glow);
-    g.userData.portal = portal; g.position.set(0, 0.2, HERE.gate.z); S.add(g); this.gate = g; this.gateLight = HERE.gate.z - 4; this.spot('tidegate', 0, -0.75, 34.4, 2.2, 'The Tide Gate — down into the Deep'); g.traverse((o) => { Object.assign(o.userData, { kind: 'lm', id: 'tidegate' }); this.pickables.push(o); });
+    g.userData.portal = portal; g.position.set(0, 0.2, HERE.gate.z); S.add(g); this.gate = g; this.gateLight = HERE.gate.z - 4; this.spot('tidegate', 0, -0.4, 31, 2.2, 'The Tide Gate — down into the Deep'); g.traverse((o) => { Object.assign(o.userData, { kind: 'lm', id: 'tidegate' }); this.pickables.push(o); });
   }
   /** one post for each lamp. The fourteenth has no glass, and nobody says why */
   private posts() {
@@ -175,8 +178,8 @@ export class VeyPlaza extends Plaza {
       g.position.copy(V(x, fy, z)); g.rotation.y = ry; S.add(g); g.traverse((o) => { if ((o as THREE.Mesh).isMesh) { Object.assign(o.userData, { kind: 'lm', id }); this.pickables.push(o); } }); this.spot(id, x + s * step, y, z + c * step, r, label, g); const way: Way = { glow, pane, open, group: g }; this.ways.set(id, way); return way;
     };
     const A = HERE;
-    arch('irongate', A.irongate.x, 0, A.irongate.z, A.irongate.ry, 2.6, 3.6, 0xff8a4a, 'The Iron Gate', (n) => n >= 3); arch('rush', A.rush.x, 0.3, A.rush.z, A.rush.ry, 3.2, 3.8, 0xffc050, 'The Rush', (n) => n >= 5, 2, 1.3);
-    arch('pier', A.armada.x, -0.6, A.armada.z, A.armada.ry - Math.PI / 2 + Math.PI, 2.2, 3.2, 0xbcd0ff, 'The Armada Pier', (n) => n >= 8); arch('observatory', A.observatory.x, 0.3, A.observatory.z - 1.75, 0, 1.6, 2.6, 0x9ad0ff, 'The Observatory', (n) => n >= 10, 1.7, 1.2);
+    arch('irongate', A.irongate.x, 0, A.irongate.z, A.irongate.ry, 2.6, 3.6, 0xff8a4a, 'The Iron Gate', (n) => n >= 3); arch('rush', A.rush.x, 0, A.rush.z, A.rush.ry, 3.2, 3.8, 0xffc050, 'The Rush', (n) => n >= 5, 2, 1.3);
+    arch('pier', A.armada.x, 0, A.armada.z, A.armada.ry - Math.PI / 2 + Math.PI, 2.2, 3.2, 0xbcd0ff, 'The Armada Pier', (n) => n >= 8); arch('observatory', A.observatory.x, 0, A.observatory.z - 1.75, 0, 1.6, 2.6, 0x9ad0ff, 'The Observatory', (n) => n >= 10, 1.7, 1.2);
     this.world.disc(A.observatory.x, A.observatory.z - 4.7, 2.8, 0, G + 6);
     const lan = arch('lantern', A.stair.x, 0, A.stair.z, A.stair.ry, 1.1, 2.3, 0xffe2b0, 'The Lantern Stair', () => true, 1.3); lan.hidden = () => !this.stairOpen; const led = arch('ledger', A.ledger.x, 0, A.ledger.z, A.ledger.ry, 0.9, 2, 0xffb870, 'A cupboard', () => true, 1.2); led.hidden = () => !this.ledgerOpen;
     // the Well, the Drain, and the foot of the Sky Stair
@@ -208,7 +211,7 @@ export class VeyPlaza extends Plaza {
   private turnings(lit: number, t: number) {
     const r = this.rides, a = lit >= 5 ? r.wheel : 0.2; this.wheelG.rotation.x = a; for (const m of this.wheelG.children) m.visible = !/:(open|shut)$/.test(m.name) || /open$/.test(m.name) === lit >= 5;
     if (this.cars) { const m = new THREE.Matrix4(); for (let i = 0; i < WHEEL.cars; i++) { const b = a + (i / WHEEL.cars) * Math.PI * 2; m.makeRotationX(Math.sin(t * 0.9 + i * 1.7) * 0.05).setPosition(WHEEL.x, G + WHEEL.y + Math.cos(b) * WHEEL.r, WHEEL.z + Math.sin(b) * WHEEL.r); this.cars.setMatrixAt(i, m); } this.cars.instanceMatrix.needsUpdate = true; }
-    const c = lit >= 3 ? r.climbed : 0; const seen = Math.hypot(this.camPos.x + 13, this.camPos.z + 13) < 48; this.lifts.forEach((m) => { m.visible = seen; const up = m.position.x < (LIFT.up + LIFT.down) / 2; m.position.y = G - LIFT.gap + (up ? c : (LIFT.top + LIFT.gap - c) % LIFT.gap); });
+    const c = lit >= 3 ? r.climbed : 0; const seen = Math.hypot(this.camPos.x + 20, this.camPos.z + 13) < 48; this.lifts.forEach((m) => { m.visible = seen; const up = m.position.x < (LIFT.up + LIFT.down) / 2; m.position.y = G - LIFT.gap + (up ? c : (LIFT.top + LIFT.gap - c) % LIFT.gap); });
     if (this.slide) this.slide.visible = lit >= 6; for (const q of this.woken?.list ?? []) q.o.visible = lit >= q.from && (q.until === undefined || lit < q.until); this.woken?.tick(t); const dry = Math.max(0, Math.min(1, lit - 12)); (this.sky as unknown as Heaven).clear(dry); this.rainMat.visible = dry < 0.5;
   }
   protected override buildDistricts() { this.ready = Promise.all([pictures(this.quality), this.M.raise(this.scene).then((l) => { for (const m of l) if (m.name.startsWith('stone:ground')) { m.userData.kind = 'ground'; this.pickables.push(m); } this.byLamp(l); this.nearby(l); }), this.moving.raise(this.scene).then((l) => { this.hang(l); this.bodies = l.filter((m) => /dress:|^signs?/.test(m.name)); for (const m of this.bodies) m.removeFromParent(); }), this.floats.raise(this.scene).then((l) => { for (const m of l) { const i = +(/boat(\d+)/.exec(m.name)?.[1] ?? -1); if (i >= 0) this.afloat[i].g.add(m); } }), ...this.people.map((p) => p.model.loaded), this.diverModel?.loaded]).catch((e) => console.warn(String(e))).then(() => this.finish()); this.peopleOut(); }
@@ -243,32 +246,32 @@ export class VeyPlaza extends Plaza {
   /** things in the inn you can put a hand on */
   private inThings() {
     const U1 = INN.up, at = (id: string, x: number, y: number, z: number, r: number, label: string, w = 0.9, h = 1.1, d = 0.9) => { this.hitBox(x, G + y + h / 2, z, w, h, d, id); this.spot(id, x, y, z, r, label); };
-    at('dog', -20.9, 0, 17.6, 1.3, 'The dog', 1, 0.5, 0.9); at('piano', INN.piano[0], 0, INN.piano[1] - 0.3, 1.2, 'The piano: keys 1 to 8', 1.6, 1.3, 0.7); at('windowseat', INN.seat[0], 0, INN.seat[1], 1, 'The window seat', 0.7, 0.7, 3); at('mirror', INN.mirror[0], U1, INN.mirror[1] + 0.3, 1.1, 'The mirror', 1.2, 2, 0.5); at('deeds', INN.shelf[0], U1, INN.shelf[1], 1.0, 'Your shelf', 0.4, 2.2, 1.9); at('yourbed', INN.bed[0] - 0.3, U1, INN.bed[1] - 0.6, 1.1, 'Your bed', 1.4, 0.8, 2.1); at('upwindow', INN.window[0] - 0.3, U1, INN.window[1] + 0.4, 1, 'Your window', 0.4, 2, 1.5); at('spyglass', SCENES2.glass[0], 0, SCENES2.glass[1], 1.2, 'A telescope', 0.8, 1.6, 0.8);
+    at('dog', -20.9 + AT.dx, 0, 17.6 + AT.dz, 1.3, 'The dog', 1, 0.5, 0.9); at('piano', INN.piano[0], 0, INN.piano[1] - 0.3, 1.2, 'The piano: keys 1 to 8', 1.6, 1.3, 0.7); at('windowseat', INN.seat[0], 0, INN.seat[1], 1, 'The window seat', 0.7, 0.7, 3); at('mirror', INN.mirror[0], U1, INN.mirror[1] + 0.3, 1.1, 'The mirror', 1.2, 2, 0.5); at('deeds', INN.shelf[0], U1, INN.shelf[1], 1.0, 'Your shelf', 0.4, 2.2, 1.9); at('yourbed', INN.bed[0] - 0.3, U1, INN.bed[1] - 0.6, 1.1, 'Your bed', 1.4, 0.8, 2.1); at('upwindow', INN.window[0] - 0.3, U1, INN.window[1] + 0.4, 1, 'Your window', 0.4, 2, 1.5); at('spyglass', SCENES2.glass[0], 0, SCENES2.glass[1], 1.2, 'A telescope', 0.8, 1.6, 0.8);
   }
   protected override talkSpot(them: THREE.Vector3, who: string, px: number, py: number, pz: number) {
-    if (who === 'r_bess') return { ...super.talkSpot(them, who, px, py, pz), cam: [-23.0, G + 1.72, 22.7] as [number, number, number], look: [-25.4, G + 1.28, 20.75] as [number, number, number] };
+    if (who === 'r_bess') return { ...super.talkSpot(them, who, px, py, pz), cam: [-23.0 + AT.dx, G + 1.72, 22.7 + AT.dz] as [number, number, number], look: [-25.4 + AT.dx, G + 1.28, 20.75 + AT.dz] as [number, number, number] };
     return super.talkSpot(them, who, px, py, pz);
   }
   override readonly crowd = new Folk(); private staff: { s: ReturnType<typeof person>; from: number }[] = [];
   protected override peopleOut() {
     this.inThings();
-    this.crowd.dry = (x, y, z) => this.glow.dry(x, y - G, z);
+    this.crowd.floor = (x, z) => this.floorOf(x, z); this.crowd.dry = (x, y, z) => this.glow.dry(x, y - G, z);
     this.rounds.forEach(({ path, n }, r) => { for (let i = 0; i < n; i++) { const at = Math.floor((i / n) * path.length), a = path[(at + path.length - 1) % path.length], b = path[at], k = (i * 0.37) % 1; this.crowd.add({ ...person(a[0] + (b[0] - a[0]) * k, G, a[1] + (b[1] - a[1]) * k, 0, 101 + r * 23 + i, undefined, path), at }); } });
-    for (const [x, z, h, n] of [[-13.6, 21.4, 1.4, 81], [-13.4, 18.4, 1.9, 82], [-23.45, 20.9, -1.6, 83], [-22.2, 18.9, 2.6, 84], [29, 8.4, 0.4, 85], [40.2, 6.6, 2.4, 86]]) this.crowd.add(person(x, G, z, h, n));
+    for (const [x, z, h, n] of [[-13.1, 16.6, -1.7, 81], [-13.2, 8.6, -1.5, 82], [-23.45 + AT.dx, 20.9 + AT.dz, -1.6, 83], [-22.2 + AT.dx, 18.9 + AT.dz, 2.6, 84], [26.2, 9.4, 2.9, 85], [44, 8.4, 2.4, 86]]) this.crowd.add(person(x, G, z, h, n));
     for (const [x, z, h, n] of STANDING) this.crowd.add(person(x, G, z, h, n)); this.crowd.add(person(7.5, G, 17.7, -0.7, 12, LOOK.shawl), person(9.2, G, 1.75, 0.35, 14, LOOK.tall));
     // the regulars: always there, always themselves
     const reg = (id: RegId, s: ReturnType<typeof person>, r = 1.7) => { this.crowd.add(s); this.regs.push({ s, v: this.regular(id, s, r) }); };
-    reg('bess', person(INN.keeper[0], G, INN.keeper[1], Math.PI / 2, 7, LOOK.shawl), 2.1); reg('fathom', person(-24.2, G - 0.6, 28.4, 0.4, 5, LOOK.oilskin));
-    reg('nib', { ...person(6.4, G, 6.4, 0, 9, LOOK.lad, [[6.2, 7], [5.2, 13.4], [6, 24.6], [-2, 27], [-10.6, 24.6], [-11, 10], [-6.2, 9.4], [-1, 11.6]]), size: 0.8 }); reg('tuppence', { ...person(7.6, G, 3.4, -0.4, 21, LOOK.lad, [[7.6, 4.4], [6.4, 10.4], [1.6, 15.6], [3, 22.6], [7, 16.4], [8.2, 9]]), size: 0.86, tint: 0x9a5a44 });
-    { const q = STALLS.find((k) => k.id === 'bread')!; reg('oat', person(q.x, G, street(q.x) + q.side * 3.75, Math.PI, 31 + q.x * 3, LOOK.shawl), 3); }
+    reg('bess', person(INN.keeper[0], G, INN.keeper[1], Math.PI / 2, 7, LOOK.shawl), 2.1); reg('fathom', person(-24.2, G, 28.6, 0.4, 5, LOOK.oilskin));
+    reg('nib', { ...person(6.4, G, 6.4, 0, 9, LOOK.lad, [[6.2, 7], [5.2, 13.4], [6, 23], [-2, 24.8], [-10.6, 22.6], [-11, 10], [-6.2, 9.4], [-1, 11.6]]), size: 0.8 }); reg('tuppence', { ...person(7.6, G, 3.4, -0.4, 21, LOOK.lad, [[7.6, 4.4], [6.4, 10.4], [1.6, 15.6], [3, 22.6], [7, 16.4], [8.2, 9]]), size: 0.86, tint: 0x9a5a44 });
+    const at = (q: (typeof STALLS)[number]): [number, number, number, number] => { const [x, z] = keeper(q); return [x, G, z, q.ry]; }; { const q = STALLS.find((k) => k.id === 'bread')!; reg('oat', person(...at(q), 31, LOOK.shawl), 3); }
     this.more();
     // and somebody behind every stall that's open
-    for (const q of STALLS) if (q.id !== 'bread') this.staff.push({ s: person(q.x, G, street(q.x) + q.side * 3.75, q.side > 0 ? Math.PI : 0, 31 + q.x * 3, q.id === 'fish' || q.id === 'eels' ? LOOK.oilskin : q.id === 'bread' ? LOOK.shawl : q.id === 'hats' ? LOOK.tall : undefined), from: q.from });
+    for (const q of STALLS) if (q.id !== 'bread') this.staff.push({ s: person(...at(q), 31 + Math.round(q.x * 3), q.id === 'fish' || q.id === 'eels' ? LOOK.oilskin : q.id === 'bread' ? LOOK.shawl : q.id === 'hats' ? LOOK.tall : undefined), from: q.from });
   }
   /** the city fills up as the lamps are lit */
   private more() {
-    const R = this.rounds; [2, 3, 4, 5, 5, 6, 7, 7, 7, 8, 9, 10, 11, 12].forEach((from, i) => { const { path } = R[[0, 2, 0, 2, 1, 3, 0, 2, 0, 1, 0, 2, 3, 0][i]], at = (i * 5 + 2) % path.length, a = path[(at + path.length - 1) % path.length], b = path[at], k = 0.15 + ((i * 0.31) % 0.7); this.staff.push({ s: { ...person(a[0] + (b[0] - a[0]) * k, G, a[1] + (b[1] - a[1]) * k, 0, 301 + i * 7, undefined, path), at }, from }); });
-    for (const [x, z, h, n, from] of [[20.0, 14.3, -2.4, 401, 4], [60.2, 17.4, 0.4, 402, 5], [61.4, 20.6, -1.5, 403, 5], [59.6, 18.6, 2.2, 404, 5], [-28, 28.6, 2.6, 405, 8], [-18.4, 33.4, 0.2, 406, 8], [2.6, 21.6, 2.4, 407, 9], [-2.2, 9.2, 2.9, 408, 10], [-1.4, 9.6, -2.6, 409, 10], [5.4, 25.4, 2.6, 410, 13], [-4, 26.6, 3, 411, 13]] as [number, number, number, number, number][]) this.staff.push({ s: person(x, this.floorOf(x, z), z, h, n, n === 401 ? LOOK.tall : undefined), from });
+    const R = this.rounds; [2, 3, 4, 5, 5, 6, 7, 7, 7, 8, 9, 10, 11, 12].forEach((from, i) => { const { path } = R[[0, 2, 0, 3, 1, 4, 6, 2, 0, 5, 7, 3, 4, 0][i]], at = (i * 5 + 2) % path.length, a = path[(at + path.length - 1) % path.length], b = path[at], k = 0.15 + ((i * 0.31) % 0.7); this.staff.push({ s: { ...person(a[0] + (b[0] - a[0]) * k, G, a[1] + (b[1] - a[1]) * k, 0, 301 + i * 7, undefined, path), at }, from }); });
+    for (const [x, z, h, n, from] of [[8.2, -11.4, -1.45, 401, 4], [49.8, 11, 0.4, 402, 5], [51, 14.2, -1.5, 403, 5], [49.2, 12.2, 2.2, 404, 5], [-28, 28.8, 2.6, 405, 8], [-21.2, 30.8, 0.2, 406, 8], [2.6, 21.2, 2.4, 407, 9], [-2.2, 9.2, 2.9, 408, 10], [-1.4, 9.6, -2.6, 409, 10], [5.4, 22.4, 2.6, 410, 13], [-4, 24.4, 3, 411, 13]] as [number, number, number, number, number][]) this.staff.push({ s: person(x, this.floorOf(x, z), z, h, n, n === 401 ? LOOK.tall : undefined), from });
   }
   /** a lamp's ready to be lit: she turns to you, and the lantern's suddenly a good deal brighter */ ready2 = false; private beck = 0; private flare: THREE.Sprite | null = null;
   private beckon(o: Parameters<Plaza['render']>[0]) {
@@ -279,7 +282,7 @@ export class VeyPlaza extends Plaza {
     f.addScaledVector(new THREE.Vector3().subVectors(this.camera.position, f).setY(0).normalize(), 0.45); // in front of her coat and not in it
     const s = (1.9 + (o.pace === 0 ? 0 : 0.25 * Math.sin(o.t * 2.1))) * k; this.flare.scale.set(s, s, 1); this.flare.visible = k > 0.02 && w.visible && !this.eve;
   }
-  protected override setting() { super.setting(); this.world.respawn = [0, 27]; this.world.killY = HERE.sea - 1.1; }
+  protected override setting() { super.setting(); this.world.respawn = [0, 24]; this.world.killY = HERE.sea - 1.1; }
   override render(o: Parameters<Plaza['render']>[0]) {
     for (const q of this.regs) q.v.set(q.s.x, q.s.y, q.s.z);
     if (this.glow.bake(o.lit)) this.nearAt = 9; this.light(o);
@@ -287,7 +290,7 @@ export class VeyPlaza extends Plaza {
     if (this.staff.length) this.staff = this.staff.filter((q) => { if (lit >= q.from) this.crowd.add(q.s); return lit < q.from; });
     { const c = this.camPos, k = this.shadeDue > 0 ? 9 : this.quality === 'low' ? 0.7 : this.quality === 'high' ? 1.6 : 1; for (const q of this.close) q.m.visible = Math.hypot(q.x - c.x, q.z - c.z) < q.far * k; this.far(k); }
     for (const q of this.hoop) q.y1 = this.rides.on === 'wheel' ? q.y0 : G + 16; // the camera keeps out of the wheel, unless you're on it
-    this.turnings(lit, o.t); this.beckon(o); for (const q of this.states) q.m.visible = (lit >= q.from) === q.open; for (const a of this.afloat) { a.g.rotation.z = Math.sin(o.t * 0.9 + a.k) * 0.035; a.g.rotation.x = Math.sin(o.t * 0.7 + a.k * 2) * 0.03; a.g.position.y = a.y + this.sea.mesh.position.y - HERE.sea + Math.sin(o.t * 0.8 + a.k) * 0.05; }
+    this.turnings(lit, o.t); this.lap?.(o.t); this.beckon(o); for (const q of this.states) q.m.visible = (lit >= q.from) === q.open; for (const a of this.afloat) { a.g.rotation.z = Math.sin(o.t * 0.9 + a.k) * 0.035; a.g.rotation.x = Math.sin(o.t * 0.7 + a.k * 2) * 0.03; a.g.position.y = a.y + this.sea.mesh.position.y - HERE.sea + Math.sin(o.t * 0.8 + a.k) * 0.05; }
     if (this.ball) this.wetBall(this.ball.draw(this.scene)); super.render(o);
   }
   private nearAt = 9;

@@ -7,7 +7,7 @@ import type { Scene } from '../../../story/dialogue';
 import { GROUND } from '../places';
 import type { Skinned } from './skin';
 import { fileScene } from './file';
-import { INN } from './inn';
+import { AT, INN } from './inn';
 import { lit } from './stuff';
 import { BACK, DRINKS, HEARD, HYMN, LAMP, LINES, NODS, REGULARS, heardKey, type RegId } from './regulars';
 
@@ -57,7 +57,7 @@ export class Home {
     if (id === 'dog') { const n = Number(f.dogPats ?? 0) + 1; f.dogPats = n; this.h.dirty(); A.tone(A.midi(38), 0.28, 'triangle', 0.05, -30, 0); A.noise(0.5, 0.02, 240, 0.8, 'lowpass', 0, 0.2); this.h.float('dog', ['The tail goes once.', 'It sighs, the way people do in the bath.', 'It opens one eye. You’ve passed.', 'It moves over about an inch. That’s a lot.', 'It was asleep. It’s decided it doesn’t mind.'][n % 5]); return true; }
     if (id === 'piano') { this.note(Math.floor(Math.random() * 8)); return true; }
     if (id === 'mirror') { this.h.wardrobe(); return true; }
-    if (id === 'windowseat') { this.h.sit([-16.22, 23.4], -Math.PI / 2, [-17, 23.4]); return true; } if (id === 'upwindow') { this.h.sit([-17.05, 22], Math.PI / 2, [-17.05, 22]); return true; } if (id === 'yourbed') { this.h.float('yourbed', ['You lie down in the helmet. It clonks. You get up.', 'It’s been made. You didn’t make it.', 'You’re not tired. The bed says that’s what they all say.'][this.nod++ % 3]); return true; }
+    if (id === 'windowseat') { this.h.sit([-16.22 + AT.dx, 23.4 + AT.dz], -Math.PI / 2, [-17 + AT.dx, 23.4 + AT.dz]); return true; } if (id === 'upwindow') { this.h.sit([-17.05 + AT.dx, 22 + AT.dz], Math.PI / 2, [-17.05 + AT.dx, 22 + AT.dz]); return true; } if (id === 'yourbed') { this.h.float('yourbed', ['You lie down in the helmet. It clonks. You get up.', 'It’s been made. You didn’t make it.', 'You’re not tired. The bed says that’s what they all say.'][this.nod++ % 3]); return true; }
     if (id === 'deeds') { const l = DEEDS.filter((q) => q.done(s)); S.deeds = { id: 'deeds', lines: l.length ? l.map((q) => ({ s: 'narr' as const, t: q.say })) : [{ s: 'narr', t: 'A shelf. There’s nothing on it. There’s a card that says RESERVED.' }] }; this.h.scene('deeds'); return true; }
     const rd = ({ wheel: ['wheel', 5, 'It’s dark, and it isn’t going round. There’s a card: AFTER THE FIFTH.'], lift_up: ['up', 3, 'It isn’t running. There’s a card: BACK WHEN THERE’S LIGHT.'], lift_down: ['down', 3, 'It isn’t running. There’s a card: BACK WHEN THERE’S LIGHT.'], flume: ['flume', 6, 'It’s dry. Something large is stuck in it, further down. You can hear it being polite.'] } as const)[id as 'wheel'];
     if (rd) { if (this.h.lit() < rd[1]) this.h.float(id, rd[2]); else this.h.ride(rd[0]); return true; }
@@ -80,6 +80,6 @@ export class Home {
   /** the shelf upstairs: what's on it is what you've done */
   private shelf() {
     const s = this.h.save(), l = DEEDS.filter((q) => q.done(s)), k = l.map((q) => q.id).join(); if (this.ledge?.parent === this.h.root() && k === this.shown) return; this.shown = k; this.ledge?.removeFromParent(); const g = (this.ledge = new THREE.Group());
-    l.forEach((q) => { const i = DEEDS.indexOf(q), o = q.make(); o.position.set(-15.96, GROUND + INN.up + (i < 5 ? 1.105 : 1.605), 18.32 + (i % 5) * 0.34); o.rotation.y = -Math.PI / 2; o.traverse((m) => { const t = (m as THREE.Mesh).material; if (t) lit(t as THREE.Material); m.userData.vey = true; }); g.add(o); }); this.h.root().add(g);
+    l.forEach((q) => { const i = DEEDS.indexOf(q), o = q.make(); o.position.set(-15.96 + AT.dx, GROUND + INN.up + (i < 5 ? 1.105 : 1.605), 18.32 + AT.dz + (i % 5) * 0.34); o.rotation.y = -Math.PI / 2; o.traverse((m) => { const t = (m as THREE.Mesh).material; if (t) lit(t as THREE.Material); m.userData.vey = true; }); g.add(o); }); this.h.root().add(g);
   }
 }

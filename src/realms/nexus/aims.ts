@@ -25,9 +25,9 @@ export const COLD: { id: string; name: string; x: number; z: number }[] = [
 ];
 const HOME = HERE.home;
 /** the same round, and the same cold lamps, in the new city */
-const ROUND2: [number, number, number][] = [[2.6, 28.4, -0.5], [18.4, 22.6, -1.8], [13.6, -9.2, -0.6], [-23.4, -3.6, 0.4], [-39.5, 36.2, 0.4], [31.5, 7, -1.6]], COLD2: [number, number][] = [[-3.9, 29.1], [17.6, 23.6], [-37.4, 32.4], [-24.2, -9.2], [33.4, 8.4]];
+const ROUND2: [number, number, number][] = [[2.6, 25.6, -0.5], [9.6, 21.6, -1.8], [21.8, -8.8, 1.4], [-25.2, -4.4, -2.4], [-35.6, 38.6, 0.4], [31.5, 1.0, 0.2]], COLD2: [number, number][] = [[-3.6, 25.8], [9.8, 24.8], [-35.4, 33.2], [-25, -9.6], [32.4, 9.6]];
 const ROUND1 = ROUND.map((q) => [q.x, q.z, q.face]), COLD1 = COLD.map((q) => [q.x, q.z]), SITS1 = SITS.map((q) => [q.x, q.z, q.r]);
-const SITS2: Record<string, [number, number, number]> = { fountain: [-6, 17, 6.5], steps: [0, 32.4, 4.5], light: [1.5, 8.5, 4.5], well: [-26, -6, 5], gate: [20, 24, 4.5], stair: [15.5, -10, 4.5], market: [40, 7, 9], pier: [-41, 40, 7], lane: [-23.5, 9, 6], wick: [-3, -11, 6] };
+const SITS2: Record<string, [number, number, number]> = { fountain: [-6, 17, 6.5], steps: [0, 29.6, 4.5], light: [1.5, 8.5, 4.5], well: [-27.3, -6.6, 5], gate: [10.4, 22, 4], stair: [23, -10, 4.5], market: [34, 5, 9], pier: [-36, 39, 7], lane: [-25, 5, 6], wick: [-3, -11, 6] };
 onCity((c) => { const n = c === 'new'; ROUND.forEach((q, i) => { [q.x, q.z, q.face] = n ? ROUND2[i] : ROUND1[i]; }); COLD.forEach((q, i) => { [q.x, q.z] = n ? COLD2[i] : COLD1[i]; }); SITS.forEach((q, i) => { [q.x, q.z, q.r] = n ? SITS2[q.id] : SITS1[i]; }); });
 
 /** how a carried flame burns down: slowest when you stand, quickest in the air; a gust costs you unless you stand still */

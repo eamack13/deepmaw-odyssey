@@ -33,18 +33,18 @@ type Places = typeof OLD;
 
 const NEW: Places = {
   light: { x: 0, z: 0, y: G + 44, foot: G, gallery: G + 42.1 },
-  sea: G - 0.7, gate: { z: 42 }, sky: { x: 17, z: -11.5 },
-  wren: { x: 2.7, z: 8, face: 0.1 }, painter: { x: 14.6, z: -2.6, face: -1.2 }, cass: { x: -3, z: 28.4, face: 0.4 },
-  brine: { x: 26.5, z: 11.1, face: -2.36 }, counter: { x: 24.7, z: 9.3 }, mara: { x: 2.5, y: G - 1.05, z: 35.7 },
-  wake: { x: 0.4, z: 32.2 }, cupboard: { x: 6.1, z: 4.4 }, wrenFresh: { x: 1.9, z: 27.2 },
-  ledger: { x: 4.68, z: 3.34, ry: 0.95 }, stair: { x: -6.0, z: 0.94, ry: -1.416 }, table: { x: -7.4, z: 25.4 }, fold: { x: 3.4, z: 29.2 },
-  stall: { x: 12.2, z: 4.6, face: -0.9 }, heron: { x: 9.6, z: 29.6 }, paper: { x: 5.6, z: 6.7, face: 0.35 }, snow: { x: -11.4, z: 13.2 },
+  sea: G - 0.7, gate: { z: 39 }, sky: { x: 24.6, z: -11.6 },
+  wren: { x: 2.7, z: 8, face: 0.1 }, painter: { x: 10.2, z: 0.75, face: 0.35 }, cass: { x: -3, z: 25.4, face: 0.4 },
+  brine: { x: 24.4, z: 12.1, face: -2.36 }, counter: { x: 22.6, z: 10.3 }, mara: { x: 2.5, y: G - 0.7, z: 32.7 },
+  wake: { x: 0.4, z: 29.2 }, cupboard: { x: 6.1, z: 4.4 }, wrenFresh: { x: 1.9, z: 24.2 },
+  ledger: { x: 4.68, z: 3.34, ry: 0.95 }, stair: { x: -6.0, z: 0.94, ry: -1.416 }, table: { x: -7.4, z: 22.4 }, fold: { x: 3.4, z: 26.2 },
+  stall: { x: 12.4, z: 5.2, face: -1.4 }, heron: { x: 9.3, z: 26.2 }, paper: { x: 5.6, z: 6.7, face: 0.35 }, snow: { x: -11.4, z: 7.4 },
   mug: { x: -5.9, y: 1.1, z: 2.0 }, home: { x: 0.9, z: 9.4 },
-  kelp: { x: -13.5, y: 0, z: -18.6, ry: 0.35 }, patience: { x: 12.5, y: -0.75, z: 35.6, ry: 0.06 }, bird: { x: 9.9, y: 0.42, z: 33.4, ry: 2.8 },
-  rush: { x: 58, y: G + 0.3, z: 16, ry: PI }, armada: { x: -44, y: 0, z: 47, ry: 1.2 }, observatory: { x: -8, y: G + 0.3, z: -30.5 }, drain: { x: -9, z: 8 }, well: { x: -26, z: -6 }, irongate: { x: 21, z: 25, ry: -1.75, sx: 19.6, sz: 24.8 }, stone: { x: 2.4, z: 26.8 },
-  kindle: [-13, 5, 24], high: [0, 20, 4],
-  sounds: { market: [40, 7, 25], harbour: [-32, 32, 26], harbour2: [6, 34, 20], archive: [-46, -20, 20], row: [44, -11, 22] },
-  arrive: { deep: facing(0, 33.9, PI), skyward: facing(13.8, -8.4, -1.1), grotto: facing(-23.8, -4.4, 0.2), irontide: facing(18.8, 23.2, -1.9), armada: facing(-43.1, 44.8, 0.37), smallworld: facing(-7, -27.4, 0.2), refraction: facing(-7.8, 1.3, -1.3), fresh: [0.4, 30.4, PI, 0], undertow: facing(-8.2, 9.4, 1.1), rush: facing(57.4, 13, -2.6), home: [0, 29.5, PI, 0], wake: [0.4, 32.2, PI, 0] },
+  kelp: { x: -8.8, y: 0, z: -19.4, ry: 0.35 }, patience: { x: 12.5, y: -0.75, z: 33.4, ry: 0.06 }, bird: { x: 9.9, y: 0.42, z: 31.2, ry: 2.8 },
+  rush: { x: 47.6, y: G, z: 9.6, ry: PI }, armada: { x: -37.1, y: G, z: 42.3, ry: 1.2 }, observatory: { x: -8.6, y: G, z: -26.6 }, drain: { x: -9, z: 8 }, well: { x: -27.3, z: -6.6 }, irongate: { x: 11.8, z: 23.4, ry: -1.85, sx: 10.3, sz: 23 }, stone: { x: 2.4, z: 23.6 },
+  kindle: [-12.6, 5, 21], high: [0, 20, 4],
+  sounds: { market: [34, 6, 24], harbour: [-28, 31, 24], harbour2: [6, 31, 20], archive: [-36, -20, 20], row: [33, -10, 22] },
+  arrive: { deep: facing(0, 30.9, PI), skyward: facing(21.6, -9.7, -1.5), grotto: facing(-25.2, -4.9, 0.6), irontide: facing(9.7, 22.8, -1.9), armada: facing(-36.2, 40.2, 0.37), smallworld: facing(-7.4, -24.6, 0.3), refraction: facing(-7.8, 1.3, -1.3), fresh: [0.4, 27.4, PI, 0], undertow: facing(-8.2, 9.4, 1.1), rush: facing(47, 8.3, -1.7), home: [0, 26.5, PI, 0], wake: [0.4, 29.2, PI, 0] },
 };
 
 const copy = <T,>(o: T): T => JSON.parse(JSON.stringify(o)) as T;

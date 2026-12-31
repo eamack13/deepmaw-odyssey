@@ -1,39 +1,63 @@
-// What you walk on: setts, flags, planks and worn steps, with a stone lip wherever it meets the water, the brass line of the
-// Lamplighter's Walk let into it, and the Rill running down through it to the sea.
+// What you walk on: one paving everywhere, one pale kerb wherever it stops, a wall going down into the water, one kind of bridge, and
+// steps. The brass line of the Lamplighter's Walk is let into it, and the Rill runs down through it to the canal.
 import * as THREE from 'three';
 import { GROUND } from '../places';
+import * as B from '../look/build';
+import { BLOCK, PAVE, STONE, WOOD } from '../look/draw';
 import { cut } from './grey';
-import { KIT, rng } from './houses';
-import { GROUNDS, inPoly, LINE, polyDist, RILL, RILL2, STAIRS, stairAt, steps, veyGround, type P2 } from './map';
+import { rng } from './houses';
+import { BRIDGES, GROUNDS, inPoly, LINE, onBridge, RILL, RILL2, STAIRS, stairAt, steps, veyGround, type Ground, type P2 } from './map';
 import { P, type Mason, type Paint, type V3 } from './mason';
 import { U } from './stuff';
 
-const PAVE: Record<string, Paint> = { square: P('sett', 0x7b7772, { pave: true }), market: P('cobble', 0x7a7268, { pave: true }), rushpier: P('plank', 0x6a5c50), quay: P('cobble', 0x747270, { pave: true }), passage: P('cobble', 0x747270, { pave: true }), bridge: P('sett', 0x77746e, { pave: true }), bureau: P('concrete', 0x767a78, { pave: true, r: 0.8 }), terrace: P('flag', 0x766e64, { pave: true }), lane: P('cobble', 0x7d7264, { pave: true }), observatory: P('plank', 0x5e5a58), walk: P('plank', 0x5e5a58), harbour: P('flag', 0x656a68, { pave: true }), pier: P('plank', 0x5a5650), inn: P('flag', 0x6a5c50), studio: P('plank', 0x7a6450) };
-const WALLS: Record<string, Paint> = { terrace: P('rubble', 0x7a7164), lane: P('rubble', 0x7a7164), bureau: P('concrete', 0x6c706e), harbour: P('block', 0x5c605c), rushpier: P('beam', 0x4a4038), walk: P('beam', 0x4a4038), observatory: P('beam', 0x4a4038), pier: P('beam', 0x4a4038) }, PIER = ['rushpier', 'walk', 'observatory', 'pier'];
-const ROLL = ['lane', 'harbour', 'bridge', 'rushpier', 'walk'];
-export function streets(M: Mason) {
-  const R = rng(77), stone = P('block', 0x77736b);
-  GROUNDS.forEach((g, order) => {
-    if (g.id === 'steps') return; const X = g.poly.map((p) => p[0]), Z = g.poly.map((p) => p[1]), c = ROLL.includes(g.id) ? 1 : 8.5, lift = -order * 0.0025, pier = PIER.includes(g.id), cx = (Math.min(...X) + Math.max(...X)) / 2, cz = (Math.min(...Z) + Math.max(...Z)) / 2; M.at(cx, cz);
-    const top = (q: P2[], paint: Paint, along?: V3) => { if (q.length < 3) return; const a = q.reduce((s, p, i) => { const n = q[(i + 1) % q.length]; return s + p[0] * n[1] - n[0] * p[1]; }, 0), v = (a > 0 ? q.slice().reverse() : q).map((p): V3 => [p[0], GROUND + g.h(p[0], p[1]) + lift, p[1]]); const flatEnough = c > 2; if (flatEnough) M.face(v, paint, along); else for (let i = 1; i < v.length - 1; i++) M.face([v[0], v[i], v[i + 1]], paint, along ?? [1, 0, 0]); };
-    M.at(0, 0, 'ground:' + Math.round(cx / 45) + ',' + Math.round(cz / 45)); // one height for the picture everywhere, so pieces meet
-    for (let x = Math.floor(Math.min(...X) / c) * c; x < Math.max(...X); x += c) for (let z = Math.floor(Math.min(...Z) / c) * c; z < Math.max(...Z); z += c) {
-      if (g.id === 'square') { // the clear way from the Steps to the great door is laid in long worn flags
-        const flags = P('flag', 0x8a8276, { pave: true }); top(cut(g.poly, Math.max(x, -20), Math.min(x + c, -2), z, z + c), PAVE.square); top(cut(g.poly, Math.max(x, 2), x + c, z, z + c), PAVE.square); const a = Math.max(x, -2), b = Math.min(x + c, 2); if (a < b) { top(cut(g.poly, a, b, z, Math.min(z + c, 6)), PAVE.square); top(cut(g.poly, a, b, Math.max(z, 6), z + c), flags); } continue; }
-      top(cut(g.poly, x, x + c, z, z + c), PAVE[g.id], pier ? (g.id === 'pier' ? [0.93, 0, 0.36] : [1, 0, 0]) : undefined); }
-    if (g.id === 'inn' || g.id === 'studio') return;
-    // where it stops: a wall into the water, and a lip of long stones
-    for (let i = 0; i < g.poly.length; i++) { const a = g.poly[i], b = g.poly[(i + 1) % g.poly.length], len = Math.hypot(b[0] - a[0], b[1] - a[1]); if (len < 0.05) continue; const ex = (b[0] - a[0]) / len, ez = (b[1] - a[1]) / len; let nx = ez, nz = -ex; if (inPoly((a[0] + b[0]) / 2 + nx * 0.05, (a[1] + b[1]) / 2 + nz * 0.05, g.poly)) { nx = -nx; nz = -nz; } const n = Math.max(1, Math.round(len / 1.15)), ry = Math.atan2(nx, nz);
-      for (let k = 0; k < n; k++) { const t = (k + 0.5) / n, x = a[0] + (b[0] - a[0]) * t, z = a[1] + (b[1] - a[1]) * t, h = g.h(x - nx * 0.02, z - nz * 0.02), out = veyGround(x + nx * 0.3, z + nz * 0.3); if (out !== null && out > h - 0.12) continue; const w = len / n, low = out === null ? -3.6 : out - 0.1; M.frame(x, 0, z, ry, () => {
-        if (pier) { M.box(0, h - 0.34, -0.1, w, 0.3, 0.16, P('beam', 0x5a4c40)); if (k % 2 === 0) M.box(0, -3.6, -0.18, 0.26, 3.6 + h + (k % 4 === 0 ? 0.7 : -0.1), 0.26, P('beam', 0x4c4238), { b: 0.03 }); return; }
-        M.face([[-w / 2 - 0.02, low, 0], [w / 2 + 0.02, low, 0], [w / 2 + 0.02, h - 0.1, 0], [-w / 2 - 0.02, h - 0.1, 0]], WALLS[g.id] ?? stone); M.box(0, h - 0.2, -0.17, w - 0.012, 0.23, g.id === 'bridge' ? 0.06 : 0.5, g.id === 'bureau' ? P('concrete', 0x7e8280) : P('block', [0x7c786f, 0x716d65, 0x868176][Math.floor(R() * 3)]), { b: 0.03 }); if (out === null && R() < 0.35) M.box((R() - 0.5) * w, -1.15 - R() * 0.4, 0.03, 0.3 + R() * 0.5, 0.5, 0.07, P('plaster', 0x2c3a26, { r: 0.4 }), { b: 0.03 }); }); } } });
-  // the Salt Steps, hollowed where everybody walks
-  M.at(0, 33); for (let i = 0; i < steps.n + 2; i++) { const z = steps.z0 + (i + 0.5) * steps.run, y = -(i + 1) * steps.rise; let x = -4; while (x < 3.99) { const w = Math.min(4 - x, 1.1 + R() * 0.9); if (4 - x - w < 0.5) { M.frame(0, 0, 0, 0, () => M.box((x + 4) / 2, y - 0.4, z + 0.03, 4 - x - 0.012, 0.4, steps.run + 0.08, P('block', 0x8a857a), { b: 0.035 })); break; } const X = x, W = w; M.frame(0, 0, 0, 0, () => M.box(X + W / 2, y - 0.4 + (Math.abs(X + W / 2) < 1.4 ? -0.012 : 0), z + 0.03, W - 0.012, 0.4, steps.run + 0.08, P('block', [0x8a857a, 0x7e7a70, 0x948e82][Math.floor(R() * 3)]), { b: 0.035 })); x += w; } }
-  M.frame(0, 0, 0, 0, () => { for (const s of [-1, 1]) for (let i = 0; i < 4; i++) { const z = 31.2 + i * 1.95; M.box(s * 4.3, -3.4, z, 0.6, 3.5 - i * 0.24, 1.94, stone, { b: 0.03, skip: 'b' }); } });
-  // the flights up the Hill
-  for (const q of STAIRS) { const along = q.up === 'n' || q.up === 's', len = along ? q.z1 - q.z0 : q.x1 - q.x0, r = len / q.n, wide = along ? q.x1 - q.x0 : q.z1 - q.z0; M.at((q.x0 + q.x1) / 2, (q.z0 + q.z1) / 2); M.frame(0, 0, 0, 0, () => { for (let i = 0; i < q.n; i++) { const c = q.up === 'n' ? q.z1 - (i + 0.5) * r : q.x1 - (i + 0.5) * r, x = along ? (q.x0 + q.x1) / 2 : c, z = along ? c : (q.z0 + q.z1) / 2, h = stairAt(q, x, z), k = Math.round(wide / 1.3); for (let j = 0; j < k; j++) { const o = -wide / 2 + ((j + 0.5) / k) * wide; M.box(along ? x + o : x, h - 0.4, along ? z : z + o, along ? wide / k - 0.01 : r + 0.04, 0.4, along ? r + 0.04 : wide / k - 0.01, P('block', [0x827c70, 0x767167, 0x8c8578][Math.floor(R() * 3)]), { b: 0.02, skip: 'b' }); } for (const e of [-1, 1]) { const ox = along ? (q.x0 + q.x1) / 2 + (e * wide) / 2 : x, oz = along ? z : (q.z0 + q.z1) / 2 + (e * wide) / 2; M.box(ox, -3.6, oz, along ? 0.05 : r, 3.6 + h - 0.1, along ? r : 0.05, P('rubble', 0x7a7164), { skip: 'bt' }); } } }); }
-  // the brass line, let into the stone and worn bright
-  M.at(0, 0, 'ground:line'); const brass = P('metal', 0xc99a4a, { m: 1, r: 0.45 }); for (let i = 0; i < LINE.length - 1; i++) { const a = LINE[i], b = LINE[i + 1], len = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.ceil(len / 0.55); for (let k = 0; k < n; k++) { const p: P2 = [a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n], q: P2 = [a[0] + ((b[0] - a[0]) * (k + 0.96)) / n, a[1] + ((b[1] - a[1]) * (k + 0.96)) / n], h0 = veyGround(...p), h1 = veyGround(...q); if (h0 === null || h1 === null || Math.abs(h1 - h0) > 0.12 || nearSteps(p)) continue; const u = [-(q[1] - p[1]), q[0] - p[0]].map((v) => (v / (len / n)) * 0.045), y = GROUND + 0.014; M.face([[p[0] - u[0], y + h0, p[1] - u[1]], [p[0] + u[0], y + h0, p[1] + u[1]], [q[0] + u[0], y + h1, q[1] + u[1]], [q[0] - u[0], y + h1, q[1] - u[1]]], brass); } }
+const PIER = ['rushpier', 'pier'], DEEP = -2.6;
+/** where a person who has fallen in can walk up out of it: x, z of the top; the way down; out over the water */
+export const WAYS_OUT: [number, number, number, number, number, number, number][] = [
+  [14, 4, 0, 1, 1, 0, 7], [21, -2.2, 0, -1, -1, 0, 7], [23.4, 3.5, 1, 0, 0, 1, 6], [21, 11.2, 0, 1, -1, 0, 7], [14, 14, 0, 1, 1, 0, 7], [-14, 13.2, 0, 1, -1, 0, 6], [-14, -3.4, 0, 1, -1, 0, 6], [-1.6, -12, 1, 0, 0, -1, 7], [22.6, -18.2, 1, 0, 0, 1, 7], [-18, 28.4, 0, 1, 1, 0, 7], [45, -5, 0, 1, 1, 0, 7], [-12.7, -31, 0, 1, -1, 0, 6],
+];
+/** all of it. Gives back the ways up out of the water */
+export function streets(S: B.Site) {
+  const { M } = S; GROUNDS.forEach((g, i) => { if (g.id !== 'steps') { paving(M, g, i); edge(S, g); } });
+  for (const b of BRIDGES) B.bridge(S, b.x, b.z, b.span, b.wide, b.rise, !!b.ns, b.lamps !== false);
+  M.at(0, 33); M.frame(0, 0, 0, 0, () => { // the Salt Steps, and a low wall either side of them
+    for (let i = 0; i < steps.n + 3; i++) { const z = steps.z0 + (i + 0.5) * steps.run, y = -(i + 1) * steps.rise; for (let k = 0; k < 6; k++) { const a = -4 + (8 * (k + (i % 2 && k ? 0.5 : 0))) / 6, b = Math.min(4, -4 + (8 * (k + 1 + (i % 2 ? 0.5 : 0))) / 6); if (b > a + 0.05) M.box((a + b) / 2, y - 0.42, z + 0.03, b - a - 0.014, 0.42, steps.run + 0.08, STONE, { b: 0.03 }); } }
+    for (const s of [-1, 1]) { M.box(s * 4.3, DEEP, 30.6, 0.56, 0.35 - DEEP, 7.2, BLOCK, { skip: 'b' }).box(s * 4.3, 0.35, 30.6, 0.74, 0.14, 7.36, STONE, { b: 0.03 }); M.box(s * 4.3, DEEP, 34.5, 0.9, 1.0 - DEEP, 0.9, BLOCK, { skip: 'b' }).box(s * 4.3, 1.0, 34.5, 1.06, 0.14, 1.06, STONE, { b: 0.03 }).ball(s * 4.3, 1.36, 34.5, 0.27, STONE, 12); }
+  });
+  for (const s of [-1, 1]) { S.W.box(s * 4.3, 30.6, 0.6, 7.2, GROUND - 4, GROUND + 0.49); S.W.box(s * 4.3, 34.5, 0.9, 0.9, GROUND - 4, GROUND + 1.6, 'thin'); }
+  for (const q of STAIRS) { // the flights up to the terrace
+    const along = q.up === 'n' || q.up === 's', len = along ? q.z1 - q.z0 : q.x1 - q.x0, r = len / q.n, wide = along ? q.x1 - q.x0 : q.z1 - q.z0, cx = (q.x0 + q.x1) / 2, cz = (q.z0 + q.z1) / 2; M.at(cx, cz);
+    M.frame(0, 0, 0, 0, () => { for (let i = 0; i < q.n; i++) { const c = q.up === 'n' ? q.z1 - (i + 0.5) * r : q.up === 'w' ? q.x1 - (i + 0.5) * r : (along ? q.z0 : q.x0) + (i + 0.5) * r, x = along ? cx : c, z = along ? c : cz, h = stairAt(q, x, z), k = Math.round(wide / 1.3); for (let j = 0; j < k; j++) { const o = -wide / 2 + ((j + 0.5) / k) * wide; M.box(along ? x + o : x, h - 0.36, along ? z : z + o, along ? wide / k - 0.012 : r + 0.05, 0.36, along ? r + 0.05 : wide / k - 0.012, STONE, { b: 0.02, skip: 'b' }); } for (const e of [-1, 1]) { const ox = along ? cx + (e * wide) / 2 : x, oz = along ? z : cz + (e * wide) / 2, w = 0.3; M.box(ox, DEEP, oz, along ? w : r + 0.01, h + 0.36 - DEEP, along ? r + 0.01 : w, BLOCK, { skip: 'b' }).box(ox, h + 0.36, oz, along ? w + 0.14 : r + 0.01, 0.13, along ? r + 0.01 : w + 0.14, STONE); S.W.box(ox, oz, along ? w : r, along ? r : w, GROUND + DEEP, GROUND + h + 0.49, 'thin'); } } });
+  }
+  line(M); return WAYS_OUT.map((q) => B.stairs(S, ...q));
+}
+/** the top of one island, in slabs small enough that the Hill can bend */
+function paving(M: Mason, g: Ground, order: number) {
+  const X = g.poly.map((p) => p[0]), Z = g.poly.map((p) => p[1]), c = g.id === 'lane' ? 1 : 8.5, lift = -order * 0.0025, pier = PIER.includes(g.id), q: Paint = pier ? WOOD : PAVE;
+  for (let x = Math.floor(Math.min(...X) / c) * c; x < Math.max(...X); x += c) for (let z = Math.floor(Math.min(...Z) / c) * c; z < Math.max(...Z); z += c) {
+    const p = cut(g.poly, x, x + c, z, z + c); if (p.length < 3) continue; M.at(x, z, 'ground:' + Math.round(x / 45) + ',' + Math.round(z / 45));
+    const v = p.map(([a, b]): V3 => [a, GROUND + g.h(a, b) + lift, b]), along: V3 | undefined = pier ? (g.id === 'pier' ? [0.98, 0, 0.2] : [1, 0, 0]) : undefined;
+    for (const t of THREE.ShapeUtils.triangulateShape(p.map(([a, b]) => new THREE.Vector2(a, b)), [])) { const [a, b, d] = t.map((i) => v[i]), s = (b[0] - a[0]) * (d[2] - a[2]) - (b[2] - a[2]) * (d[0] - a[0]); if (Math.abs(s) < 1e-6) continue; M.face(s < 0 ? [a, b, d] : [a, d, b], q, along); }
+  }
+}
+/** where it stops: a wall down to whatever's below, and a kerb of long stones, broken where a bridge lands */
+function edge(S: B.Site, g: Ground) {
+  const { M } = S, pier = PIER.includes(g.id);
+  for (let i = 0; i < g.poly.length; i++) {
+    const a = g.poly[i], b = g.poly[(i + 1) % g.poly.length], len = Math.hypot(b[0] - a[0], b[1] - a[1]); if (len < 0.05) continue; const ex = (b[0] - a[0]) / len, ez = (b[1] - a[1]) / len; let nx = ez, nz = -ex; if (inPoly((a[0] + b[0]) / 2 + nx * 0.05, (a[1] + b[1]) / 2 + nz * 0.05, g.poly)) { nx = -nx; nz = -nz; }
+    const ry = Math.atan2(nx, nz), n = Math.max(1, Math.round(len / 1.15)), w = len / n; let run: { k0: number; low: number; h0: number; h: number } | null = null; const mid = (k: number) => [a[0] + ex * w * k, a[1] + ez * w * k] as const;
+    const shut = (k: number) => { if (!run) return; const m = mid((run.k0 + k) / 2), l = (k - run.k0) * w, r = run; M.at(m[0], m[1]); const flip = Math.cos(ry) * ex - Math.sin(ry) * ez < 0; M.frame(m[0], 0, m[1], ry, () => { const [h0, h1] = flip ? [r.h, r.h0] : [r.h0, r.h]; M.face([[-l / 2, r.low, 0], [l / 2, r.low, 0], [l / 2, h1, 0], [-l / 2, h0, 0]], BLOCK); }); run = null; };
+    for (let k = 0; k < n; k++) { const [x, z] = mid(k + 0.5), at = (e: number) => { const [p, q] = mid(k + e); return g.h(p - nx * 0.02, q - nz * 0.02); }, h = at(0.5), out = veyGround(x + nx * 0.3, z + nz * 0.3, false); if (out !== null && out > h - 0.12) { shut(k); continue; }
+      const low = out === null ? DEEP : out - 0.1;
+      if (pier) { M.at(x, z); M.frame(x, 0, z, ry, () => { M.box(0, h - 0.3, -0.08, w, 0.29, 0.16, WOOD); if (k % 2 === 0) M.box(0, DEEP - 0.6, -0.16, 0.24, 0.6 - DEEP + h + (k % 4 === 0 ? 0.75 : -0.1), 0.24, WOOD, { b: 0.03 }); }); if (k % 4 === 0 && k % 2 === 0) S.W.disc(x - nx * 0.16, z - nz * 0.16, 0.14, GROUND - 1, GROUND + h + 0.75, 'thin'); continue; }
+      if (run && (run.low !== low || (k - run.k0) * w > 6)) shut(k); run ??= { k0: k, low, h0: at(0), h }; run.h = at(1);
+      if (!(out === null && onBridge(x + nx * 0.15, z + nz * 0.15))) { M.at(x, z); M.frame(x, 0, z, ry, () => M.box(0, h - 0.18, -0.17, w - 0.02, 0.25, 0.5, STONE, { b: 0.025, skip: 'b' })); }
+    } shut(n);
+  }
+}
+/** the brass line, let into the stone and worn bright */
+function line(M: Mason) {
+  M.at(0, 0, 'ground:line'); const brass = P('metal', 0xc99a4a, { m: 1, r: 0.45 }), y = GROUND + 0.034;
+  for (let i = 0; i < LINE.length - 1; i++) { const a = LINE[i], b = LINE[i + 1], len = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.ceil(len / 0.5); for (let k = 0; k < n; k++) { const p: P2 = [a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n], q: P2 = [a[0] + ((b[0] - a[0]) * (k + 0.96)) / n, a[1] + ((b[1] - a[1]) * (k + 0.96)) / n], h0 = veyGround(...p), h1 = veyGround(...q); if (h0 === null || h1 === null || Math.abs(h1 - h0) > 0.34 || nearSteps(p)) continue; const u = [-(q[1] - p[1]), q[0] - p[0]].map((v) => (v / (len / n)) * 0.045); M.face([[p[0] - u[0], y + h0, p[1] - u[1]], [p[0] + u[0], y + h0, p[1] + u[1]], [q[0] + u[0], y + h1, q[1] + u[1]], [q[0] - u[0], y + h1, q[1] - u[1]]], brass); } }
 }
 const nearSteps = (p: P2) => STAIRS.some((s) => p[0] > s.x0 - 0.2 && p[0] < s.x1 + 0.2 && p[1] > s.z0 - 0.2 && p[1] < s.z1 + 0.2);
 
@@ -42,7 +66,7 @@ export function rill(M: Mason, S: THREE.Object3D) {
   const pos: number[] = [], uv: number[] = [], ix: number[] = [], R = rng(9), W = 0.24; let v = 0;
   for (const line of [RILL, RILL2]) { const c = new THREE.CatmullRomCurve3(line.map((p) => new THREE.Vector3(p[0], 0, p[1])), false, 'centripetal'), n = Math.ceil(c.getLength() / 0.42), pts = c.getSpacedPoints(n); let last = -1; M.at(line[0][0], line[0][1], 'ground:line');
     for (let i = 0; i <= n; i++) { const p = pts[i], q = pts[Math.min(n, i + 1)], o = pts[Math.max(0, i - 1)], dx = q.x - o.x, dz = q.z - o.z, l = Math.hypot(dx, dz) || 1, nx = -dz / l, nz = dx / l, h = veyGround(p.x, p.z); if (h === null) { last = -1; continue; } const b = pos.length / 3; for (const s of [-1, 1]) { pos.push(p.x + nx * W * s, GROUND + h + 0.02, p.z + nz * W * s); uv.push(s, v); } v += 0.42; if (last >= 0) ix.push(last, last + 1, b, b, last + 1, b + 1); last = b;
-      if (i < n) M.frame(p.x, h, p.z, Math.atan2(dx, dz), () => { for (const s of [-1, 1]) M.box(s * (W + 0.1), -0.14, 0.2, 0.2 + R() * 0.03, 0.185, 0.41, P('block', R() < 0.5 ? 0x77726a : 0x857f74), { b: 0.02, skip: 'b' }); }); } }
+      if (i < n) M.frame(p.x, h, p.z, Math.atan2(dx, dz), () => { for (const s of [-1, 1]) M.box(s * (W + 0.1), -0.14, 0.2, 0.2 + R() * 0.03, 0.185, 0.41, STONE, { b: 0.02, skip: 'b' }); }); } }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(ix);
   const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { ...U }, vertexShader: 'varying vec2 vU; varying vec3 vP; void main() { vU = uv; vP = (modelMatrix * vec4(position, 1.)).xyz; gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.); }', fragmentShader: `varying vec2 vU; varying vec3 vP; uniform float uT; uniform sampler2D tL; uniform vec4 uVol; float h(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5); } float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
     void main() { float a = n(vec2(vU.x * 3., vU.y * 2.2 - uT * 3.4)), b = n(vec2(vU.x * 7. + 4., vU.y * 5. - uT * 6.)); vec3 E = texture2D(tL, clamp((vP.xz - uVol.xy) * uVol.zw, .003, .997) * .5).rgb; vec3 V = normalize(cameraPosition - vP); float F = .06 + .94 * pow(1. - max(V.y, 0.), 4.); float gl = pow(a * .6 + b * .5, 4.); vec3 c = vec3(.005, .009, .011) + vec3(.03, .042, .07) * F * (.4 + a) + E * (.03 + gl * 1.1 + F * .2 * a) + vec3(.5, .6, .7) * smoothstep(.78, .95, a * .5 + b * .55 + abs(vU.x) * .12) * (.04 + E * .3); gl_FragColor = vec4(c, 1.);
@@ -50,4 +74,3 @@ export function rill(M: Mason, S: THREE.Object3D) {
       #include <colorspace_fragment>
     }` })); m.name = 'rill'; S.add(m);
 }
-void polyDist; void KIT;

@@ -2,9 +2,10 @@
 // The light of every lamp, stopped by the walls it meets, is kept on four floors above the ground; stone, people and props all read it.
 import * as THREE from 'three';
 import { GROUND } from '../places';
+import { to, up } from '../own/move';
 
 export interface Lamp { x: number; /** above the square */ y: number; z: number; c: THREE.Color; /** how far it reaches */ r: number; /** how many lamps must burn before this one does */ from: number; until?: number }
-const X0 = -66, Z0 = -48, W = 136, D = 104, NX = 400, NZ = 306, SX = W / NX, SZ = D / NZ;
+const X0 = -56, Z0 = -42, W = 114, D = 92, NX = 400, NZ = 322, SX = W / NX, SZ = D / NZ;
 /** the four floors */ const YS = [0.3, 3, 7.5, 14];
 export const KIND = { flame: 0xffa962, window: 0xffb46a, gold: 0xffbd62, candle: 0xff9c4e, honey: 0xffc684, office: 0xa9d6b0, sea: 0x5fd0bc, white: 0xffe9bd, cold: 0x8fb6ff, rose: 0xff6a78 };
 
@@ -17,12 +18,12 @@ export class Glow {
     this.light = mk(new Uint16Array(NX * NZ * 16), THREE.HalfFloatType); this.from = mk(new Uint8Array(NX * NZ * 16).fill(128), THREE.UnsignedByteType);
   }
   static readonly vol = new THREE.Vector4(X0, Z0, 1 / W, 1 / D);
-  add(x: number, y: number, z: number, c: number, power = 1, r = 9, from = 0, until?: number) { this.lamps.push({ x, y, z, c: new THREE.Color(c).multiplyScalar(power), r, from, until }); return this; }
+  add(x: number, y: number, z: number, c: number, power = 1, r = 9, from = 0, until?: number) { [x, z] = to(x, z); y = up(y); this.lamps.push({ x, y, z, c: new THREE.Color(c).multiplyScalar(power), r, from, until }); return this; }
   /** something light can't get through, up to `top` above the square */
-  wall(x0: number, x1: number, z0: number, z1: number, top: number) { for (let j = Math.max(0, Math.ceil((z0 - Z0) / SZ - 0.5)); j < NZ && Z0 + (j + 0.5) * SZ < z1; j++) for (let i = Math.max(0, Math.ceil((x0 - X0) / SX - 0.5)); i < NX && X0 + (i + 0.5) * SX < x1; i++) this.top[j * NX + i] = Math.max(this.top[j * NX + i], top); return this; }
+  wall(x0: number, x1: number, z0: number, z1: number, top: number) { { const [a, c] = to(x0, z0), [b, d] = to(x1, z1); [x0, x1, z0, z1] = [Math.min(a, b), Math.max(a, b), Math.min(c, d), Math.max(c, d)]; top = up(top); } for (let j = Math.max(0, Math.ceil((z0 - Z0) / SZ - 0.5)); j < NZ && Z0 + (j + 0.5) * SZ < z1; j++) for (let i = Math.max(0, Math.ceil((x0 - X0) / SX - 0.5)); i < NX && X0 + (i + 0.5) * SX < x1; i++) this.top[j * NX + i] = Math.max(this.top[j * NX + i], top); return this; }
   private roof = new Float32Array(NX * NZ).fill(-9);
   /** somewhere rain doesn't fall, below `y` */
-  cover(x0: number, x1: number, z0: number, z1: number, y: number) { for (let j = Math.max(0, Math.ceil((z0 - Z0) / SZ - 0.5)); j < NZ && Z0 + (j + 0.5) * SZ < z1; j++) for (let i = Math.max(0, Math.ceil((x0 - X0) / SX - 0.5)); i < NX && X0 + (i + 0.5) * SX < x1; i++) this.roof[j * NX + i] = Math.max(this.roof[j * NX + i], y); return this; }
+  cover(x0: number, x1: number, z0: number, z1: number, y: number) { { const [a, c] = to(x0, z0), [b, d] = to(x1, z1); [x0, x1, z0, z1] = [Math.min(a, b), Math.max(a, b), Math.min(c, d), Math.max(c, d)]; y = up(y); } for (let j = Math.max(0, Math.ceil((z0 - Z0) / SZ - 0.5)); j < NZ && Z0 + (j + 0.5) * SZ < z1; j++) for (let i = Math.max(0, Math.ceil((x0 - X0) / SX - 0.5)); i < NX && X0 + (i + 0.5) * SX < x1; i++) this.roof[j * NX + i] = Math.max(this.roof[j * NX + i], y); return this; }
   dry(x: number, y: number, z: number) { const i = Math.floor((x - X0) / SX), j = Math.floor((z - Z0) / SZ); return i >= 0 && j >= 0 && i < NX && j < NZ && this.roof[j * NX + i] > y; }
   /** does the light at `a` reach that place? */
   private clear(l: Lamp, x: number, y: number, z: number) {

@@ -28,16 +28,16 @@ export const LINES: Record<RegId, string[]> = {
 export const NODS: Record<RegId, string[]> = { bess: ['Evening, love.', 'Usual place.'], nib: ['Hello!', 'Can’t stop. Lamps.'], tuppence: ['Diver.', 'You’ve read it.'], oat: ['Hello, my duck.', 'Eat something.'], fathom: ['Noted.', 'Mm.'] };
 /** other people's evenings: where, and what you catch of it */
 export const HEARD: { at: [number, number]; lines: string[] }[] = [
-  { at: [8.8, 20.3], lines: ['“…so I said, if it’s a chestnut, why’s it looking at me?”', '“Two bags. One’s for him. He’s not here. One’s for me, then.”'] },
-  { at: [9.8, 15.1], lines: ['“My grandmother planted that tree.” “Your grandmother hit it with a cart.” “That’s how it started, yes.”', '“You sat on my side.” “It’s round.” “You know what you did.”'] },
-  { at: [10.1, 4.2], lines: ['“It says rain.” “Does it say when?” “It says ‘still’.”'] }, { at: [15.6, 16.6], lines: ['“He was offside.” “There’s only one of him.” “Then he was offside *alone*.”'] },
-  { at: [-7.2, 29.4], lines: ['“I threw in a coin for luck and it threw one back.” “Was it more?” “It was the same coin.”'] }, { at: [-10.2, 4.4], lines: ['“That cat’s had that pump since I was a boy.” “It’s stone.” “It’s patient.”'] },
-  { at: [-13.5, 20], lines: ['“Is she in tonight?” “She’s always in.” “No, but is she *in*.”', '“The dog’s got my seat.” “The dog’s got a contract.”'] }, { at: [29, 8.4], lines: ['“It’s a very good umbrella. It’s only been rained on the once.” “When?” “Since.”'] },
-  { at: [40.2, 6.6], lines: ['“How fresh is it?” “It called me something this morning.”', '“These are last year’s hats.” “They’re *next* year’s. They came round early.”'] }, { at: [50, 5], lines: ['“I had a stall here once.” “What did you sell?” “The stall.”'] },
-  { at: [37, -14], lines: ['“I’ve only come to return a form.” “Which?” “The one for returning it.”'] }, { at: [31, -22.6], lines: ['“What number are you?” “Eleven.” “What are they on?” “They’re on about something.”'] },
-  { at: [46, -11], lines: ['“She plays the same four notes.” “Five.” “What’s the fifth?” “She hasn’t got to it.”'] }, { at: [-23, 9], lines: ['“Which one’s yours?” “The one with the light on.” “They’ve all got lights on.” “Then I’m in.”'] },
-  { at: [-26, -6], lines: ['“I dropped a bucket down it in spring.” “Hear it land?” “Not yet.”'] }, { at: [-30, 31], lines: ['“That’s a big net.” “It’s a small net, very close.”'] },
-  { at: [-42, -18], lines: ['“You can borrow it for fourteen days.” “And then?” “Then it borrows you.” “…Is there a shorter one?”'] },
+  { at: [5.6, 20.2], lines: ['“…so I said, if it’s a chestnut, why’s it looking at me?”', '“Two bags. One’s for him. He’s not here. One’s for me, then.”'] },
+  { at: [8.4, 15.6], lines: ['“My grandmother planted that tree.” “Your grandmother hit it with a cart.” “That’s how it started, yes.”', '“You sat on my side.” “It’s round.” “You know what you did.”'] },
+  { at: [8.6, 4.6], lines: ['“It says rain.” “Does it say when?” “It says ‘still’.”'] }, { at: [2.4, -8.8], lines: ['“He was offside.” “There’s only one of him.” “Then he was offside *alone*.”'] },
+  { at: [-6.4, 21.8], lines: ['“I threw in a coin for luck and it threw one back.” “Was it more?” “It was the same coin.”'] }, { at: [-12, 13], lines: ['“That cat’s had that pump since I was a boy.” “It’s stone.” “It’s patient.”'] },
+  { at: [-13, 18.2], lines: ['“Is she in tonight?” “She’s always in.” “No, but is she *in*.”', '“The dog’s got my seat.” “The dog’s got a contract.”'] }, { at: [27, 1.2], lines: ['“It’s a very good umbrella. It’s only been rained on the once.” “When?” “Since.”'] },
+  { at: [40.4, 1.1], lines: ['“How fresh is it?” “It called me something this morning.”', '“These are last year’s hats.” “They’re *next* year’s. They came round early.”'] }, { at: [43.6, 9.4], lines: ['“I had a stall here once.” “What did you sell?” “The stall.”'] },
+  { at: [30, -15], lines: ['“I’ve only come to return a form.” “Which?” “The one for returning it.”'] }, { at: [26, -23], lines: ['“What number are you?” “Eleven.” “What are they on?” “They’re on about something.”'] },
+  { at: [43, -10], lines: ['“She plays the same four notes.” “Five.” “What’s the fifth?” “She hasn’t got to it.”'] }, { at: [-24.6, 3], lines: ['“Which one’s yours?” “The one with the light on.” “They’ve all got lights on.” “Then I’m in.”'] },
+  { at: [-25.4, -8.2], lines: ['“I dropped a bucket down it in spring.” “Hear it land?” “Not yet.”'] }, { at: [-30, 31], lines: ['“That’s a big net.” “It’s a small net, very close.”'] },
+  { at: [-28.4, -18], lines: ['“You can borrow it for fourteen days.” “And then?” “Then it borrows you.” “…Is there a shorter one?”'] },
 ];
 const D2 = 'You drink it through a small hatch in the helmet. The fish enjoys it.';
 export const DRINKS: Record<string, { name: string; line: string }> = {

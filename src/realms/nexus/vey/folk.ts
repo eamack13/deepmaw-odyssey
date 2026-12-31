@@ -33,6 +33,8 @@ export class Folk extends Crowd {
       for (const s of k.souls) { if (n >= 48 || this.dry(s.x, s.y + 1.9, s.z)) continue; const dx = s.x - cam.position.x, dz = s.z - cam.position.z, d = Math.hypot(dx, dz); if (d > 62 || (d > 5 && dx * f.x + dz * f.z < 0) || (this.hush && Math.hypot(s.x - this.hush.x, s.z - this.hush.z) < this.hush.r)) continue; const w = s.walk > 0.5, F = w ? IDLE_F + (Math.floor(s.phase * WALK_F) % WALK_F) : Math.floor(s.phase * IDLE_F) % IDLE_F, G = w ? IDLE_F + ((Math.floor(s.phase * WALK_F) + 1) % WALK_F) : (Math.floor(s.phase * IDLE_F) + 1) % IDLE_F, t = (s.phase * (w ? WALK_F : IDLE_F)) % 1, H = (o: number) => (k.hand[F * 3 + o] + (k.hand[G * 3 + o] - k.hand[F * 3 + o]) * t) * s.size, a = H(0), c = H(2), C = Math.cos(s.h), S = Math.sin(s.h); q.setFromEuler(e.set(0.05, s.h, 0.09, 'YXZ')); m.compose(v.set(s.x + a * C + c * S, s.y + H(1), s.z + c * C - a * S), q, one); this.tops!.setMatrixAt(n, m); this.tops!.setColorAt(n, col.setHex(BROLLY[Math.floor(s.phase * 0 + h1(s.tint % 997 + s.size * 1000) * BROLLY.length)])); n++; } });
     this.tops.count = n; this.tops.instanceMatrix.needsUpdate = true; this.tops.instanceColor!.needsUpdate = true;
   }
+  /** the ground rises and falls, over bridges and up the Hill, and they go with it */ floor: ((x: number, z: number) => number) | null = null;
+  protected override step(dt: number, px: number, pz: number, free?: (x: number, z: number) => boolean) { super.step(dt, px, pz, free); if (this.floor) for (const s of this.souls) if (s.path) { const y = this.floor(s.x, s.z); s.y += Math.abs(y - s.y) > 1.5 ? y - s.y : (y - s.y) * Math.min(1, dt * 12); } }
   /** nobody holds an umbrella up under a roof */
   dry: (x: number, y: number, z: number) => boolean = () => false;
 }

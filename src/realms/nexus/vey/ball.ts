@@ -4,7 +4,7 @@ import { inside, pushOut, type CityWorld, type Solid } from '../own/walk';
 import { GROUND } from '../places';
 import { GOAL } from './square';
 
-const R = 0.17, HOME: [number, number] = [16.9, 18.5];
+const R = 0.17, HOME: [number, number] = [3.1, -7.8];
 export class Ball {
   x = HOME[0]; y = GROUND + R; z = HOME[1]; vx = 0; vy = 0; vz = 0; goals = 0; mesh: THREE.Mesh | null = null; private spin = new THREE.Quaternion(); private scored = 0; private last: [number, number] = [NaN, NaN]; private kicked = 0;
   /** what just happened, for whoever makes the noises: how hard */ on: (what: 'kick' | 'bounce' | 'goal' | 'splash' | 'rest', hard: number) => void = () => { /* nobody's listening */ };

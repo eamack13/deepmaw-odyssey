@@ -1,5 +1,6 @@
 // How the Diver walks in Vey. Same shape as the shared Body, so every scene that places or reads it still works, but he has
 // weight: he takes a fifth of a second to get going and a quarter to stop, he can run, and he slides round corners.
+import { moving, to, up } from './move';
 import { Body, BODY_H, STEP_UP, World, type Block } from '../../../engine/thirdPerson';
 
 export const WALK = 4.4, RUN = 7;
@@ -20,6 +21,11 @@ export class CityWorld extends World {
   disc(x: number, z: number, r: number, y0: number, y1: number, tag?: string): Solid { return this.add({ x0: x - r, x1: x + r, z0: z - r, z1: z + r, y0, y1, tag, round: [x, z, r] } as Solid); }
   /** a box turned by `ry` about its middle */
   turned(cx: number, cz: number, w: number, d: number, ry: number, y0: number, y1: number, tag?: string): Solid { const c = Math.cos(ry), s = Math.sin(ry); return this.poly(([[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2]] as [number, number][]).map(([x, z]) => [cx + x * c + z * s, cz - x * s + z * c]), y0, y1, tag); }
+  /** a piece of the city being put down somewhere new takes its walls with it */
+  override add(b: Block): Solid {
+    if (moving()) { const s = b as Solid, h = s.hull ?? ([[b.x0, b.z0], [b.x1, b.z0], [b.x1, b.z1], [b.x0, b.z1]] as [number, number][]); if (s.round) { const [x, z] = to(s.round[0], s.round[1]); s.round = [x, z, s.round[2]]; } if (s.hull) s.hull = s.hull.map((p) => to(...p)); const q = h.map((p) => to(...p)), X = q.map((p) => p[0]), Z = q.map((p) => p[1]); b.x0 = Math.min(...X); b.x1 = Math.max(...X); b.z0 = Math.min(...Z); b.z1 = Math.max(...Z); b.y0 = up(b.y0); b.y1 = up(b.y1); }
+    return super.add(b) as Solid;
+  }
   override groundAt(x: number, z: number, maxY: number) {
     let best: number | null = null; const b0 = this.base(x, z); if (b0 !== null && b0 <= maxY) best = b0;
     for (const b of this.near(x, z) as Solid[]) if (b.y1 <= maxY && (best === null || b.y1 > best) && x >= b.x0 && x <= b.x1 && z >= b.z0 && z <= b.z1 && (!b.hull && !b.round || inside(b, x, z))) best = b.y1;

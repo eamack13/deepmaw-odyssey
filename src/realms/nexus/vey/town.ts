@@ -1,36 +1,20 @@
-// Who lives where: every ordinary house in the new city, and what kind of house it is.
+// Who lives where: every ordinary house in the city, built from the one kind of house there is (look/build.ts, numbers in map.ts).
+import { house as stand, type Site } from '../look/build';
+import { moved } from '../own/move';
+import { GROUND } from '../places';
+import { KIT, roofOver } from './houses';
 import { HOUSES } from './map';
-import { house, KIT, roofOver, type HouseSpec } from './houses';
 import { KIND, type Glow } from './glow';
 import { P, type Mason } from './mason';
 
-const ROSE = 0xa86a66, CREAM = 0xc4b08a, RUST = 0x9a5a3c, BOTTLE = 0x48665a, BLUE = 0x5a7488, OCHRE = 0xb08a4a, SAND = 0xb09c80, MAUVE = 0x7e6a78, GREY = 0x8c8a86, MINT = 0x84a090;
-const SLATE = { s: 'slate' as const }, CLAY = { s: 'clay' as const }, SHING = { s: 'shingle' as const, c: 0x6a5e54 };
-type Look = Omit<HouseSpec, 'x0' | 'x1' | 'z0' | 'z1' | 'y' | 'h'>;
-const LOOK: Record<string, Look> = {
-  // Studio Row: eight thin houses that agree about nothing
-  row0: { seed: 1, faces: ['n', 's', 'w'], shut: ['e'], wall: ROSE, style: 'render', roof: SLATE, door: 0x2f5a52, bay: true, lean: [-0.012, 0], ridge: 'z' }, row1: { seed: 2, faces: ['n', 's'], shut: ['e', 'w'], wall: CREAM, style: 'timber', roof: CLAY, door: 0x7a2f2a, shop: { name: 'Cellos, Slowly', c: 0x4a3024 }, lean: [0.014, 0], ridge: 'z', rise: 3.8 },
-  row2: { seed: 3, faces: ['n', 's'], shut: ['e', 'w'], wall: RUST, style: 'brick', roof: SLATE, door: 0x2c3a4a, lean: [-0.02, 0.006], ridge: 'z', flower: true }, row3: { seed: 4, faces: ['n', 's', 'e'], shut: ['w'], wall: BOTTLE, style: 'render', roof: SHING, door: 0xc08a3a, shop: { name: 'Umbrellas Repaired (Too Many)', c: 0x34473e }, bay: false, ridge: 'x', dormers: 2 },
-  post0: { seed: 5, faces: ['n', 's', 'w'], shut: ['e'], wall: BLUE, style: 'plank', roof: SLATE, door: 0xd0a850, lean: [0.018, 0], ridge: 'z', from: 0 }, post1: { seed: 6, faces: ['n', 's'], shut: ['e', 'w'], wall: OCHRE, style: 'timber', roof: SLATE, shop: { name: 'Masks & Faces', c: 0x5a2a34 }, door: 0x3a2a44, ridge: 'x', dormers: 2, from: 2 },
-  post2: { seed: 7, faces: ['n', 's'], shut: ['e', 'w'], wall: MAUVE, style: 'render', roof: CLAY, door: 0x4a6a5a, bay: true, ridge: 'z', lean: [-0.016, 0], from: 2 }, post3: { seed: 8, faces: ['n', 's', 'e'], shut: ['w'], wall: 0x9a4a3a, style: 'brick', base: { s: 'brick' }, roof: SLATE, shop: { name: 'Post Office', c: 0x7a2420, awning: [0x8a2a26, 0xd8ccb0] }, door: 0x7a2420, ridge: 'x', dormers: 2 },
-  // the Market's south side
-  shop0: { seed: 11, faces: ['n', 's', 'w'], shut: ['e'], wall: SAND, style: 'timber', roof: CLAY, shop: { name: 'Bread', c: 0x6a4022, awning: [0xc89a4a, 0xe4d8bc] }, door: 0x4a3020, ridge: 'z' }, shop1: { seed: 12, faces: ['n', 's'], shut: ['e', 'w'], wall: BOTTLE, style: 'plank', roof: SLATE, shop: { name: 'Lamps & Wicks', c: 0x2a4a48, from: 2 }, door: 0x2a4a48, ridge: 'z', from: 2, lean: [0.02, 0] },
-  shop2: { seed: 13, faces: ['n', 's'], shut: ['e', 'w'], wall: ROSE, style: 'render', roof: SLATE, shop: { name: 'Clocks That Disagree', c: 0x4a2434, from: 4 }, ridge: 'x', dormers: 2, from: 3 }, shop3: { seed: 14, faces: ['n', 's'], shut: ['e', 'w'], wall: CREAM, style: 'timber', roof: SHING, shop: { name: 'Hats, Mostly', c: 0x34405a, from: 5, awning: [0x44587a, 0xd8d0bc] }, ridge: 'z', from: 4 },
-  shop4: { seed: 15, faces: ['n', 's', 'e'], shut: ['w'], wall: BLUE, style: 'render', roof: CLAY, shop: { name: 'Buttons', c: 0x6a5a2a, from: 6 }, ridge: 'z', from: 5 },
-  // the low backs of the Row, that open on the Market
-  back0: { seed: 21, faces: ['s', 'w'], shut: ['e'], wall: OCHRE, style: 'plank', roof: SHING, shop: { name: 'Eels', c: 0x2f4a40 }, ridge: 'x', dormers: 0, stacks: 0, rise: 1.3 }, back1: { seed: 22, faces: ['s'], shut: ['e', 'w'], wall: CREAM, style: 'timber', roof: SLATE, shop: { name: 'Second-Hand Weather', c: 0x3a4a5a, from: 1 }, ridge: 'x', dormers: 0, rise: 1.5, from: 1 }, back2: { seed: 23, faces: ['s', 'e'], shut: ['w'], wall: RUST, style: 'brick', roof: SHING, shop: { name: 'Cheese', c: 0x7a6430, from: 3 }, ridge: 'x', dormers: 0, stacks: 0, rise: 1.2, from: 3 },
-  yard0: { seed: 24, faces: ['s', 'w'], shut: ['e'], wall: MINT, style: 'plank', roof: SHING, shop: { name: 'Rope', c: 0x4a3a2a, from: 5 }, ridge: 'x', dormers: 0, stacks: 0, rise: 1.3, from: 5 }, yard1: { seed: 25, faces: ['s'], shut: ['e', 'w'], wall: MAUVE, style: 'render', roof: CLAY, shop: { name: 'Teeth & Keys Cut', c: 0x5a3040, from: 6 }, ridge: 'x', dormers: 0, rise: 1.1, from: 6 }, yard2: { seed: 26, faces: ['s', 'e'], shut: ['w'], wall: OCHRE, style: 'timber', roof: SHING, shop: { name: 'Fried Things', c: 0x8a3a24, from: 5 }, ridge: 'x', dormers: 0, rise: 1.4, from: 5 },
-  // the crooked fronts on the west side of the square
-  front0: { seed: 31, faces: ['e', 'w'], shut: ['s', 'n'], wall: MAUVE, style: 'timber', roof: SLATE, shop: { name: 'Prosser & Daughter, Lenses', c: 0x2c3444 }, door: 0x6a2f3a, ridge: 'x', lean: [0.02, 0.008], bay: true }, front1: { seed: 32, faces: ['e', 'w'], shut: ['s', 'n'], wall: OCHRE, style: 'render', roof: CLAY, door: 0x2f5a5a, ridge: 'z', dormers: 2, lean: [0.012, 0], flower: true }, front2: { seed: 33, faces: ['e', 'w', 's'], shut: ['n'], wall: BOTTLE, style: 'timber', roof: SLATE, shop: { name: 'Bells Without', c: 0x4a2a24 }, door: 0x8a6a2a, ridge: 'x', lean: [0.018, 0] },
-  paternoster: { seed: 34, faces: ['e', 'n', 'w'], shut: ['s'], wall: GREY, style: 'brick', base: { s: 'brick', c: 0x5a4a44 }, roof: SLATE, door: 0x2a2a30, ridge: 'z', stacks: 2, dormers: 0, rise: 3.6, lean: [0.006, 0] },
-  // Lantern Lane
-  lane0: { seed: 41, faces: ['n', 'w', 's'], wall: RUST, style: 'brick', roof: CLAY, noDoor: true, ridge: 'z', dormers: 0, glass: 0xff9440 }, lane1: { seed: 42, faces: ['n', 'e', 's'], wall: CREAM, style: 'timber', roof: SLATE, noDoor: true, ridge: 'z', dormers: 0, glass: 0xff9440 }, lane2: { seed: 43, faces: ['e', 's', 'w'], wall: SAND, style: 'timber', roof: SHING, shop: { name: 'The Cheese', c: 0x6a4a22, awning: [0xc87a3a, 0xe8dcc0], glow: 0xff9a48 }, door: 0x5a2a20, ridge: 'x', dormers: 2, glass: 0xff9440, lean: [0, 0.018] },
-  roof0: { seed: 51, faces: ['s', 'e', 'w'], wall: MAUVE, style: 'timber', flat: true, door: 0x7a3a2a, glass: 0xff9440 }, roof1: { seed: 52, faces: ['s', 'e', 'w'], wall: SAND, style: 'render', flat: true, door: 0x3a5a4a, glass: 0xff9440, flower: true }, roof2: { seed: 53, faces: ['s', 'e', 'w'], wall: BOTTLE, style: 'brick', flat: true, door: 0x8a6a3a, glass: 0xff9440 },
-  shed0: { seed: 61, faces: ['s', 'w', 'n'], shut: ['e'], wall: 0x4f7a78, style: 'plank', roof: SHING, door: 0xb85a3a, ridge: 'x', dormers: 0, glass: 0xffb060, flower: true, rise: 2.2 }, shed1: { seed: 62, faces: ['s', 'e', 'n'], shut: ['w'], wall: 0x6e6a5e, style: 'plank', base: { s: 'plank', c: 0x5a5046 }, roof: SHING, noDoor: true, ridge: 'x', dormers: 0, stacks: 0, rise: 1.6 },
-};
-export function town(M: Mason, G: Glow) {
-  for (const h of HOUSES) { G.wall(h.x0, h.x1, h.z0, h.z1, h.y + h.h).cover(h.x0 - 0.3, h.x1 + 0.3, h.z0 - 0.3, h.z1 + 0.3, h.y + h.h - 0.5); const q = LOOK[h.id]; if (q) { const y = h.y; house(M, G, { ...h, y, ...q }); } }
-  tidewatch(M, G);
+export function town(S: Site) {
+  for (const h of HOUSES) {
+    if (h.id === 'archive' || h.id === 'tidewatch') { S.glow.wall(h.x0, h.x1, h.z0, h.z1, h.y + h.h); S.W.box((h.x0 + h.x1) / 2, (h.z0 + h.z1) / 2, h.x1 - h.x0, h.z1 - h.z0, GROUND + h.y - 1, GROUND + h.y + h.h); }
+    S.glow.cover(h.x0 - 0.3, h.x1 + 0.3, h.z0 - 0.3, h.z1 + 0.3, h.y + h.h - 0.5); if (!h.fl) continue;
+    moved({ dx: 0, dz: 0, dy: h.y }, () => stand(S, h.flat ? { ...h, low: h.h } : h));
+    if (!h.flat) S.W.box((h.x0 + h.x1) / 2, (h.z0 + h.z1) / 2, h.x1 - h.x0, h.z1 - h.z0, GROUND + h.h, 90, 'barrier'); // nobody gets onto a pitched roof
+  }
+  tidewatch(S.M, S.glow);
 }
 /** the old tower at the end of the quay, with fourteen marks on it */
 function tidewatch(M: Mason, G: Glow) {
