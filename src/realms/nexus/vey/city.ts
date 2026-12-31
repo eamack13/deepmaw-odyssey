@@ -26,7 +26,11 @@ import { SCENES2, square, STANDING } from './square';
 import { market, STALLS } from './market';
 import { bureauHall, bureauOut } from './office';
 import { Mason, P } from './mason';
-import { HOR, Night, reflections, Water } from './night';
+import { reflections } from './night';
+import { Heaven, Sound } from '../look/out';
+import { whole } from '../look/repaint';
+import { C as COL } from '../look/palette';
+const HOR = new THREE.Color(COL.mist);
 import { rill, streets } from './streets';
 import { glass, halo, lit, pictures, U } from './stuff';
 import { lighthouse } from './tower';
@@ -40,7 +44,7 @@ interface Way { glow: THREE.Sprite; pane?: THREE.Mesh; open: (lit: number) => bo
 
 export class VeyPlaza extends Plaza {
   override readonly world: CityWorld = new CityWorld((x, z) => { const h = veyGround(x, z); return h === null ? null : G + h; });
-  private grey!: Grey; private M = new Mason(); readonly glow = new Glow(); private ways = new Map<DoorId, Way>(); private beamMat: THREE.ShaderMaterial | null = null; 
+  private grey!: Grey; private M = new Mason(whole); readonly glow = new Glow(); private ways = new Map<DoorId, Way>(); private beamMat: THREE.ShaderMaterial | null = null; 
   override floorOf(x: number, z: number) { return G + (veyGround(x, z) ?? 0); }
   override plankAt(x: number, y: number, z: number) { const p = placeAt(x, z); return p === 'rushpier' || p === 'walk' || p === 'pier' || p === 'observatory' || (p === 'inn' && x < -15.4) || (p === 'harbour' && z > 33) || y > G + 9; }
   override roomAt(x: number, y: number, z: number) { const p = placeAt(x, z); if (p === 'inn' && x < -15.4) return 0.58; if (p === 'bureau') return z < -25 ? 0.85 : 0.95; return y > G + 7 ? 1 : ({ studio: 0.62, market: 0.82, lane: 0.8, quay: 0.88, passage: 0.6 } as Record<string, number>)[p] ?? 1.05; }
@@ -55,10 +59,11 @@ export class VeyPlaza extends Plaza {
     ];
   }
 
+  /** what the water needn't hold: rain, blurs, shades */ private get unmirrored(): THREE.Object3D[] { return this.scene.children.filter((o) => (o as THREE.Points).isPoints || (o as THREE.LineSegments).isLineSegments || o.name === 'umbrellas' || o.name === 'rain'); }
   protected override air() {
     super.air(); const S = this.scene; this.sky.group.removeFromParent(); this.sea.mesh.removeFromParent();
-    const sky = new Night(), sea = new Water(this.quality === 'low' ? 8 : 18); this.sky = sky as unknown as typeof this.sky; this.sea = sea as unknown as typeof this.sea; S.add(sky.group, sea.mesh);
-    (S.background as THREE.Color).copy(HOR); S.fog = new THREE.FogExp2(HOR.getHex(), 0.0125); S.environment = reflections(this.renderer); S.environmentIntensity = 0.55;
+    const sky = new Heaven(), sea = new Sound(S, [...GROUNDS.filter((g) => !['pier', 'rushpier', 'walk', 'bridge'].includes(g.id)).map((g) => g.poly), ...STAIRS.map((q): P2[] => [[q.x0, q.z0], [q.x1, q.z0], [q.x1, q.z1], [q.x0, q.z1]])], !!this.calm, () => this.unmirrored); sea.quality = this.quality; this.sky = sky as unknown as typeof this.sky; this.sea = sea as unknown as typeof this.sea; S.add(sky.group, sea.mesh);
+    (S.background as THREE.Color).copy(HOR); S.fog = new THREE.FogExp2(HOR.getHex(), 0.0165); S.environment = reflections(this.renderer); S.environmentIntensity = 0.55;
     this.hemi.color.set(0x5f7fae); this.hemi.groundColor.set(0x171310); this.hemi.intensity = 0.62; this.moon.color.set(0x9fbcff); this.moon.intensity = 0.85; this.moon.position.set(-42, 34, -60);
     U.tL.value = this.glow.light; U.tD.value = this.glow.from; const g = glass(); (g.uniforms.fogColor.value as THREE.Color).copy(HOR); g.uniforms.fogDensity.value = 0.0125;
   }
@@ -123,7 +128,7 @@ export class VeyPlaza extends Plaza {
     g.box(-24.6, -26.6, 1.5, 1.7, 7.2, 0.2, 0xc87a3a, { walk: true }); g.box(-23.2, -26.4, 1.1, 1.1, 5, 1.15, 0x8a6a4a, { walk: true });
   }
   /** boats that ride at their ropes, each hung on its own */
-  private afloat: { g: THREE.Object3D; k: number; y: number }[] = []; private floats = new Mason();
+  private afloat: { g: THREE.Object3D; k: number; y: number }[] = []; private floats = new Mason(whole);
   private harbourThings() {
     C.harbour(this.M, this.glow, this.world, this.scene); quayLife(this.M, this.glow, this.world); lived(this.M, this.glow, this.world); this.hoop = [this.world.box(WHEEL.x, WHEEL.z, 3.6, 7.4, G + 2.35, G + 16), this.world.box(WHEEL.x, WHEEL.z, 3.6, 14.4, G + 4.8, G + 16)]; const F = this.floats, at: [number, number, number, number, number, boolean][] = [[-24, 40.6, 0.3, 4.6, 0x7a3a30, false], [-34.5, 41.4, -0.25, 6.4, 0x2f5a5f, true], [-52.6, 31, 1.4, 5, 0xa8843a, true], [-13, 38.8, 0.12, 3.8, 0x44546a, false], [28, -17.6, 0.06, 3.4, 0x6a3a4a, false], [50, -15.4, 3.2, 4, 0x3a5f4a, false]];
     at.forEach(([x, z, ry, l, c, mast], i) => { F.at(0, 0, 'boat' + i); F.push(new THREE.Matrix4().makeRotationY(ry)); C.boat(F, l, c, undefined, { mast, tarp: i % 2 ? 0x9a5a40 : 0x5a6a70 }); F.pop(); this.afloat.push({ g: new THREE.Group(), k: i * 1.7, y: HERE.sea - 0.16 }); this.afloat[i].g.position.set(x, 0, z); this.scene.add(this.afloat[i].g); });
@@ -193,7 +198,7 @@ export class VeyPlaza extends Plaza {
   protected override placeStairKey() { if (!this.skyStair) { this.placeSkyStair(false); return; } const k = this.pickups.find((p) => p.id === 'k7'); if (!k) return; const [x, y, z] = this.stairKey; k.pos.set(x, G + y, z); k.obj.position.set(x, G + y + 0.9, z); }
   protected override placeKit() { /* nothing from the old kits */ }
 
-  /** the wheel, the lift and the slide */ readonly rides = new Rides(); private moving = new Mason(); private slide: THREE.Mesh | null = null; private woken: ReturnType<typeof wakes> | null = null;
+  /** the wheel, the lift and the slide */ readonly rides = new Rides(); private moving = new Mason(whole); private slide: THREE.Mesh | null = null; private woken: ReturnType<typeof wakes> | null = null;
   private wheelG = new THREE.Group(); private cars: THREE.InstancedMesh | null = null; private lifts: THREE.Object3D[] = [];
   private hang(l: THREE.Mesh[]) {
     const w = this.wheelG; w.position.set(WHEEL.x, G + WHEEL.y, WHEEL.z); this.scene.add(w);
@@ -204,7 +209,7 @@ export class VeyPlaza extends Plaza {
     const r = this.rides, a = lit >= 5 ? r.wheel : 0.2; this.wheelG.rotation.x = a; for (const m of this.wheelG.children) m.visible = !/:(open|shut)$/.test(m.name) || /open$/.test(m.name) === lit >= 5;
     if (this.cars) { const m = new THREE.Matrix4(); for (let i = 0; i < WHEEL.cars; i++) { const b = a + (i / WHEEL.cars) * Math.PI * 2; m.makeRotationX(Math.sin(t * 0.9 + i * 1.7) * 0.05).setPosition(WHEEL.x, G + WHEEL.y + Math.cos(b) * WHEEL.r, WHEEL.z + Math.sin(b) * WHEEL.r); this.cars.setMatrixAt(i, m); } this.cars.instanceMatrix.needsUpdate = true; }
     const c = lit >= 3 ? r.climbed : 0; const seen = Math.hypot(this.camPos.x + 13, this.camPos.z + 13) < 48; this.lifts.forEach((m) => { m.visible = seen; const up = m.position.x < (LIFT.up + LIFT.down) / 2; m.position.y = G - LIFT.gap + (up ? c : (LIFT.top + LIFT.gap - c) % LIFT.gap); });
-    if (this.slide) this.slide.visible = lit >= 6; for (const q of this.woken?.list ?? []) q.o.visible = lit >= q.from && (q.until === undefined || lit < q.until); this.woken?.tick(t); const dry = Math.max(0, Math.min(1, lit - 12)); (this.sky as unknown as Night).clear(dry); this.rainMat.visible = dry < 0.5;
+    if (this.slide) this.slide.visible = lit >= 6; for (const q of this.woken?.list ?? []) q.o.visible = lit >= q.from && (q.until === undefined || lit < q.until); this.woken?.tick(t); const dry = Math.max(0, Math.min(1, lit - 12)); (this.sky as unknown as Heaven).clear(dry); this.rainMat.visible = dry < 0.5;
   }
   protected override buildDistricts() { this.ready = Promise.all([pictures(this.quality), this.M.raise(this.scene).then((l) => { for (const m of l) if (m.name.startsWith('stone:ground')) { m.userData.kind = 'ground'; this.pickables.push(m); } this.byLamp(l); this.nearby(l); }), this.moving.raise(this.scene).then((l) => { this.hang(l); this.bodies = l.filter((m) => /dress:|^signs?/.test(m.name)); for (const m of this.bodies) m.removeFromParent(); }), this.floats.raise(this.scene).then((l) => { for (const m of l) { const i = +(/boat(\d+)/.exec(m.name)?.[1] ?? -1); if (i >= 0) this.afloat[i].g.add(m); } }), ...this.people.map((p) => p.model.loaded), this.diverModel?.loaded]).catch((e) => console.warn(String(e))).then(() => this.finish()); this.peopleOut(); }
   /** stalls and lanterns come in two states; which one shows depends on the lamps */

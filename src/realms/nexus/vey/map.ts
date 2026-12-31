@@ -2,7 +2,7 @@
 // metres; heights are above Lamp Square. Everything here is data, so the tests can walk it without drawing it.
 export type P2 = [number, number];
 /** where the sea lies, against the square: the eighth step is always under it */
-export const TIDE = -1.0;
+export const TIDE = -0.7;
 const clamp = (v: number) => Math.max(0, Math.min(1, v)), ease = (v: number) => { const k = clamp(v); return k * k * (3 - 2 * k); };
 export const inPoly = (x: number, z: number, q: P2[]) => { let c = false; for (let i = 0, j = q.length - 1; i < q.length; j = i++) { const [a, b] = q[i], [e, f] = q[j]; if (b > z !== f > z && x < ((e - a) * (z - b)) / (f - b) + a) c = !c; } return c; };
 const segDist = (x: number, z: number, a: P2, b: P2) => { const ex = b[0] - a[0], ez = b[1] - a[1], l = ex * ex + ez * ez, t = l ? clamp(((x - a[0]) * ex + (z - a[1]) * ez) / l) : 0; return Math.hypot(x - a[0] - ex * t, z - a[1] - ez * t); };

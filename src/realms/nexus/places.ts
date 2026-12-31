@@ -33,7 +33,7 @@ type Places = typeof OLD;
 
 const NEW: Places = {
   light: { x: 0, z: 0, y: G + 44, foot: G, gallery: G + 42.1 },
-  sea: G - 1.0, gate: { z: 42 }, sky: { x: 17, z: -11.5 },
+  sea: G - 0.7, gate: { z: 42 }, sky: { x: 17, z: -11.5 },
   wren: { x: 2.7, z: 8, face: 0.1 }, painter: { x: 14.6, z: -2.6, face: -1.2 }, cass: { x: -3, z: 28.4, face: 0.4 },
   brine: { x: 26.5, z: 11.1, face: -2.36 }, counter: { x: 24.7, z: 9.3 }, mara: { x: 2.5, y: G - 1.05, z: 35.7 },
   wake: { x: 0.4, z: 32.2 }, cupboard: { x: 6.1, z: 4.4 }, wrenFresh: { x: 1.9, z: 27.2 },

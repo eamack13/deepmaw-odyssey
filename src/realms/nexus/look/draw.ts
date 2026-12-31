@@ -10,7 +10,7 @@ import { C } from './palette';
 export const KINDS = ['stone', 'plaster', 'tile', 'wood', 'paint', 'gold', 'cloth', 'leaf', 'pave', 'skin', 'block'] as const;
 export type Kind = (typeof KINDS)[number];
 /** paint of a kind, for the Mason. `lined`: louvres on a shutter, stripes on cloth */
-export const Q = (k: Kind, c: number, o: { glow?: number; lined?: boolean; turn?: boolean } = {}): Paint => ({ s: 'plain', c, r: KINDS.indexOf(k) * 0.2, m: o.lined ? 1 : 0, glow: o.glow, turn: o.turn });
+export const Q = (k: Kind, c: number, o: { glow?: number; lined?: boolean; turn?: boolean } = {}): Paint => ({ own: true, s: 'plain', c, r: KINDS.indexOf(k) * 0.2, m: o.lined ? 1 : 0, glow: o.glow, turn: o.turn });
 export const STONE = Q('stone', C.stone), BLOCK = Q('block', C.stone), PAVE = Q('pave', C.stone), TILE = Q('tile', C.tile), WOOD = Q('wood', C.wood), GREEN = Q('paint', C.green), SHUT = Q('paint', C.green, { lined: true }), GOLD = Q('gold', C.gold), LINEN = Q('cloth', C.linen), RED = Q('cloth', C.red), STRIPE = Q('cloth', C.linen, { lined: true }), LEAF = Q('leaf', C.leaf), LAMP = Q('stone', C.lamp, { glow: 235 });
 
 /** the canals lie this far below the paving */ export const DROP = 0.7;
@@ -22,8 +22,9 @@ const W = WATER.toFixed(2), G = GROUND.toFixed(2);
 const SKY = /* glsl */ `
 float fb(vec2 p) { return ns(p) * .55 + ns(p * 2.1 + 7.) * .29 + ns(p * 4.3 + 3.) * .16; }
 const vec3 MOON = vec3(.44, .36, -.82);
+uniform float uClear;
 vec3 skyAt(vec3 d) { float h = max(d.y, 0.); vec3 c = mix(${v3(C.skyLow, 0.95)}, ${v3(C.sky, 0.7)}, smoothstep(0., .22, h)); c = mix(c, ${v3(C.skyHigh, 0.75)}, smoothstep(.15, .8, h));
-  vec2 q = d.xz / (h + .22); float n = fb(q * 1.15 + vec2(uT * .006, 0.)), e = fb(q * 1.15 + vec2(uT * .006 + .22, -.16)); float cl = smoothstep(.26, .56, n); vec3 cc = mix(${v3(C.skyHigh, 1.3)}, ${v3(C.cloud, 0.9)}, smoothstep(-.12, .16, n - e)); cc = mix(cc, ${v3(C.under, 1.5)}, .55 * smoothstep(.5, .05, h)); c = mix(c, cc, cl * smoothstep(.0, .12, h) * .94);
+  vec2 q = d.xz / (h + .22); float n = fb(q * 1.15 + vec2(uT * .006, 0.)), e = fb(q * 1.15 + vec2(uT * .006 + .22, -.16)); float cl = smoothstep(.26, .56, n) * (1. - uClear); vec3 cc = mix(${v3(C.skyHigh, 1.3)}, ${v3(C.cloud, 0.9)}, smoothstep(-.12, .16, n - e)); cc = mix(cc, ${v3(C.under, 1.5)}, .55 * smoothstep(.5, .05, h)); c = mix(c, cc, cl * smoothstep(.0, .12, h) * .94);
   float m = dot(normalize(d), normalize(MOON)); c += ${v3(C.moon, 0.32)} * pow(max(m, 0.), 24.) + ${v3(C.moon, 1.6)} * smoothstep(.9988, .9992, m) * (1. - cl * .92);
   vec2 st = floor(d.xz / (h + .3) * 60.); float s = step(.992, h12(st)); c += vec3(.5) * s * (1. - cl) * smoothstep(.15, .5, h) * smoothstep(.5, .1, length(fract(d.xz / (h + .3) * 60.) - .5)); return c; }
 `;
@@ -40,7 +41,7 @@ vec3 shade(vec3 base, vec3 n, vec3 v, float gloss, float open) {
 `;
 
 export const splash = { /** how much of J is on him, 0..1 */ uGore: { value: 0 }, uGoreC: { value: new THREE.Color(C.blood) } };
-const R0 = { uRes: { value: new THREE.Vector2(1, 1) }, tMir: { value: null as THREE.Texture | null }, uMir: { value: 0 }, uCalm: { value: 1 }, tShore: { value: null as THREE.Texture | null }, uSh: { value: new THREE.Vector4(-80, -80, 1 / 160, 1 / 160) } };
+const R0 = { uRes: { value: new THREE.Vector2(1, 1) }, tMir: { value: null as THREE.Texture | null }, uMir: { value: 0 }, uCalm: { value: 1 }, uClear: { value: 0 }, tShore: { value: null as THREE.Texture | null }, uSh: { value: new THREE.Vector4(-80, -80, 1 / 160, 1 / 160) } };
 
 /** everything solid */
 let solid: THREE.ShaderMaterial | null = null;
@@ -159,17 +160,17 @@ void main() { vec2 p = vWP.xz; vec3 toC = cameraPosition - vWP; float dist = len
   reflect(R: THREE.WebGLRenderer, scene: THREE.Scene, cam: THREE.PerspectiveCamera, quality: string, hide: THREE.Object3D[]) {
     if (quality === 'low' || !this.on) { R0.uMir.value = 0; return; } const z = R.getDrawingBufferSize(new THREE.Vector2()), k = quality === 'high' ? 0.7 : 0.5, w = Math.max(2, Math.floor(z.x * k)), h = Math.max(2, Math.floor(z.y * k));
     if (!this.rt) { this.rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType }); R0.tMir.value = this.rt.texture; } else if (this.rt.width !== w || this.rt.height !== h) this.rt.setSize(w, h);
-    const c = this.cam, d = new THREE.Vector3(); cam.updateMatrixWorld(); cam.getWorldDirection(d); const p = cam.position; c.position.set(p.x, 2 * WATER - p.y, p.z); c.up.set(0, -1, 0); // turned over
-    { const up = new THREE.Vector3(0, 1, 0).applyQuaternion(cam.quaternion); c.up.set(up.x, -up.y, up.z); } c.lookAt(p.x + d.x, 2 * WATER - (p.y + d.y), p.z + d.z); c.far = cam.far; c.projectionMatrix.copy(cam.projectionMatrix); c.updateMatrixWorld();
+    const c = this.cam, d = new THREE.Vector3(); cam.updateMatrixWorld(); cam.getWorldDirection(d); const p = cam.position; const L = this.mesh.position.y; c.position.set(p.x, 2 * L - p.y, p.z); c.up.set(0, -1, 0); // turned over
+    { const up = new THREE.Vector3(0, 1, 0).applyQuaternion(cam.quaternion); c.up.set(up.x, -up.y, up.z); } c.lookAt(p.x + d.x, 2 * L - (p.y + d.y), p.z + d.z); c.far = cam.far; c.projectionMatrix.copy(cam.projectionMatrix); c.updateMatrixWorld();
     this.m.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(c.projectionMatrix).multiply(c.matrixWorldInverse);
     // cut away what's under the surface
-    const pl = new THREE.Plane(new THREE.Vector3(0, 1, 0), -WATER + 0.02).applyMatrix4(c.matrixWorldInverse), cp = new THREE.Vector4(pl.normal.x, pl.normal.y, pl.normal.z, pl.constant), P = c.projectionMatrix.elements, q = new THREE.Vector4((Math.sign(cp.x) + P[8]) / P[0], (Math.sign(cp.y) + P[9]) / P[5], -1, (1 + P[10]) / P[14]); cp.multiplyScalar(2 / cp.dot(q)); P[2] = cp.x; P[6] = cp.y; P[10] = cp.z + 1; P[14] = cp.w; c.projectionMatrixInverse.copy(c.projectionMatrix).invert();
+    const pl = new THREE.Plane(new THREE.Vector3(0, 1, 0), -L + 0.02).applyMatrix4(c.matrixWorldInverse), cp = new THREE.Vector4(pl.normal.x, pl.normal.y, pl.normal.z, pl.constant), P = c.projectionMatrix.elements, q = new THREE.Vector4((Math.sign(cp.x) + P[8]) / P[0], (Math.sign(cp.y) + P[9]) / P[5], -1, (1 + P[10]) / P[14]); cp.multiplyScalar(2 / cp.dot(q)); P[2] = cp.x; P[6] = cp.y; P[10] = cp.z + 1; P[14] = cp.w; c.projectionMatrixInverse.copy(c.projectionMatrix).invert();
     R0.uMir.value = 0; const was = hide.map((o) => o.visible), tm = R.toneMapping; this.mesh.visible = false; hide.forEach((o) => (o.visible = false)); R.toneMapping = THREE.NoToneMapping; const au = R.shadowMap.autoUpdate; R.shadowMap.autoUpdate = false; R.setRenderTarget(this.rt); R.clear(); R.render(scene, c); R.setRenderTarget(null); R.shadowMap.autoUpdate = au; R.toneMapping = tm; this.mesh.visible = true; hide.forEach((o, i) => (o.visible = was[i])); R0.uMir.value = 1;
   }
   dispose() { this.rt?.dispose(); R0.tMir.value = null; R0.uMir.value = 0; }
 }
 /** the sky, all round */
-export function dome(scene: THREE.Scene) { const m = new THREE.Mesh(new THREE.SphereGeometry(200, 32, 16), new THREE.ShaderMaterial({ name: 'dome', side: THREE.BackSide, depthWrite: false, uniforms: { ...U }, vertexShader: 'varying vec3 vWP; varying vec3 vD; void main() { vD = position; vWP = position; gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.); gl_Position.z = gl_Position.w * .99999; }', fragmentShader: `varying vec3 vD; ${HEAD} ${SKY} void main() { gl_FragColor = vec4(skyAt(normalize(vD)), 1.);
+export function dome(scene: THREE.Scene) { const m = new THREE.Mesh(new THREE.SphereGeometry(200, 32, 16), new THREE.ShaderMaterial({ name: 'dome', side: THREE.BackSide, depthWrite: false, uniforms: { ...U, uClear: R0.uClear }, vertexShader: 'varying vec3 vWP; varying vec3 vD; void main() { vD = position; vWP = position; gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.); gl_Position.z = gl_Position.w * .99999; }', fragmentShader: `varying vec3 vD; ${HEAD} ${SKY} void main() { gl_FragColor = vec4(skyAt(normalize(vD)), 1.);
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
 }` })); m.frustumCulled = false; m.renderOrder = -10; m.name = 'dome'; scene.add(m); return m; }
