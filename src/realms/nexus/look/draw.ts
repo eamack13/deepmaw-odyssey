@@ -11,7 +11,7 @@ export const KINDS = ['stone', 'plaster', 'tile', 'wood', 'paint', 'gold', 'clot
 export type Kind = (typeof KINDS)[number];
 /** paint of a kind, for the Mason. `lined`: louvres on a shutter, stripes on cloth */
 export const Q = (k: Kind, c: number, o: { glow?: number; lined?: boolean; turn?: boolean } = {}): Paint => ({ own: true, s: 'plain', c, r: KINDS.indexOf(k) * 0.2, m: o.lined ? 1 : 0, glow: o.glow, turn: o.turn });
-export const STONE = Q('stone', C.stone), BLOCK = Q('block', C.stone), PAVE = Q('pave', C.stone), TILE = Q('tile', C.tile), WOOD = Q('wood', C.wood), GREEN = Q('paint', C.green), SHUT = Q('paint', C.green, { lined: true }), GOLD = Q('gold', C.gold), LINEN = Q('cloth', C.linen), RED = Q('cloth', C.red), STRIPE = Q('cloth', C.linen, { lined: true }), LEAF = Q('leaf', C.leaf), LAMP = Q('stone', C.lamp, { glow: 235 });
+export const STONE = Q('stone', C.stone), BLOCK = Q('block', C.stone), PAVE = Q('pave', C.stone), TILE = Q('tile', C.tile), WOOD = Q('wood', C.wood), DECK = Q('wood', C.deck), GREEN = Q('paint', C.green), SHUT = Q('paint', C.green, { lined: true }), GOLD = Q('gold', C.gold), LINEN = Q('cloth', C.linen), RED = Q('cloth', C.red), STRIPE = Q('cloth', C.linen, { lined: true }), LEAF = Q('leaf', C.leaf), LAMP = Q('stone', C.lamp, { glow: 235 });
 
 /** the canals lie this far below the paving */ export const DROP = 0.7;
 export const WATER = GROUND - DROP;

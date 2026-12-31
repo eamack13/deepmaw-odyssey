@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { GROUND } from '../places';
 import * as B from '../look/build';
-import { BLOCK, PAVE, STONE, WOOD } from '../look/draw';
+import { BLOCK, DECK, PAVE, STONE, WOOD } from '../look/draw';
 import { cut } from './grey';
 import { rng } from './houses';
 import { BRIDGES, GROUNDS, inPoly, LINE, onBridge, RILL, RILL2, STAIRS, stairAt, steps, veyGround, type Ground, type P2 } from './map';
@@ -32,7 +32,7 @@ export function streets(S: B.Site) {
 }
 /** the top of one island, in slabs small enough that the Hill can bend */
 function paving(M: Mason, g: Ground, order: number) {
-  const X = g.poly.map((p) => p[0]), Z = g.poly.map((p) => p[1]), c = g.id === 'lane' ? 1 : 8.5, lift = -order * 0.0025, pier = PIER.includes(g.id), q: Paint = pier ? WOOD : PAVE;
+  const X = g.poly.map((p) => p[0]), Z = g.poly.map((p) => p[1]), c = g.id === 'lane' ? 1 : 8.5, lift = -order * 0.0025, pier = PIER.includes(g.id), q: Paint = pier ? DECK : PAVE;
   for (let x = Math.floor(Math.min(...X) / c) * c; x < Math.max(...X); x += c) for (let z = Math.floor(Math.min(...Z) / c) * c; z < Math.max(...Z); z += c) {
     const p = cut(g.poly, x, x + c, z, z + c); if (p.length < 3) continue; M.at(x, z, 'ground:' + Math.round(x / 45) + ',' + Math.round(z / 45));
     const v = p.map(([a, b]): V3 => [a, GROUND + g.h(a, b) + lift, b]), along: V3 | undefined = pier ? (g.id === 'pier' ? [0.98, 0, 0.2] : [1, 0, 0]) : undefined;

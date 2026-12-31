@@ -4,6 +4,7 @@
 export const C = {
   // the six
   stone: 0xa89f8a, rose: 0x94705f, ochre: 0x9c8252, cream: 0xa89d82, terra: 0x7d5342, tile: 0x5e3a30, wood: 0x2f251f, green: 0x26392f, gold: 0x9a7b3c,
+  /** boards that have been walked on and rained on until they went silver */ deck: 0x6b6053,
   /** tinted later */ plain: 0xffffff,
   // cloth, and domes
   linen: 0xb9ae92, red: 0x6e2420, copper: 0x486257,
