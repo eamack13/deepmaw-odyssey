@@ -1,5 +1,6 @@
 // What there is to do in the city that isn't an errand: the inn, its dog and its piano, the room upstairs, and people to nod to.
 // None of it is ever asked for, or counted.
+import { kind } from '../look/dust';
 import * as THREE from 'three';
 import type { GameState } from '../../../state/gamestate';
 import { worldLight } from '../../../systems/light';
@@ -54,7 +55,7 @@ export class Home {
     const D = this.h.D, s = this.h.save(), f = s.odyssey.flags, A = D.audio, S = this.h.scenes;
     if (id === 'r_bess') { this.bar(); return true; }
     if (id.startsWith('r_')) { const k = id.slice(2) as RegId, t = this.next(k); if (t) { if (this.h.float(id, t)) this.spoke(k, t); } else this.h.float(id, NODS[k][this.nod++ % 2]); this.gap = Math.max(this.gap, 12); return true; }
-    if (id === 'dog') { const n = Number(f.dogPats ?? 0) + 1; f.dogPats = n; this.h.dirty(); A.tone(A.midi(38), 0.28, 'triangle', 0.05, -30, 0); A.noise(0.5, 0.02, 240, 0.8, 'lowpass', 0, 0.2); this.h.float('dog', ['The tail goes once.', 'It sighs, the way people do in the bath.', 'It opens one eye. You’ve passed.', 'It moves over about an inch. That’s a lot.', 'It was asleep. It’s decided it doesn’t mind.'][n % 5]); return true; }
+    if (id === 'dog') { const n = Number(f.dogPats ?? 0) + 1; f.dogPats = n; kind(f, 1); this.h.dirty(); A.tone(A.midi(38), 0.28, 'triangle', 0.05, -30, 0); A.noise(0.5, 0.02, 240, 0.8, 'lowpass', 0, 0.2); this.h.float('dog', ['The tail goes once.', 'It sighs, the way people do in the bath.', 'It opens one eye. You’ve passed.', 'It moves over about an inch. That’s a lot.', 'It was asleep. It’s decided it doesn’t mind.'][n % 5]); return true; }
     if (id === 'piano') { this.note(Math.floor(Math.random() * 8)); return true; }
     if (id === 'mirror') { this.h.wardrobe(); return true; }
     if (id === 'windowseat') { this.h.sit([-16.22 + AT.dx, 23.4 + AT.dz], -Math.PI / 2, [-17 + AT.dx, 23.4 + AT.dz]); return true; } if (id === 'upwindow') { this.h.sit([-17.05 + AT.dx, 22 + AT.dz], Math.PI / 2, [-17.05 + AT.dx, 22 + AT.dz]); return true; } if (id === 'yourbed') { this.h.float('yourbed', ['You lie down in the helmet. It clonks. You get up.', 'It’s been made. You didn’t make it.', 'You’re not tired. The bed says that’s what they all say.'][this.nod++ % 3]); return true; }

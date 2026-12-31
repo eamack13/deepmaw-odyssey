@@ -13,7 +13,7 @@ let cache: { key: string; cv: HTMLCanvasElement } | null = null;
 export function portraitCanvas(s: GameState, w = 440, h = 560): HTMLCanvasElement {
   // once you've been finished (src/story/sitting.ts) it's the picture of whoever you were that day, whatever you do since
   const done = s.odyssey.flags.painterDone, thumb = !!s.odyssey.flags.painterThumb; let spec = portraitSpec(s); if (typeof done === 'string') try { spec = JSON.parse(done) as PortraitSpec; } catch { /* a spoiled snapshot: the living one will do */ }
-  const key = JSON.stringify([done ? 1 : 0, thumb, spec.seed, spec.weights, spec.traits, spec.cracks.length, spec.form, spec.pal.accent, w, h, spec.name]);
+  const key = JSON.stringify([spec.dust, done ? 1 : 0, thumb, spec.seed, spec.weights, spec.traits, spec.cracks.length, spec.form, spec.pal.accent, w, h, spec.name]);
   if (cache && cache.key === key) return cache.cv;
   const cv = document.createElement('canvas');
   cv.width = w; cv.height = h;
@@ -22,8 +22,9 @@ export function portraitCanvas(s: GameState, w = 440, h = 560): HTMLCanvasElemen
   return cv;
 }
 
-export function paintSpec(ctx: CanvasRenderingContext2D, w: number, h: number, p: PortraitSpec, t: number) {
-  const P = p.pal, E = p.expr;
+export function paintSpec(ctx: CanvasRenderingContext2D, w: number, h: number, p: PortraitSpec, t: number, look?: readonly [number, number]) {
+  const D = p.dust ?? 0; if (D > 1) p = { ...p, pal: { ...p.pal, brass: mix(p.pal.brass, '#15100d', D > 3 ? 0.82 : D > 2 ? 0.62 : 0.12), frame: mix(p.pal.frame, '#15100d', D > 3 ? 0.7 : D > 2 ? 0.45 : 0), bg0: mix(p.pal.bg0, '#060406', D > 2 ? 0.6 : 0.15), bg1: mix(p.pal.bg1, '#0a0507', D > 2 ? 0.7 : 0.15), suit: mix(p.pal.suit, '#1a1214', D > 4 ? 0.65 : D > 2 ? 0.3 : 0), suitDark: mix(p.pal.suitDark, '#0a0608', D > 2 ? 0.5 : 0), glow: mix(p.pal.glow, '#5a1410', D > 2 ? 0.65 : 0.1), fish: mix(p.pal.fish, '#8d8a80', D > 3 ? 0.75 : 0), fishDark: mix(p.pal.fishDark, '#1c1a1c', D > 3 ? 0.8 : 0), belly: mix(p.pal.belly, '#b9b2a2', D > 3 ? 0.7 : 0) }, expr: { ...p.expr, lid: 0, tear: 0, sparkle: 0, gazeX: p.expr.gazeX * (D > 1 ? 0 : 1), gazeY: 0, pupil: D > 3 ? -0.6 : 0.1, tilt: D > 4 ? 0.34 : p.expr.tilt } };
+  const P = p.pal, E = { ...p.expr, ...(D > 1 && look ? { gazeX: look[0], gazeY: look[1] } : {}) }; p = { ...p, expr: E };
   ctx.save();
   const fw = Math.round(w * 0.06);
   // ---------- frame ----------
@@ -59,6 +60,7 @@ export function paintSpec(ctx: CanvasRenderingContext2D, w: number, h: number, p
   const hg = ctx.createRadialGradient(X(0.5), Y(0.4), 0, X(0.5), Y(0.4), S(0.55));
   hg.addColorStop(0, hexA(P.glow, 0.45)); hg.addColorStop(1, hexA(P.glow, 0));
   ctx.fillStyle = hg; ctx.fillRect(ix, iy, iw, ih);
+  if (D > 2) behind(ctx, X, Y, S, p.seed);
   // stars of the Small World sit behind the head
   for (const m of p.marks) if (m.kind === 'star') { star(ctx, X(m.x), Y(m.y), S(0.012) * m.s, m.col, 0.9); }
 
@@ -87,7 +89,7 @@ export function paintSpec(ctx: CanvasRenderingContext2D, w: number, h: number, p
   // bubbles
   ctx.strokeStyle = 'rgba(220,250,255,0.5)'; ctx.lineWidth = 1;
   for (let i = 0; i < 7; i++) { const bx = hx + Math.sin(i * 2.3 + p.seed) * hr * 0.6, by = hy + hr * 0.7 - ((i * 0.27 + t * 0.15) % 1) * hr * 1.5; ctx.beginPath(); ctx.arc(bx, by, S(0.006) + (i % 3) * S(0.004), 0, TAU); ctx.stroke(); }
-  drawFish(ctx, hx, hy + S(0.01), S(0.36), p, t);
+  if (D > 4) tenant(ctx, hx, hy, hr, E, t); else drawFish(ctx, hx, hy + S(0.01), S(0.36), p, t);
   // helmet marks: rust, salt
   for (const m of p.marks) if ((m.kind === 'rust' || m.kind === 'salt') && Math.hypot(X(m.x) - hx, Y(m.y) - hy) < hr) blot(ctx, X(m.x), Y(m.y), S(0.012) * m.s, m.col, m.kind === 'salt' ? 0.55 : 0.4);
   ctx.restore();
@@ -99,6 +101,7 @@ export function paintSpec(ctx: CanvasRenderingContext2D, w: number, h: number, p
   ctx.strokeStyle = 'rgba(255,255,255,0.45)'; ctx.lineWidth = S(0.012); ctx.beginPath(); ctx.arc(hx, hy, hr * 0.82, -2.6, -1.9); ctx.stroke();
   ctx.strokeStyle = 'rgba(255,255,255,0.18)'; ctx.lineWidth = S(0.02); ctx.beginPath(); ctx.arc(hx, hy, hr * 0.7, 0.4, 0.9); ctx.stroke();
 
+  if (D > 4) fingers(ctx, hx, hy, hr);
   // ---------- body marks ----------
   for (const m of p.marks) {
     const x = X(m.x), y = Y(m.y), sz = S(0.012) * m.s;
@@ -114,6 +117,7 @@ export function paintSpec(ctx: CanvasRenderingContext2D, w: number, h: number, p
       case 'ribbon': ctx.fillStyle = 'rgba(10,10,12,0.9)'; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + S(0.04), y + S(0.08)); ctx.lineTo(x + S(0.015), y + S(0.07)); ctx.lineTo(x - S(0.01), y + S(0.09)); ctx.closePath(); ctx.fill(); break;
     }
   }
+  if (D > 0) { ctx.fillStyle = '#7d0d12'; for (const [u, v, r] of D > 2 ? [[0.655, 0.7, 0.013], [0.64, 0.722, 0.006], [0.69, 0.69, 0.008], [0.37, 0.71, 0.01], [0.42, 0.78, 0.007], [0.6, 0.83, 0.012]] : [[0.655, 0.7, 0.0105]]) { blot(ctx, X(u), Y(v), S(r), '#7d0d12', 0.95); if (D > 2) ctx.fillRect(X(u) - S(r * 0.22), Y(v), S(r * 0.44), S(r * 6)); } ctx.fillStyle = 'rgba(255,170,150,0.6)'; ctx.beginPath(); ctx.arc(X(0.652), Y(0.698), S(0.0025), 0, TAU); ctx.fill(); }
   ctx.restore(); // tilt
 
   // ---------- cracks of refracted light (one per loop) ----------
@@ -128,6 +132,7 @@ export function paintSpec(ctx: CanvasRenderingContext2D, w: number, h: number, p
   // ---------- hidden letters in the brushwork (ARG) ----------
   ctx.font = `600 ${Math.max(7, S(0.024))}px "IBM Plex Mono", monospace`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   for (const l of p.hidden) { ctx.fillStyle = hexA(P.glow, l.a); ctx.fillText(l.ch, X(l.x), Y(l.y)); }
+  if (D > 2) seep(ctx, X, Y, S, p.seed, D);
   // varnish vignette
   const vg = ctx.createRadialGradient(X(0.5), Y(0.45), S(0.3), X(0.5), Y(0.5), S(0.85));
   vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(10,5,0,0.55)');
@@ -188,16 +193,45 @@ function drawFish(ctx: CanvasRenderingContext2D, cx: number, cy: number, L: numb
   const bIn = ey - er * (1.35 + E.browInner * 0.6 - E.brow * 0.5), bOut = ey - er * (1.3 - E.brow * 0.2 - E.browInner * 0.2);
   ctx.beginPath(); ctx.moveTo(ex - er * 1.1, bIn); ctx.quadraticCurveTo(ex, Math.min(bIn, bOut) - er * 0.25, ex + er * 1.1, bOut); ctx.stroke();
   // mouth at the nose
-  const mx = -L * 0.38, my = H * 0.08;
+  const mx = -L * 0.38, my = H * 0.08, D = p.dust ?? 0;
+  if (D > 1) grin(ctx, mx, my, L, H, er, D, shade(P.fishDark, 0.6)); else {
   ctx.strokeStyle = shade(P.fishDark, 0.6); ctx.lineWidth = er * 0.22;
   ctx.beginPath(); ctx.moveTo(mx, my); ctx.quadraticCurveTo(mx + L * 0.06, my - E.mouth * H * 0.18, mx + L * 0.12, my - E.mouth * H * 0.05); ctx.stroke();
   if (E.mouthOpen > 0.1) { ctx.fillStyle = 'rgba(20,10,20,0.7)'; ctx.beginPath(); ctx.ellipse(mx + L * 0.03, my + H * 0.02, L * 0.025, H * 0.05 * E.mouthOpen, 0, 0, TAU); ctx.fill(); }
+  }
   // the lure of the deeper forms
   if (p.form >= 3) { ctx.strokeStyle = P.fishDark; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-L * 0.15, -H * 0.4); ctx.quadraticCurveTo(-L * 0.3, -H * 0.95, -L * 0.42, -H * 0.62); ctx.stroke(); const g = ctx.createRadialGradient(-L * 0.42, -H * 0.6, 0, -L * 0.42, -H * 0.6, L * 0.08); g.addColorStop(0, 'rgba(255,243,176,1)'); g.addColorStop(1, 'rgba(255,243,176,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(-L * 0.42, -H * 0.6, L * 0.08, 0, TAU); ctx.fill(); }
   // a tear, held in the water as a bright bead
   if (E.tear > 0) { ctx.fillStyle = `rgba(200,240,255,${0.5 + E.tear})`; ctx.beginPath(); ctx.arc(ex - er * 0.2, ey + er * 1.5 + ((t * 0.3) % 1) * er, er * 0.25, 0, TAU); ctx.fill(); }
   ctx.restore();
 }
+
+/** a smile that goes on past where it should have stopped. Later, what it was keeping in */
+function grin(ctx: CanvasRenderingContext2D, x: number, y: number, L: number, H: number, er: number, D: number, col: string) {
+  const at = (k: number, open: number): [number, number] => [x + L * (D > 3 ? 0.5 : 0.36) * k, y + H * (0.05 + open * Math.sin(k * Math.PI) * 0.34) - H * 0.34 * k * k * (D > 3 ? 1.1 : 1)], line = (open: number, go = true) => { for (let i = 0; i <= 16; i++) { const [a, b] = at(i / 16, open); if (go && !i) ctx.moveTo(a, b); else ctx.lineTo(a, b); } };
+  if (D > 3) { ctx.fillStyle = '#12060a'; ctx.beginPath(); line(0); for (let i = 16; i >= 0; i--) ctx.lineTo(...at(i / 16, 1)); ctx.fill(); const n = 15; for (const [from, to] of [[0, 1], [1, 0]] as const) for (let i = 1; i < n; i++) { const k = i / n, w = 0.026, [ax, ay] = at(k - w, from), [bx, by] = at(k + w, from), [cx, cy] = at(k + 0.012, from + (to - from) * (0.72 + 0.26 * Math.sin(i * 5.3))); ctx.fillStyle = i % 3 ? '#e6dcc0' : '#cdbb92'; ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(cx, cy); ctx.lineTo(bx, by); ctx.fill(); } }
+  ctx.strokeStyle = col; ctx.lineWidth = er * 0.22; ctx.beginPath(); line(0); if (D > 3) line(1); ctx.stroke(); const [ex, ey] = at(1, 0); ctx.beginPath(); ctx.arc(ex, ey, er * 0.45, -0.5, 1.6); ctx.stroke();
+}
+/** it's darker behind him than it was. Something tall has been painted out, and hasn't gone */
+function behind(ctx: CanvasRenderingContext2D, X: (u: number) => number, Y: (v: number) => number, S: (u: number) => number, seed: number) {
+  const g = ctx.createRadialGradient(X(0.5), Y(0.4), S(0.12), X(0.5), Y(0.42), S(0.75)); g.addColorStop(0, 'rgba(4,2,4,0.2)'); g.addColorStop(0.5, 'rgba(4,2,4,0.82)'); g.addColorStop(1, 'rgba(4,2,4,0.5)'); ctx.fillStyle = g; ctx.fillRect(X(0), Y(0), S(1), Y(1) - Y(0));
+  const k = seed % 2 ? 1 : -1, c = 0.5 + 0.31 * k; ctx.fillStyle = 'rgba(38,14,16,0.75)'; ctx.beginPath(); ctx.ellipse(X(c), Y(0.15), S(0.055), S(0.085), 0.2 * k, 0, TAU); ctx.fill(); ctx.beginPath(); ctx.moveTo(X(c - 0.03), Y(0.2)); ctx.quadraticCurveTo(X(c - 0.15), Y(0.3), X(c - 0.12), Y(1)); ctx.lineTo(X(c + 0.12), Y(1)); ctx.quadraticCurveTo(X(c + 0.13), Y(0.3), X(c + 0.03), Y(0.2)); ctx.fill();
+}
+/** red, coming up through the varnish */
+function seep(ctx: CanvasRenderingContext2D, X: (u: number) => number, Y: (v: number) => number, S: (u: number) => number, seed: number, D: number) {
+  let q = (seed % 9973) + 7; const r = () => (q = (q * 16807) % 2147483647) / 2147483647; ctx.save(); ctx.globalCompositeOperation = 'multiply'; for (let i = 0; i < 5 + D * 3; i++) { const u = r(), l = 0.12 + r() * (D > 3 ? 0.7 : 0.4), w = S(0.004 + r() * 0.012), g = ctx.createLinearGradient(0, Y(0), 0, Y(l)); g.addColorStop(0, 'rgba(110,8,12,0.85)'); g.addColorStop(1, 'rgba(130,16,16,0.5)'); ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(X(u) - w * 2, Y(0)); ctx.quadraticCurveTo(X(u) - w * 0.5, Y(l * 0.3), X(u) - w * 0.5, Y(l)); ctx.arc(X(u), Y(l), w, Math.PI, 0, true); ctx.quadraticCurveTo(X(u) + w * 0.5, Y(l * 0.3), X(u) + w * 2, Y(0)); ctx.fill(); }
+  for (let i = 0; i < 4 + D * 2; i++) { const x = X(r()), y = Y(0.1 + r() * 0.9), z = S(0.02 + r() * 0.07), g = ctx.createRadialGradient(x, y, 0, x, y, z); g.addColorStop(0, 'rgba(120,20,20,0.55)'); g.addColorStop(1, 'rgba(120,20,20,0)'); ctx.fillStyle = g; ctx.fillRect(x - z, y - z, z * 2, z * 2); } ctx.restore();
+}
+/** no water, no fish. Whoever's in there now has had to fold up to do it */
+function tenant(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, E: PortraitSpec['expr'], t: number) {
+  const g = ctx.createRadialGradient(x, y - r * 0.1, r * 0.1, x, y, r); g.addColorStop(0, '#1c1013'); g.addColorStop(1, '#030203'); ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2);
+  const f = ctx.createRadialGradient(x - r * 0.1, y + r * 0.05, r * 0.1, x, y + r * 0.1, r * 0.85); f.addColorStop(0, 'rgba(196,184,160,0.95)'); f.addColorStop(0.65, 'rgba(120,104,90,0.75)'); f.addColorStop(1, 'rgba(20,10,12,0)'); ctx.save(); ctx.translate(x, y); ctx.rotate(-0.5); ctx.translate(-x, -y); ctx.fillStyle = f; ctx.beginPath(); ctx.ellipse(x, y + r * 0.12, r * 0.62, r * 0.98, 0, 0, TAU); ctx.fill();
+  for (const [ex, ey, er] of [[-0.24, -0.2, 0.17], [0.26, -0.27, 0.13], [0.05, -0.56, 0.06]] as const) { const cx = x + ex * r, cy = y + ey * r; const h = ctx.createRadialGradient(cx, cy, 0, cx, cy, er * r * 1.9); h.addColorStop(0, 'rgba(10,3,5,1)'); h.addColorStop(0.55, 'rgba(10,3,5,0.9)'); h.addColorStop(1, 'rgba(10,3,5,0)'); ctx.fillStyle = h; ctx.beginPath(); ctx.arc(cx, cy, er * r * 1.9, 0, TAU); ctx.fill(); ctx.fillStyle = '#f0e8d2'; ctx.beginPath(); ctx.arc(cx + E.gazeX * er * r * 0.5, cy + E.gazeY * er * r * 0.5, er * r * 0.34, 0, TAU); ctx.fill(); ctx.fillStyle = '#100406'; ctx.beginPath(); ctx.arc(cx + E.gazeX * er * r * 0.66, cy + E.gazeY * er * r * 0.66, er * r * 0.13, 0, TAU); ctx.fill(); }
+  const w = r * 0.92, top = (k: number) => y + r * (0.3 + 0.1 * Math.sin(k * 6)) - Math.abs(k) ** 2.4 * r * 0.5, low = (k: number) => top(k) + r * 0.3 * (1 - k * k) + r * 0.02 * Math.sin(t); ctx.fillStyle = '#0c0305'; ctx.beginPath(); for (let i = -20; i <= 20; i++) ctx.lineTo(x + (i / 20) * w * 0.62, top(i / 20)); for (let i = 20; i >= -20; i--) ctx.lineTo(x + (i / 20) * w * 0.62, low(i / 20)); ctx.fill();
+  for (let i = -9; i <= 9; i++) { const k = i / 10, a = x + k * w * 0.62, q = r * 0.028, tall = low(k) - top(k); ctx.fillStyle = i % 4 ? '#ded3b6' : '#b9a67c'; ctx.beginPath(); ctx.roundRect(a - q, top(k), q * 1.8, tall * 0.5, q * 0.6); ctx.roundRect(a - q * 0.7, top(k) + tall * 0.53, q * 1.6, tall * 0.45, q * 0.6); ctx.fill(); } ctx.restore();
+}
+/** holding on to the rim, from inside */
+function fingers(ctx: CanvasRenderingContext2D, x: number, y: number, r: number) { ctx.lineCap = 'round'; for (const [a0, n] of [[0.62, 4], [2.35, 5]] as const) for (let i = 0; i < n; i++) { const a = a0 + i * 0.13, c = Math.cos(a), s = Math.sin(a), k = 0.76 - 0.05 * Math.sin(i * 1.7); for (const [w, col] of [[0.1, '#0a0405'], [0.075, '#b8ab92']] as const) { ctx.strokeStyle = col; ctx.lineWidth = r * w; ctx.beginPath(); ctx.moveTo(x + c * r * k, y + s * r * k); ctx.lineTo(x + c * r * 1.1, y + s * r * 1.08); ctx.stroke(); } ctx.fillStyle = '#4a1d1c'; ctx.beginPath(); ctx.ellipse(x + c * r * 1.1, y + s * r * 1.08, r * 0.03, r * 0.022, a, 0, TAU); ctx.fill(); } }
 
 function feather(ctx: CanvasRenderingContext2D, x: number, y: number, len: number, ang: number, col: string) {
   ctx.save(); ctx.translate(x, y); ctx.rotate(ang);

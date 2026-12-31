@@ -48,7 +48,9 @@ import { asked, guests, pickKnow, toAsk } from '../../story/facets';
 import { TABLE } from './after';
 import { LORE, LORE_BY_ID, relicLoreId } from '../../lore/entries';
 import { LedgerRoom } from './ledger';
-import { portraitCanvas, exportPortraitPNG } from '../../portrait/portrait';
+import { dustOf, kind, stepOf } from './look/dust';
+import { DUST_SCENES, dustScene } from './look/dusted';
+import { paintSpec, portraitCanvas, exportPortraitPNG } from '../../portrait/portrait';
 import { portraitSpec, describePortrait } from '../../portrait/spec';
 import { ODYSSEY_MOODS } from '../../engine/music';
 import { accountPanel } from './accountPanel';
@@ -124,7 +126,7 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
     if (bark || barkGap > 0 || !free()) return;
     for (const id of ['wren', 'cassius', 'painter', 'brine'] as const) {
       const sp = P3().spots.find((x) => x.id === id); if (!sp || !s.rel[id]?.met || barkCd[id] > 0) continue;
-      if (id === 'painter' && !s.odyssey.flags.metPainter) continue;
+      if (id === 'painter' && !s.odyssey.flags.metPainter) continue; if (id === 'wren' && stepOf(s.odyssey.flags) > 1 && Math.random() < 0.8) { barkCd.wren = 45; continue; }
       const d = Math.hypot(sp.pos.x - P.x, sp.pos.z - P.z); if (d < 2.6 || d > 6.5) continue;
       const said = s.loops > 0 && s.refraction.recognised === s.loops ? (s.refraction.plan?.bends ?? []).map((b) => GOSSIP[b]).filter((q) => q?.[0] === id).map((q) => q[1]) : []; // what's different this time comes first, and often
       const pool = (said.length && (!barkLast[id] || Math.random() < 0.5) ? said : BARKS[id](s.odyssey.lampsLit)).filter((l) => l !== barkLast[id]); if (!pool.length) continue; const text = pool[Math.floor(Math.random() * pool.length)];
@@ -161,7 +163,7 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
   }
   const home = new Home({ ride: (id) => { const r = (P3() as unknown as Partial<VeyPlaza>).rides; if (!r || r.on) return; P.target = null; r.start(id, [P.x, P.y, P.z]); if (id === 'wheel') cam.yaw = Math.PI / 2; D.audio.noise(0.12, 0.05, 300, 0.8, 'lowpass'); }, lit: () => s.odyssey.lampsLit, D, save: () => s, at: () => P, free: () => free() && !eve.on, busy: () => !!bark, spot: (id) => P3().spots.find((q) => q.id === id)?.pos ?? null, get scenes() { return EXTRA; }, scene: (id) => startScene(id), wardrobe: () => { back = null; panel = 'wardrobe'; }, dirty: () => game.markDirty(), root: () => P3().scene,
     float: (id, text, at) => { bark = { id, text, t: 0, at: at?.clone(), long: Math.max(3.6, 1.6 + text.length * 0.055) }; return true; }, sit: (at, face, up) => { const b = B(); P.target = null; b.x = at[0]; b.z = at[1]; b.heading = face; risen = up; aims.sat = 0.01; cam.yaw = -Math.PI / 2 + 0.35; cam.pitch = LEVEL; },
-    mains: () => (['wren', 'cassius', 'painter', 'brine'] as const).filter((id) => s.rel[id]?.met && (id !== 'painter' || !!s.odyssey.flags.metPainter)).map((id) => ({ id, lines: [...(s.loops > 0 && s.refraction.recognised === s.loops ? (s.refraction.plan?.bends ?? []).map((b) => GOSSIP[b]).filter((q) => q?.[0] === id).map((q) => q[1]) : []), ...BARKS[id](s.odyssey.lampsLit)] })) });
+    mains: () => (['wren', 'cassius', 'painter', 'brine'] as const).filter((id) => s.rel[id]?.met && (id !== 'painter' || !!s.odyssey.flags.metPainter) && (id !== 'wren' || stepOf(s.odyssey.flags) < 2)).map((id) => ({ id, lines: [...(s.loops > 0 && s.refraction.recognised === s.loops ? (s.refraction.plan?.bends ?? []).map((b) => GOSSIP[b]).filter((q) => q?.[0] === id).map((q) => q[1]) : []), ...BARKS[id](s.odyssey.lampsLit)] })) });
   /** where he gets up to, from a seat you can't stand in */ let risen: [number, number] | null = null;
   let drawnAt = 0; // when the city was last drawn: its motion follows real time, whatever the screen's refresh rate
   let t = 0, dlg: DialogueRunner | null = null, reported = 0, panel: Panel = null, afterDlg: string[] = [];
@@ -207,7 +209,7 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
   /** the room at fourteen minutes past */
   function startWait() { eve.cut(() => { const pz = P3(); eve.on = { def: ROOM_STAGE, who: 'wren', stage: 'steps', t: 0 }; pz.waitStart(); pz.evening({ who: 'wren', def: ROOM_STAGE }); pz.snapCamera(); D.audio.musicSet(ODYSSEY_MOODS.studio); startScene(s.lore.found.includes('ROOM-1') ? 'wait_again' : 'wait_room'); }); }
   function endEvening() { eve.cut(() => { eve.on = null; P3().evening(null); P3().darkEnd(); P3().waitEnd(); P3().snapCamera(); D.audio.musicSet(ODYSSEY_MOODS.nexusLit); game.markDirty(); game.save(); }); }
-  function startScene(id: string) { const all = { ...SCENES, ...EXTRA, ...DARK_SCENES, ...WAIT_SCENES }; if (!all[id]) return; dlg = new DialogueRunner(s, all, id); reported = 0; P.target = null; P.pending = null; }
+  function startScene(id: string) { const all = { ...SCENES, ...EXTRA, ...DARK_SCENES, ...WAIT_SCENES, ...DUST_SCENES }; if (!all[id]) return; dlg = new DialogueRunner(s, all, id); reported = 0; P.target = null; P.pending = null; }
   /** a hidden note: its lore fragment, read aloud as a short scene and filed in the Archive */
   function readNote(id: string) {
     const n = NOTES.find((q) => q.id === id), e = n && LORE_BY_ID[n.lore]; if (!n || !e) return;
@@ -242,7 +244,8 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
     const R = room!, ctx = D.ctx, V = D.V; showGL(true); const g = getGL().renderer; R.cam.aspect = sizeGL(s.settings.quality); R.cam.updateProjectionMatrix(); if (sign >= 0) R.write(sign); const since = Math.max(0, Math.min(0.1, t - drawnAt)); drawnAt = t; R.update(since, t, { talking: !!dlg && dlg.line?.s === 'wren', close: sign >= 0 || roomKind === 'alone' ? 1 : 0, calm: !!s.settings.reducedMotion }); if (R.ready) { g.shadowMap.needsUpdate = true; g.render(R.scene, R.cam); } clear2D(ctx); D.setView(); const dark = Math.max(1 - roomT * 1.4, leaving); if (dark > 0) { ctx.fillStyle = `rgba(6,5,10,${Math.min(1, dark)})`; ctx.fillRect(0, 0, V.w, V.h); }
     if (dlg) { if (drawDialogue(D, s, dlg, t) === 'done') endDialogue(); else flush(); } else if (sign >= 0 && sign < 1) D.ui.txt('Hold Space to sign your name', V.w / 2, V.h - 40, 17, '#f4e8c8', 'center', FONT_G, 600);
   }
-  function endDialogue() {
+  let kindAt = -99; function endDialogue() {
+    if (t - kindAt > 40 && !/^(dust_|bureau)/.test(dlg!.scene.id)) { kindAt = t; kind(s.odyssey.flags, 1); } // sitting still and listening to somebody counts
     P3().ledgerOpen = s.odyssey.lampsLit >= 11; P3().stairOpen = lantern(); flush(); const ev = [...dlg!.report.events, ...afterDlg]; if (ev.includes('openMarket')) { back = null; panel = 'market'; } if (/^(wren|facet)_after/.test(dlg!.scene.id) && !s.loops) { const w = nextLamp(s)?.world, d = DOORS.find((q) => q.w === w); if (d && doors().find((q) => q.spot === d.spot)?.open) onward = { spot: d.spot, name: d.name.replace(/^The /, 'the '), t: 0 }; }
     dlg = null; afterDlg = []; showPortrait = 0; game.markDirty(); game.save();
     for (const e of ev) { if (e.startsWith('evening:')) goEvening(e.slice(8) as Who); if (e === 'eveningOver') endEvening(); if (e === 'eveningNo') notTonight(s); if (e === 'darkGo') goDark('steps', 'dark_steps'); if (e === 'darkDown') goDark('door', 'dark_door'); if (e === 'darkBack') goDark('steps', 'dark_back'); if (e === 'darkAgain') goDark('steps', 'dark_again'); if (e === 'darkEnd') endEvening(); if (e === 'sitting') { sitting = new Sitting(D, s); D.Input.clicks.length = 0; } if (e === 'finished') s.odyssey.flags.painterDone = JSON.stringify(portraitSpec(s)); if (e === 'unfinished') delete s.odyssey.flags.painterDone; if (e === 'recognised') { const r = s.refraction; r.greeted.push(pickKnow(s).key); r.recognised = s.loops; const F = s.refraction.plan?.frame; startScene(F === 'rival' || F === 'night' || F === 'quiet' ? 'facet_' + F : 'facet_table'); aims.enter(); } if (e === 'aimDone') { s.refraction.aim = true; aims.over(); D.audio.SFX.victory(); say('The lamps will take light from that', '#fff1c8'); game.save(true); } if (e === 'stallDay') s.odyssey.flags.stallDay = s.odyssey.session; if (e.startsWith('ask:')) { const g = e.slice(4); if (!asked(s, g)) s.refraction.told.push(g); if (!toAsk(s).length) { s.odyssey.quests.q_supper_sit = 'active'; say('That’s all of them. Go and sit down', '#ffcf8a'); } } if (e === 'supped') { s.refraction.aim = true; s.odyssey.quests.q_supper_sit = 'done'; P3().seat(false, []); P3().table?.clear(); P3().snapCamera(); D.audio.musicSet(ODYSSEY_MOODS.nexusLit); game.save(true); } if (e === 'kindle') startKindle(); if (e === '__dive') dive(); if (e === '__sky') climb(); if (e === 'sign') { sign = 0; D.Input.pressed = {}; D.Input.keys['Space'] = false; } if (e === '__small') toSmall(); if (e === '__well') descend(); if (e === '__iron') toIron(); if (e === '__drain') toUnder(); if (e === '__appeals') { B().place(30.4, -18.7); P.heading = Math.PI / 2; cam.yaw = -Math.PI / 2; } }
@@ -254,10 +257,10 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
     if ((id === 'cassius' || id === 'painter' || id === 'brine') && tableOut() && !s.refraction.aim && f.metCass && !asked(s, id) && guests(s).includes(id)) return 'sup_' + id;
     if (id === 'cassius') return !f.metCass ? 'cassius_meet' : (!aims.frame || s.refraction.aim) && dueEvening(s, 'cassius') ? 'ask_cassius' : 'cassius_idle';
     if (id === 'mara') return 'mara_idle';
-    if (id === 'painter') return 'painter_idle';
+    if (id === 'painter') return (late() && !f.painterDone && dustScene(f, 'painter')) || 'painter_idle';
     if (id === 'brine') return f.metBrine && f.lettingGo && !f.brineName && !s.armada.names.includes('brine') ? 'brine_name' : f.metBrine ? 'brine_idle' : 'brine_meet';
     if (!f.metWren) return 'wren_meet';
-    if (s.loops > 0) return s.refraction.recognised !== s.loops ? 'recognise' : canKindle(s) ? 'facet_lamp' : aims.frame && aims.frame !== 'return' ? aims.frame + '_wren' : tableOut() && !s.refraction.aim ? 'sup_wren' : mayDark(s) ? 'ask_dark' : dueEvening(s, 'wren') ? 'ask_wren' : 'facet_idle';
+    if (s.loops > 0) return s.refraction.recognised !== s.loops ? 'recognise' : canKindle(s) ? 'facet_lamp' : aims.frame && aims.frame !== 'return' ? aims.frame + '_wren' : tableOut() && !s.refraction.aim ? 'sup_wren' : mayDark(s) ? 'ask_dark' : dueEvening(s, 'wren') ? 'ask_wren' : (late() && dustScene(f, 'wren')) || 'facet_idle';
     if (q.q_lamp === 'active') return canKindle(s) ? 'wren_lamp' : 'wren_lamp_short';
     if (f.underDone && !f.mapReturned) return 'wren_map';
     for (let n = 1; n < 13; n++) if (L === n && canKindle(s) && (n !== 11 || f.ledgerSigned) && SCENES['wren_lamp' + (n + 1)]) return 'wren_lamp' + (n + 1);
@@ -266,7 +269,7 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
     if (canAskWren(s)) return 'wren_late';
     if (mayDark(s)) return 'ask_dark';
     if (dueEvening(s, 'wren')) return 'ask_wren';
-    return 'wren_idle';
+    return (late() && dustScene(f, 'wren')) || 'wren_idle';
   }
   function interact(id: string) {
     if (late() && home.use(id)) return;
@@ -409,7 +412,7 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
           if (k > 1.4) litShown = kindleFrom + (kindled - kindleFrom) * Math.min(1, (k - 1.4) / 2.6);
           if (k > 1.4 && k - dt <= 1.4) D.audio.SFX.rumble();
           if (k > 4 && k - dt <= 4) { D.audio.SFX.victory(); [0, 0.6, 1.2].forEach((d) => D.audio.tone(D.audio.midi(62), 2.2, 'sine', 0.12, 1, d)); card = { title: kindled - kindleFrom > 1 ? `LAMPS ${ROMAN[kindleFrom + 1]} TO ${ROMAN[kindled]} — RELIT` : `LAMP ${ROMAN[kindled]} — RELIT`, sub: LAMPS[kindled - 1]?.opens && !s.loops ? `${LAMPS[kindled - 1].opens} stirs` : '', t: 0, dur: 3.6 }; }
-          if (k > 7.8) { cine = null; litShown = kindled; D.audio.musicSet(ODYSSEY_MOODS.nexusLit); startScene(s.loops ? 'facet_after' : SCENES['wren_after_lamp' + kindled] ? 'wren_after_lamp' + kindled : AFTER_LAMP[kindled] || 'wren_idle'); }
+          if (k > 7.8) { cine = null; litShown = kindled; kind(s.odyssey.flags, 5); D.audio.musicSet(ODYSSEY_MOODS.nexusLit); startScene(s.loops ? 'facet_after' : SCENES['wren_after_lamp' + kindled] ? 'wren_after_lamp' + kindled : AFTER_LAMP[kindled] || 'wren_idle'); }
         }
         return;
       }
@@ -661,10 +664,10 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
   function studioPanel(x: number, y: number, w: number, h: number) {
     const ph = h - 60, pw = ph * (440 / 560);
     D.ui.glow(x + 30 + pw / 2, y + 30 + ph / 2, ph * 0.7, '#ffc890', 0.2);
-    D.ctx.drawImage(portraitCanvas(s), x + 30, y + 30, pw, ph);
+    { const q = portraitSpec(s), c = D.ctx; if ((q.dust ?? 0) > 1 && !s.odyssey.flags.painterDone) { const mx = (D.Input.mx - (x + 30 + pw / 2)) / pw, my = (D.Input.my - (y + 30 + ph * 0.42)) / pw, l = Math.max(1, Math.hypot(mx, my)); c.save(); c.translate(x + 30, y + 30); paintSpec(c, pw, ph, q, s.settings.reducedMotion ? 0 : t, [mx / l, my / l]); c.restore(); } else c.drawImage(portraitCanvas(s), x + 30, y + 30, pw, ph); }
     const rx = x + 60 + pw, rw = w - pw - 90, spec = portraitSpec(s);
     D.ui.txt('Your Portrait', rx, y + 50, 30, PARCH, 'left', FONT_G, 700);
-    let yy = D.ui.wrap(s.odyssey.flags.painterDone ? 'You’re finished. Whatever you do now, it won’t show.' : `Today you are ${describePortrait(spec)}.`, rx, y + 92, rw, 16, '#f4eef8', 1.45, 'left', 500) + 12;
+    let yy = D.ui.wrap(s.odyssey.flags.painterDone ? 'You’re finished. Whatever you do now, it won’t show.' : `Today you are ${describePortrait(spec)}.${['', ' There’s a speck of red on the collar.', ' The eyes are looking at you. They weren’t.', ' It’s darker behind you than it was. The brass has gone.', ' That isn’t your fish.', ' Somebody else is wearing the suit.'][stepOf(s.odyssey.flags)]}${dustOf(s.odyssey.flags) ? ` Dust: ${dustOf(s.odyssey.flags)}.` : ''}`, rx, y + 92, rw, 16, '#f4eef8', 1.45, 'left', 500) + 12;
     D.ui.txt('What the paint remembers', rx, yy, 12, 'rgba(201,162,74,0.85)', 'left', FONT_M, 600); yy += 24;
     const lab: Record<string, [string, string]> = { warmth: ['cold', 'warm'], guard: ['open', 'guarded'], mirth: ['solemn', 'playful'], sorrow: ['light', 'grieving'], courage: ['careful', 'bold'], wonder: ['jaded', 'curious'] };
     for (const k of TRAIT_KEYS) { const v = s.traits[k] / 10; D.ui.txt(lab[k][0], rx, yy, 12, 'rgba(241,230,208,0.6)'); D.ui.txt(lab[k][1], rx + rw, yy, 12, 'rgba(241,230,208,0.6)', 'right'); const bx = rx + 70, bw = rw - 140; D.ctx.fillStyle = 'rgba(255,255,255,0.12)'; D.ctx.fillRect(bx, yy - 1, bw, 3); D.ctx.fillStyle = '#e8a0c8'; D.ctx.beginPath(); D.ctx.arc(bx + bw / 2 + v * bw / 2, yy, 6, 0, Math.PI * 2); D.ctx.fill(); yy += 24; }
