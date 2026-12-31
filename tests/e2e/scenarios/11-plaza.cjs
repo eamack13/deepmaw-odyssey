@@ -27,27 +27,27 @@ module.exports.run = async (g) => {
   await g.advance(1.5); await g.shot('m4b-06-cassius');
   await runDialogue(g, [2]);
   // walk to the Lighthouse and meet Wren
-  await g.eval(() => window.__odyssey.current.debug.walkTo(-1.5, -9.5));
+  await g.eval(() => window.__odyssey.current.debug.walkTo(1.5, 10.5));
   await g.advance(4); await g.shot('m4b-07-lighthouse-approach');
   await g.eval(() => window.__odyssey.current.debug.interact('wren'));
   await g.advance(1.4); await g.shot('m4b-08-wren');
   await runDialogue(g, [1]);
   assert(await g.eval(() => window.__odyssey.state.odyssey.quests.q_painter) === 'active', 'Wren sends you to the Painter');
-  await g.eval(() => { const r = window.__odyssey.current; r.debug.P.x = 7.5; r.debug.P.z = 1; r.debug.P.heading = Math.PI / 2; });
+  await g.eval(() => { const r = window.__odyssey.current; r.debug.body.place(8.4, -2.4); r.debug.P.heading = Math.PI / 2; });
   await g.advance(1.5); await g.shot('m4b-09-studio');
   await g.eval(() => window.__odyssey.current.debug.interact('studio'));
   for (let i = 0; i < 12; i++) { await g.page.keyboard.press('Space'); await g.advance(0.15); }
   await g.advance(1); await g.shot('m4b-10-portrait-reveal');
   await runDialogue(g, [0]);
   await g.eval(() => { window.__odyssey.current.debug.panel = 'studio'; }); await g.advance(0.3); await g.shot('m4b-11-portrait-panel');
-  await g.eval(() => { window.__odyssey.current.debug.panel = null; const r = window.__odyssey.current; r.debug.P.x = -1.5; r.debug.P.z = -9.5; r.debug.interact('wren'); });
+  await g.eval(() => { window.__odyssey.current.debug.panel = null; const r = window.__odyssey.current; r.debug.body.place(1.5, 10); r.debug.interact('wren'); });
   await runDialogue(g);
   assert(await R(g, 'r.debug.cine && r.debug.cine.kind') === 'kindle', 'the kindling plays in 3D');
   await g.advance(3); await g.shot('m4b-12-kindling');
   await g.advance(2); await g.shot('m4b-13-lamp-relit');
   await g.advance(3.5); await runDialogue(g, [2]);
   assert(await g.eval(() => window.__odyssey.state.odyssey.lampsLit) === 1, 'Lamp I lit');
-  await g.eval(() => { const r = window.__odyssey.current; r.debug.P.x = 0; r.debug.P.z = 5; r.debug.P.heading = Math.PI; });
+  await g.eval(() => { const r = window.__odyssey.current; r.debug.body.place(0, 24); r.debug.P.heading = Math.PI; });
   await g.advance(2); await g.shot('m4b-14-plaza-after-lamp');
   await g.eval(() => { window.__odyssey.current.debug.panel = 'menu'; }); await g.advance(0.3); await g.shot('m4b-15-menu');
   await g.eval(() => { window.__odyssey.current.debug.panel = null; });

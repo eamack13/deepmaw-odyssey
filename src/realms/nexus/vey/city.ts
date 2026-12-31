@@ -85,7 +85,8 @@ export class VeyPlaza extends Plaza {
     this.climbs = streets(site); rill(this.M, S); town(site); this.lap = canalside(site, S); B.lagoon(site);
     moved(AT, () => { innFront(this.M, this.glow); innRoom(this.M, this.glow, S, this.world); }, S); { const c = HERE.irongate; for (const e of [-1, 1]) { const a = c.ry + e * 1.95, hx = c.x + Math.cos(c.ry) * e * 1.3, hz = c.z - Math.sin(c.ry) * e * 1.3; this.world.turned(hx - Math.cos(a) * e * 0.72 + Math.sin(c.ry) * 0.35, hz + Math.sin(a) * e * 0.72 + Math.cos(c.ry) * 0.35, 1.5, 0.14, a, G, G + 3.1); } }
     moved(HALL, () => this.bureau(g)); moved(OPEN, () => this.studioBlock(g)); moved({ dx: 4.4, dy: TERRACE - 5, dz: -4.5 }, () => this.roofs(g)); moved({ dx: 1, dy: -0.2, dz: -1 }, () => this.niche(g)); this.harbourThings();
-    market(this.M, this.glow, this.world); C.studio(this.M, this.glow); C.roofs(this.M); C.niche(this.M, this.glow); C.archive(this.M, this.glow); C.court(this.M, this.glow, this.world); C.lane(this.M, this.glow); C.bellArch(this.M, this.glow); C.rails(this.M, this.world); C.observatory(this.M, this.glow); B.bureau(site, 14, 48, -38, -20, { x: 30, w: 3.2, h: 6 }); bureauDoor(this.M, this.glow); bureauHall(this.M, this.glow); C.posts(this.M, this.glow); square(this.M, this.glow, this.world, S);
+    { const W = this.world, a = HERE.armada; W.turned(a.x, a.z, 5, 0.3, a.ry + Math.PI / 2, G - 1, G + 4, 'barrier'); W.box(-12.25, -26.85, 0.75, 0.75, G - 1, G + 3, 'barrier'); } // nobody gets round behind the pier's door, or into the corner by the Observatory's bridge
+    market(this.M, this.glow, this.world); C.studio(this.M, this.glow); C.roofs(this.M); C.niche(this.M, this.glow); C.archive(this.M, this.glow); C.court(this.M, this.glow, this.world); C.lane(this.M, this.glow); C.shrine(this.M, this.glow, this.world); C.bellArch(this.M, this.glow); C.rails(this.M, this.world); C.observatory(this.M, this.glow); B.bureau(site, 14, 48, -38, -20, { x: 30, w: 3.2, h: 6 }); bureauDoor(this.M, this.glow); bureauHall(this.M, this.glow); C.posts(this.M, this.glow); square(this.M, this.glow, this.world, S);
     const bx = (x: number, z: number, w: number, d: number, y: number, h: number, walk = true) => { g.box(x, z, w, d, y, h, 0x9a8a78, { walk }); };
     rushPier(this.M, this.glow, this.world, bx); paternoster(this.M, this.glow, this.world, bx); this.slide = flume(this.M, this.glow, S, this.world); this.woken = wakes(this.M, this.glow, this.world, S); wheelParts(this.moving); cabins(this.moving); dressing(this.moving);
     this.spot('wheel', WHEEL.foot[0], 0, WHEEL.foot[1], 1.5, 'The Wheel'); this.spot('lift_up', LIFT.foot[0], 0, LIFT.foot[1], 1.3, 'The Paternoster: up'); this.spot('lift_down', LIFT.head[0], LIFT.top, LIFT.head[1], 1.2, 'The Paternoster: down'); this.spot('flume', FLUME_AT.top[0], TERRACE, FLUME_AT.top[1], 1.4, 'The Flume'); this.hitBox(LIFT.foot[0], G + 1.2, LIFT.z + 0.4, 2.9, 2.4, 1.4, 'lift_up'); this.hitBox(WHEEL.x, G + 1.5, WHEEL.z, 2.4, 2.4, 2.4, 'wheel');
@@ -137,7 +138,7 @@ export class VeyPlaza extends Plaza {
     at.forEach(([x, z, ry, l, c, mast], i) => { F.at(0, 0, 'boat' + i); F.push(new THREE.Matrix4().makeRotationY(ry)); C.boat(F, l, c, undefined, { mast, tarp: i % 2 ? 0x9a5a40 : 0x5a6a70 }); F.pop(); this.afloat.push({ g: new THREE.Group(), k: i * 1.7, y: HERE.sea - 0.16 }); this.afloat[i].g.position.set(x, 0, z); this.scene.add(this.afloat[i].g); });
   }
   /** a gap in the lane houses, easy to miss */
-  private niche(g: Grey) { g.box(-30.55, 0.5, 3.1, 3, -1, 2.2, 0x8f887a, { walk: true }); g.box(-30.55, 0.5, 3.1, 3, 3.6, 5, 0xa8786a); }
+  private niche(g: Grey) { g.box(-30.55, 0.5, 3.1, 3, -1, 2.2, 0x8f887a, { walk: true }); for (const [z, h] of [[-1.2, 0.86], [-1.6, 0.54]]) g.box(-31.4, z, 1.1, 0.4, 0, h, 0x8f887a, { walk: true }); g.box(-30.55, 0.5, 3.1, 3, 3.6, 5, 0xa8786a); }
 
   /** the Lighthouse, in its real size: fifty-two metres, the tallest thing in Vey */
   private tower() {
@@ -278,7 +279,7 @@ export class VeyPlaza extends Plaza {
     // the regulars: always there, always themselves
     const reg = (id: RegId, s: ReturnType<typeof person>, r = 1.7) => { this.crowd.as(s, 'r_' + id); this.crowd.add(s); this.regs.push({ s, id, v: this.regular(id, s, r) }); };
     reg('bess', person(INN.keeper[0], G, INN.keeper[1], Math.PI / 2, 7), 2.1); reg('fathom', person(-24.2, G, 28.6, 0.4, 5));
-    reg('nib', { ...person(6.4, G, 6.4, 0, 9, [[6.2, 7], [5.2, 13.4], [6, 23], [-2, 24.8], [-10.6, 22.6], [-11, 10], [-6.2, 9.4], [-1, 11.6]]), size: 0.8 }); reg('tuppence', { ...person(7.6, G, 3.4, -0.4, 21, [[7.6, 4.4], [6.4, 10.4], [1.6, 15.6], [3, 22.6], [7, 16.4], [8.2, 9]]), size: 0.86 });
+    reg('nib', { ...person(6.4, G, 6.4, 0, 9, [[6.2, 7], [5.2, 13.4], [2.4, 17.6], [2.2, 23], [-2, 24.8], [-10.6, 22.6], [-11, 10], [-6.2, 9.4], [-1, 11.6]]), size: 0.8 }); reg('tuppence', { ...person(7.6, G, 3.4, -0.4, 21, [[7.6, 4.4], [6.4, 10.4], [1.6, 15.6], [2.4, 22.6], [2.2, 16.2], [6, 11.2], [8.2, 9]]), size: 0.86 });
     const at = (q: (typeof STALLS)[number]): [number, number, number, number] => { const [x, z] = keeper(q); return [x, G, z, q.ry]; }; { const q = STALLS.find((k) => k.id === 'bread')!; reg('oat', person(...at(q), 31), 3); }
     // and somebody behind every stall that's open
     for (const q of STALLS) if (q.id !== 'bread') { const p = person(...at(q), 31 + Math.round(q.x * 3)); this.keepers.push(p); this.staff.push({ s: p, from: q.from }); }

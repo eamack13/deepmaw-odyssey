@@ -42,7 +42,7 @@ import { portraitCanvas } from '../../portrait/portrait';
 import { studioRow, market, harbour, archiveSteps, plazaCore, skyline, studioInterior, lanternCourt, saltSteps, archway, type DistrictCtx } from './districts';
 
 export { GROUND as GROUND_Y } from './places';
-import { GROUND as GROUND_Y, HERE, onCity } from './places';
+import { GROUND as GROUND_Y, CITY, HERE, onCity } from './places';
 import { KEYS2, NOTES2 } from './vey/map';
 /** the fountain's raised stone dais (Feedback #3: a framed centrepiece) */
 export const DAIS = 0.14;
@@ -309,7 +309,7 @@ export class Plaza {
     const S = this.scene, sn = HERE.stone;
     const note = K.stoneNote(); note.position.set(sn.x, GROUND_Y, sn.z); note.name = 'note'; S.add(note);
     this.spots.push({ id: 'note', kind: 'lm', pos: new THREE.Vector3(sn.x, GROUND_Y, sn.z), r: 1.4, label: 'A note under a stone', obj: note });
-    for (const n of NOTES) { const o = n.id === 'note:lane' ? K.noteGlow(0xc8b8ff) : K.stoneNote(0xc8b8ff); if (n.id === 'note:lane') o.position.set(n.pos[0] - 0.05, n.pos[1] + 1.25, n.pos[2] - 1.1); else o.position.set(n.pos[0], n.pos[1], n.pos[2]); o.name = n.id; S.add(o); this.spots.push({ id: n.id, kind: 'lm', pos: new THREE.Vector3(...n.pos), r: 1.2, label: n.label, obj: o }); }
+    for (const n of NOTES) { const o = n.id === 'note:lane' ? K.noteGlow(0xc8b8ff) : K.stoneNote(0xc8b8ff); if (n.id === 'note:lane' && CITY === 'new') o.position.set(n.pos[0], n.pos[1] + 1.1, n.pos[2] - 0.63); else if (n.id === 'note:lane') o.position.set(n.pos[0] - 0.05, n.pos[1] + 1.25, n.pos[2] - 1.1); else o.position.set(n.pos[0], n.pos[1], n.pos[2]); o.name = n.id; S.add(o); this.spots.push({ id: n.id, kind: 'lm', pos: new THREE.Vector3(...n.pos), r: 1.2, label: n.label, obj: o }); }
     for (const k of KEYS) { const o = K.returnedKey(); o.position.set(k.pos[0], k.pos[1] + 0.9, k.pos[2]); S.add(o); this.pickups.push({ id: k.id, kind: 'key', pos: new THREE.Vector3(...k.pos), obj: o, hint: k.hint }); }
     this.placeStairKey();
   }

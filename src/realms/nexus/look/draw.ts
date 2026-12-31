@@ -1,5 +1,6 @@
 // The one paintbox for Vey on the water (docs/hub-canals.md). One material draws every wall, boat, plant and person: clean, a little
 // painted, no photographs. Water is drawn here too, because where the city meets it is the whole point.
+import { crumbs } from './crumbs';
 import * as THREE from 'three';
 import { GROUND } from '../places';
 import { type Paint } from '../vey/mason';
@@ -165,7 +166,7 @@ void main() { vec2 p = vWP.xz; vec3 toC = cameraPosition - vWP; float dist = len
     this.m.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(c.projectionMatrix).multiply(c.matrixWorldInverse);
     // cut away what's under the surface
     const pl = new THREE.Plane(new THREE.Vector3(0, 1, 0), -L + 0.02).applyMatrix4(c.matrixWorldInverse), cp = new THREE.Vector4(pl.normal.x, pl.normal.y, pl.normal.z, pl.constant), P = c.projectionMatrix.elements, q = new THREE.Vector4((Math.sign(cp.x) + P[8]) / P[0], (Math.sign(cp.y) + P[9]) / P[5], -1, (1 + P[10]) / P[14]); cp.multiplyScalar(2 / cp.dot(q)); P[2] = cp.x; P[6] = cp.y; P[10] = cp.z + 1; P[14] = cp.w; c.projectionMatrixInverse.copy(c.projectionMatrix).invert();
-    R0.uMir.value = 0; const was = hide.map((o) => o.visible), tm = R.toneMapping; this.mesh.visible = false; hide.forEach((o) => (o.visible = false)); R.toneMapping = THREE.NoToneMapping; const au = R.shadowMap.autoUpdate; R.shadowMap.autoUpdate = false; R.setRenderTarget(this.rt); R.clear(); R.render(scene, c); R.setRenderTarget(null); R.shadowMap.autoUpdate = au; R.toneMapping = tm; this.mesh.visible = true; hide.forEach((o, i) => (o.visible = was[i])); R0.uMir.value = 1;
+    R0.uMir.value = 0; const was = hide.map((o) => o.visible), tm = R.toneMapping; this.mesh.visible = false; hide.forEach((o) => (o.visible = false)); R.toneMapping = THREE.NoToneMapping; const au = R.shadowMap.autoUpdate; R.shadowMap.autoUpdate = false; R.setRenderTarget(this.rt); R.clear(); crumbs.wet = true; R.render(scene, c); crumbs.wet = false; R.setRenderTarget(null); R.shadowMap.autoUpdate = au; R.toneMapping = tm; this.mesh.visible = true; hide.forEach((o, i) => (o.visible = was[i])); R0.uMir.value = 1;
   }
   dispose() { this.rt?.dispose(); R0.tMir.value = null; R0.uMir.value = 0; }
 }

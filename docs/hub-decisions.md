@@ -51,3 +51,16 @@ Emmet: more blood, real pieces, properly gross, and different each time. So ther
 - Pieces (`look/chunks.ts`): meat, ribs, bones, skull, brain, eyes, teeth, jaw, gut, coat and a heart that takes a while to stop. They bounce, stain, stick to walls and slide down, and can be kicked.
 - The settled lines still hold: strangers only, never children, nothing flashes, everybody comes back from the Bureau, and rainbow dust replaces all the red.
 - It is held to a budget by `hub-deaths`, straight after the worst of the eight.
+
+## The whole city (steps 2 and 3)
+
+Emmet: carry on, don't stop until it's finished, no more questions.
+
+- **It's the city everyone gets.** The switch is gone from the first screen and the menu. `setCity('new')` runs whenever the realm is entered, so old saves open into it. The old city's files stay because the larger game borrows from them.
+- **Where things live:** `vey/` is the city (map, streets, houses, each district); `look/` is the paint and everything alive. `look/life.ts` holds the strangers, queues, boats, falling in and J; `look/cast.ts` who they are and what they say; `look/nav.ts` how they find their way; `look/dust.ts` and `look/dusted.ts` what J does to you. The corner is gone: it's the whole city now.
+- **Sixteen strangers, not fourteen.** The ladder and the waltz take two each. They arrive with the lamps, so the first evening is nearly empty and the last one isn't.
+- **The regulars and stallholders have new bodies** made like the strangers. The four with long scenes (Wren, Cass, the Painter, Mother Brine) and the Diver keep their detailed models, because the conversations are filmed close.
+- **The boats don't steer.** They go round, like everything else here. The man in the front is on a form's business and doesn't turn round. Under a bridge the camera ducks and you can't jump.
+- **Dust is a count and a weight.** `flags.dust` is every one, for ever. `flags.dustOff` is what kindness has taken off the picture, never the last speck. `flags.dustLog` is who and when, for the Bureau. All absent in old saves, which means none.
+- **At 2 and up the eyes in the Portrait panel follow the pointer.** Once the Painter has finished you (a story ending) the picture stops changing, for this too.
+- **Speed.** All the stone and the props are one draw (`look/crumbs.ts`): the city is cut into cells, and in each the big things come first and the crumbs last, so far cells are drawn without their crumbs, and the water's copy with fewer still. Shadows were already drawn once and kept.

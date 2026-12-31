@@ -93,5 +93,6 @@ export const TRIPS: { id: string; from: P2; s: number }[] = [
 
 /** the notes and the keys, wherever this city hides them: [x, height above the square, z] */
 const S0 = { roof: TERRACE + 5.04, low: TERRACE + 4.6 };
-export const NOTES2: Record<string, [number, number, number]> = { 'note:lane': [-31.6, 0, -11.2], 'note:roof': [-38.6, S0.roof, -29.5], 'note:niche': [-30.2, 1, -0.4], 'note:wick': [-1.4, 0, -7.2], 'note:market': [41, 0, 8.4], 'note:harbour': [-20.4, 0, 32.2], 'note:sketch': [8.1, 0, -0.2] };
+/** the lantern shrine, against the terrace wall */ export const SHRINE: P2 = [-31.2, -11.72];
+export const NOTES2: Record<string, [number, number, number]> = { 'note:lane': [SHRINE[0], 0, SHRINE[1] + 0.75], 'note:roof': [-38.6, S0.roof, -29.5], 'note:niche': [-30.2, 1, -0.4], 'note:wick': [-1.4, 0, -7.2], 'note:market': [41, 0, 8.4], 'note:harbour': [-22.3, 0, 32.5], 'note:sketch': [8.1, 0, -0.2] };
 export const KEYS2: Record<string, { at: [number, number, number]; hint: string }> = { k1: { at: [-35.6, S0.roof, -32.9], hint: 'on the first roof above the terrace' }, k2: { at: [-23.1, S0.low, -31.5], hint: 'on the roof past the gap that looks worse than it is' }, k3: { at: [-29, 1, 0.1], hint: 'in the hidden niche off Lantern Lane' }, k4: { at: [-4.6, deck(BRIDGES[6], -4.6, -19)!, -19], hint: 'on the long bridge behind the Lighthouse' }, k5: { at: [8.95, 2.9, -0.3], hint: 'on the Studio’s porch roof' }, k6: { at: [-2.8, -0.7, 32.7], hint: 'at the waterline on the Steps' }, k7: { at: [0, 0, 0], hint: 'high on the Sky Stair' } };

@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { DUCKS, KNOWN, WHO, someone } from '../../src/realms/nexus/look/cast';
 import { COURSE } from '../../src/realms/nexus/look/life';
+import * as THREE from 'three';
+import { Figure } from '../../src/realms/nexus/look/figure';
+import { NOTES2, SHRINE, KEYS2 } from '../../src/realms/nexus/vey/map';
 import { bySize } from '../../src/realms/nexus/look/crumbs';
 import { dustOf, kind, sin, stepOf, weight } from '../../src/realms/nexus/look/dust';
 import { veyGround } from '../../src/realms/nexus/vey/map';
@@ -11,6 +14,16 @@ describe('the people of Vey', () => {
   it('are nobody you know: everyone with a name has an answer to J instead', () => { for (const id of ['wren', 'cassius', 'painter', 'brine', 'mara', 'r_bess', 'r_nib', 'r_tuppence', 'r_oat', 'r_fathom', 'stall']) expect(DUCKS[id]?.length, id).toBeGreaterThan(0); for (const id of ['r_bess', 'r_nib', 'r_tuppence', 'r_oat', 'r_fathom']) expect(KNOWN[id], id).toBeTruthy(); });
   it('are the same people every evening', () => { expect(JSON.stringify(someone(41)[0])).toBe(JSON.stringify(someone(41)[0])); });
   it('have boats whose way is all water', () => { for (const [x, z] of COURSE) { const h = veyGround(x, z, false); expect(h === null || h < -0.65, `${x},${z}`).toBe(true); } });
+});
+describe('a figure', () => {
+  it('is in one piece: every bone starts exactly where the body expects it', () => { // bound a moment too early, they came apart
+    const f = new Figure(...someone(7)), m = new THREE.Matrix4(); f.group.updateMatrixWorld(true); let sk: THREE.SkinnedMesh | null = null; f.group.traverse((o) => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) sk ??= o as THREE.SkinnedMesh; }); const S = sk!.skeleton;
+    expect(S.boneInverses.some((q) => Math.abs(q.elements[13]) > 0.3)).toBe(true); S.bones.forEach((b, i) => { m.multiplyMatrices(b.matrixWorld, S.boneInverses[i]); expect(Math.hypot(m.elements[12], m.elements[13], m.elements[14])).toBeLessThan(0.35); });
+  });
+});
+describe('what is hidden', () => {
+  it('has ground under it', () => { for (const [id, [x, , z]] of Object.entries(NOTES2)) expect(veyGround(x, z), id).not.toBeNull(); for (const id of ['k1', 'k3', 'k4', 'k6']) expect(veyGround(KEYS2[id].at[0], KEYS2[id].at[2]), id).not.toBeNull(); });
+  it('has a shrine with the note in front of it', () => { const [x, , z] = NOTES2['note:lane']; expect(Math.hypot(x - SHRINE[0], z - SHRINE[1])).toBeLessThan(1); });
 });
 describe('dust', () => {
   it('starts at nothing in any save', () => { expect(dustOf({})).toBe(0); expect(stepOf({})).toBe(0); expect(dustOf({ dust: 'x' })).toBe(0); });
