@@ -25,6 +25,10 @@ import { getGL, greyPass, showGL, sizeGL } from '../../engine/gl';
 import { mulberry32 } from '../../engine/rng';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { World, type Block } from '../../engine/thirdPerson';
+import { CityWorld } from './own/walk';
+import { FOV } from './own/follow';
+import { meltAll, meltFor } from './own/fade';
+import { twoShot, type Shot } from './own/twoshot';
 import { indexed, placeKit, seenTo, stoneMat, texBox } from '../../engine/kit';
 import * as K from './kit3d';
 import { A, placeCastle, castleLoads } from './assets3d';
@@ -88,9 +92,9 @@ export const KEYS: { id: string; pos: [number, number, number]; hint: string }[]
 const LEDGER = { x: 4.1, z: -14.1, ry: 0 };
 export class Plaza {
   readonly scene = new THREE.Scene();
-  readonly camera = new THREE.PerspectiveCamera(55, 1, 0.2, 700);
+  readonly camera = new THREE.PerspectiveCamera(FOV, 1, 0.12, 700);
   readonly renderer: THREE.WebGLRenderer;
-  readonly world = new World(baseGround);
+  readonly world = new CityWorld(baseGround);
   private D: DeepAPI;
   lh!: K.LighthouseParts;
   private camFor = new THREE.Vector3();
@@ -312,7 +316,7 @@ export class Plaza {
     for (const f of [this.wren, this.painter, this.cassius, this.brine]) f.group.position.y = GROUND_Y + this.feetOf(f.group);
     for (const [id, look, fig] of [['wren', LOOKS.wren, () => this.wren], ['cassius', LOOKS.cass, () => this.cassius], ['painter', LOOKS.painter, () => this.painter], ['brine', LOOKS.brine, () => this.brine]] as ['wren' | 'cassius' | 'painter' | 'brine', typeof LOOKS.cass, () => K.Figure][]) {
       const pm = new PersonModel(look, id); pm.group.visible = false; S.add(pm.group); this.people.push({ model: pm, fig, id });
-      pm.loaded.then(() => { pm.group.visible = true; fig().group.traverse((m: THREE.Object3D) => { if ((m as THREE.Mesh).isMesh || (m as THREE.Sprite).isSprite) m.visible = false; }); const hb = pm.hitBox; if (hb) this.pickables.push(hb); }).catch((e) => console.warn('person model', String(e)));
+      pm.loaded.then(() => { pm.group.visible = true; meltAll(pm.group); fig().group.traverse((m: THREE.Object3D) => { if ((m as THREE.Mesh).isMesh || (m as THREE.Sprite).isSprite) m.visible = false; }); const hb = pm.hitBox; if (hb) this.pickables.push(hb); }).catch((e) => console.warn('person model', String(e)));
     }
     this.feetOf(this.diver.group);
 
@@ -613,7 +617,7 @@ export class Plaza {
   ringBell() { this.bellSwing = 1; }
   hidePickup(id: string) { const p = this.pickups.find((q) => q.id === id); if (p) p.obj.visible = false; }
 
-  render(o: { doors?: number; grey?: boolean; camMode?: 'talk' | 'kindle' | 'lamp' | 'wardrobe' | 'supper'; talkWho?: string; t: number; dt: number; lit: number; px: number; py: number; pz: number; heading: number; walk: number; moving: boolean; air: boolean; look: THREE.Vector3 | null; camHigh: number; cam: [number, number, number]; camLook?: [number, number, number]; flash: number; noteRead: boolean; readNotes: Set<string>; npcs: { wren: boolean; painter: boolean; cassius: boolean } }) {
+  render(o: { pace?: number; doors?: number; grey?: boolean; camMode?: 'talk' | 'kindle' | 'lamp' | 'wardrobe' | 'supper'; talkWho?: string; t: number; dt: number; lit: number; px: number; py: number; pz: number; heading: number; walk: number; moving: boolean; air: boolean; look: THREE.Vector3 | null; camHigh: number; cam: [number, number, number]; camLook?: [number, number, number]; flash: number; noteRead: boolean; readNotes: Set<string>; npcs: { wren: boolean; painter: boolean; cassius: boolean } }) {
     const aspect = sizeGL(this.quality);
     if (this.camera.aspect !== aspect) { this.camera.aspect = aspect; this.camera.updateProjectionMatrix(); }
     const t = o.t, dt = o.dt;
@@ -654,7 +658,7 @@ export class Plaza {
     for (const d of this.dust) { d.t -= dt; d.s.position.addScaledVector(d.v, dt); d.v.multiplyScalar(1 - dt * 3); d.s.scale.setScalar(0.3 + (0.6 - d.t) * 1.2); (d.s.material as THREE.SpriteMaterial).opacity = Math.max(0, d.t) * 0.8; if (d.t <= 0) this.scene.remove(d.s); }
     this.dust = this.dust.filter((d) => d.t > 0);
     const me = new THREE.Vector3(o.px, o.py, o.pz);
-    const lookAt = (f: K.Figure, base: number) => { const p = f.group.position; if (this.supper) { const id = f === this.wren ? 'wren' : f === this.cassius ? 'cassius' : f === this.painter ? 'painter' : 'brine'; f.group.rotation.y = LongTable.SEATS[id][2]; return; } const d = Math.hypot(me.x - p.x, me.z - p.z); const want = d < 7 ? Math.atan2(me.x - p.x, me.z - p.z) : base; f.group.rotation.y += (((want - f.group.rotation.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI) * Math.min(1, dt * 3); };
+    const lookAt = (f: K.Figure, base: number) => { const p = f.group.position; if (this.supper) { const id = f === this.wren ? 'wren' : f === this.cassius ? 'cassius' : f === this.painter ? 'painter' : 'brine'; f.group.rotation.y = LongTable.SEATS[id][2]; return; } const d = Math.hypot(me.x - p.x, me.z - p.z); const id = f === this.wren ? 'wren' : f === this.cassius ? 'cassius' : f === this.painter ? 'painter' : 'brine', want = d < 2.8 || (o.camMode === 'talk' && o.talkWho === id) ? Math.atan2(me.x - p.x, me.z - p.z) : base; f.group.rotation.y += (((want - f.group.rotation.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI) * Math.min(1, dt * 3); };
     for (const [f, base, i] of [[this.wren, 0.5, 0], [this.painter, -1.2, 1], [this.cassius, 0.4, 2], [this.brine, Math.PI, 3]] as [K.Figure, number, number][]) { f.parts.coat.scale.y = 1 + Math.sin(t * 1.4 + i) * 0.012; f.parts.head.rotation.z = Math.sin(t * 0.7 + i) * 0.05; f.parts.armL.rotation.x = Math.sin(t * 1.1 + i) * 0.05; lookAt(f, base); }
     this.wren.group.visible = o.npcs.wren; this.painter.group.visible = o.npcs.painter; this.cassius.group.visible = o.npcs.cassius;
     this.maraWaits(dt, o.talkWho === 'mara', o.px, o.pz);
@@ -664,7 +668,7 @@ export class Plaza {
     dv.group.position.set(o.px, o.py + this.feetOf(dv.group), o.pz); dv.group.rotation.y = o.heading;
     const sp = Math.hypot(o.px - this.lastP.x, o.pz - this.lastP.z) / Math.max(1e-3, dt); this.lastP.set(o.px, o.py, o.pz);
     this.speed += (Math.min(8, sp) - this.speed) * Math.min(1, dt * 8);
-    if (this.diverModel?.ready) { const g = this.diverModel.group; g.position.set(o.px, o.py, o.pz); g.rotation.y = o.heading; this.diverModel.update(dt, { moving: o.moving && !o.air, speed: o.moving ? Math.max(this.speed, 1.2) : 0, air: o.air, talking: o.camMode === 'talk', sitting: this.sitting }); }
+    if (this.diverModel?.ready) { const g = this.diverModel.group; g.position.set(o.px, o.py, o.pz); g.rotation.y = o.heading; this.diverModel.update(dt, { moving: o.moving && !o.air, speed: o.moving ? o.pace ?? Math.max(this.speed, 1.2) : 0, air: o.air, talking: o.camMode === 'talk', sitting: this.sitting }); }
     const sw = o.moving && !o.air ? Math.sin(o.walk) * 0.6 : 0;
     dv.parts.legL.rotation.x = o.air ? -0.5 : sw; dv.parts.legR.rotation.x = o.air ? 0.3 : -sw; dv.parts.armL.rotation.x = o.air ? -1.1 : -sw * 0.7; dv.parts.armR.rotation.x = o.air ? -1.1 : sw * 0.7;
     dv.parts.body.position.y = o.moving && !o.air ? Math.abs(Math.cos(o.walk)) * 0.05 : Math.sin(t * 1.6) * 0.01;
@@ -673,7 +677,7 @@ export class Plaza {
     let want = new THREE.Vector3(...o.cam);
     const look = o.look ? o.look.clone() : o.camLook ? new THREE.Vector3(...o.camLook) : new THREE.Vector3(o.px, o.py + 1.5, o.pz);
     if (o.camHigh > 0) { want.lerp(new THREE.Vector3(o.px * 0.5, 22, o.pz + 34), o.camHigh); look.lerp(new THREE.Vector3(0, 14, -12), o.camHigh); }
-    if (o.camMode === 'talk' && o.look) want = o.talkWho === 'brine' ? new THREE.Vector3(o.px + 1.35, GROUND_Y + 1.95, o.pz - 1.1) : this.talkSpot(o.look, o.talkWho ?? '', o.px, o.pz);
+    if (o.camMode === 'talk' && o.look) { const q = this.talkSpot(o.look, o.talkWho ?? '', o.px, o.py, o.pz); want.set(...q.cam); look.set(...q.look); }
     // the Wardrobe: face to face with the Diver, who stands left of the card; walls pull the camera in
     if (o.camMode === 'wardrobe') {
       const f = new THREE.Vector3(Math.sin(o.heading), 0, Math.cos(o.heading)), side = new THREE.Vector3(f.z, 0, -f.x); let d = 3.6;
@@ -684,23 +688,20 @@ export class Plaza {
     if (this.eve) { want = new THREE.Vector3(...this.eve.cam); look.set(...this.eve.look); }
     if (o.camMode === 'kindle') want = new THREE.Vector3(-9, 6, 0);
     if (o.camMode === 'lamp') { const a = 2.2 + t * 0.05; want = new THREE.Vector3(Math.sin(a) * 9.5, 33.5, -19.5 + Math.cos(a) * 9.5); look.set(-1.5 + Math.cos(a) * 2, 31.2, -19.5 - Math.sin(a) * 2); }
-    if (!o.camMode && !this.eve && o.camHigh <= 0) {
-      const tgt = new THREE.Vector3(o.px, o.py + 1.5, o.pz), dir = want.clone().sub(tgt);
-      for (let k = 1; k <= 16; k++) { const p = tgt.clone().addScaledVector(dir, k / 16); if (this.world.blocked(p.x, p.z, p.y - 1.2, undefined, 'barrier') || this.world.ceilingAt(p.x, p.z, p.y - 1.2, p.y + 0.3)) { want = tgt.clone().addScaledVector(dir, Math.max(0.12, (k - 1.5) / 16)); break; } }
-      // never inside the Tide Gate's light, when you stand on the Salt Steps with your back to it
-      if (tgt.z < 17 && want.z > 17.4 && Math.abs(want.x) < 5) want = tgt.clone().addScaledVector(want.clone().sub(tgt), (17.4 - tgt.z) / (want.z - tgt.z));
-      // never under the floor
-      const gnd = this.world.groundAt(want.x, want.z, want.y + 0.3); if (gnd !== null && want.y < gnd + 0.35) want.y = gnd + 0.35;
-    }
-    if (o.camMode !== 'talk') this.talkFor = '';
+    if (o.camMode !== 'talk') { this.talkFor = ''; this.crowd.talk = null; }
+    const mine = !o.camMode && !this.eve && o.camHigh <= 0; // the player's own camera: already kept out of the walls (own/follow.ts)
+    // never inside the Tide Gate's light, when you stand on the Salt Steps with your back to it
+    if (mine && this.gateLight && o.pz < this.gateLight - 0.4 && want.z > this.gateLight && Math.abs(want.x) < 5) want.lerp(new THREE.Vector3(o.px, o.py + 1.5, o.pz), Math.min(1, (want.z - this.gateLight) / (want.z - o.pz)));
+    this.mineFor = mine ? this.mineFor + dt : 0;
     if (this.camPos.lengthSq() === 0 || (o.camHigh <= 0 && Math.hypot(o.px - this.camFor.x, o.pz - this.camFor.z) > 6)) { // the first frame, or the Diver was carried far away: cut, don't fly through the walls
-      this.camPos.copy(want); this.camLook.copy(look); }
+      this.camPos.copy(want); this.camLook.copy(look); this.mineFor = mine ? 9 : 0; }
     this.camFor.set(o.px, o.py, o.pz);
-    const kp = o.camMode || o.camHigh > 0 ? 3 : 10;
-    this.camPos.lerp(want, Math.min(1, dt * kp)); this.camLook.lerp(look, Math.min(1, dt * (kp + 1)));
-    this.camera.position.copy(this.camPos); this.camera.lookAt(this.camLook);
+    if (mine && this.mineFor > 0.6) { this.camPos.copy(want); this.camLook.copy(look); } // no lag: the smoothing is all in how he moves
+    else { const kp = mine ? 6 + this.mineFor * 30 : o.camMode === 'talk' ? 6 : 3; this.camPos.lerp(want, 1 - Math.exp(-dt * kp)); this.camLook.lerp(look, 1 - Math.exp(-dt * (kp + 1))); }
+    const fov = o.camMode === 'talk' ? 44 : FOV; if (Math.abs(this.camera.fov - fov) > 0.05) { this.camera.fov += (fov - this.camera.fov) * (1 - Math.exp(-dt * 6)); this.camera.updateProjectionMatrix(); }
+    this.camera.position.copy(this.camPos); this.camera.lookAt(this.camLook); meltFor(this.camera, o.px, o.py + 1.1, o.pz, mine);
     // never look out from inside the Diver: when walls pull the camera right in, the Diver steps out of the shot
-    if (this.diverModel?.ready) this.diverModel.group.visible = this.camPos.distanceTo(new THREE.Vector3(o.px, o.py + 1.5, o.pz)) > (o.camMode ? 0.85 : 1.35);
+    if (this.diverModel?.ready) this.diverModel.group.visible = this.camPos.distanceTo(new THREE.Vector3(o.px, o.py + 1.5, o.pz)) > (o.camMode ? 0.6 : 0.8);
     this.crowd.update(dt, o.px, o.pz, this.camera, (x, z) => !this.world.blocked(x, z, GROUND_Y) && this.world.groundAt(x, z, GROUND_Y + 0.3) !== null, this.footShade(o.px, o.py, o.pz));
     this.rainMat.uniforms.uT.value = t; this.rainMat.uniforms.uC.value.copy(this.camPos);
     const sm = this.renderer.shadowMap; sm.autoUpdate = false; { const k = this.shadeDue > 0 ? 99 : [1, 0.75, 0.5][common.ease] * (this.quality === 'high' ? 1.5 : this.quality === 'low' ? 0.8 : 1); for (const q of this.smalls) q.m.visible = q.c.distanceTo(this.camPos) < q.far * k; } if (this.shadeDue > 0) { this.shadeDue--; sm.needsUpdate = true; }
@@ -714,23 +715,16 @@ export class Plaza {
   }
   /** near enough and in front of the camera (last frame's): people outside it are neither posed nor drawn */
   private inView(p: THREE.Vector3, r: number) { const c = this.camera, d = p.clone().sub(c.position), k = d.length(); if (k < 5) return true; if (k > 70) return false; c.getWorldDirection(this.fwd); return d.dot(this.fwd) > k * 0.45 - r; }
-  private fwd = new THREE.Vector3();
-  private talkFor = ''; private talkAt = new THREE.Vector3();
-  /** where a conversation is filmed from: the first of these angles with nothing between the camera and the two of you (chosen once per talk) */
-  private talkSpot(look: THREE.Vector3, who: string, px: number, pz: number): THREE.Vector3 {
-    if (this.talkFor === who) return this.talkAt;
-    this.talkFor = who;
-    const from = look.clone(); from.y += 0.25; const skip = new Set<THREE.Object3D>(); for (const g of [...this.people.map((p) => p.model.group), this.wren.group, this.painter.group, this.cassius.group, this.brine.group, this.diver.group, this.diverModel?.group]) g?.traverse((c) => skip.add(c));
-    const solid: THREE.Object3D[] = []; this.scene.traverseVisible((c) => { const m = c as THREE.Mesh; if (m.isMesh && !skip.has(c) && !(m.material as THREE.Material).transparent) solid.push(c); });
-    // measured from the line between the two: square on first (both in profile), then over a shoulder, then close
-    const line = Math.atan2(look.x - px, look.z - pz), front = Math.cos(line + Math.PI / 2) >= 0 ? 1 : -1;
-    for (const [turn, up, far] of [[90, 0.6, 3.5], [-90, 0.6, 3.5], [120, 0.7, 3.6], [-120, 0.7, 3.6], [60, 0.7, 3.6], [-60, 0.7, 3.6], [90, 0.3, 2.6], [-90, 0.3, 2.6]]) {
-      const a = line + front * turn * Math.PI / 180; this.talkAt.set(look.x + Math.sin(a) * far, look.y + up, look.z + Math.cos(a) * far);
-      let clear = true; const ux = Math.sin(line), uz = Math.cos(line); // rays from the ground up, from one edge of the picture to the other, all meeting at the camera
-      for (const [side, y] of [[0, 0], [-0.9, 0], [0.9, 0], [-0.9, -0.9], [0.9, -0.9], [-2, 0], [2, 0]]) { const org = new THREE.Vector3(from.x + ux * side, from.y + y, from.z + uz * side), d = this.talkAt.clone().sub(org), far = d.length(); if (new THREE.Raycaster(org, d.normalize(), 0, far + 0.3).intersectObjects(solid, false).length) { clear = false; break; } }
-      if (clear) return this.talkAt;
-    }
-    return this.talkAt.set(look.x + 1.2, look.y + 0.35, look.z + 2.9);
+  private fwd = new THREE.Vector3(); private mineFor = 0; /** how far south the Tide Gate's light begins */ protected gateLight = 17.4;
+  private talkFor = ''; private talkAt!: Shot;
+  /** where a conversation is filmed from (own/twoshot.ts), chosen once per talk; whoever's in the way of it leaves */
+  private talkSpot(them: THREE.Vector3, who: string, px: number, py: number, pz: number): Shot {
+    const key = `${who}|${px.toFixed(1)}|${pz.toFixed(1)}`; if (this.talkFor === key) return this.talkAt; this.talkFor = key;
+    const skip = new Set<THREE.Object3D>(); for (const g of [...this.people.map((p) => p.model.group), this.wren.group, this.painter.group, this.cassius.group, this.brine.group, this.diver.group, this.diverModel?.group, this.crowd.mesh, this.crowd.far]) g?.traverse((c) => skip.add(c));
+    const solid: THREE.Object3D[] = []; this.scene.traverseVisible((c) => { const m = c as THREE.Mesh; if (m.isMesh && !skip.has(c) && !(m.material as THREE.Material).transparent && (m.material as THREE.Material).visible !== false) solid.push(c); });
+    const rc = new THREE.Raycaster(), a = new THREE.Vector3(), d = new THREE.Vector3(), seen = (p: [number, number, number], q: [number, number, number]) => { a.set(...p); d.set(...q).sub(a); const l = d.length(); rc.set(a, d.normalize()); rc.near = 0; rc.far = l - 0.3; return rc.intersectObjects(solid, false).length === 0; };
+    const tall = LOOKS[who === 'cassius' ? 'cass' : who]?.scale; this.talkAt = twoShot(this.world, [px, py, pz], [them.x, them.y, them.z], 1.66 * (tall ?? 1), seen);
+    this.crowd.talk = { cam: this.talkAt.cam, me: [px, py, pz], them: [them.x, them.y, them.z] }; return this.talkAt;
   }
   /** the direction nearest `h` with three and a half clear, level metres in front: where the Wardrobe's camera can stand */
   clearHeading(px: number, py: number, pz: number, h: number): number {
@@ -743,5 +737,5 @@ export class Plaza {
   }
   /** the suit follows the Portrait */
   refreshDiver(s: GameState) { this.diverModel?.setLook(diverLook(s)); }
-  snapCamera() { this.shadeDue = 2;  this.camPos.set(0, 0, 0); }
+  snapCamera() { this.shadeDue = 2; this.camPos.set(0, 0, 0); this.mineFor = 9; }
 }

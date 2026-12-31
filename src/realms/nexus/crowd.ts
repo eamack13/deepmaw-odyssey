@@ -3,6 +3,8 @@
 import * as THREE from 'three';
 import { LOOKS, PersonModel } from './personModel';
 import * as K from './kit3d';
+import { melts } from './own/fade';
+import { inTheWay } from './own/twoshot';
 
 export const IDLE_F = 16, WALK_F = 20, WALK_CYCLE = 1.45; // metres walked in one turn of the walk clip
 export interface Soul {
@@ -37,6 +39,7 @@ export function stepSoul(s: Soul, dt: number, px: number, pz: number, free: (x: 
 
 export class Crowd {
   /** an evening for two: whoever's this near has gone home */ hush: { x: number; z: number; r: number } | null = null;
+  /** two people are talking: nobody stands in their picture */ talk: { cam: number[]; me: number[]; them: number[] } | null = null;
   mesh: THREE.Mesh | null = null; far!: THREE.Mesh; blobs!: THREE.InstancedMesh; readonly souls: Soul[] = [];
   constructor(private max = 64) {}
   add(...s: Soul[]) { this.souls.push(...s.slice(0, this.max - this.souls.length)); }
@@ -77,7 +80,7 @@ export class Crowd {
         .replace('#include <begin_vertex>', 'vec3 transformed = spin(rec(tP, iB.x, iB.y) * iB.z) + iA.xyz; vC = aCol * (aK < 0.5 ? iT : vec3(1.0)); vK = aK;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vC; varying float vK;').replace('#include <map_fragment>', 'diffuseColor.rgb = vC * (vK > 0.5 && vK < 1.5 ? texture2D(map, vMapUv).rgb : vec3(1.0));');
     };
-    this.mesh = new THREE.Mesh(g, mat); this.mesh.frustumCulled = false; this.mesh.name = 'crowd'; this.mesh.receiveShadow = true; scene.add(this.mesh);
+    melts(mat); this.mesh = new THREE.Mesh(g, mat); this.mesh.frustumCulled = false; this.mesh.name = 'crowd'; this.mesh.receiveShadow = true; scene.add(this.mesh);
     const lg = new THREE.InstancedBufferGeometry(); for (const n of ['position', 'uv', 'aCol', 'aK', 'normal', 'aId']) lg.setAttribute(n, g.getAttribute(n)); lg.setIndex(coarse(b.pos, b.kind, b.uv, b.col, b.index)); own(lg);
     this.far = new THREE.Mesh(lg, mat); this.far.frustumCulled = false; this.far.name = 'crowdFar'; this.far.receiveShadow = true; scene.add(this.far);
     const bg = new THREE.PlaneGeometry(1, 1); bg.rotateX(-Math.PI / 2);
@@ -86,10 +89,12 @@ export class Crowd {
   update(dt: number, px: number, pz: number, cam: THREE.Camera, free?: (x: number, z: number) => boolean, others: { x: number; y: number; z: number; r: number }[] = []) {
     for (const s of this.souls) if (s.path) s.hold = this.souls.some((o) => { if (o === s || o.path !== s.path) return false; const dx = o.x - s.x, dz = o.z - s.z, d = Math.hypot(dx, dz); return d < 1.3 && Math.abs(wrap(Math.atan2(dx, dz) - s.h)) < 0.9 && Math.abs(wrap(o.h - s.h)) < 1.2; }); // nobody walks up the back of the one in front
     for (const s of this.souls) { s.held = s.hold ? (s.held ?? 0) + dt : 0; if ((s.held ?? 0) > 2.5) s.hold = false; /* two who each wait for the other: one goes */ stepSoul(s, dt, px, pz, free); }
+    if (this.talk) { const k = this.talk; for (const s of this.souls) if (inTheWay(s.x, s.z, k.cam, k.me, k.them)) { const mx = (k.me[0] + k.them[0] + k.cam[0]) / 3, mz = (k.me[2] + k.them[2] + k.cam[2]) / 3, l = Math.hypot(s.x - mx, s.z - mz) || 1, nx = s.x + ((s.x - mx) / l) * 1.8 * dt, nz = s.z + ((s.z - mz) / l) * 1.8 * dt; if (!free || free(nx, nz)) { s.x = nx; s.z = nz; } } }
     if (!this.mesh) return;
     const f = new THREE.Vector3(); cam.getWorldDirection(f); const c = new THREE.Color(), m = new THREE.Matrix4(), n = [0, 0], G = [this.mesh, this.far].map((q) => q.geometry as THREE.InstancedBufferGeometry); let all = 0;
     for (const s of this.souls) { // only the people in front of the camera and near enough to be people
       if (this.hush && Math.hypot(s.x - this.hush.x, s.z - this.hush.z) < this.hush.r) continue;
+      if (this.talk && inTheWay(s.x, s.z, this.talk.cam, this.talk.me, this.talk.them)) continue;
       const dx = s.x - cam.position.x, dz = s.z - cam.position.z, d = Math.hypot(dx, dz); if (d > 62 || (d > 4 && dx * f.x + dz * f.z < d * 0.2 * Math.hypot(f.x, f.z))) continue;
       const L = d < 8 ? 0 : 1, g = G[L], i = n[L]++; (g.getAttribute('iA') as THREE.BufferAttribute).setXYZW(i, s.x, s.y, s.z, s.h); (g.getAttribute('iB') as THREE.BufferAttribute).setXYZ(i, s.phase, s.walk < 0.02 ? 0 : s.walk, s.size); c.setHex(s.tint); (g.getAttribute('iT') as THREE.BufferAttribute).setXYZ(i, c.r, c.g, c.b);
       this.blobs.setMatrixAt(all++, m.makeScale(1.15, 1, 1.15).setPosition(s.x, s.y + 0.03, s.z));

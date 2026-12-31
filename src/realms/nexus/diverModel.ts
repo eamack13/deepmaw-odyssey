@@ -313,7 +313,7 @@ export class DiverModel {
     for (const n of ['Jump_Start', 'Jump_Land', 'Interact'] as ClipName[]) { const a = this.actions.get(n); if (a) { a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; } }
     this.group.add(root); this.root = root;
     this.setLook(this.look);
-    this.play('Idle_Loop', 0);
+    this.measure(); this.play('Idle_Loop', 0);
     this.ready = true;
   }
 
@@ -329,12 +329,37 @@ export class DiverModel {
   private posture: { b: THREE.Object3D; rest: THREE.Quaternion; raw: THREE.Quaternion; idle: number; run: number }[] = []; private stride = 0;
   private play(n: ClipName, fade = 0.22, speed = 1) {
     const a = this.actions.get(n); if (!a) return;
-    a.timeScale = speed;
+    a.timeScale = speed; this.fade = fade;
     if (this.current === n) return;
-    const prev = this.current ? this.actions.get(this.current) : null;
-    a.reset().setEffectiveWeight(1).play();
-    if (prev && fade > 0) prev.crossFadeTo(a, fade, false); else if (prev) prev.stop();
-    this.current = n;
+    this.current = n; a.enabled = true; a.paused = false; if (!(this.weight.get(n)! > 0.02 && a.loop === THREE.LoopRepeat)) a.time = 0; a.play(); if (fade <= 0) for (const k of this.actions.keys()) this.weight.set(k, k === n ? 1 : 0);
+  }
+  private fade = 0.2; private weight = new Map<ClipName, number>();
+  /** walking and running at once: how much of the run there is, 0..1 */ private runK = 0;
+  /** every clip's share of the pose. They always add up to one, so he can never fall back into the stiff pose he was built in */
+  private blend(dt: number, on: boolean, speed: number) {
+    const P = this.pace, k = 1 - Math.exp(-dt * 3.2 / Math.max(0.02, this.fade)); let sum = 0;
+    this.runK += ((speed > P.walk + 0.55 * (P.jog - P.walk) ? 1 : 0) - this.runK) * (1 - Math.exp(-dt * 9));
+    const want = (n: ClipName) => (!on ? (n === this.current ? 1 : 0) : n === 'Jog_Fwd_Loop' ? this.runK : n === 'Walk_Loop' ? 1 - this.runK : 0);
+    for (const n of this.actions.keys()) { const w = this.weight.get(n) ?? 0, q = w + (want(n) - w) * k, v = q < 0.002 ? 0 : q; this.weight.set(n, v); sum += v; }
+    if (sum < 0.001) { this.weight.set(this.current ?? 'Idle_Loop', 1); sum = 1; }
+    // both strides keep the same foot forward, and go at exactly the pace of the ground
+    const walk = this.actions.get('Walk_Loop')!, jog = this.actions.get('Jog_Fwd_Loop')!, lw = walk.getClip().duration, lj = jog.getClip().duration;
+    if (on) { const W = this.weight.get('Walk_Loop')!, J = this.weight.get('Jog_Fwd_Loop')!, q = W + J || 1, len = (W * P.walk * lw + J * P.jog * lj) / q; this.step = (this.step + (speed * dt) / len) % 1; }
+    for (const [n, a] of this.actions) { const w = this.weight.get(n)! / sum; if (w > 0 && !a.isRunning()) { a.enabled = true; if (a.loop === THREE.LoopRepeat) a.paused = false; a.play(); } a.enabled = w > 0; a.setEffectiveWeight(w); }
+    walk.timeScale = jog.timeScale = 0; walk.time = this.step * lw; jog.time = ((this.step + P.shift) % 1) * lj;
+  }
+  private step = 0;
+  /** how fast the ground really goes by under each clip, in this body and this posture (measured once, from his own boots) */
+  pace = { walk: 1.5, jog: 4, shift: 0 };
+  private measure() {
+    const N = 32, foot = (n: ClipName) => { const a = this.actions.get(n)!, L = a.getClip().duration, z: number[][] = [[], []], y: number[][] = [[], []], b = ['foot_l', 'foot_r'].map((q) => this.root.getObjectByName(q)!), v = new THREE.Vector3(), inv = new THREE.Matrix4();
+      for (const [q, k] of this.actions) { k.enabled = q === n; k.setEffectiveWeight(q === n ? 1 : 0); } a.play(); a.timeScale = 1;
+      for (let i = 0; i < N; i++) { for (const p of this.posture) p.b.quaternion.copy(p.raw); a.time = (i / N) * L; this.mixer.update(0); for (const p of this.posture) { p.raw.copy(p.b.quaternion); p.b.quaternion.slerp(p.rest, p.run); } this.group.updateMatrixWorld(true); inv.copy(this.group.matrixWorld).invert(); b.forEach((o, k) => { v.setFromMatrixPosition(o.matrixWorld).applyMatrix4(inv); z[k].push(v.z); y[k].push(v.y); }); }
+      // while a foot is the lower one it is the one on the ground: how fast does it go backwards?
+      let sum = 0, c = 0; for (const k of [0, 1]) for (let i = 0; i < N; i++) { const j = (i + 1) % N, lo = Math.min(...y[k]); if (y[k][i] < y[1 - k][i] && y[k][i] < lo + 0.05 && z[k][j] < z[k][i]) { sum += ((z[k][i] - z[k][j]) * N) / L; c++; } }
+      return { v: c ? sum / c : 0, at: z[0].indexOf(Math.max(...z[0])) / N }; };
+    const w = foot('Walk_Loop'), j = foot('Jog_Fwd_Loop'); if (w.v > 0.4) this.pace.walk = w.v; if (j.v > 1) this.pace.jog = j.v; this.pace.shift = (j.at - w.at + 1) % 1;
+    for (const [q, k] of this.actions) { k.stop(); this.weight.set(q, 0); }
   }
 
   /** the suit follows the Portrait: colours, feathers, iron, moss and salt */
@@ -365,10 +390,11 @@ export class DiverModel {
     this.t += dt;
     // animation state
     if (st.air) { if (!this.wasAir) this.play('Jump_Start', 0.08); else if (this.current === 'Jump_Start' && this.actions.get('Jump_Start')!.time > 0.25) this.play('Jump_Loop', 0.15); }
-    else if (this.wasAir) { this.play('Jump_Land', 0.08); this.landT = 0.32; }
-    else if (this.landT > 0) this.landT -= dt;
-    else if (st.moving) { if (st.speed > 2.6) this.play('Jog_Fwd_Loop', 0.2, Math.max(0.7, st.speed / 4.0)); else this.play('Walk_Loop', 0.2, Math.max(0.6, st.speed / 1.6)); }
-    else this.play(st.talking ? 'Idle_Talking_Loop' : 'Idle_Loop', 0.3);
+    else if (this.wasAir) { this.play(st.moving ? 'Jog_Fwd_Loop' : 'Jump_Land', 0.08); this.landT = st.moving ? 0 : 0.32; }
+    else if (this.landT > 0 && !st.moving) this.landT -= dt;
+    else if (st.moving) this.play(st.speed > 2.6 ? 'Jog_Fwd_Loop' : 'Walk_Loop', 0.16);
+    else this.play(st.talking ? 'Idle_Talking_Loop' : 'Idle_Loop', 0.24);
+    this.blend(dt, st.moving && !st.air && this.landT <= 0, st.speed);
     this.wasAir = st.air;
     // posture: the library's runner bends double and lunges; a diver in lead boots stands up straight and takes shorter strides
     for (const p of this.posture) p.b.quaternion.copy(p.raw);

@@ -21,7 +21,8 @@ import type { CharId, GameState } from '../../state/gamestate';
 import { TRAIT_KEYS } from '../../state/gamestate';
 import { Plaza, GROUND_Y, NOTES, KEYS, type Spot } from './plaza';
 import { auditFloors, walkable } from './floorAudit';
-import { Body, OrbitCam } from '../../engine/thirdPerson';
+import { RUN, WALK, Walker } from './own/walk';
+import { FollowCam, LEVEL } from './own/follow';
 import type { Scene } from '../../story/dialogue';
 import { CLUES, MYSTERY_QUESTION, THEORY_AT, cluesFound, canAskWren } from '../../systems/mystery';
 import { SCENES } from './nexus2d';
@@ -59,9 +60,13 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
   const D = game.deep;
   let s: GameState = game.state;
   let plaza: Plaza | null = null;
-  let body: Body | null = null;
-  const B = () => body ??= new Body(P3().world);
-  const cam = new OrbitCam();
+  let body: Walker | null = null;
+  const B = () => body ??= new Walker(P3().world);
+  const cam = new FollowCam();
+  let aimAt: THREE.Vector3 | null = null, blockedT = 0;
+  const runs = () => !!s.odyssey.flags.alwaysRun;
+  /** talking: he steps up (or back) to a comfortable distance, and turns to them */
+  function closeUp(dt: number) { const who = dlg?.scene.who, sp = who && !eve.on && !P3().supper ? P3().spots.find((q) => q.id === who && q.kind === 'npc') : null; if (!sp) { B().halt(); return; } const o = who === 'brine' ? P3().brine.group.position : sp.pos, dx = o.x - P.x, dz = o.z - P.z, d = Math.hypot(dx, dz) || 1, off = who === 'brine' ? 0 : d < 1.45 ? d - 1.6 : d > 2.3 && d < 6 ? d - 2.1 : 0; B().step(dt, off > 0 ? dx / d : off < 0 ? -dx / d : 0, off > 0 ? dz / d : off < 0 ? -dz / d : 0, false, 2.2); if (off <= 0) { let h = Math.atan2(dx, dz) - P.heading; while (h > Math.PI) h -= Math.PI * 2; while (h < -Math.PI) h += Math.PI * 2; P.heading += h * (1 - Math.exp(-dt * 9)); } }
   // P is the test/debug view of the Diver: setting x or z teleports (onto the highest floor there)
   const P = {
     get x() { return B().x; }, set x(v: number) { B().place(v, B().z); },
@@ -70,7 +75,8 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
     get heading() { return B().heading; }, set heading(v: number) { B().heading = v; },
     get walk() { return B().walk; }, get moving() { return B().moving; }, set moving(v: boolean) { B().moving = v; },
     get grounded() { return B().grounded; },
-    target: null as THREE.Vector3 | null, pending: null as string | null,
+    get target() { return aimAt; }, set target(v: THREE.Vector3 | null) { aimAt = v; blockedT = 0; this.far = !!v && Math.hypot(v.x - B().x, v.z - B().z) > 9; }, pending: null as string | null,
+    /** a click a good way off is run to */ far: false,
   };
   let recoveries = 0;
   let lastDrag = false, pendingClicks: { x: number; y: number }[] = [];
@@ -129,7 +135,7 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
     ctx.fillText(shown, p.x - w / 2 + 14, p.y); ctx.globalAlpha = 1;
   }
   let pageSide = 0; const odd = new Oddities({ D, save: () => s, plaza: () => P3(), at: () => P, bark: (id, text) => { bark = { id, text, t: 0 }; barkGap = 9; }, toll: (n) => { for (let i = 0; i < n; i++) { D.audio.tone(D.audio.midi(45), 2.4, 'sine', 0.1, 0, i * 1.5); D.audio.tone(D.audio.midi(57) + 3, 1.6, 'triangle', 0.04, 0, i * 1.5); } P3().ringBell(); }, dirty: () => game.markDirty(), low: () => s.settings.quality === 'low' });
-  const aims = new Aims({ D, save: () => s, body: B, plaza: () => P3(), scene: startScene, say: (a, c) => say(a, c ?? '#ffd890'), turn: (d) => { cam.yaw += d; cam.pitch += (0.16 - cam.pitch) * Math.min(1, d * 14); }, carried: () => { P.target = null; P.pending = null; P3().snapCamera(); }, dirty: () => game.markDirty() });
+  const aims = new Aims({ D, save: () => s, body: B, plaza: () => P3(), scene: startScene, say: (a, c) => say(a, c ?? '#ffd890'), turn: (d) => { if (!cam.free) return; cam.yaw += d; cam.pitch += (0.16 - cam.pitch) * Math.min(1, d * 14); }, carried: () => { P.target = null; P.pending = null; P3().snapCamera(); }, dirty: () => game.markDirty() });
   let drawnAt = 0; // when the city was last drawn: its motion follows real time, whatever the screen's refresh rate
   let t = 0, dlg: DialogueRunner | null = null, reported = 0, panel: Panel = null, afterDlg: string[] = [];
   let cine: { kind: 'wake' | 'kindle'; t: number } | null = null, card: { title: string; sub: string; t: number; dur: number } | null = null;
@@ -143,6 +149,7 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
   const HK = () => D.Input.keys as Record<string, boolean>;
   const hints = new Hints([
     { id: 'walk', text: 'W A S D to walk', delay: 4, when: free, doing: () => P.moving },
+    { id: 'run', text: 'Hold Shift to run', delay: 12, when: free, doing: () => B().pace > 5 },
     { id: 'look', text: '← → turn the view · ↑ ↓ look up', delay: 25, when: free, doing: () => !!(HK()['ArrowLeft'] || HK()['ArrowRight'] || HK()['ArrowUp'] || HK()['ArrowDown'] || cam.dragging) },
     { id: 'jump', text: 'Space to jump', delay: 45, when: free, doing: () => !!HK()['Space'] },
     { id: 'menu', text: 'Esc opens the menu', delay: 120, when: free, doing: () => panel === 'menu' },
@@ -343,7 +350,7 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
       else if (from === 'undertow') { B().place(-35.4, -2.2); P.heading = Math.PI / 2; cam.yaw = -Math.PI / 2; }
       else if (from === 'rush') { B().place(51.2, 13.5); P.heading = -Math.PI / 2; cam.yaw = Math.PI / 2; }
       else { B().place(0, 6); P.heading = Math.PI; cam.yaw = 0; }
-      aims.enter(); odd.enter(); cam.pitch = 0.42;
+      aims.enter(); odd.enter(); cam.pitch = LEVEL; cam.dist = 5.8; cam.snap();
       P.target = null; P.pending = null;
       D.audio.musicSet(s.odyssey.lampsLit >= 1 ? ODYSSEY_MOODS.nexusLit : ODYSSEY_MOODS.nexus);
       if (!s.odyssey.flags.arrived) { cine = { kind: 'wake', t: 0 }; B().place(0.6, 13.4); P.heading = Math.PI; cam.yaw = 0; }
@@ -383,24 +390,27 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
       P3().studioDoor?.setOpen(!!s.odyssey.flags.metPainter, dt);
       ambience(dt);
       barks(dt);
-      if (dlg || panel) { P.moving = false; return; }
+      cam.tick(dt);
+      if (dlg) { closeUp(dt); return; } if (panel) { B().halt(); return; }
       // walking: WASD moves relative to the camera; arrows turn the camera; Space jumps; clicks set a target
       const K = D.Input.keys as Record<string, boolean>;
       const steering = cam.keys(dt, K);
       D.Input.wheel = 0;
-      if (aims.sitStep(dt, !!(K['KeyW'] || K['KeyA'] || K['KeyS'] || K['KeyD'] || D.Input.pressed['Space'] || D.Input.pressed['KeyR'] || P.target))) { D.Input.pressed['KeyR'] = false; P.moving = false; return; }
+      if (aims.sitStep(dt, !!(K['KeyW'] || K['KeyA'] || K['KeyS'] || K['KeyD'] || D.Input.pressed['Space'] || D.Input.pressed['KeyR'] || P.target))) { D.Input.pressed['KeyR'] = false; B().halt(); return; }
       const f = (K['KeyW'] ? 1 : 0) - (K['KeyS'] ? 1 : 0), r = (K['KeyD'] ? 1 : 0) - (K['KeyA'] ? 1 : 0);
       let mx = 0, mz = 0;
       if (f || r) { [mx, mz] = cam.moveDir(f, r); P.target = null; P.pending = null; }
       else if (P.target) {
         const dx = P.target.x - P.x, dz = P.target.z - P.z, d = Math.hypot(dx, dz);
         if (d < 0.25) P.target = null; else { mx = dx / d; mz = dz / d; }
-        // click-walking: the camera drifts round behind you, unless you are steering it
-        if (!steering && !cam.dragging && d > 1) { let dy = (B().heading + Math.PI) - cam.yaw; while (dy > Math.PI) dy -= Math.PI * 2; while (dy < -Math.PI) dy += Math.PI * 2; cam.yaw += dy * Math.min(1, dt * 0.8); }
+        if (d > 1 && !steering) cam.trail(dt, B().heading, 1.1); // the camera drifts round behind him, unless you have a hand on it
       }
+      if (f > 0 && !steering) cam.trail(dt, B().heading, 0.75);
+      // running: Shift, or "always run" (then Shift walks), or a place a good way off
+      const fast = P.target && !(f || r) ? P.far || runs() : runs() !== !!(K['ShiftLeft'] || K['ShiftRight']);
       const x0 = P.x, z0 = P.z;
-      const ev = B().step(dt, mx, mz, !!D.Input.pressed['Space']);
-      if (P.target && (mx || mz) && Math.hypot(P.x - x0, P.z - z0) < 1e-4) P.target = null; // walked into a wall
+      const ev = B().step(dt, mx, mz, !!D.Input.pressed['Space'], fast ? RUN : WALK);
+      if (P.target && (mx || mz) && Math.hypot(P.x - x0, P.z - z0) < dt * 0.2 && (blockedT += dt) > 0.25) { P.target = null; blockedT = 0; } else if (P.target) blockedT = Math.max(0, blockedT - dt * 2); // walked into a wall
       // footsteps: heavy lead boots; a hollow knock on planks, a gritty scuff on stone (docs/research/game-feel.md rule 2)
       if (B().grounded && P.moving) { stepDist += Math.hypot(P.x - x0, P.z - z0); if (stepDist > 0.8) { stepDist = 0; const plank = P.y < 0.45 || P.z < -12.6 || (P.y > 3 && P.y < 4); D.audio.noise(0.07, plank ? 0.05 : 0.035, plank ? 380 : 900, 0.8, 'bandpass'); D.audio.tone(D.audio.midi(plank ? 40 : 33), 0.09, 'sine', plank ? 0.06 : 0.045, -30, 0); } }
       if (ev.jumped) { D.audio.tone(D.audio.midi(62), 0.16, 'triangle', 0.06, 180, 0); D.audio.noise(0.12, 0.05, 900, 0.8, 'bandpass'); }
@@ -427,14 +437,14 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
       let camMode: 'talk' | 'kindle' | 'lamp' | 'wardrobe' | 'supper' | undefined;
       if (panel === 'lamp') camMode = 'lamp'; else if (panel === 'wardrobe') camMode = 'wardrobe';
       if (cine?.kind === 'kindle') { look = new THREE.Vector3(0, 28, -19.5); camMode = 'kindle'; }
-      if (dlg) { const who = dlg.scene.who ?? (dlg.line && dlg.line.s); const sp = who && pz.spots.find((x) => x.id === who); if (sp) { look = who === 'brine' ? new THREE.Vector3(48.1, 1.62 + GROUND_Y, 20.35) : new THREE.Vector3((sp.pos.x + P.x) / 2, 1.5, (sp.pos.z + P.z) / 2); camMode = 'talk'; } if (pz.supper) { look = null; camMode = 'supper'; } if (eve.on) { look = null; camMode = undefined; } }
+      if (dlg) { const who = dlg.scene.who ?? (dlg.line && dlg.line.s); const sp = who && pz.spots.find((x) => x.id === who); if (sp) { { const o = who === 'brine' ? pz.brine.group.position : sp.pos; look = sp.kind === 'npc' ? new THREE.Vector3(o.x, who === 'mara' ? sp.pos.y : GROUND_Y, o.z) : null; if (look) camMode = 'talk'; } } if (pz.supper) { look = null; camMode = 'supper'; } if (eve.on) { look = null; camMode = undefined; } }
       const step2 = eve.dance(dlg ? Math.max(0, Math.min(0.1, t - drawnAt)) : 0, dlg?.scene.id === 'w3_dance'), E = eve.on ? { ...eve.on.def, ...step2 } : undefined; if (eve.on && pz.eve) { pz.eve.def = E!; pz.evePlace(); } if (eve.on && pz.eve) Object.assign(pz.eve, eve.shot(!!s.settings.reducedMotion));
       const npcs: { wren: boolean; cassius: boolean; painter: boolean } = { wren: true, cassius: aims.cassHere, painter: !!f.metPainter }; if (eve.on) for (const k of ['wren', 'cassius', 'painter'] as const) npcs[k] = k === eve.on.who;
       // waking: the Diver lies on the Salt Steps, then stands
       const since = Math.max(0, Math.min(0.1, t - drawnAt)); drawnAt = t;
       aims.render(since, t); pz.nightK = aims.night ? 0.5 : 1; pz.sitting = aims.sitting || !!E?.sit;
       const sid = dlg?.scene.id ?? ''; if (eve.on?.def === ROOM_STAGE && dlg) { pz.somebody = sid !== 'wait_after'; pz.waiting?.number(sid === 'wait_after' ? 15 : 13); } pz.dark.out = eve.on ? LIGHT_OUT.has(sid) || (pz.dark.out && !dlg) : false; pz.dark.away = eve.on ? SEA_AWAY.has(sid) || (pz.dark.away && !dlg) : false;
-      pz.render({ camMode, talkWho: pz.dark.sea > 0 && dlg?.line ? dlg.line.s : dlg ? (dlg.scene.who ?? (dlg.line && dlg.line.s)) ?? undefined : undefined, t, dt: since, lit: litShown, grey: on(s, 'z-onecolour'), doors: doorsLit(s), px: E ? E.me[0] : P.x, py: E ? E.me[1] : P.y, pz: E ? E.me[2] : P.z, heading: E ? E.me[3] : P.heading, walk: P.walk, moving: P.moving && !E, air: !P.grounded && !E, look, camHigh, cam: cam.position(P.x, P.y, P.z), camLook: cam.lookAt(P.x, P.y, P.z), flash: sky.flash * flashOf(game), noteRead: !!f.readNoteD, readNotes: readNotes(), npcs });
+      pz.render({ pace: E ? undefined : B().pace, camMode, talkWho: pz.dark.sea > 0 && dlg?.line ? dlg.line.s : dlg ? (dlg.scene.who ?? (dlg.line && dlg.line.s)) ?? undefined : undefined, t, dt: since, lit: litShown, grey: on(s, 'z-onecolour'), doors: doorsLit(s), px: E ? E.me[0] : P.x, py: E ? E.me[1] : B().shown, pz: E ? E.me[2] : P.z, heading: E ? E.me[3] : P.heading, walk: P.walk, moving: P.moving && !E, air: !P.grounded && !E, look, camHigh, cam: cam.stand(pz.world, since, P.x, B().shown, P.z), camLook: cam.lookAt(P.x, B().shown, P.z), flash: sky.flash * flashOf(game), noteRead: !!f.readNoteD, readNotes: readNotes(), npcs });
       if (cine?.kind === 'wake') { const k = Math.max(0, Math.min(1, (cine.t - 6.2) / 1.4)); pz.diver.group.rotation.x = -(1 - D.util.easeOut(k)) * 1.45; pz.diver.group.position.y = P.y + (1 - k) * 0.25; } else pz.diver.group.rotation.x = 0;
       // the 2D canvas is a transparent layer for labels, HUD, dialogue and panels
       ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, D.cv.width, D.cv.height); ctx.restore();
@@ -649,7 +659,7 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
     const iron = () => { s.iron.arrived = true; toIron(); };
     const L = doorsLit(s), W: [string, () => void][] = [['The Deep', dive]]; if (L >= 1) W.push(['Skyward', climb]); W.push(['Iron Tide', iron]); if (L >= 3 && (s.odyssey.flags.sawWell || s.loops)) W.push(['The Grotto', descend]); if (L >= 5) W.push(['The Rush', toRush]); if (s.odyssey.flags.drainOpen || s.loops) W.push(['The Undertow', toUnder]); if (L >= 8) W.push(['The Grey Armada', toArmada]); if (L >= 10) W.push(['The Small World', toSmall]); if (lantern()) W.push(['The Refraction', toLantern]);
     // as many rows as you've doors open, and all of them inside the card
-    let by = y + 76; const bx = x + 30, bw = 300, n = 6 + Math.ceil(W.length / 2) + (s.odyssey.lampsLit >= 7 ? 1 : 0), step = Math.min(54, (h - 96) / n), bh = step - Math.min(10, step * 0.17);
+    let by = y + 76; const bx = x + 30, bw = 300, n = 7 + Math.ceil(W.length / 2) + (s.odyssey.lampsLit >= 7 ? 1 : 0), step = Math.min(54, (h - 96) / n), bh = step - Math.min(10, step * 0.17);
     const row = (label: string, fn: () => void, o: { primary?: boolean; disabled?: boolean } = {}) => { if (D.ui.button(bx, by, bw, bh, label, { size: 15, ...o })) fn(); by += step; };
     row('Resume', () => { panel = null; }, { primary: true });
     const pair = (a: string, fa: () => void, b: string, fb: () => void, offA = false) => { const half = bw / 2 - 5; if (D.ui.button(bx, by, half, bh, a, { size: 15, disabled: offA })) fa(); if (D.ui.button(bx + half + 10, by, half, bh, b, { size: 15 })) fb(); by += step; };
@@ -660,9 +670,10 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
     pair(`Account: ${levelOf(s.account.xp).shown}`, () => { panel = 'account'; }, 'Collections', () => { panel = 'collections'; });
     if (s.odyssey.lampsLit >= 7) row('The Post Office', () => openPostOffice(game));
     pair('Settings', () => game.openSettings(), 'Save codes', () => game.openSaveCodes());
+    row(runs() ? 'Always run: on' : 'Always run: off', () => { s.odyssey.flags.alwaysRun = !runs(); game.markDirty(); });
     const rx = x + 370; let yy = y + 96;
     D.ui.txt('Controls', rx, yy, 12, 'rgba(201,162,74,0.85)', 'left', FONT_M, 600); yy += 24;
-    for (const l of ['WASD: walk (relative to the camera)', '← →: turn the camera  ·  ↑ ↓: look up and down', 'Click and drag: turn the camera (optional)  ·  scroll or + −: zoom', 'Space: jump  ·  E or Enter: interact', 'Click the ground: walk there  ·  click a person: talk', '1 2 3: choose an answer  ·  Esc: this menu  ·  M: mute']) { D.ui.txt(l, rx, yy, 14, '#f4eef8'); yy += 22; }
+    for (const l of ['WASD: walk  ·  Shift: run', '← →: turn the camera  ·  ↑ ↓: look up and down', 'Click and drag: turn the camera (optional)  ·  scroll or + −: zoom', 'Space: jump  ·  E or Enter: interact', 'Click the ground: walk there  ·  click a person: talk', '1 2 3: choose an answer  ·  Esc: this menu  ·  M: mute']) { D.ui.txt(l, rx, yy, 14, '#f4eef8'); yy += 22; }
     yy += 8; D.ui.txt(`Returned Keys: ${keyCount()} / ${KEYS.length}   ·   Notes found: ${readNotes().size} / ${NOTES.length}`, rx, yy, 13, 'rgba(255,226,138,0.85)', 'left', FONT_G, 600); yy += 10;
     const met = (Object.keys(CHARS) as CharId[]).filter((id) => s.rel[id]?.met); if (!met.length) { closeBtn(x + w - 140, y + h - 70); return; }
     yy += 16; D.ui.txt('People', rx, yy, 12, 'rgba(201,162,74,0.85)', 'left', FONT_M, 600); yy += 24;

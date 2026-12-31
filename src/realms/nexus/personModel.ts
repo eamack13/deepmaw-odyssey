@@ -80,7 +80,7 @@ export class PersonModel {
   ready = false;
   readonly loaded: Promise<void>;
   private mixer!: THREE.AnimationMixer;
-  private idle!: THREE.AnimationAction; private talk!: THREE.AnimationAction; private talking = false;
+  private idle!: THREE.AnimationAction; private talk!: THREE.AnimationAction; private talking = false; private talkK = 0;
   private hanging: THREE.Object3D[] = []; private still: [THREE.Object3D, THREE.Quaternion][] = [];
   private posture: { b: THREE.Object3D; rest: THREE.Quaternion; raw: THREE.Quaternion }[] = [];
   private skin!: THREE.MeshStandardMaterial; private clips: THREE.AnimationClip[] = [];
@@ -271,6 +271,7 @@ export class PersonModel {
       this.group.updateMatrixWorld(true); mergePerBone(this.group, own); }
     this.ready = true;
   }
+  /** how sure the pose is (always 1: tested) */ get posed() { return this.idle.getEffectiveWeight() + this.talk.getEffectiveWeight(); }
   get hitBox() { return this.group.children.find((c) => c.userData.kind === 'npc') as THREE.Mesh | undefined; }
 
   /**
@@ -315,7 +316,8 @@ export class PersonModel {
   update(dt: number, talking: boolean) {
     if (!this.ready) return;
     this.t += dt;
-    if (talking !== this.talking) { this.talking = talking; const [a, b] = talking ? [this.idle, this.talk] : [this.talk, this.idle]; b.enabled = true; /* a faded-out action switches itself off: without this nobody drives the skeleton, and it snaps to a T-pose */ b.setEffectiveTimeScale(1).setEffectiveWeight(1); a.crossFadeTo(b, 0.35, false); }
+    // two clips, always adding up to one whole pose: a skeleton that nothing drives, even for one frame, snaps to a stiff T
+    this.talking = talking; this.talkK += ((talking ? 1 : 0) - this.talkK) * (1 - Math.exp(-dt * 7)); this.talk.enabled = this.idle.enabled = true; this.talk.setEffectiveWeight(this.talkK); this.idle.setEffectiveWeight(1 - this.talkK);
     for (const p of this.posture) p.b.quaternion.copy(p.raw);
     this.mixer.update(dt);
     for (const p of this.posture) { p.raw.copy(p.b.quaternion); p.b.quaternion.slerp(p.rest, 0.5); } // the library's fighter's crouch, stood up straight
