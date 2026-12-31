@@ -1,0 +1,11 @@
+import { describe, expect, it } from 'vitest';
+import { FLUME_AT, LIFT, Rides, WHEEL } from '../../src/realms/nexus/vey/rides';
+import { veyGround } from '../../src/realms/nexus/vey/map';
+import { GROUND } from '../../src/realms/nexus/places';
+const go = (id: 'wheel' | 'up' | 'down' | 'flume', from: [number, number, number], warm: number, press: (t: number, p?: string) => boolean = () => false) => { const r = new Rides(); for (let i = 0; i < warm * 60; i++) r.step(1 / 60, false); r.start(id, from); let last = from, jump = 0, top = -99, t = 0, dark = 0; while (!r.off && t < 60) { const q = r.step(1 / 60, press(t, undefined)); t += 1 / 60; if (q) { if (t > 0.05) jump = Math.max(jump, Math.hypot(q.x - last[0], q.y - last[1], q.z - last[2])); last = [q.x, q.y, q.z]; top = Math.max(top, q.y - GROUND); dark = Math.max(dark, q.dark ?? 0); if (q.prompt?.includes('Step out') && press(-1)) { r.step(1 / 60, true); } } } return { off: r.off!, jump, top, t, dark }; };
+describe('the things that carry you', () => {
+  it('the wheel goes right round, smoothly, and puts you back on the pier', () => { for (const w of [0, 3.3, 11, 29]) { const q = go('wheel', [WHEEL.foot[0], GROUND, WHEEL.foot[1]], w); expect(q.top).toBeGreaterThan(WHEEL.y + WHEEL.r - 2.2); expect(q.jump).toBeLessThan(0.35); expect(q.t).toBeLessThan(40); expect(veyGround(q.off.x, q.off.z)).not.toBeNull(); } });
+  it('the Paternoster stops at the Hill if you step out, and doesn’t if you don’t', () => { for (const w of [0, 1.1, 2.6]) { const a = go('up', [LIFT.foot[0], GROUND, LIFT.foot[1]], w, (t) => t === -1), b = go('up', [LIFT.foot[0], GROUND, LIFT.foot[1]], w); expect(a.off.y).toBeCloseTo(GROUND + LIFT.top); expect(b.off.x).toBeCloseTo(LIFT.out[0] + 1.1); expect(b.dark).toBe(1); expect(a.jump).toBeLessThan(0.35); } });
+  it('and it comes down again', () => { for (const w of [0, 1.1, 2.6]) { const q = go('down', [LIFT.head[0], GROUND + LIFT.top, LIFT.head[1]], w); expect(q.off.y).toBeCloseTo(GROUND); expect(q.jump).toBeLessThan(0.35); expect(q.t).toBeLessThan(10); } });
+  it('the Flume takes about four seconds and leaves you on dry land', () => { const q = go('flume', [FLUME_AT.top[0], GROUND + 4, FLUME_AT.top[1]], 0); expect(q.t).toBeGreaterThan(3.5); expect(q.t).toBeLessThan(5); expect(veyGround(q.off.x, q.off.z)).not.toBeNull(); expect(FLUME_AT.s).toBeLessThan(5); });
+});

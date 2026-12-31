@@ -1,0 +1,14 @@
+// The canals: whoever falls in climbs out, dripping, wherever it was; and the boats can be caught, ridden and jumped off.
+const { assert } = require('../lib.cjs');
+module.exports.run = async (g) => {
+  await g.eval(() => { const o = window.__odyssey, s = o.state; s.odyssey.revealed = true; s.odyssey.lampsLit = 9; Object.assign(s.odyssey.flags, { arrived: true, metWren: true }); s.settings.quality = 'low'; o.travel('nexus3d'); });
+  await g.advance(1); for (let i = 0; i < 100 && !(await g.eval(() => !!window.__odyssey.current.debug.life)); i++) await g.page.waitForTimeout(150); await g.eval(() => { window.__odyssey.renderEvery = 99999; });
+  const C = (f, a) => g.eval(new Function('a', 'const d = window.__odyssey.current.debug, c = d.life, b = d.body; ' + f), a);
+  const lost = await C(`const bad = [], go = (s) => { for (let i = 0; i < s * 60; i++) { c.carry(1 / 60, b, 0, 0, false); if (!c.swim) return true; } return false; }; for (const [x, z] of [[17.5, 5], [-16, 3], [-14, 31], [10, 31], [-10, -20], [0, 45], [36, -15], [30, 5.2], [45, -14], [-45, 20], [60, 30], [20, -40]]) { if (c.at.ground(x, z) !== null) continue; c.dry(); b.place(x, z, 0.6); b.y = -0.9; b.grounded = false; b.vy = -1; c.carry(1 / 60, b, 0, 0, false); c.wet(b, false); if (!c.swim) { bad.push(x + ',' + z + ': never fell in'); continue; } if (!go(26)) bad.push(x + ',' + z + ': still in'); else if (c.at.world.groundAt(b.x, b.z, b.y) === null || !b.canStand(b.x, b.z)) bad.push(x + ',' + z + ': out, but onto what'); } return bad.join('; ')`); assert(!lost, lost);
+  const way = await C('return c.at.climbs.filter((q) => { b.place(q[2], q[3]); return !b.canStand(q[2], q[3]); }).map((q) => q.join())'); assert(!way.length, 'something stands at the top of the steps out: ' + way.join('; '));
+  // all the way round in a boat, ducking where it's low, and off again onto something solid
+  await C('c.dry(); const o = c.boats[0]; b.place(o.x, o.z, 0); c.board(0)'); await g.advance(3); assert(await C('const o = c.boats[0]; return c.aboard === 0 && Math.hypot(b.x - o.x, b.z - o.z) < 1.5'), 'he goes where it goes');
+  const round = await C('let under = 0, low = 9; for (let i = 0; i < 130 * 30; i++) { c.live(1 / 30, b); c.carry(1 / 30, b, 0, 0, false); if (c.under()) under++; const s = c.stand(d.cam, 1 / 30, b, true); low = Math.min(low, s.cam[1]); if (!s.cam.every(Number.isFinite)) return "no camera"; } return [c.aboard, under, low]'); assert(round[0] === 0 && round[1] > 100 && round[2] > -0.05, 'round it goes: ' + round);
+  for (let i = 0; i < 30 && await C('return c.under()'); i++) await g.advance(0.5); await g.eval(() => { window.__odyssey.deep.Input.pressed.Space = true; }); await g.advance(1.8); if (await C('return !!c.swim')) await g.advance(26); assert(await C('return c.aboard < 0 && !c.swim && b.grounded'), 'and off');
+  assert(!g.errors.length, g.errors.join('; '));
+};

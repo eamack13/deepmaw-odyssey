@@ -1,0 +1,20 @@
+// J, all eight ways (src/realms/nexus/look/deaths.ts): each makes a mess, each ends on the floor, and all of them come back whole. Then the
+// same with the men in the queue, and in rainbow dust.
+const { assert } = require('../lib.cjs');
+module.exports.run = async (g) => {
+  await g.eval(() => { const o = window.__odyssey, s = o.state; s.odyssey.revealed = true; s.odyssey.lampsLit = 9; Object.assign(s.odyssey.flags, { arrived: true, metWren: true }); s.settings.quality = 'medium'; o.travel('nexus3d'); });
+  await g.advance(1); for (let i = 0; i < 100 && !(await g.eval(() => !!window.__odyssey.current.debug.life)); i++) await g.page.waitForTimeout(150);
+  await g.eval(() => { window.__odyssey.renderEvery = 99999; }); await g.advance(1);
+  const C = (f, a) => g.eval(new Function('a', 'const d = window.__odyssey.current.debug, c = d.life, b = d.body, go = (s) => { for (let i = 0; i < s * 60; i++) c.live(1 / 60, b); }; ' + f), a);
+  { // every way of it: something comes off, they end up on the floor, and then all of them is there again
+    const wrong = await C(`const bad = [], p = c.people[1]; b.place(p.x - 6, p.z); const whole = p.fig.mesh.geometry; for (const e of ['pop', 'burst', 'swell', 'torso', 'halves', 'lid', 'hang', 'all']) { p.wary = 0; c.next = e; p.hit(1, 0); go(0.5); if (c.gore.count < 300) bad.push(e + ': where is it all'); go(5); if (p.mood !== 'down') bad.push(e + ': still ' + p.mood); if (['burst', 'swell', 'torso', 'halves', 'lid', 'all'].includes(e) && c.bits.count < 20) bad.push(e + ': no pieces, ' + c.bits.count); p.hurry(); go(0.1); p.hurry(); go(0.2); if (p.death || p.fig.mesh.geometry !== whole || !p.fig.one.visible || p.fig.head.scale.x !== 1) bad.push(e + ': not all of them came back (' + p.mood + ')'); } return bad.join('; ');`); assert(!wrong, wrong);
+  }
+  const queue = await C(`const F = window.__odyssey.state.odyssey.flags; F.rainbowDust = true; const bad = [], Q = c.queues[0]; Q.men.slice(0, 8).forEach((m, i) => { c.next = ['pop', 'burst', 'swell', 'torso', 'halves', 'lid', 'hang', 'all'][i]; m.hit(0, 1); }); go(6); for (const m of Q.men.slice(0, 8)) { if (m.mood !== 'down') bad.push('still ' + m.mood); m.t = 60; } go(0.2); for (const m of Q.men.slice(0, 8)) if (m.mood !== 'wait' || m.death) bad.push('not back in the queue'); F.rainbowDust = false; return bad.join('; ');`); assert(!queue, queue);
+  // the key itself: a stranger loses his head, and it's counted, with the time; somebody with a name ducks, and it isn't
+  const press = async () => { await g.eval(() => { window.__odyssey.deep.Input.pressed.KeyJ = true; }); await g.advance(0.6); }, F = () => g.eval(() => { const f = window.__odyssey.state.odyssey.flags; return [f.dust ?? 0, f.dustLog ?? '']; });
+  await C('const p = c.people[1]; p.wary = 0; p.x = 8; p.z = 12; b.place(6.9, 12); b.heading = Math.PI / 2;'); await press(); let [n, log] = await F(); assert(n === 1 && /^\w+:\d+;$/.test(log), 'one head, written down: ' + n + ' ' + log);
+  await C('const q = c.at.safe().find((q) => q.id === "wren"); for (const p of c.people) if (Math.hypot(p.x - q.pos.x, p.z - q.pos.z) < 5) { p.x += 9; } b.place(q.pos.x - 1.3, q.pos.z); b.heading = Math.PI / 2; c.hold = 0; c.punch = -1; c.caught = null;'); await press(); [n] = await F(); assert(n === 1, 'nobody with a name loses theirs'); assert(await C('return !!c.caught && c.caught.say.length > 0'), JSON.stringify(await C('const q = c.at.safe().find((q) => q.id === "wren"); return [b.x, b.z, b.heading, b.grounded, q.pos.x, q.pos.y, q.pos.z, b.y, c.punch, c.hold, d.dlg && d.dlg.scene.id, d.panel]')) + ' and she has something to say about it');
+  // and what it costs to work out, straight after the worst of them
+  const ms = await C('const p = c.people[4]; p.wary = 0; c.next = "all"; b.place(p.x - 3, p.z); p.hit(1, 0); go(0.4); const T = performance.now(); go(0.5); return (performance.now() - T) / 30'); console.log('    worst case: ' + ms.toFixed(1) + ' ms to work out'); assert(ms < 12, ms + ' ms');
+  assert(!g.errors.length, g.errors.join('; '));
+};

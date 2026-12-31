@@ -1,22 +1,14 @@
 // 3D controls and exploration (docs/design.md §12): camera-relative WASD, arrow-key and drag camera, Space jump,
 // climbing an outside stair, a Returned Key, a hidden note, and the lamp-gated portals.
 const { assert, runDialogue } = require('../lib.cjs');
-function seed() {
-  const now = Date.now();
-  return {
-    v: 3, created: now, lastPlayed: now,
-    odyssey: { revealed: true, revealedAt: now, name: 'Ada', session: 1, chapter: 1, lampsLit: 0, flags: { arrived: true, metWren: true, metCassius: true }, quests: {}, nexusX: 0, lastRealm: 'nexus3d' },
-  };
-}
-module.exports.options = { storage: { 'deepmaw.odyssey': JSON.stringify(seed()) } };
 const R = (g, js) => g.eval(new Function('const r = window.__odyssey.current; const S = window.__odyssey.state; ' + (js.includes(';') ? js : 'return ' + js + ';')));
 const hold = async (g, key, secs) => { await g.page.keyboard.down(key); await g.advance(secs); await g.page.keyboard.up(key); await g.advance(0.05); };
 
 module.exports.run = async (g) => {
-  await g.eval(() => { window.__odyssey.renderEvery = 8; });
+  await g.eval(() => { const G = window.__odyssey, s = G.state; G.renderEvery = 8; s.settings.quality = 'low'; Object.assign(s.odyssey, { revealed: true, name: 'Ada', lampsLit: 0 }); Object.assign(s.odyssey.flags, { arrived: true, metWren: true, metCass: true }); G.travel('nexus3d'); }); await g.eval(() => window.__odyssey.current.debug.plaza.ready);
   await g.advance(0.5);
   assert(await g.realm() === 'nexus3d', 'boots into the 3D Nexus');
-  await R(g, 'r.debug.body.place(0, 4); r.debug.cam.yaw = 0;');
+  await R(g, 'r.debug.body.place(0, 28.6); r.debug.cam.yaw = 0;');
   await g.advance(0.3);
 
   // camera-relative walking: with the camera east of the Diver, W walks west
@@ -25,7 +17,7 @@ module.exports.run = async (g) => {
   await hold(g, 'KeyW', 0.5);
   const b = await R(g, '({ x: r.debug.P.x, z: r.debug.P.z })');
   assert(b.x < a.x - 1.2 && Math.abs(b.z - a.z) < 0.2, 'W walks away from the camera: ' + JSON.stringify([a, b]));
-  await hold(g, 'KeyD', 0.4);
+  await hold(g, 'KeyD', 0.4); await g.advance(0.4); // he has weight: give him a moment to stop
   const c = await R(g, '({ x: r.debug.P.x, z: r.debug.P.z })');
   assert(c.z < b.z - 0.8, 'D strafes to the camera’s right: ' + JSON.stringify([b, c]));
 
@@ -49,7 +41,7 @@ module.exports.run = async (g) => {
   await R(g, 'r.debug.P.target = null;');
 
   // Space jumps, with hang time, and lands with dust
-  await R(g, 'r.debug.body.place(0, 4);'); await g.advance(0.2);
+  await R(g, 'r.debug.body.place(0, 28.6);'); await g.advance(0.2);
   const ground = await R(g, 'r.debug.P.y');
   await g.page.keyboard.press('Space');
   let top = ground, airFrames = 0;
@@ -60,7 +52,7 @@ module.exports.run = async (g) => {
   await g.shot('m7-01-jump');
 
   // feet stand ON the ground: the model's lowest point is exactly at the floor (Owner Playtest Feedback #1, item 2)
-  await R(g, 'r.debug.body.place(2, 5); r.debug.plaza.snapCamera();'); await g.advance(0.2);
+  await R(g, 'r.debug.body.place(2, 22); r.debug.plaza.snapCamera();'); await g.advance(0.2);
   const feet = await g.eval(() => { const r = window.__odyssey.current, pz = r.debug.plaza, G = window.__odyssey; const n = G.renderEvery; G.renderEvery = 1; G.frame(1 / 60); G.renderEvery = n;
     // the rigged Diver (diverModel.ts): its lead soles; the stand-in model if the rig hasn't loaded
     const dm = pz.diverModel; if (dm && dm.ready) { dm.group.updateMatrixWorld(true); return { min: dm.group.position.y + dm.soleLow(), floor: r.debug.P.y, rig: true }; }
@@ -68,18 +60,18 @@ module.exports.run = async (g) => {
   assert(feet.rig, 'the rigged Diver has loaded'); assert(Math.abs(feet.min - feet.floor) < 0.02, 'the feet stand on the ground, not in it: ' + JSON.stringify(feet));
   await R(g, 'r.debug.cam.yaw = -1.3; r.debug.cam.pitch = 0.05; r.debug.cam.dist = 4; r.debug.plaza.snapCamera();'); await g.advance(0.3); await g.shot('m7-00-feet-on-the-ground');
   await R(g, 'r.debug.cam.dist = 7.6;');
-  // a jump off the island into the sea: the safety net puts you back on the last safe stones
-  await R(g, 'r.debug.body.place(7, -12.6); r.debug.cam.yaw = 0;'); // the north shore beside the Lighthouse (the east shore now has the canal bridge) await g.advance(0.6);
-  const rec0 = await R(g, 'r.debug.recoveries');
-  await g.page.keyboard.down('KeyW'); await g.page.keyboard.press('Space'); await g.advance(0.9); await g.page.keyboard.up('KeyW'); await g.advance(0.4);
-  const back = await R(g, '({ x: r.debug.P.x, y: r.debug.P.y, z: r.debug.P.z, rec: r.debug.recoveries })');
-  assert(back.rec === rec0 + 1 && back.y > 0.5 && Math.hypot(back.x - 7, back.z + 12.6) < 2.5, 'a fall into the sea returns you to the last safe spot: ' + JSON.stringify(back));
+  // off the edge and into the Grand Canal: a splash, a walk along the bottom, and out at the nearest steps with nothing lost
+  for (let i = 0; i < 80 && !(await R(g, '!!r.debug.life')); i++) await g.page.waitForTimeout(150);
+  await R(g, 'r.debug.body.place(-13.2, -1); r.debug.cam.yaw = Math.PI / 2;'); await g.page.keyboard.down('KeyW'); await g.page.keyboard.press('Space'); await g.advance(1.2); await g.page.keyboard.up('KeyW');
+  assert(await R(g, '!!r.debug.life.swim'), 'he falls in: ' + JSON.stringify(await R(g, '[r.debug.body.x, r.debug.body.y, r.debug.body.z, r.debug.life.aboard, r.debug.body.grounded, r.debug.cam.yaw, r.debug.dlg && r.debug.dlg.scene.id]'))); for (let i = 0; i < 26 && await R(g, '!!r.debug.life.swim'); i++) await g.advance(1);
+  const back = await R(g, '({ x: r.debug.P.x, y: r.debug.P.y, z: r.debug.P.z, in: !!r.debug.life.swim })');
+  assert(!back.in && back.y > 0.3 && Math.hypot(back.x + 13.2, back.z + 1) < 8, 'and climbs out near by: ' + JSON.stringify(back));
 
-  // walls stop you; steps you can walk up
-  await R(g, 'r.debug.body.place(-28.6, -12.4, 0.6); r.debug.cam.yaw = 0;'); await g.advance(0.2);
-  await hold(g, 'KeyA', 1.6);
+  // steps you can walk up, out of the tide
+  await R(g, 'r.debug.body.place(0, 32.6); r.debug.cam.yaw = 0;'); await g.advance(0.2); const low = await R(g, 'r.debug.P.y');
+  await hold(g, 'KeyW', 2.6);
   const stair = await R(g, '({ x: r.debug.P.x, y: r.debug.P.y })');
-  assert(stair.y > 3.6, 'the outside stair climbs to the balcony: ' + JSON.stringify(stair));
+  assert(stair.y > 0.55 && low < 0.35, 'the Tide Gate’s steps climb to the square: ' + JSON.stringify([low, stair]));
   await g.shot('m7-02-outside-stair');
 
   // a Returned Key: walk into it
@@ -90,7 +82,7 @@ module.exports.run = async (g) => {
   await g.shot('m7-03-returned-key');
 
   // a hidden note: its lore goes to the Archive
-  await R(g, 'r.debug.body.place(-20.8, -1.6, 0.6);'); await g.advance(0.2);
+  await R(g, 'const q = r.debug.plaza.spots.find((p) => p.id === "note:niche").pos; r.debug.body.place(q.x + 0.4, q.z - 0.3, q.y);'); await g.advance(0.2);
   await g.page.keyboard.press('KeyE'); await g.advance(0.2);
   assert(await R(g, 'r.debug.dlg && r.debug.dlg.scene.id') === 'note:niche', 'E reads the note in the niche');
   await g.shot('m7-04-niche-note');

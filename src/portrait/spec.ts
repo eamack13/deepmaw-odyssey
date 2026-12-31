@@ -12,7 +12,9 @@ export interface Stroke { x: number; y: number; len: number; ang: number; w: num
 export interface Crack { pts: [number, number][]; hue: number; w: number }
 export interface Mark { kind: string; x: number; y: number; s: number; r: number; col: string }
 
+import { stepOf } from '../realms/nexus/look/dust';
 export interface PortraitSpec {
+  /** what he's done with J (src/realms/nexus/look/dust.ts): how far it's got, 0 to 5 */ dust?: number;
   seed: number;
   name: string;
   form: number; // the fish's form from the Deep
@@ -151,7 +153,7 @@ export function portraitSpec(s: GameState): PortraitSpec {
   const align = Math.max(0, Math.min(1, (T.warmth + T.wonder) / 1.4));
   const hidden = [...msg].map((ch, i) => ({ ch, x: 0.12 + (i / msg.length) * 0.76 + (1 - align) * r(-0.08, 0.08), y: 0.955 + (1 - align) * r(-0.4, 0.02), a: 0.05 + align * 0.18 }));
 
-  return { seed, name: s.odyssey.name, form, weights, dominant, traits, expr, pal, strokes, marks, cracks, hidden, frameSeed: seed % 9973 };
+  return { dust: stepOf(s.odyssey.flags), seed, name: s.odyssey.name, form, weights, dominant, traits, expr, pal, strokes, marks, cracks, hidden, frameSeed: seed % 9973 };
 }
 
 /** A short plain-English description of the portrait, used by characters and the Studio. */

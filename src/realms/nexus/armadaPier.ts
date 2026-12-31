@@ -2,15 +2,18 @@
 // Lamp VIII. Then the lamp winks long, long, short, and far out past the harbour wall a small grey ship winks back.
 import * as THREE from 'three';
 import { buildShip, type ShipModel } from './own/armada-hulls';
+import { HERE } from './places';
 import { dye, fuse, M4, signBoard } from './own/rush-fair';
 
-export const ARMADA_PIER = { x: -21.2, z: 14.9 };
+export const ARMADA_PIER = HERE.armada;
+/** a place given from the pier's end, as the old pier looked at it: x along the pier toward the town */
+const off = (x: number, z: number): [number, number] => { const c = Math.cos(ARMADA_PIER.ry), s = Math.sin(ARMADA_PIER.ry), a = x + 21.55, b = z - 14.9; return [ARMADA_PIER.x - 0.35 * c + a * c + b * s, ARMADA_PIER.z + 0.35 * s - a * s + b * c]; };
 const CODE = [[0, 0.7], [1.0, 1.7], [2.0, 2.25]]; // long, long, short
 const wink = (t: number) => { const q = ((t % 9) + 9) % 9; return CODE.some(([a, b]) => q > a && q < b) ? 1 : 0; };
 export class ArmadaPier {
   readonly group = new THREE.Group(); readonly hit: THREE.Mesh; private glass: THREE.MeshBasicMaterial; private glow = new THREE.PointLight(0xe8f0ff, 0, 12, 1.8); private ship: ShipModel | null = null; private far: THREE.Sprite; private open: THREE.Mesh; private shut: THREE.Mesh; private launch = new THREE.Group(); private lit = false;
   constructor(scene: THREE.Scene, private quality: string) {
-    const G = this.group, D = 0.05, P: THREE.BufferGeometry[] = [], iron = '#3e4a54', steel = '#6b7884', brass = '#a8894a', box = (w: number, h: number, d: number, c: string, x: number, y: number, z: number, ry = 0) => P.push(dye(new THREE.BoxGeometry(w, h, d), c, M4(x, y, z, 0, ry))), cyl = (a: number, b: number, h: number, c: string, x: number, y: number, z: number, rx = 0, rz = 0, n = 12) => P.push(dye(new THREE.CylinderGeometry(a, b, h, n), c, M4(x, y, z, rx, 0, rz))); G.position.set(-21.55, D, ARMADA_PIER.z); scene.add(G);
+    const G = this.group, D = 0.05, P: THREE.BufferGeometry[] = [], iron = '#3e4a54', steel = '#6b7884', brass = '#a8894a', box = (w: number, h: number, d: number, c: string, x: number, y: number, z: number, ry = 0) => P.push(dye(new THREE.BoxGeometry(w, h, d), c, M4(x, y, z, 0, ry))), cyl = (a: number, b: number, h: number, c: string, x: number, y: number, z: number, rx = 0, rz = 0, n = 12) => P.push(dye(new THREE.CylinderGeometry(a, b, h, n), c, M4(x, y, z, rx, 0, rz))); { const [px, pz] = off(-21.55, 14.9); void D; G.position.set(px, ARMADA_PIER.y, pz); G.rotation.y = ARMADA_PIER.ry; } scene.add(G);
     // two riveted posts and a crossbar with the name on it; under it a chain, and steps down to the launch
     for (const q of [1, -1]) { box(0.3, 3.5, 0.3, iron, 0, 1.72, q * 1.15); box(0.42, 0.24, 0.42, steel, 0, 0.12, q * 1.15); box(0.4, 0.14, 0.4, steel, 0, 3.52, q * 1.15); for (let i = 0; i < 6; i++) for (const s of [1, -1]) cyl(0.028, 0.028, 0.03, brass, 0.16, 0.5 + i * 0.52, q * 1.15 + s * 0.09, 0, Math.PI / 2, 6); cyl(0.13, 0.16, 0.5, iron, 0.42, 0.25, q * 1.75); cyl(0.2, 0.2, 0.09, iron, 0.42, 0.53, q * 1.75); }
     box(0.22, 0.26, 2.6, iron, 0, 3.36, 0); for (let i = 0; i < 3; i++) box(0.62, 0.09, 1.7, '#7a6248', -0.3 - i * 0.5, -0.02 - i * 0.12, 0); this.hit = fuse(P, { metalness: 0.15, roughness: 0.6 }); G.add(this.hit);
@@ -24,7 +27,7 @@ export class ArmadaPier {
   }
   private scene: THREE.Scene;
   update(t: number, open: boolean, calm: boolean) {
-    if (open && !this.lit) { this.lit = true; this.launch.visible = true; if (this.quality !== 'low') { const s = (this.ship = buildShip('bell', 1)); s.group.position.set(-92, -0.9, 27); s.group.rotation.y = 0.3; s.group.scale.setScalar(0.42); const shade = new THREE.MeshBasicMaterial({ color: 0x4c4868, fog: false }); s.group.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.castShadow = m.receiveShadow = false; m.material = shade; } }); this.scene.add(s.group); } this.far.position.set(-91, 9.2, 28); }
+    if (open && !this.lit) { this.lit = true; this.launch.visible = true; if (this.quality !== 'low') { const s = (this.ship = buildShip('bell', 1)); { const [sx, sz] = off(-92, 27); s.group.position.set(sx, -0.9, sz); } s.group.rotation.y = 0.3 + ARMADA_PIER.ry; s.group.scale.setScalar(0.42); const shade = new THREE.MeshBasicMaterial({ color: 0x4c4868, fog: false }); s.group.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.castShadow = m.receiveShadow = false; m.material = shade; } }); this.scene.add(s.group); } { const [fx, fz] = off(-91, 28); this.far.position.set(fx, 9.2, fz); } }
     this.open.visible = open; this.shut.visible = !open; const w = open ? (calm ? 0.6 : wink(t)) : 0; this.glass.color.setRGB(0.13 + w * 3, 0.15 + w * 3.2, 0.18 + w * 3.4); this.glow.intensity = open ? 2 + w * 16 : 0;
     this.far.visible = open && (calm || wink(t - 3.6) > 0); if (this.launch.visible) { this.launch.position.y = -0.35 + Math.sin(t * 0.9) * 0.07; this.launch.rotation.z = Math.sin(t * 0.7) * 0.035; this.launch.rotation.x = Math.sin(t * 0.55 + 1) * 0.02; } if (this.ship) { this.ship.group.position.y = -0.5 + Math.sin(t * 0.45) * 0.25; this.ship.group.rotation.z = Math.sin(t * 0.38) * 0.014; }
   }

@@ -2,7 +2,7 @@
 import type { DeepAPI } from '../deep/types';
 
 export const FONT_G = '"Cormorant Garamond", "Fraunces", Georgia, serif';
-export const FONT_M = '"IBM Plex Mono", ui-monospace, monospace';
+export const FONT_M = '"Rubik", "Segoe UI", system-ui, sans-serif';
 
 export function wrapLines(ctx: CanvasRenderingContext2D, text: string, maxW: number, font: string): string[] {
   ctx.font = font;
@@ -33,18 +33,11 @@ export function typeText(D: DeepAPI, text: string, x: number, y: number, maxW: n
   return lines.length * size * lh;
 }
 
-/** A gothic panel: black lacquer with thin brass corners. */
+/** The one frame everything sits in: black lacquer, and a thin brass line just inside the edge. */
 export function gothicPanel(D: DeepAPI, x: number, y: number, w: number, h: number, a = 0.94) {
-  const ctx = D.ctx;
-  D.ui.rr(x, y, w, h, 10);
-  ctx.fillStyle = `rgba(14,10,22,${a})`; ctx.fill();
-  ctx.strokeStyle = 'rgba(201,162,74,0.55)'; ctx.lineWidth = 1.5; ctx.stroke();
-  ctx.strokeStyle = 'rgba(201,162,74,0.9)'; ctx.lineWidth = 2;
-  const c = 16;
-  for (const [cx, cy, sx, sy] of [[x, y, 1, 1], [x + w, y, -1, 1], [x, y + h, 1, -1], [x + w, y + h, -1, -1]] as [number, number, number, number][]) {
-    ctx.beginPath(); ctx.moveTo(cx + sx * 4, cy + sy * (c + 4)); ctx.lineTo(cx + sx * 4, cy + sy * 4); ctx.lineTo(cx + sx * (c + 4), cy + sy * 4); ctx.stroke();
-    ctx.fillStyle = 'rgba(201,162,74,0.9)'; ctx.beginPath(); ctx.arc(cx + sx * 9, cy + sy * 9, 2, 0, Math.PI * 2); ctx.fill();
-  }
+  const ctx = D.ctx, big = h > 90, g = ctx.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, `rgba(26,22,28,${a})`); g.addColorStop(Math.min(1, 60 / h), `rgba(13,11,16,${a})`); g.addColorStop(1, `rgba(9,8,12,${a})`);
+  ctx.save(); if (big) { ctx.shadowColor = 'rgba(0,0,0,0.6)'; ctx.shadowBlur = 28; ctx.shadowOffsetY = 8; } D.ui.rr(x, y, w, h, big ? 8 : 6); ctx.fillStyle = g; ctx.fill(); ctx.restore();
+  const i = big ? 7 : 3; D.ui.rr(x + i, y + i, w - i * 2, h - i * 2, big ? 4 : 3); ctx.strokeStyle = 'rgba(201,162,74,0.62)'; ctx.lineWidth = 1.2; ctx.stroke();
 }
 
 /** A big cinematic title card (arrivals, chapters). k is 0..1 through its life. */

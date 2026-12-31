@@ -34,6 +34,9 @@ export interface PersonSpec {
   bowler?: string;
   /** a naval officer's cap: a plain band and a peak, no badge */
   cap?: string;
+  /** a yellow-day hat for people who go out in boats; a tall one for people who don't; a flat one for people who run errands */
+  souwester?: string; topHat?: string; flatCap?: string;
+  /** carried up over the head. Only in recordings (crowd.ts): it follows the hand */ umbrella?: boolean;
   /** an overcoat cut straight from the shoulder: no waist */
   box?: boolean;
   /** Mother Brine: layered shawls, and Mortimer the crab on her shoulder */
@@ -80,7 +83,7 @@ export class PersonModel {
   ready = false;
   readonly loaded: Promise<void>;
   private mixer!: THREE.AnimationMixer;
-  private idle!: THREE.AnimationAction; private talk!: THREE.AnimationAction; private talking = false;
+  private idle!: THREE.AnimationAction; private talk!: THREE.AnimationAction; private talking = false; private talkK = 0;
   private hanging: THREE.Object3D[] = []; private still: [THREE.Object3D, THREE.Quaternion][] = [];
   private posture: { b: THREE.Object3D; rest: THREE.Quaternion; raw: THREE.Quaternion }[] = [];
   private skin!: THREE.MeshStandardMaterial; private clips: THREE.AnimationClip[] = [];
@@ -154,13 +157,14 @@ export class PersonModel {
       const gap = sp.skirt.open ?? 0, th0 = gap / 2, thL = Math.PI * 2 - gap; // three.js measures theta from +z: the gap faces front
       // cloth, not a lampshade: it's gathered at the waist, goes out over the hips and hangs in folds that deepen towards the hem
       const { length: LEN, flare: FL } = sp.skirt, deep = gap ? 0.011 : 0.034, rim = (a: number, u0: number) => { const u = Math.min(1, Math.max(0, u0));
-        const side = Math.sin(a) ** 2, hips = 0.05 * side * Math.exp(-(((u * LEN - 0.12) / 0.1) ** 2)), bell = gap ? u : 0.62 * u + 0.38 * Math.sin((u * Math.PI) / 2), n = Math.cos(a * 11 + 1.1 * Math.sin(a * 2 + 0.6)) * 0.62 + Math.cos(a * 7 + 2.1) * 0.38, edge = gap ? Math.min(1, Math.max(0, Math.min(a - th0, th0 + thL - a) / 0.5)) : 1; return 0.17 + FL * bell + hips + deep * edge * u ** 1.15 * (n > 0 ? n ** 0.75 : n);
+        const side = Math.sin(a) ** 2, hips = (0.01 + 0.03 * side) * Math.exp(-(((u * LEN - 0.16) / 0.19) ** 2)), bell = gap ? u : 0.62 * u + 0.38 * Math.sin((u * Math.PI) / 2), n = Math.cos(a * 11 + 1.1 * Math.sin(a * 2 + 0.6)) * 0.62 + Math.cos(a * 7 + 2.1) * 0.38, edge = gap ? Math.min(1, Math.max(0, Math.min(a - th0, th0 + thL - a) / 0.5)) : 1; return 0.17 + FL * bell + hips + deep * edge * u ** 1.15 * (n > 0 ? n ** 0.75 : n);
       };
       const NA = 110, NR = 14, sg = new THREE.CylinderGeometry(1, 1, LEN, NA, NR, true, th0, thL), sp0 = sg.getAttribute('position') as THREE.BufferAttribute; for (let k = 0; k < sp0.count; k++) { const a = th0 + ((k % (NA + 1)) / NA) * thL, u = 0.5 - sp0.getY(k) / LEN, r = rim(a, u); sp0.setXYZ(k, Math.sin(a) * r, sp0.getY(k), Math.cos(a) * r); }
       sg.computeVertexNormals(); if (!gap) { const N = sg.getAttribute('normal') as THREE.BufferAttribute, v = new THREE.Vector3(), w = new THREE.Vector3(); for (let r = 0; r <= NR; r++) { const a = r * (NA + 1), b = a + NA; v.fromBufferAttribute(N, a).add(w.fromBufferAttribute(N, b)).normalize(); N.setXYZ(a, v.x, v.y, v.z); N.setXYZ(b, v.x, v.y, v.z); } } // no seam down the front
-      const sk = new THREE.Mesh(sg, new THREE.MeshStandardMaterial({ map: wool, color: sp.skirt.color ?? sp.coat, roughness: 0.88, side: THREE.DoubleSide, name: sp.skirt.color ? '' : 'coat' })); sk.scale.set(1, 1, 0.82);
+      const sk = new THREE.Mesh(sg, new THREE.MeshStandardMaterial({ map: wool, color: sp.skirt.color ?? sp.coat, roughness: 0.88, side: THREE.DoubleSide, name: sp.skirt.color ? '' : 'coat' })); sk.scale.set(1, 1, gap ? 0.94 : 0.86);
       const line = (f: (k: number) => THREE.Vector3, n: number, r: number, closed = false) => sk.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(Array.from({ length: n }, (_, k) => f(k / (closed ? n : n - 1))), closed), n * 2, r, 5, closed), trim)), at = (a: number, u: number) => new THREE.Vector3(Math.sin(a) * rim(a, u), LEN * (0.5 - u), Math.cos(a) * rim(a, u));
-      line((k) => at(th0 + k * thL, 1), 84, 0.0095, !gap); if (gap) for (const a of [th0, th0 + thL]) line((k) => at(a, k), 8, 0.009); // the hem, and the open edges
+      line((k) => at(th0 + k * thL, 1), 84, 0.0095, !gap); if (gap) for (const a of [th0, th0 + thL]) line((k) => at(a, k), 8, 0.009);
+      if (gap) { const sash = new THREE.Mesh(new THREE.LatheGeometry([[0.14, 0.09], [0.163, 0.07], [0.171, 0.03], [0.176, -0.02], [0.18, -0.06], [0.176, -0.075]].map(([x, y]) => new THREE.Vector2(x, y)), 40), new THREE.MeshStandardMaterial({ map: wool, color: sp.skirt.color ?? sp.coat, roughness: 0.88, side: THREE.DoubleSide, name: sp.skirt.color ? '' : 'coat' })); sash.position.y = LEN / 2; sk.add(sash); } // the hem, and the open edges
       else { const band = new THREE.Mesh(new THREE.LatheGeometry([[0.166, 0.05], [0.176, 0.045], [0.181, 0.01], [0.182, -0.03], [0.174, -0.036]].map(([x, y]) => new THREE.Vector2(x, y)), 44), new THREE.MeshStandardMaterial({ map: wool, color: new THREE.Color(sp.coatTrim).lerp(new THREE.Color(sp.coat), 0.72), roughness: 0.7, side: THREE.DoubleSide })); band.position.y = LEN / 2 + 0.005; sk.add(band); }
       attach(bone('pelvis'), sk, W(0, 1.0 - sp.skirt.length / 2, -0.005));
     }
@@ -220,6 +224,10 @@ export class PersonModel {
       const cord = new THREE.Mesh(new THREE.TorusGeometry(0.109, 0.0045, 6, 24, 2.0), brass); cord.rotation.set(Math.PI / 2, 0, Math.PI / 2 - 1.0); cord.position.y = 0.004; cap.add(cord); cap.scale.set(1, 1, 1.1);
       attach(bone('Head'), cap, W(0, 1.735, -0.008, -0.06));
     }
+    const lathe = (p: [number, number][], c: string, z = 1.1, n = 26) => { const m = new THREE.Mesh(new THREE.LatheGeometry(p.map(([x, y]) => new THREE.Vector2(x, y)), n), new THREE.MeshStandardMaterial({ color: c, roughness: 0.7, side: THREE.DoubleSide })), g = new THREE.Group(); m.scale.z = z; g.add(m); return g; };
+    if (sp.souwester) attach(bone('Head'), lathe([[0, 0.115], [0.06, 0.107], [0.1, 0.075], [0.115, 0.01], [0.15, -0.02], [0.195, -0.052], [0.19, -0.056], [0.11, -0.01]], sp.souwester, 1.28), W(0, 1.725, -0.035, -0.1));
+    if (sp.topHat) attach(bone('Head'), lathe([[0, 0.25], [0.1, 0.25], [0.118, 0.24], [0.106, 0.12], [0.109, 0.01], [0.15, 0.004], [0.172, 0.018], [0.17, 0.008], [0.1, -0.006]], sp.topHat), W(0, 1.715, -0.012, -0.07));
+    if (sp.flatCap) attach(bone('Head'), lathe([[0, 0.066], [0.08, 0.06], [0.128, 0.036], [0.132, 0.018], [0.108, 0], [0.104, -0.012]], sp.flatCap, 1.32), W(0, 1.735, 0.022, 0.09));
     if (sp.brush) {
       const bg = new THREE.Group(), wood = new THREE.MeshStandardMaterial({ color: 0x5a3a24, roughness: 0.6 });
       const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.006, 0.26, 6), wood); bg.add(handle);
@@ -271,6 +279,7 @@ export class PersonModel {
       this.group.updateMatrixWorld(true); mergePerBone(this.group, own); }
     this.ready = true;
   }
+  /** how sure the pose is (always 1: tested) */ get posed() { return this.idle.getEffectiveWeight() + this.talk.getEffectiveWeight(); }
   get hitBox() { return this.group.children.find((c) => c.userData.kind === 'npc') as THREE.Mesh | undefined; }
 
   /**
@@ -291,31 +300,36 @@ export class PersonModel {
       if (u) for (let v = 0; v < n; v++) uv.set([u.getX(v), u.getY(v)], (base + v) * 2);
       base += n;
     }
-    const v3 = new THREE.Vector3(); let f = 0; this.mixer.stopAllAction();
+    const v3 = new THREE.Vector3(); let f = 0; this.mixer.stopAllAction(); const up = this.spec.umbrella ? ['upperarm_r', 'lowerarm_r', 'hand_r', 'middle_01_r'].map((n) => this.group.getObjectByName(n)!) : null;
+    const aim = (b: THREE.Object3D, to: THREE.Object3D, d: THREE.Vector3) => { b.updateWorldMatrix(true, true); const a = new THREE.Vector3().setFromMatrixPosition(b.matrixWorld), c = new THREE.Vector3().setFromMatrixPosition(to.matrixWorld).sub(a).normalize(), q = new THREE.Quaternion().setFromUnitVectors(c, d.normalize()), w = b.getWorldQuaternion(new THREE.Quaternion()).premultiply(q); b.quaternion.copy(b.parent!.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(w)); };
+    const straight = this.hanging.map((h) => h), hand: number[] = [];
     for (const [name, count] of clips) {
       const clip = this.clips.find((c) => c.name === name)!, a = this.mixer.clipAction(clip); a.reset().setEffectiveWeight(1).play();
       for (let i = 0; i < count; i++, f++) {
         for (const p of this.posture) p.b.quaternion.copy(p.raw);
         a.time = (i / count) * clip.duration; this.mixer.update(0);
         for (const p of this.posture) { p.raw.copy(p.b.quaternion); p.b.quaternion.slerp(p.rest, 0.5); }
-        this.group.updateMatrixWorld(true);
+        if (up) { aim(up[0], up[1], new THREE.Vector3(-0.22, -0.9, 0.36)); aim(up[1], up[2], new THREE.Vector3(0.42, 0.72, 0.62)); }
+        this.group.updateMatrixWorld(true); for (const h of straight) h.quaternion.copy(h.parent!.getWorldQuaternion(new THREE.Quaternion()).invert()); if (straight.length) this.group.updateMatrixWorld(true); if (up) { const p = up[3] ? new THREE.Vector3().setFromMatrixPosition(up[3].matrixWorld) : new THREE.Vector3(); hand.push(p.x, p.y, p.z); }
         const o = f * nv * 3; let b = 0, low = Infinity;
         for (const { m, n } of parts) {
           const P = m.geometry.getAttribute('position') as THREE.BufferAttribute, sk = m as THREE.SkinnedMesh; if (sk.isSkinnedMesh) sk.skeleton.update();
           for (let v = 0; v < n; v++) { v3.fromBufferAttribute(P, v); if (sk.isSkinnedMesh) sk.applyBoneTransform(v, v3); v3.applyMatrix4(m.matrixWorld); const q = o + (b + v) * 3; pos[q] = v3.x; pos[q + 1] = v3.y; pos[q + 2] = v3.z; if (v3.y < low) low = v3.y; }
           b += n;
         }
+        if (up) hand[hand.length - 2] -= low;
         for (let q = o + 1; q < o + nv * 3; q += 3) pos[q] -= low; // the lower foot always on the ground
       }
       a.stop();
     }
-    return { nv, nf, pos, col, kind, uv, index: idx, skinMap: this.skin.map! };
+    return { nv, nf, pos, col, kind, uv, index: idx, skinMap: this.skin.map!, hand };
   }
 
   update(dt: number, talking: boolean) {
     if (!this.ready) return;
     this.t += dt;
-    if (talking !== this.talking) { this.talking = talking; const [a, b] = talking ? [this.idle, this.talk] : [this.talk, this.idle]; b.enabled = true; /* a faded-out action switches itself off: without this nobody drives the skeleton, and it snaps to a T-pose */ b.setEffectiveTimeScale(1).setEffectiveWeight(1); a.crossFadeTo(b, 0.35, false); }
+    // two clips, always adding up to one whole pose: a skeleton that nothing drives, even for one frame, snaps to a stiff T
+    this.talking = talking; this.talkK += ((talking ? 1 : 0) - this.talkK) * (1 - Math.exp(-dt * 7)); this.talk.enabled = this.idle.enabled = true; this.talk.setEffectiveWeight(this.talkK); this.idle.setEffectiveWeight(1 - this.talkK);
     for (const p of this.posture) p.b.quaternion.copy(p.raw);
     this.mixer.update(dt);
     for (const p of this.posture) { p.raw.copy(p.b.quaternion); p.b.quaternion.slerp(p.rest, 0.5); } // the library's fighter's crouch, stood up straight
@@ -342,5 +356,12 @@ export const LOOKS: Record<string, PersonSpec> = {
   hand: { hair: 'simpleparted', hairColor: '#3a3028', coat: '#3f4a50', coatTrim: '#59646c', boots: '#1a1a1c', skirt: { length: 0.3, flare: 0.05, open: 0.2 }, trousers: '#2a3036', buttons: true, box: true, lantern: true, scale: 0.99 },
   // Aster Vale: short grey hair, overalls the colour of a clear evening, ink on both hands
   aster: { hair: 'simpleparted', hairColor: '#a9a9ae', coat: '#5b76a6', coatTrim: '#e2d3ac', boots: '#2e2622', skirt: { length: 0.3, flare: 0.05, open: 0.2 }, trousers: '#46608c', belt: '#7a5638', buttons: true, scale: 0.97 },
+  // people met in the rain
+  shawl: { hair: 'buns', hairColor: '#6a5a48', coat: '#c8c8d0', coatTrim: '#6a5a4a', boots: '#241a16', skirt: { length: 0.94, flare: 0.2, color: '#4a4048' }, shawls: ['#9a5a48', '#b08a58'], umbrella: true, scale: 0.94, girth: 1.06 },
+  oilskin: { hair: 'simpleparted', hairColor: '#8a6a40', coat: '#d0d0d0', coatTrim: '#6a6250', boots: '#2a3a34', skirt: { length: 0.5, flare: 0.13, open: 0.25 }, trousers: '#3a4048', box: true, souwester: '#d09a2c', scale: 1.0, girth: 1.08 },
+  lad: { hair: 'simpleparted', hairColor: '#8a4a28', coat: '#c8c8d0', coatTrim: '#4a4438', boots: '#2a2018', skirt: { length: 0.2, flare: 0.04, open: 0.2 }, trousers: '#5a5044', scarf: '#b0483a', flatCap: '#6a5a44', buttons: true, scale: 0.82 },
+  tall: { hair: 'simpleparted', hairColor: '#3a3230', coat: '#c8c8d0', coatTrim: '#5a5048', boots: '#14121a', skirt: { length: 0.72, flare: 0.17, open: 0.3 }, trousers: '#3a3840', topHat: '#2a2630', scarf: '#c8b48a', umbrella: true, buttons: true, scale: 1.07 },
+  long: { hair: 'long', hairColor: '#7a3a24', coat: '#c8c8d0', coatTrim: '#8a7a5a', boots: '#2a1c18', skirt: { length: 0.8, flare: 0.17, open: 0.5 }, trousers: '#4a4650', belt: '#6a4830', scarf: '#d0a040', scale: 0.99 },
+  caped: { hair: 'long', hairColor: '#c8b88a', coat: '#c8c8d0', coatTrim: '#a8894a', boots: '#201a1c', skirt: { length: 0.96, flare: 0.22 }, cape: '#5a3444', wideHat: '#4a2c38', scale: 0.98 },
   wren: { hair: 'buns', hairColor: '#1c1418', coat: '#2a2234', coatTrim: '#ffb35a', boots: '#241a16', skirt: { length: 0.78, flare: 0.2, color: '#221c2a' }, cape: '#1a1624', lantern: true, scale: 0.96 },
 };

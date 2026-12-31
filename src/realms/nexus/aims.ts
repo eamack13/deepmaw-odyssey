@@ -10,6 +10,7 @@ import { CASS_LEFT, SITS, SIT_ANY } from '../../story/facets';
 import { VERBS } from '../../refraction/frames';
 import * as K from './kit3d';
 import { GROUND_Y, type Plaza } from './plaza';
+import { CITY, HERE, onCity } from './places';
 import type { Body } from '../../engine/thirdPerson';
 import { M4, dye, fuse } from './own/rush-fair';
 
@@ -22,7 +23,12 @@ export const ROUND: { id: string; x: number; z: number; face: number }[] = [
 export const COLD: { id: string; name: string; x: number; z: number }[] = [
   { id: 'steps', name: 'the Salt Steps', x: 3.4, z: 11.4 }, { id: 'gate', name: 'the Iron Gate', x: 10.6, z: 6.4 }, { id: 'pier', name: 'the pier', x: -16.6, z: 12.6 }, { id: 'well', name: 'the Well', x: -27.0, z: 4.2 }, { id: 'market', name: 'the Market', x: 43.6, z: 15.6 },
 ];
-const HOME = { x: 1.6, z: -11.2 };
+const HOME = HERE.home;
+/** the same round, and the same cold lamps, in the new city */
+const ROUND2: [number, number, number][] = [[2.6, 25.6, -0.5], [9.6, 21.6, -1.8], [21.8, -8.8, 1.4], [-25.2, -4.4, -2.4], [-35.6, 38.6, 0.4], [31.5, 1.0, 0.2]], COLD2: [number, number][] = [[-3.6, 25.8], [9.8, 24.8], [-35.4, 33.2], [-25, -9.6], [32.4, 9.6]];
+const ROUND1 = ROUND.map((q) => [q.x, q.z, q.face]), COLD1 = COLD.map((q) => [q.x, q.z]), SITS1 = SITS.map((q) => [q.x, q.z, q.r]);
+const SITS2: Record<string, [number, number, number]> = { fountain: [-6, 17, 6.5], steps: [0, 29.6, 4.5], light: [1.5, 8.5, 4.5], well: [-27.3, -6.6, 5], gate: [10.4, 22, 4], stair: [23, -10, 4.5], market: [34, 5, 9], pier: [-36, 39, 7], lane: [-25, 5, 6], wick: [-3, -11, 6] };
+onCity((c) => { const n = c === 'new'; ROUND.forEach((q, i) => { [q.x, q.z, q.face] = n ? ROUND2[i] : ROUND1[i]; }); COLD.forEach((q, i) => { [q.x, q.z] = n ? COLD2[i] : COLD1[i]; }); SITS.forEach((q, i) => { [q.x, q.z, q.r] = n ? SITS2[q.id] : SITS1[i]; }); });
 
 /** how a carried flame burns down: slowest when you stand, quickest in the air; a gust costs you unless you stand still */
 export function burn(left: number, dt: number, o: { moving: boolean; air: boolean; blowing: boolean; hushed: boolean }): number {
@@ -68,21 +74,21 @@ export class Aims {
     if (this.s.loops > 0 && this.rf.plan?.frame === 'night') { for (const c of COLD) { const at = this.free(c.x, c.z), st = new Stand(p.scene, at.x, at.y, at.z); st.lit = this.rf.aim || this.rf.told.includes('lamp:' + c.id); st.k = st.lit ? 1 : 0; this.stands.push(st); } const at = this.free(HOME.x, HOME.z), st = new Stand(p.scene, at.x, at.y, at.z); st.lit = true; st.k = 1; this.stands.push(st); }
     if (this.frame === 'rival') { this.at = this.firsts; this.pose(); }
   }
-  exit() { for (const q of this.stands) q.dispose(); this.stands = []; this.lamp?.removeFromParent(); this.lamp = null; this.lampFire = null; if (this.friend) this.friendHome(); if (this.placed) { this.placed = false; this.h.plaza().cassius.group.position.set(-2.6, GROUND_Y, 9.8); } this.gone = 0; if (this.wrenHome) { this.h.plaza().wren.group.position.copy(this.wrenHome); this.wrenHome = null; } }
+  exit() { for (const q of this.stands) q.dispose(); this.stands = []; this.lamp?.removeFromParent(); this.lamp = null; this.lampFire = null; if (this.friend) this.friendHome(); if (this.placed) { this.placed = false; this.h.plaza().cassius.group.position.set(HERE.cass.x, GROUND_Y, HERE.cass.z); } this.gone = 0; if (this.wrenHome) { this.h.plaza().wren.group.position.copy(this.wrenHome); this.wrenHome = null; } }
   /** it's done: Cass goes home, the flame stays where it was put */
-  over() { this.flame = 0; this.sat = 0; this.h.plaza().cassius.group.position.set(-2.6, GROUND_Y, 9.8); }
+  over() { this.flame = 0; this.sat = 0; this.h.plaza().cassius.group.position.set(HERE.cass.x, GROUND_Y, HERE.cass.z); }
   /** the nearest place somebody could stand */
-  private free(x: number, z: number) { const w = this.h.body().world; for (let r = 0; r < 5; r += 0.4) for (let a = 0; a < 12; a++) { const X = x + Math.cos(a * 0.524) * r, Z = z + Math.sin(a * 0.524) * r, y = w.groundAt(X, Z, GROUND_Y + 0.6); if (y !== null && Math.abs(y - GROUND_Y) < 0.7 && !w.blocked(X, Z, y) && !w.blocked(X + 0.4, Z, y) && !w.blocked(X - 0.4, Z, y) && !w.blocked(X, Z + 0.4, y) && !w.blocked(X, Z - 0.4, y)) return V(X, y, Z); if (r === 0) break; } return V(x, GROUND_Y, z); }
+  private free(x: number, z: number) { const w = this.h.body().world; for (let r = 0; r < 5; r += 0.4) for (let a = 0; a < 12; a++) { const X = x + Math.cos(a * 0.524) * r, Z = z + Math.sin(a * 0.524) * r, f0 = w.base(x, z) ?? GROUND_Y, y = w.groundAt(X, Z, f0 + 0.6); if (y !== null && Math.abs(y - f0) < 0.7 && !w.blocked(X, Z, y) && !w.blocked(X + 0.4, Z, y) && !w.blocked(X - 0.4, Z, y) && !w.blocked(X, Z + 0.4, y) && !w.blocked(X, Z - 0.4, y)) return V(X, y, Z); if (r === 0) break; } return V(x, GROUND_Y, z); }
 
   // ---------------------------------------------------------------- Cass
   private stop() { return ROUND[this.at % ROUND.length]; }
-  private pose() { this.placed = true; const q = this.stop(), at = this.free(q.x, q.z), g = this.h.plaza().cassius.group; g.position.set(at.x, GROUND_Y, at.z); g.rotation.y = q.face; g.visible = true; }
+  private pose() { this.placed = true; const q = this.stop(), at = this.free(q.x, q.z), g = this.h.plaza().cassius.group; g.position.set(at.x, at.y, at.z); g.rotation.y = q.face; g.visible = true; }
   get cassHere() { return this.frame !== 'rival' || this.gone <= 0; }
   private rival(dt: number) {
     const B = this.h.body(), g = this.h.plaza().cassius.group, d = Math.hypot(g.position.x - B.x, g.position.z - B.z);
     if (this.gone > 0) { this.gone -= dt; if (this.gone <= 0) { this.at++; this.held = 0; this.pose(); } return; }
     if (this.held > 0) { this.held -= dt; if (d < 1.9) { this.first(); return; } }
-    else if (d < 4.6 && Math.abs(B.y - GROUND_Y) < 2.4) { this.smoke(g.position); const n = this.at % CASS_LEFT.length; this.h.say(`Cass was here first. “${CASS_LEFT[n]}”`, '#ff9a8a'); this.gone = 1.1; }
+    else if (d < 4.6 && Math.abs(B.y - g.position.y) < 2.4) { this.smoke(g.position); const n = this.at % CASS_LEFT.length; this.h.say(`Cass was here first. “${CASS_LEFT[n]}”`, '#ff9a8a'); this.gone = 1.1; }
   }
   private smoke(p: THREE.Vector3) { const P = this.h.plaza(); for (const y of [0.3, 0.9, 1.5]) P.puff(p.x, p.y + y, p.z, 9); this.h.D.audio.noise(0.45, 0.12, 700, 0.6, 'bandpass'); this.h.D.audio.tone(330, 0.16, 'triangle', 0.05, 160, 0); }
   private first() {
@@ -93,11 +99,11 @@ export class Aims {
   private swap() {
     const B = this.h.body(), P = this.h.plaza(), c = P.cassius.group; const pick = this.frame === 'rival' ? (this.gone <= 0 ? c : null) : [P.wren.group, P.cassius.group, P.painter.group].filter((g) => g.visible).sort((a, b) => a.position.distanceTo(V(B.x, B.y, B.z)) - b.position.distanceTo(V(B.x, B.y, B.z)))[0];
     if (!pick) return false; const d = Math.hypot(pick.position.x - B.x, pick.position.z - B.z); if (d > 24) { this.h.say(this.frame === 'rival' ? 'Too far. You need to be able to see the scarf' : 'There’s nobody near enough to be', '#d8cbb4'); return false; }
-    const to = this.free(pick.position.x, pick.position.z), me = this.free(B.x, B.z); P.puff(B.x, B.y, B.z, 10); P.puff(to.x, to.y, to.z, 10); B.place(to.x, to.z, to.y); pick.position.set(me.x, GROUND_Y, me.z); this.h.carried(); this.h.D.audio.tone(220, 0.35, 'sine', 0.09, 440, 0); this.h.D.audio.tone(660, 0.35, 'sine', 0.06, -330, 0);
+    const to = this.free(pick.position.x, pick.position.z), me = this.free(B.x, B.z); P.puff(B.x, B.y, B.z, 10); P.puff(to.x, to.y, to.z, 10); B.place(to.x, to.z, to.y); pick.position.set(me.x, me.y, me.z); this.h.carried(); this.h.D.audio.tone(220, 0.35, 'sine', 0.09, 440, 0); this.h.D.audio.tone(660, 0.35, 'sine', 0.06, -330, 0);
     if (this.frame === 'rival') this.first(); return true;
   }
   /** somebody comes to stand in front of you, on the best bit of floor there is */
-  private beside(g: THREE.Object3D) { const B = this.h.body(), w = B.world; for (const da of [0, 0.7, -0.7, 1.4, -1.4, 2.2, -2.2, 3.1]) for (const r of [1.9, 1.5]) { const x = B.x + Math.sin(B.heading + da) * r, z = B.z + Math.cos(B.heading + da) * r, y = w.groundAt(x, z, B.y + 0.4); if (y !== null && Math.abs(y - GROUND_Y) < 0.5 && !w.blocked(x, z, y) && !w.blocked(x + 0.35, z, y) && !w.blocked(x - 0.35, z, y)) { g.position.set(x, GROUND_Y, z); g.rotation.y = Math.atan2(B.x - x, B.z - z); this.h.plaza().puff(x, y, z, 6); return; } } }
+  private beside(g: THREE.Object3D) { const B = this.h.body(), w = B.world; for (const da of [0, 0.7, -0.7, 1.4, -1.4, 2.2, -2.2, 3.1]) for (const r of [1.9, 1.5]) { const x = B.x + Math.sin(B.heading + da) * r, z = B.z + Math.cos(B.heading + da) * r, y = w.groundAt(x, z, B.y + 0.4); if (y !== null && Math.abs(y - B.y) < 0.5 && !w.blocked(x, z, y) && !w.blocked(x + 0.35, z, y) && !w.blocked(x - 0.35, z, y)) { g.position.set(x, y, z); g.rotation.y = Math.atan2(B.x - x, B.z - z); this.h.plaza().puff(x, y, z, 6); return; } } }
   private wrenHome: THREE.Vector3 | null = null;
   // ---------------------------------------------------------------- the flame
   private carryLamp(): THREE.Group {
@@ -117,18 +123,18 @@ export class Aims {
   /** any key that would move you gets you up again */
   sitStep(dt: number, stir: boolean): boolean {
     if (this.sat <= 0) return false; if (stir) { this.sat = 0; this.seat = null; return false; } this.sat += dt; this.h.turn(dt * 0.045); const B = this.h.body();
-    if (this.sat > 3.2 && !this.seat) { const near = SITS.find((q) => Math.hypot(q.x - B.x, q.z - B.z) < q.r && !this.rf.told.includes('sat:' + q.id)); this.seat = near ? near.t : SIT_ANY[(this.sits * 3 + Math.abs(Math.round(B.x + B.z))) % SIT_ANY.length]; if (near) this.rf.told.push('sat:' + near.id); this.counted = false; }
+    if (this.sat > 3.2 && !this.seat && this.verb === 'sit') { const near = SITS.find((q) => Math.hypot(q.x - B.x, q.z - B.z) < q.r && !this.rf.told.includes('sat:' + q.id)); this.seat = near ? near.t : SIT_ANY[(this.sits * 3 + Math.abs(Math.round(B.x + B.z))) % SIT_ANY.length]; if (near) this.rf.told.push('sat:' + near.id); this.counted = false; }
     if (this.sat > 7 && !this.counted) { this.counted = true; if (this.frame === 'quiet' && newSeat(this.seats(), B.x, B.z)) { this.rf.told.push(`sit:${B.x.toFixed(1)},${B.z.toFixed(1)}`); this.h.dirty(); this.h.D.audio.tone(587, 1.6, 'sine', 0.05, 1); if (this.sits >= SITS_NEED) { this.sat = 0; this.seat = null; this.h.scene('quiet_end'); } } }
     return this.sat > 0;
   }
 
   // ---------------------------------------------------------------- R
   use() {
-    const v = this.verb, B = this.h.body(), D = this.h.D, P = this.h.plaza(); if (!v || this.cd > 0 || !B.grounded) return; const near = v === 'whistle' ? this.best() : null;
+    const v = this.verb, B = this.h.body(), D = this.h.D, P = this.h.plaza(); if (this.cd > 0 || !B.grounded) return; if (!v) { if (CITY === 'new') { this.sat = 0.01; this.seat = null; this.counted = true; D.audio.noise(0.15, 0.05, 260, 0.8, 'lowpass'); } return; } const near = v === 'whistle' ? this.best() : null;
     if (v === 'sit') { this.sat = 0.01; this.seat = null; this.counted = false; D.audio.noise(0.15, 0.05, 260, 0.8, 'lowpass'); return; }
     if (v === 'swap') { if (this.swap()) this.cd = 3; return; }
     if (v === 'recall') { const q = this.track[0]; if (!q || this.track.length < 16) return; P.puff(B.x, B.y, B.z, 10); B.place(q[0], q[2], q[1]); B.heading = q[3]; this.track = []; P.puff(B.x, B.y, B.z, 10); this.h.carried(); this.h.say('As it was, eight seconds ago', '#ffd890'); D.audio.tone(880, 0.5, 'sine', 0.07, -440, 0); this.cd = 8; return; }
-    if (v === 'whistle') { D.audio.tone(880, 0.18, 'sine', 0.1, 1.3); D.audio.tone(1320, 0.3, 'sine', 0.1, 0.8, 0.2); this.cd = 12; if (!near) { this.h.say('It goes a long way. Somebody, somewhere, looks up', '#ffd890'); return; } const a = B.heading + 0.9, at = this.free(B.x + Math.sin(a) * 2.2, B.z + Math.cos(a) * 2.2); if (this.friend) this.friendHome(); this.friend = { id: near.id, home: near.g.position.clone(), t: 0 }; near.g.position.set(at.x, GROUND_Y, at.z); P.puff(at.x, at.y, at.z, 8); this.h.say(`${near.name} must have been just round the corner`, '#ffd890'); return; }
+    if (v === 'whistle') { D.audio.tone(880, 0.18, 'sine', 0.1, 1.3); D.audio.tone(1320, 0.3, 'sine', 0.1, 0.8, 0.2); this.cd = 12; if (!near) { this.h.say('It goes a long way. Somebody, somewhere, looks up', '#ffd890'); return; } const a = B.heading + 0.9, at = this.free(B.x + Math.sin(a) * 2.2, B.z + Math.cos(a) * 2.2); if (this.friend) this.friendHome(); this.friend = { id: near.id, home: near.g.position.clone(), t: 0 }; near.g.position.set(at.x, at.y, at.z); P.puff(at.x, at.y, at.z, 8); this.h.say(`${near.name} must have been just round the corner`, '#ffd890'); return; }
     if (v === 'taunt') { D.audio.tone(392, 0.12, 'square', 0.04, 1); D.audio.tone(311, 0.3, 'square', 0.04, 1, 0.14); this.cd = 9; const c = P.cassius.group, d = Math.hypot(c.position.x - B.x, c.position.z - B.z); if (this.frame === 'rival' && this.gone <= 0 && d < 24) { this.held = 7; this.h.say('Cass stops. Cass was going to ignore that. Go on, quick', '#ff9a8a'); } else this.h.say('The whole street looks at you. It goes on a bit too long', '#d8cbb4'); return; }
     if (v === 'carry') { if (!this.night) { this.flame = HANDS; this.cd = 20; this.h.say('A small light, in both hands', '#ffd890'); return; } if (this.flame > 0) { this.flame = HANDS; this.cd = 45; this.h.say('It stands up again', '#ffd890'); } else { this.flame = HANDS * 0.6; this.cd = 45; this.h.say('There was some left in your hands', '#ffd890'); } return; }
     if (v === 'hush') { this.hush = 10; this.cd = 30; D.audio.noise(0.8, 0.05, 200, 0.7, 'lowpass'); this.h.say('The wind thinks better of it', '#c8d8ff'); }

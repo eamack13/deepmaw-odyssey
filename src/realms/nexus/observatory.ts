@@ -2,13 +2,14 @@
 // copper dome. Locked until Lamp X. Then the shutter opens, the dome turns to look at something, and over the northern roofs
 // there's a planet about as big as a house, with a tree on it.
 import * as THREE from 'three';
+import { HERE } from './places';
 import { dye, fuse, M4, signBoard } from './own/rush-fair';
 
-export const OBSERVATORY = { x: -14, z: -31.4 };
+export const OBSERVATORY = HERE.observatory;
 export class Observatory {
   readonly hit: THREE.Mesh; private dome = new THREE.Group(); private shutter: THREE.Mesh; private open: THREE.Mesh; private shut: THREE.Mesh; private panes: THREE.MeshBasicMaterial; private eye: THREE.MeshBasicMaterial; private glow = new THREE.PointLight(0xffd08a, 0, 11, 1.7); private planet = new THREE.Group(); private slit = 0;
   constructor(scene: THREE.Scene, quality: string) {
-    const G = new THREE.Group(), P: THREE.BufferGeometry[] = [], brick = ['#7a5c5a', '#6c5052', '#86655e'], trim = '#cfc0a4', brass = '#b8924a', copper = '#4f8a7c', box = (w: number, h: number, d: number, c: string, x: number, y: number, z: number, ry = 0) => P.push(dye(new THREE.BoxGeometry(w, h, d), c, M4(x, y, z, 0, ry))), cyl = (a: number, b: number, h: number, c: string, x: number, y: number, z: number, n = 24, rx = 0) => P.push(dye(new THREE.CylinderGeometry(a, b, h, n), c, M4(x, y, z, rx))); G.position.set(OBSERVATORY.x, 0.05, -35.2); scene.add(G);
+    const G = new THREE.Group(), P: THREE.BufferGeometry[] = [], brick = ['#7a5c5a', '#6c5052', '#86655e'], trim = '#cfc0a4', brass = '#b8924a', copper = '#4f8a7c', box = (w: number, h: number, d: number, c: string, x: number, y: number, z: number, ry = 0) => P.push(dye(new THREE.BoxGeometry(w, h, d), c, M4(x, y, z, 0, ry))), cyl = (a: number, b: number, h: number, c: string, x: number, y: number, z: number, n = 24, rx = 0) => P.push(dye(new THREE.CylinderGeometry(a, b, h, n), c, M4(x, y, z, rx))); G.position.set(OBSERVATORY.x, OBSERVATORY.y - 0.45, OBSERVATORY.z - 3.8); scene.add(G);
     // a drum of brick, course by course, with pale corners and a door
     const R = 2.05, N = 26; for (let j = 0; j < 9; j++) for (let i = 0; i < N; i++) { const a = ((i + (j % 2) * 0.5) / N) * Math.PI * 2; if (Math.cos(a) > 0.955 && j < 7) continue; box((R * 2 * Math.PI) / N - 0.025, 0.272, 0.22, brick[(i * 7 + j * 5) % 3], Math.sin(a) * R, 0.55 + j * 0.29, Math.cos(a) * R, a); }
     cyl(R - 0.04, R - 0.04, 2.7, '#4a3a3c', 0, 1.7, 0); cyl(R + 0.24, R + 0.3, 0.34, trim, 0, 0.32, 0, 32); cyl(R + 0.26, R + 0.2, 0.2, trim, 0, 3.12, 0, 32); cyl(R + 0.1, R + 0.14, 0.14, brass, 0, 3.28, 0, 32); box(1.24, 0.26, 0.36, trim, 0, 2.5, R + 0.04); for (const q of [-1, 1]) box(0.2, 2.0, 0.3, trim, q * 0.56, 1.42, R + 0.02); box(0.92, 1.95, 0.12, '#3c5a5c', 0, 1.42, R + 0.02); for (const y of [0.85, 1.42, 2.0]) box(0.84, 0.05, 0.03, '#2c4446', 0, y, R + 0.09); cyl(0.045, 0.045, 0.07, brass, 0.32, 1.38, R + 0.11, 10, Math.PI / 2); for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2 + 0.31; box(0.12, 0.2, 0.12, brass, Math.sin(a) * (R + 0.2), 3.3, Math.cos(a) * (R + 0.2), a); }

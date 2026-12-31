@@ -1,10 +1,11 @@
 // The drain in Lantern Court. Shut, it is an iron lid with a keyhole. Once Wren's key has turned it stands open against the kerb and
 // a sea-green light comes up out of it, with bubbles that have no business in air.
 import * as THREE from 'three';
+import { HERE } from './places';
 export class Drain {
   private lid = new THREE.Group(); private light: THREE.Mesh; private beam: THREE.Mesh; private bubbles: THREE.InstancedMesh; private k = 0; private M = new THREE.Matrix4(); open = false;
   constructor(scene: THREE.Scene, Y: number, iron: THREE.Material) {
-    const g = new THREE.Group(); g.position.set(-36.7, Y + 0.02, -2.2); g.name = 'drain'; scene.add(g); this.lid.position.set(-0.27, 0.02, 0); g.add(this.lid);
+    const g = new THREE.Group(); g.position.set(HERE.drain.x, Y + 0.02, HERE.drain.z); g.name = 'drain'; scene.add(g); this.lid.position.set(-0.27, 0.02, 0); g.add(this.lid);
     const bar = (w: number, h: number, d: number, x: number, z: number) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), iron); m.position.set(x + 0.27, 0, z); m.castShadow = true; this.lid.add(m); };
     for (let i = 0; i < 6; i++) bar(0.5, 0.035, 0.04, 0, -0.25 + i * 0.1); for (const x of [-0.27, 0.27]) bar(0.05, 0.04, 0.64, x, 0); bar(0.16, 0.045, 0.16, 0, 0);
     const glowTex = () => { const c = document.createElement('canvas'); c.width = 64; c.height = 64; const x = c.getContext('2d')!, r = x.createRadialGradient(32, 32, 2, 32, 32, 32); r.addColorStop(0, '#d8fff4'); r.addColorStop(0.35, '#49c9b4'); r.addColorStop(0.8, '#0d4a50'); r.addColorStop(1, '#021014'); x.fillStyle = r; x.fillRect(0, 0, 64, 64); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };

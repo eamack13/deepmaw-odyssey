@@ -4,64 +4,46 @@
 //   - pockets: somewhere reachable from the plaza that has no way back to it (without the safety net);
 //   - the safety net firing for being wedged ('stuck') anywhere during the sweep.
 // It also lists every surface the bot can stand on, so an unintended ledge shows up in the log.
-const { assert } = require('../lib.cjs');
-function seed() {
-  const now = Date.now();
-  return { v: 3, created: now, lastPlayed: now, odyssey: { revealed: true, revealedAt: now, name: 'Ada', session: 1, chapter: 1, lampsLit: 1, flags: { arrived: true, metWren: true, metCassius: true }, quests: {}, nexusX: 0, lastRealm: 'nexus3d' } };
-}
-module.exports.options = { storage: { 'deepmaw.odyssey': JSON.stringify(seed()) } };
-
-module.exports.run = async (g) => {
-  await g.eval(() => { window.__odyssey.renderEvery = 30; });
-  await g.advance(0.5);
-  assert(await g.realm() === 'nexus3d', 'boots into the 3D Nexus');
-  const res = await g.eval(() => {
-    const r = window.__odyssey.current, W = r.debug.plaza.world, Body = r.debug.body.constructor;
-    const STEP = 0.5, DT = 1 / 30, key = (x, z, y) => `${Math.round(x / STEP)},${Math.round(z / STEP)},${Math.round(y * 5)}`;
-    const b = new Body(W);
-    const start = { x: 0, z: 6, y: W.groundAt(0, 6, 99) };
-    const nodes = new Map(), edges = new Map(), queue = [];
-    const addNode = (x, y, z) => { const k = key(x, z, y); if (!nodes.has(k)) { nodes.set(k, { x, y, z }); queue.push(k); } return k; };
-    const s0 = addNode(start.x, start.y, start.z);
-    const dirs = []; for (let i = 0; i < 16; i++) dirs.push([Math.cos((i / 16) * Math.PI * 2), Math.sin((i / 16) * Math.PI * 2)]);
-    let stuckEvents = 0, sims = 0;
-    const stuckSpots = [], fellTo = new Set();
-    while (queue.length && nodes.size < 60000) {
-      const k = queue.shift(), n = nodes.get(k), out = new Set();
-      b.place(n.x, n.z, n.y);
-      if (!b.canMoveAnywhere()) stuckSpots.push([+n.x.toFixed(2), +n.y.toFixed(2), +n.z.toFixed(2)]);
+const { assert, launch, openGame } = require('../lib.cjs');
+// Three browsers share it: each explores its own strip of the city, and hands over whatever it finds in somebody else's.
+const CUTS = [-14, 14], mine = (x) => CUTS.filter((c) => x >= c).length;
+function begin({ me, cuts }) {
+  const r = window.__odyssey.current, d = r.debug, W = d.plaza.world, Body = d.body.constructor, b = new Body(W), STEP = 0.5, DT = 1 / 30, key = (x, z, y) => `${Math.round(x / STEP)},${Math.round(z / STEP)},${Math.round(y * 5)}`, who = (x) => cuts.filter((c) => x >= c).length;
+  const nodes = new Map(), edges = [], queue = []; let away = [], stuck = [], sims = 0; const told = new Set();
+  const add = (x, y, z) => { const k = key(x, z, y); if (who(x) !== me) { if (!told.has(k)) { told.add(k); away.push([k, x, y, z]); } return k; } if (!nodes.has(k)) { nodes.set(k, [x, y, z]); queue.push(k); } return k; };
+  const dirs = Array.from({ length: 16 }, (_, i) => [Math.cos((i / 16) * Math.PI * 2), Math.sin((i / 16) * Math.PI * 2)]);
+  for (const [x, y, z] of d.walkable()) if (who(x) === me) add(x, y, z); // everywhere he can simply walk to, to begin with, so nobody waits for work
+  window.__sweep = (more) => {
+    for (const [k, x, y, z] of more) if (!nodes.has(k)) { nodes.set(k, [x, y, z]); queue.push(k); } const T = performance.now();
+    while (queue.length && nodes.size < 30000 && performance.now() - T < 12000) {
+      const k = queue.shift(), n = [...nodes.get(k)], out = new Set(); b.place(n[0], n[2], n[1]); if (!b.canMoveAnywhere()) { if (!d.free(b)) stuck.push(n.map((v) => +v.toFixed(2))); n[0] = b.x; n[1] = b.y; n[2] = b.z; } // the game steps him out of it
       for (const [dx, dz] of dirs) for (const jump of [false, true]) {
-        b.place(n.x, n.z, n.y); sims++;
-        let rec = '';
-        for (let f = 0; f < (jump ? 40 : 6); f++) {
-          const ev = b.step(DT, dx, dz, jump && f === 0);
-          if (ev.recovered) { rec = ev.recovered; break; }
-          if (f > 1 && b.grounded && (!jump || f > 3)) break;
-        }
-        if (rec === 'stuck') { stuckEvents++; stuckSpots.push([+n.x.toFixed(2), +n.y.toFixed(2), +n.z.toFixed(2), 'wedged']); continue; }
-        if (rec === 'fell') { fellTo.add(k); continue; } // the safety net returned us: not a path
-        if (!b.grounded) continue;
-        // nodes keep the real landing position (the grid only names them), so the bot is never somewhere a player can't be
-        out.add(addNode(b.x, b.y, b.z));
+        b.place(n[0], n[2], n[1]); sims++; let rec = '';
+        for (let f = 0; f < 45; f++) { const ev = b.step(DT, dx, dz, jump && f === 0); if (ev.recovered) { rec = ev.recovered; break; } if (f > (jump ? 3 : 4) && b.grounded) break; } // off a ledge, all the way down
+        if (rec === 'stuck') { stuck.push([...n.map((v) => +v.toFixed(2)), 'wedged']); continue; } if (rec === 'fell') continue; // into the canal: hub-water sees to that
+        if (b.grounded) { d.free(b); out.add(add(b.x, b.y, b.z)); } // the real landing place (the grid only names it), so the bot is never somewhere a player can't be
       }
-      edges.set(k, out);
+      edges.push([k, [...out]]);
     }
-    // which reachable places can get back to the start?
-    const rev = new Map(); for (const [a, outs] of edges) for (const c of outs) { if (!rev.has(c)) rev.set(c, []); rev.get(c).push(a); }
-    const back = new Set([s0]), q2 = [s0];
-    while (q2.length) { const c = q2.shift(); for (const a of rev.get(c) || []) if (!back.has(a)) { back.add(a); q2.push(a); } }
-    const pockets = [...nodes.keys()].filter((k) => edges.has(k) && !back.has(k)).map((k) => { const n = nodes.get(k); return [+n.x.toFixed(2), +n.y.toFixed(2), +n.z.toFixed(2)]; });
-    // every distinct standing height (rounded), to review unintended ledges
-    const heights = {}; for (const n of nodes.values()) { const h = n.y.toFixed(1); heights[h] = (heights[h] || 0) + 1; }
-    return { nodes: nodes.size, sims, stuckSpots, stuckEvents, pockets, heights, explored: edges.size };
-  });
-  console.log('    sweep:', JSON.stringify({ nodes: res.nodes, sims: res.sims, stuck: res.stuckSpots.length, pockets: res.pockets.length, heights: res.heights }));
-  if (res.stuckSpots.length) console.log('    stuck spots:', JSON.stringify(res.stuckSpots.slice(0, 40)));
-  if (res.pockets.length) console.log('    pockets:', JSON.stringify(res.pockets.slice(0, 60)));
-  assert(res.nodes > 1500, 'the bot explored the district: ' + res.nodes);
-  // no invisible ledges: nothing reachable above the designed heights (the Sky Stair tops out near 12.9 m)
-  const odd = Object.keys(res.heights).map(Number).filter((h) => h > 13.2 || (h > 3.95 && h < 4.05));
-  assert(odd.length === 0, 'no unintended ledges (lamp-post tops, roofs above their visuals): ' + odd.join(', '));
-  assert(res.stuckSpots.length === 0, 'no stuck spots: ' + JSON.stringify(res.stuckSpots.slice(0, 20)));
-  assert(res.pockets.length === 0, 'no pockets without a way back: ' + JSON.stringify(res.pockets.slice(0, 20)));
+    const a = away; away = []; return { away: a, left: queue.length };
+  };
+  window.__swept = () => ({ nodes: [...nodes], edges, stuck, sims });
+}
+module.exports.run = async (g) => {
+  const more = [await launch(), await launch()], all = [g, ...(await Promise.all(more.map((b) => openGame(b))))]; // a browser each: pages of one browser take turns
+  await Promise.all(all.map(async (p, me) => { await p.eval(() => { const G = window.__odyssey, s = G.state; G.renderEvery = 99999; s.settings.quality = 'low'; Object.assign(s.odyssey, { revealed: true, name: 'Ada', lampsLit: 1 }); Object.assign(s.odyssey.flags, { arrived: true, metWren: true, metCass: true }); G.travel('nexus3d'); }); assert(await p.realm() === 'nexus3d', 'boots into the city'); await p.eval(() => window.__odyssey.current.debug.plaza.ready); await p.advance(0.5); await p.eval(begin, { me, cuts: CUTS }); }));
+  const start = await g.eval(() => { const d = window.__odyssey.current.debug, y = d.plaza.world.groundAt(0, 24, 1.2); return ['0,48,' + Math.round(y * 5), 0, y, 24]; });
+  let post = [[], [], []]; post[mine(0)].push(start);
+  for (let round = 0; ; round++) { const got = await Promise.all(all.map((p, i) => p.eval((m) => window.__sweep(m), post[i]))); post = [[], [], []]; for (const r of got) for (const n of r.away) post[mine(n[1])].push(n); if (process.env.TALK) console.log('    ' + round, got.map((r) => r.left + '+' + r.away.length).join(' ')); if (!got.some((r) => r.left || r.away.length)) break; }
+  const parts = await Promise.all(all.map((p) => p.eval(() => window.__swept()))), nodes = new Map(parts.flatMap((p) => p.nodes)), edges = parts.flatMap((p) => p.edges), stuck = parts.flatMap((p) => p.stuck), at = (k) => nodes.get(k).map((v) => +v.toFixed(2));
+  for (const p of all.slice(1)) { assert(!p.errors.length, p.errors.join('; ')); await p.close(); } for (const b of more) await b.close();
+  // which of them can get back to the start?
+  const rev = new Map(); for (const [a, outs] of edges) for (const c of outs) { if (!rev.has(c)) rev.set(c, []); rev.get(c).push(a); }
+  const back = new Set([start[0]]), q = [start[0]]; while (q.length) for (const a of rev.get(q.shift()) || []) if (!back.has(a)) { back.add(a); q.push(a); }
+  const pockets = [...nodes.keys()].filter((k) => !back.has(k)).map(at), high = [...nodes.keys()].map(at).filter((n) => n[1] > 14.5);
+  console.log('    sweep: ' + nodes.size + ' places, ' + parts.reduce((s, p) => s + p.sims, 0) + ' tries, as high as ' + Math.max(...[...nodes.values()].map((n) => n[1])).toFixed(1) + ', stuck ' + stuck.length + ', pockets ' + pockets.length);
+  assert(nodes.size > 9000, 'the bot explored the city: ' + nodes.size);
+  assert(!high.length, 'higher than anything meant to be stood on: ' + JSON.stringify(high.slice(0, 12)));
+  assert(!stuck.length, 'stuck spots: ' + JSON.stringify(stuck.slice(0, 20)) + (pockets.length ? '; no way back from: ' + JSON.stringify(pockets.slice(0, 25)) : ''));
+  assert(!pockets.length, 'no way back from: ' + JSON.stringify(pockets.filter((_, i) => i % Math.ceil(pockets.length / 25) === 0)));
 };

@@ -26,7 +26,7 @@ export class ArchiveRoom {
   }
   draw(D: DeepAPI, s: GameState, x: number, y: number, w: number, h: number, close: () => void, enter: () => void) {
     this.s = s; const now = performance.now(), dt = Math.min(0.1, (now - this.lastDraw) / 1000); this.lastDraw = now; this.saidT -= dt; const { ctx, ui, Input: I } = D, found = LORE.filter((e) => s.lore.found.includes(e.id));
-    ui.txt('The Archive', x + 30, y + 40, 30, LILAC, 'left', FONT_G, 700); ui.txt(`${found.length} of ${LORE.length} pages found`, x + w - 34, y + 40, 13, 'rgba(241,230,208,0.65)', 'right', FONT_M, 600);
+    ui.txt('The Archive', x + 30, y + 40, 30, LILAC, 'left', FONT_G, 700); ui.txt(`${found.length} of ${LORE.length} pages found`, x + w - 152, y + 44, 13, 'rgba(241,230,208,0.65)', 'right', FONT_M, 600);
     // the shelves
     let tx = x + 30; SHELVES.forEach(([n, re], i) => { const c = found.filter((e) => re.test(e.id)).length; if (!c && i) return; ctx.font = `700 14px ${FONT_G}`; const tw = ctx.measureText(n).width + 18; if (tx + tw > x + w - 24) return; if (i === this.shelf) { ctx.fillStyle = 'rgba(200,184,255,0.2)'; ui.rr(tx, y + 62, tw, 26, 6); ctx.fill(); } ui.txt(n, tx + tw / 2, y + 75, 14, i === this.shelf ? '#fff' : 'rgba(241,230,208,0.75)', 'center', FONT_G, 700); if (D.clickIn(tx, y + 60, tw, 30)) { this.shelf = i; this.page = 0; this.sel = ''; } tx += tw + 5; });
     const L = found.filter((e) => SHELVES[this.shelf][1].test(e.id)), lw = Math.min(330, w * 0.36), rowH = 27, rows = Math.max(4, Math.floor((h - 214) / rowH)), pages = Math.max(1, Math.ceil(L.length / rows)); this.page = Math.max(0, Math.min(pages - 1, this.page));
@@ -44,5 +44,5 @@ export class ArchiveRoom {
     if (roomOpen(s) && ui.button(x + 28, y + h - 46, lw - 6, 34, 'There’s a door behind the shelves', { size: 14, primary: true })) { enter(); return; }
     close();
   }
-  private fit(D: DeepAPI, t: string, x: number, y: number, w: number, z: number, col: string, font = FONT_G, wt = 700) { D.ctx.font = `${wt} ${z}px ${font}`; const m = D.ctx.measureText(t).width; D.ui.txt(t, x, y, m > w ? Math.max(10, (z * w) / m) : z, col, 'left', font, wt); }
+  private fit(D: DeepAPI, t: string, x: number, y: number, w: number, z: number, col: string, font = FONT_G, wt = 700) { D.ctx.font = `${wt} ${z}px ${font}`; const m = D.ctx.measureText(t).width; while (t.length > 1 && D.ctx.measureText(t + '…').width > w && m > w) t = t.slice(0, -1); D.ui.txt(m > w ? t.trimEnd() + '…' : t, x, y, z, col, 'left', font, wt); }
 }

@@ -1,0 +1,18 @@
+// Clay. A shape is given as "how far is this point from the surface", and comes back as a smooth skin (surface nets).
+import * as THREE from 'three';
+export type Clay = (x: number, y: number, z: number) => number;
+type P3 = [number, number, number];
+export const melt = (a: number, b: number, k: number) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k * 0.25; };
+export const carve = (a: number, b: number, k: number) => -melt(-a, b, k);
+/** a limb from a to b, as thick as ra at one end and rb at the other */
+export const limb = (x: number, y: number, z: number, a: P3, b: P3, ra: number, rb: number) => { const ex = b[0] - a[0], ey = b[1] - a[1], ez = b[2] - a[2], px = x - a[0], py = y - a[1], pz = z - a[2], t = Math.max(0, Math.min(1, (px * ex + py * ey + pz * ez) / (ex * ex + ey * ey + ez * ez))); return Math.hypot(px - ex * t, py - ey * t, pz - ez * t) - (ra + (rb - ra) * t); };
+export const egg = (x: number, y: number, z: number, c: P3, r: P3) => { const a = (x - c[0]) / r[0], b = (y - c[1]) / r[1], d = (z - c[2]) / r[2], k = Math.hypot(a, b, d), g = Math.hypot(a / r[0], b / r[1], d / r[2]); return k < 1e-6 ? -Math.min(...r) : (k * (k - 1)) / g; };
+export function model(f: Clay, lo: P3, hi: P3, s: number): THREE.BufferGeometry {
+  const nx = Math.ceil((hi[0] - lo[0]) / s) + 1, ny = Math.ceil((hi[1] - lo[1]) / s) + 1, nz = Math.ceil((hi[2] - lo[2]) / s) + 1, D = new Float32Array(nx * ny * nz), id = (i: number, j: number, k: number) => (k * ny + j) * nx + i; for (let k = 0; k < nz; k++) for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) D[id(i, j, k)] = f(lo[0] + i * s, lo[1] + j * s, lo[2] + k * s);
+  const V = new Int32Array(nx * ny * nz).fill(-1), P: number[] = [], N: number[] = [], I: number[] = [];
+  for (let k = 0; k < nz - 1; k++) for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) { let x = 0, y = 0, z = 0, n = 0; const c = (a: number) => D[id(i + (a & 1), j + ((a >> 1) & 1), k + (a >> 2))]; let m = 0; for (let a = 0; a < 8; a++) if (c(a) < 0) m |= 1 << a; if (m === 0 || m === 255) continue; for (let a = 0; a < 8; a++) for (const b of [1, 2, 4]) { if (a & b) continue; const p = c(a), q = c(a | b); if (p < 0 === q < 0) continue; const t = p / (p - q); x += (a & 1) + (b === 1 ? t : 0); y += ((a >> 1) & 1) + (b === 2 ? t : 0); z += (a >> 2) + (b === 4 ? t : 0); n++; }
+    const X = lo[0] + (i + x / n) * s, Y = lo[1] + (j + y / n) * s, Z = lo[2] + (k + z / n) * s, e = s * 0.4, g = [f(X + e, Y, Z) - f(X - e, Y, Z), f(X, Y + e, Z) - f(X, Y - e, Z), f(X, Y, Z + e) - f(X, Y, Z - e)], l = Math.hypot(...g) || 1; V[id(i, j, k)] = P.length / 3; P.push(X, Y, Z); N.push(g[0] / l, g[1] / l, g[2] / l); }
+  const quad = (a: number, b: number, c: number, d: number, fl: boolean) => { if (a < 0 || b < 0 || c < 0 || d < 0) return; if (fl) I.push(a, c, b, a, d, c); else I.push(a, b, c, a, c, d); };
+  for (let k = 1; k < nz - 1; k++) for (let j = 1; j < ny - 1; j++) for (let i = 1; i < nx - 1; i++) { const a = D[id(i, j, k)] < 0; if (a !== D[id(i + 1, j, k)] < 0) quad(V[id(i, j - 1, k - 1)], V[id(i, j, k - 1)], V[id(i, j, k)], V[id(i, j - 1, k)], !a); if (a !== D[id(i, j + 1, k)] < 0) quad(V[id(i - 1, j, k - 1)], V[id(i - 1, j, k)], V[id(i, j, k)], V[id(i, j, k - 1)], !a); if (a !== D[id(i, j, k + 1)] < 0) quad(V[id(i - 1, j - 1, k)], V[id(i, j - 1, k)], V[id(i, j, k)], V[id(i - 1, j, k)], !a); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setIndex(I); return g;
+}
