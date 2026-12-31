@@ -27,7 +27,7 @@ export class Folk extends Crowd {
   override paint(cam: THREE.Camera, others: Shade[] = []) {
     const f = new THREE.Vector3(), c = cam.position; cam.getWorldDirection(f); const all: Shade[] = [...others];
     for (const s of this.souls) {
-      const b = this.body(s), dx = s.x - c.x, dz = s.z - c.z, d = Math.hypot(dx, dz), on = d < 44 && (d < 4 || dx * f.x + dz * f.z > d * 0.2 * Math.hypot(f.x, f.z)) && !(this.hush && Math.hypot(s.x - this.hush.x, s.z - this.hush.z) < this.hush.r) && !(this.talk && inTheWay(s.x, s.z, this.talk.cam, this.talk.me, this.talk.them)); b.f.group.visible = on; b.duck = Math.max(0, b.duck - this.dt); if (!on) continue;
+      const b = this.body(s), dx = s.x - c.x, dz = s.z - c.z, d = Math.hypot(dx, dz), on = d < 40 && (d < 8 || dx * f.x + dz * f.z > d * 0.47 * Math.hypot(f.x, f.z)) && !(this.hush && Math.hypot(s.x - this.hush.x, s.z - this.hush.z) < this.hush.r) && !(this.talk && inTheWay(s.x, s.z, this.talk.cam, this.talk.me, this.talk.them)); b.f.group.visible = on; b.duck = Math.max(0, b.duck - this.dt); if (!on) continue;
       const p = b.p; p.t += this.dt; p.phase = s.phase * Math.PI * 2; p.go = s.walk < 0.02 ? 0 : s.walk; p.act = b.duck > 0 ? 'duck' : 'swing'; p.k = Math.min(1, b.duck * 3, (1.5 - b.duck) * 12); b.f.pose(p); b.f.group.position.set(s.x, s.y, s.z); b.f.group.rotation.y = s.h; b.f.group.scale.setScalar(1); all.push({ x: s.x, y: s.y, z: s.z, r: 1.25 });
     }
     all.push(...this.more()); if (this.shades) { const m = new THREE.Matrix4(); let n = 0; for (const o of all) { if (n >= 72) break; this.shades.setMatrixAt(n++, m.makeScale(o.r, 1, o.r).setPosition(o.x, o.y + 0.022, o.z)); } this.shades.count = n; this.shades.instanceMatrix.needsUpdate = true; }

@@ -1,19 +1,11 @@
 // 3D controls and exploration (docs/design.md §12): camera-relative WASD, arrow-key and drag camera, Space jump,
 // climbing an outside stair, a Returned Key, a hidden note, and the lamp-gated portals.
 const { assert, runDialogue } = require('../lib.cjs');
-function seed() {
-  const now = Date.now();
-  return {
-    v: 3, created: now, lastPlayed: now,
-    odyssey: { revealed: true, revealedAt: now, name: 'Ada', session: 1, chapter: 1, lampsLit: 0, flags: { arrived: true, metWren: true, metCass: true, metCassius: true }, quests: {}, nexusX: 0, lastRealm: 'nexus3d' },
-  };
-}
-module.exports.options = { storage: { 'deepmaw.odyssey': JSON.stringify(seed()) } };
 const R = (g, js) => g.eval(new Function('const r = window.__odyssey.current; const S = window.__odyssey.state; ' + (js.includes(';') ? js : 'return ' + js + ';')));
 const hold = async (g, key, secs) => { await g.page.keyboard.down(key); await g.advance(secs); await g.page.keyboard.up(key); await g.advance(0.05); };
 
 module.exports.run = async (g) => {
-  await g.eval(() => { const G = window.__odyssey; G.renderEvery = 8; G.state.settings.quality = 'low'; G.travel('nexus3d'); }); await g.eval(() => window.__odyssey.current.debug.plaza.ready);
+  await g.eval(() => { const G = window.__odyssey, s = G.state; G.renderEvery = 8; s.settings.quality = 'low'; Object.assign(s.odyssey, { revealed: true, name: 'Ada', lampsLit: 0 }); Object.assign(s.odyssey.flags, { arrived: true, metWren: true, metCass: true }); G.travel('nexus3d'); }); await g.eval(() => window.__odyssey.current.debug.plaza.ready);
   await g.advance(0.5);
   assert(await g.realm() === 'nexus3d', 'boots into the 3D Nexus');
   await R(g, 'r.debug.body.place(0, 28.6); r.debug.cam.yaw = 0;');
@@ -90,7 +82,7 @@ module.exports.run = async (g) => {
   await g.shot('m7-03-returned-key');
 
   // a hidden note: its lore goes to the Archive
-  await R(g, 'const q = r.debug.plaza.spots.find((p) => p.id === "note:niche"); for (const [x, z] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (r.debug.body.canStand(q.pos.x + x, q.pos.z + z, 0.6)) { r.debug.body.place(q.pos.x + x, q.pos.z + z, 0.6); break; }'); await g.advance(0.2);
+  await R(g, 'const q = r.debug.plaza.spots.find((p) => p.id === "note:niche").pos; r.debug.body.place(q.x + 0.4, q.z - 0.3, q.y);'); await g.advance(0.2);
   await g.page.keyboard.press('KeyE'); await g.advance(0.2);
   assert(await R(g, 'r.debug.dlg && r.debug.dlg.scene.id') === 'note:niche', 'E reads the note in the niche');
   await g.shot('m7-04-niche-note');

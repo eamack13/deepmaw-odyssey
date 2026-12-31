@@ -61,7 +61,18 @@ export class VeyPlaza extends Plaza {
   protected override get pools(): [number, number, number, number][] { return [[1.5, 20, 2.6, 1.6], [-9.4, 22.6, 1.9, 1.2], [11, 13, 2.4, 1.5], [4.6, -10, 2, 1.1], [-11.2, -6, 1.7, 1], [6, 23, 1.8, 1.1], [33, -10.2, 2, 0.9], [41, 1.3, 1.8, 0.7], [-24.6, -3, 1, 1.6], [30, -19.2, 2.4, 0.7], [-27, 11, 2.2, 1]]; }
   /** nobody walks the old rounds: the strangers find their own way (look/strangers.ts) */ protected override get rounds(): { path: P2[]; n: number }[] { return []; }
 
-  /** what the water needn't hold: rain, blurs, shades */ /** too small to see in it */ private tiny: THREE.Object3D[] = []; private get unmirrored(): THREE.Object3D[] { return [...this.tiny, ...this.scene.children.filter((o) => (o as THREE.Points).isPoints || (o as THREE.LineSegments).isLineSegments || (o as THREE.Sprite).isSprite || o.name === 'shade' || o.name === 'rain'), ...(this.life?.unmirrored ?? [])]; }
+  /** what the water needn't hold: rain, blurs, shades */ /** too small to see in it */ private tiny: THREE.Object3D[] = []; /** the small parts of people, the panes in far windows, the barrels on somebody else's island: from far enough off they aren't there */
+  private parts: { o: THREE.Object3D; at: THREE.Vector3 | null; far: number }[] = []; private partT = 0;
+  private trim() {
+    if (--this.partT > 0) return; this.partT = 15; const c = this.camera.position, v = new THREE.Vector3(), s = new THREE.Sphere();
+    if (!this.parts.length) { for (const p of this.people) p.model.group.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh || (m as unknown as THREE.SkinnedMesh).isSkinnedMesh) return; m.geometry.computeBoundingSphere(); m.getWorldScale(v); if (m.geometry.boundingSphere!.radius * v.x < 0.2) this.parts.push({ o, at: null, far: 15 }); }); this.scene.traverse((o) => { if (o.name === 'glass' && (o as THREE.Mesh).isMesh) { const m = o as THREE.Mesh; m.geometry.computeBoundingSphere(); s.copy(m.geometry.boundingSphere!).applyMatrix4(m.matrixWorld); this.parts.push({ o, at: s.center.clone(), far: 38 + s.radius }); } else if (o.name === 'tied') this.parts.push({ o, at: null, far: 40 }); }); for (const t of this.life?.loosely ?? []) this.parts.push({ o: t, at: null, far: 32 }); }
+    for (const p of this.parts) { const q = p.at ?? v.setFromMatrixPosition(p.o.matrixWorld), near = q.distanceToSquared(c) < p.far * p.far; if (near) p.o.layers.enable(0); else p.o.layers.disable(0); }
+  }
+  private blurs: THREE.Object3D[] = []; private movers: THREE.Object3D[] = []; private blurT = 0;
+  private get unmirrored(): THREE.Object3D[] {
+    if (--this.blurT < 0) { this.blurT = 90; this.blurs = []; this.movers = []; const look = (o: THREE.Object3D, own: boolean) => { if ((o as THREE.Sprite).isSprite || (o as THREE.Points).isPoints || (o as THREE.LineSegments).isLineSegments || o.name === 'shade' || o.name === 'rain' || o.name === 'glass') { this.blurs.push(o); return; } if (own && (o.name === 'stranger' || o.name === 'tied')) { this.movers.push(o); return; } for (const c of o.children) look(c, own); }; for (const o of this.scene.children) look(o, true); for (const p of this.people) this.movers.push(p.model.group); }
+    const c = this.camera.position; return [...this.tiny, ...this.blurs, ...this.movers.filter((o) => { const p = o.position; return (p.x - c.x) ** 2 + (p.z - c.z) ** 2 > (o.name === 'tied' ? 484 : 225); }), ...(this.life?.unmirrored ?? [])];
+  }
   protected override air() {
     super.air(); const S = this.scene; this.sky.group.removeFromParent(); this.sea.mesh.removeFromParent();
     const sky = new Heaven(), sea = new Sound(S, [...GROUNDS.filter((g) => !['pier', 'rushpier'].includes(g.id)).map((g) => g.poly), ...STAIRS.map((q): P2[] => [[q.x0, q.z0], [q.x1, q.z0], [q.x1, q.z1], [q.x0, q.z1]])], !!this.calm, () => this.unmirrored); sea.quality = this.quality; this.sky = sky as unknown as typeof this.sky; this.sea = sea as unknown as typeof this.sea; S.add(sky.group, sea.mesh);
@@ -294,7 +305,7 @@ export class VeyPlaza extends Plaza {
     const s = (1.9 + (o.pace === 0 ? 0 : 0.25 * Math.sin(o.t * 2.1))) * k; this.flare.scale.set(s, s, 1); this.flare.visible = k > 0.02 && w.visible && !this.eve;
   }
   protected override setting() { super.setting(); this.world.respawn = [0, 24]; this.world.killY = HERE.sea - 1.1; }
-  override render(o: Parameters<Plaza['render']>[0]) {
+  override render(o: Parameters<Plaza['render']>[0]) { if (this.life) this.trim();
     for (const q of this.regs) q.v.set(q.s.x, q.s.y, q.s.z);
     if (this.glow.bake(o.lit)) this.nearAt = 9; this.light(o);
     const lit = o.doors ?? o.lit; for (const w of this.ways.values()) { const hid = w.hidden?.() ?? false, on = w.open(lit); w.group.visible = !hid; w.glow.visible = on; if (w.pane) (w.pane.material as THREE.ShaderMaterial).uniforms.on.value = on ? 1 : 0; }
