@@ -1,6 +1,6 @@
 // The sky, the far city and the sea of Vey, each drawn by one small shader. No textures to load: one tileable noise, made here.
 import * as THREE from 'three';
-import { mulberry32 } from '../../engine/rng';
+import { mulberry32 } from '../../../engine/rng';
 
 export const HORIZON = 0x2a2240;
 export const MOON = new THREE.Vector3(-160, 150, -330).normalize();
