@@ -377,7 +377,7 @@ export class Plaza {
     this.lh.lamps.forEach(keepTree); keepTree(this.lh.lantern);
     for (const d of this.dimPanes) keep.add(d.pane);
     ['water', 'sky', 'bell', 'note'].forEach((n) => keepTree(this.scene.getObjectByName(n)));
-    this.scene.traverse((o) => { if (o.name.startsWith('note:')) keepTree(o); });
+    this.scene.traverse((o) => { if (o.name.startsWith('note:')) keepTree(o); const m = (o as THREE.Mesh).material as THREE.Material | undefined; if (m && !Array.isArray(m) && (m.userData.vey || (m as THREE.ShaderMaterial).isShaderMaterial)) keep.add(o); }); // the new city's own pieces are merged already
     this.scene.updateMatrixWorld(true);
     const buckets = new Map<string, { small: number; mat: THREE.Material; cast: boolean; geos: THREE.BufferGeometry[]; meshes: THREE.Mesh[] }>();
     this.scene.traverse((o) => {

@@ -19,14 +19,15 @@ function byPlace(g: THREE.BufferGeometry, tint: number) {
   for (const k of Object.keys(n.attributes)) if (!['position', 'normal'].includes(k)) n.deleteAttribute(k); n.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); n.setAttribute('color', new THREE.BufferAttribute(col, 3)); return n;
 }
 /** cut a polygon to a square */
-function cut(q: P2[], x0: number, x1: number, z0: number, z1: number): P2[] {
+export function cut(q: P2[], x0: number, x1: number, z0: number, z1: number): P2[] {
   let o = q; for (const [ax, v, keep] of [[0, x0, 1], [0, x1, -1], [1, z0, 1], [1, z1, -1]] as [0 | 1, number, number][]) { const n: P2[] = []; for (let i = 0; i < o.length; i++) { const a = o[i], b = o[(i + 1) % o.length], da = (a[ax] - v) * keep, db = (b[ax] - v) * keep; if (da >= 0) n.push(a); if (da * db < 0) { const t = da / (da - db); n.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]); } } o = n; if (o.length < 3) return []; } return o;
 }
 export class Grey {
   private solid: THREE.BufferGeometry[] = []; private floor: THREE.BufferGeometry[] = [];
+  /** off: solid, but drawn by somebody else */ draw = true;
   readonly mat = new THREE.MeshStandardMaterial({ map: ruled(), vertexColors: true, roughness: 0.92 });
   constructor(private W: CityWorld) {}
-  private put(g: THREE.BufferGeometry, tint: number, floor = false) { (floor ? this.floor : this.solid).push(byPlace(g, tint)); }
+  private put(g: THREE.BufferGeometry, tint: number, floor = false) { if (!this.draw) { g.dispose(); return; } (floor ? this.floor : this.solid).push(byPlace(g, tint)); }
   /** a box standing on y (above the square), solid unless it's only to look at */
   box(x: number, z: number, w: number, d: number, y: number, h: number, tint = 0x9a9aa2, o: { ry?: number; walk?: boolean; ghost?: boolean; tag?: string } = {}) {
     const g = new THREE.BoxGeometry(w, h, d); if (o.ry) g.rotateY(o.ry); g.translate(x, GROUND + y + h / 2, z); this.put(g, tint, o.walk); if (!o.ghost) this.W.turned(x, z, w, d, o.ry ?? 0, GROUND + y, GROUND + y + h, o.tag); return this;
