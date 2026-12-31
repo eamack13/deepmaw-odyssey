@@ -2,14 +2,16 @@
 
 This project is **one game and nothing else**. It belongs to a larger game, Deepmaw: Odyssey, that is looked after somewhere else. Do not think about the rest of it, do not look for it, do not spend anything on it.
 
-Read `GAME.md` first: what this game is, what would make it better, what must never change. Then the papers in `docs/`.
+Read `GAME.md` first: what this game is, what would make it better, what must never change. Then the papers in `docs/`, and `docs/larger-story.md` once: the story and characters every game shares, and how the games join.
 
 ## Working on it
 - `npm install`, then `npm run dev`. The first screen offers Play, A new game, and Everything unlocked.
 - `npm run build` makes `play/DeepmawOdyssey.html`, one file that opens with a double-click. The browser tests use it.
-- Before every push: `npx tsc --noEmit`, `npx vitest run`, `npm run build`, `node tests/e2e/run.cjs`, and `node tools/check.cjs`.
+- Before a push: `npx tsc --noEmit`. Before you call a piece of work done: also `npx vitest run`, `npm run build`, the browser tests for what you touched (`node tests/e2e/run.cjs <name>`), and `node tools/check.cjs`. Before you say the game is ready to go home: every test.
+- The game's browser tests may never have been run on this project alone. Run them all once near the start, in the background, and fix any that expect something that isn't here.
 - Every bug you fix gets a test. Look at screenshots (`tests/e2e/out/`) and judge them honestly.
-- Commit and push often. Keep going without stopping to ask; note decisions in `GAME.md`.
+- **Commit and push to this branch at least every five minutes while you work**, even when something is half done, as long as it type-checks. Never push to `main`, and never force a push.
+- Keep going without stopping to ask; note decisions in `GAME.md`.
 
 ## Yours, and not yours
 Change only this game's own files:
