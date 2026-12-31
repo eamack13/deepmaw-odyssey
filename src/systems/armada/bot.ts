@@ -1,7 +1,7 @@
 // A plain captain: turns the guns to bear, fires when the mark is full, combs torpedoes, mends, flies badly but honestly.
 // Used by the tests to prove every mission can be won by somebody who isn't clever.
 import * as THREE from 'three';
-import { flyTo } from '../../realms/irontide/war/plane';
+import { flyTo } from '../../realms/armada/own/irontide-war-plane';
 import { homeward } from './deck';
 import { idle, type Battle, type Cmd, type Ship } from './sim';
 import { wrap } from './ships';

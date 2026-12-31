@@ -3,11 +3,11 @@
 // A house stands as a few plain meshes until something hits it. Then its walls and roof are cut along Voronoi cells, the
 // cells near the blow fly out, whatever they held up comes down after them, and every piece lands on the ground and stays.
 // The flight is worked out once, when the piece breaks off; the graphics card plays it back, so a collapse costs a few draws.
-import { G } from './ballistics';
-import type { Row } from './row';
+import { G } from './irontide-war-ballistics';
+import type { Row } from './irontide-war-row';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { mulberry, type Rng } from './terrain';
+import { mulberry, type Rng } from './irontide-war-terrain';
 import plasterC from '../../../assets/textures/iron/plaster_color.jpg?url';
 import plasterN from '../../../assets/textures/iron/plaster_normal.jpg?url';
 import bricksC from '../../../assets/textures/iron/bricks_color.jpg?url';

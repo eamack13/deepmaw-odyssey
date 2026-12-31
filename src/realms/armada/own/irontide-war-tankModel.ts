@@ -2,7 +2,7 @@
 // sloped plates, cast shapes and fittings, with track links that really run round the wheels. One material does the paint:
 // camouflage, chipped edges, rust, dust on top and mud below, all from the tank's own space, so nothing stretches.
 // Six draw calls a tank: hull, turret, gun mount, barrel, wheels, links. No insignia anywhere (docs/core-canon.md).
-import { faces, type Armour, type Form, type Module, type ModuleId, type PartId, type Space } from './armour';
+import { faces, type Armour, type Form, type Module, type ModuleId, type PartId, type Space } from './irontide-war-armour';
 import * as THREE from 'three';
 import { mergeGeometries, toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';

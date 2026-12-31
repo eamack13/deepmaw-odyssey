@@ -6,7 +6,7 @@ import { mulberry32 } from '../../engine/rng';
 import type { Prop } from '../../systems/armada/sim';
 import { steel } from './steel';
 import { buildShip } from './hulls';
-import { dye, M4 } from '../rush/fair';
+import { dye, M4 } from './own/rush-fair';
 
 export interface PropModel { group: THREE.Group; /** floats: rides the waves at this length and beam */ ride?: [number, number]; lamps: { p: THREE.Vector3; c: THREE.Color; s: number; blink?: number }[]; turn?: THREE.Object3D; tick?: (t: number, dt: number, p: Prop) => void; stone: boolean }
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z), WARM = new THREE.Color(1, 0.72, 0.36), PALE = new THREE.Color(0.85, 0.95, 1), RED = new THREE.Color(1, 0.25, 0.14);

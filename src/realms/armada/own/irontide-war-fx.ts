@@ -1,9 +1,9 @@
 // Iron Tide effects: smoke, fire, dust, sparks, muzzle flashes, explosions with debris, tracers and craters.
 // Everything lives in fixed pools and is drawn in five instanced batches (smoke, glow, debris, tracers, craters), so a
 // heavy firefight allocates nothing and costs five draw calls. The smoke and fire shapes are Kenney's (docs/assets.md).
-import { G } from './ballistics';
+import { G } from './irontide-war-ballistics';
 import * as THREE from 'three';
-import { heightAt, normalAt, type Terrain } from './terrain';
+import { heightAt, normalAt, type Terrain } from './irontide-war-terrain';
 import puffsUrl from '../../../assets/textures/fx/puffs.webp';
 
 /** cells of the puff atlas (4 × 2): four smoke shapes, two fireballs, a spark, a soft glow */

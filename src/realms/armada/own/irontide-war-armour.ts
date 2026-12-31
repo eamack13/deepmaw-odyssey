@@ -2,7 +2,7 @@
 // the very shapes that are drawn (tankModel.ts hands them over), so what you see is what you hit. Pure sums: no dice, no
 // drawing, no physics engine. The damage, the sight's verdict, the enemy gunners and the tests all call `shoot`.
 import * as THREE from 'three';
-import { shotResult, type Round, type Result } from './ballistics';
+import { shotResult, type Round, type Result } from './irontide-war-ballistics';
 
 /** which part of the tank a shape turns with */
 export type Space = 'hull' | 'turret' | 'gun';

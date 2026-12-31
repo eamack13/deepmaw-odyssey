@@ -2,7 +2,7 @@
 // and dressed in the graded CC0 photo textures (docs/assets.md), for a grounded War Thunder / World of Tanks look.
 // No insignia anywhere, ever (docs/core-canon.md): every mark is painted out.
 import * as THREE from 'three';
-import { materials } from './buildings';
+import { materials } from './irontide-war-buildings';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import stoneC from '../../../assets/textures/iron/stone_color.jpg?url';
 import stoneN from '../../../assets/textures/iron/stone_normal.jpg?url';
@@ -24,7 +24,7 @@ function boxUV(g: THREE.BoxGeometry, w: number, h: number, d: number, tile: numb
 function mesh(g: THREE.BufferGeometry, m: THREE.Material) { const x = new THREE.Mesh(g, m); x.castShadow = x.receiveShadow = true; return x; }
 function bx(w: number, h: number, d: number, m: THREE.Material, tile = 2) { return mesh(boxUV(new THREE.BoxGeometry(w, h, d), w, h, d, tile), m); }
 
-export { makeTank, tankSize, tankTracks, type TankKind, type TankModel } from './tankModel';
+export { makeTank, tankSize, tankTracks, type TankKind, type TankModel } from './irontide-war-tankModel';
 /** merge a group's direct mesh children by material (skipping the given child groups) */
 function mergeChildren(g: THREE.Object3D, ...keep: THREE.Object3D[]) {
   const by = new Map<THREE.Material, THREE.BufferGeometry[]>(), drop: THREE.Object3D[] = [];

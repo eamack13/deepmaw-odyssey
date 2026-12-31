@@ -5,8 +5,8 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type { DeepAPI } from '../deep/types';
 import type { GameState } from '../../state/gamestate';
 import { Body, OrbitCam, World } from '../../engine/thirdPerson';
-import { DiverModel, canvasTex, diverLook } from '../nexus/diverModel';
-import { LOOKS, PersonModel } from '../nexus/personModel';
+import { DiverModel, canvasTex, diverLook } from './own/nexus-diverModel';
+import { LOOKS, PersonModel } from './own/nexus-personModel';
 import { Battle, idle, type MissionDef } from '../../systems/armada/sim';
 import { NAMES } from '../../systems/armada/state';
 import { DECK_Y } from '../../systems/armada/deck';
