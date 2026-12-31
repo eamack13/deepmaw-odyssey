@@ -1,0 +1,13 @@
+[
+ "src/realms/smallworld/",
+ "src/systems/smallworld/",
+ "src/story/chapter11.ts",
+ "src/story/chapter12.ts",
+ "src/story/letters.ts",
+ "tests/unit/smallworld.test.ts",
+ "tests/e2e/scenarios/36-small-world.cjs",
+ "tests/e2e/scenarios/37-small-world-unsent.cjs",
+ "src/main.ts",
+ "src/standalone/",
+ "src/assets/smallworld/"
+]
