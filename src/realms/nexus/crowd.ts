@@ -41,7 +41,7 @@ export class Crowd {
   /** an evening for two: whoever's this near has gone home */ hush: { x: number; z: number; r: number } | null = null;
   /** two people are talking: nobody stands in their picture */ talk: { cam: number[]; me: number[]; them: number[] } | null = null;
   /** where a raised hand is, frame by frame */ hand: number[] = [];
-  mesh: THREE.Mesh | null = null; far!: THREE.Mesh; blobs!: THREE.InstancedMesh; readonly souls: Soul[] = [];
+  mesh: THREE.Mesh | null = null; far!: THREE.Mesh; /** and further off than that */ dots!: THREE.Mesh; blobs!: THREE.InstancedMesh; readonly souls: Soul[] = [];
   constructor(protected max = 64, private spec: PersonSpec = LOOKS.clerk) {}
   add(...s: Soul[]) { this.souls.push(...s.slice(0, this.max - this.souls.length)); }
   async load(scene: THREE.Scene) {
@@ -85,6 +85,7 @@ export class Crowd {
     this.mesh = new THREE.Mesh(g, mat); this.mesh.frustumCulled = false; this.mesh.name = 'crowd'; this.mesh.receiveShadow = true; scene.add(this.mesh);
     const lg = new THREE.InstancedBufferGeometry(); for (const n of ['position', 'uv', 'aCol', 'aK', 'normal', 'aId']) lg.setAttribute(n, g.getAttribute(n)); lg.setIndex(coarse(b.pos, b.kind, b.uv, b.col, b.index)); own(lg);
     this.far = new THREE.Mesh(lg, mat); this.far.frustumCulled = false; this.far.name = 'crowdFar'; this.far.receiveShadow = true; scene.add(this.far);
+    const dg = new THREE.InstancedBufferGeometry(); for (const n of ['position', 'uv', 'aCol', 'aK', 'normal', 'aId']) dg.setAttribute(n, g.getAttribute(n)); dg.setIndex(coarse(b.pos, b.kind, b.uv, b.col, b.index, 0.1)); own(dg); this.dots = new THREE.Mesh(dg, mat); this.dots.frustumCulled = false; this.dots.name = 'crowdDots'; scene.add(this.dots);
     const bg = new THREE.PlaneGeometry(1, 1); bg.rotateX(-Math.PI / 2);
     this.blobs = new THREE.InstancedMesh(bg, new THREE.MeshBasicMaterial({ map: K.softTex('glow'), color: 0x000000, transparent: true, opacity: 0.6, depthWrite: false }), this.max + 12); this.blobs.frustumCulled = false; this.blobs.name = 'crowdShade'; this.blobs.count = 0; scene.add(this.blobs);
   }
@@ -97,21 +98,21 @@ export class Crowd {
   /** draw everyone who can be seen */
   paint(cam: THREE.Camera, others: { x: number; y: number; z: number; r: number }[] = []) {
     if (!this.mesh) return;
-    const f = new THREE.Vector3(); cam.getWorldDirection(f); const c = new THREE.Color(), m = new THREE.Matrix4(), n = [0, 0], G = [this.mesh, this.far].map((q) => q.geometry as THREE.InstancedBufferGeometry); let all = 0;
+    const f = new THREE.Vector3(); cam.getWorldDirection(f); const c = new THREE.Color(), m = new THREE.Matrix4(), n = [0, 0, 0], G = [this.mesh, this.far, this.dots].map((q) => q.geometry as THREE.InstancedBufferGeometry); let all = 0;
     for (const s of this.souls) { // only the people in front of the camera and near enough to be people
       if (this.hush && Math.hypot(s.x - this.hush.x, s.z - this.hush.z) < this.hush.r) continue;
       if (this.talk && inTheWay(s.x, s.z, this.talk.cam, this.talk.me, this.talk.them)) continue;
       const dx = s.x - cam.position.x, dz = s.z - cam.position.z, d = Math.hypot(dx, dz); if (d > 62 || (d > 4 && dx * f.x + dz * f.z < d * 0.2 * Math.hypot(f.x, f.z))) continue;
-      const L = d < 8 ? 0 : 1, g = G[L], i = n[L]++; (g.getAttribute('iA') as THREE.BufferAttribute).setXYZW(i, s.x, s.y, s.z, s.h); (g.getAttribute('iB') as THREE.BufferAttribute).setXYZ(i, s.phase, s.walk < 0.02 ? 0 : s.walk, s.size); c.setHex(s.tint); (g.getAttribute('iT') as THREE.BufferAttribute).setXYZ(i, c.r, c.g, c.b);
+      const L = d < 8 ? 0 : d < 21 ? 1 : 2, g = G[L], i = n[L]++; (g.getAttribute('iA') as THREE.BufferAttribute).setXYZW(i, s.x, s.y, s.z, s.h); (g.getAttribute('iB') as THREE.BufferAttribute).setXYZ(i, s.phase, s.walk < 0.02 ? 0 : s.walk, s.size); c.setHex(s.tint); (g.getAttribute('iT') as THREE.BufferAttribute).setXYZ(i, c.r, c.g, c.b);
       this.blobs.setMatrixAt(all++, m.makeScale(1.15, 1, 1.15).setPosition(s.x, s.y + 0.03, s.z));
     }
     for (const o of others.slice(0, 12)) this.blobs.setMatrixAt(all++, m.makeScale(o.r, 1, o.r).setPosition(o.x, o.y + 0.035, o.z));
-    G.forEach((g, L) => { g.instanceCount = n[L]; for (const a of ['iA', 'iB', 'iT']) g.getAttribute(a).needsUpdate = true; }); this.mesh.visible = n[0] > 0; this.far.visible = n[1] > 0;
+    G.forEach((g, L) => { g.instanceCount = n[L]; for (const a of ['iA', 'iB', 'iT']) g.getAttribute(a).needsUpdate = true; }); this.mesh.visible = n[0] > 0; this.far.visible = n[1] > 0; this.dots.visible = n[2] > 0;
     this.blobs.count = all; this.blobs.instanceMatrix.needsUpdate = true;
   }
 }
 /** the figure with far fewer triangles, for people across the street: vertices that stand close together become one */
-export function coarse(pos: Float32Array, kind: Float32Array, uv: Float32Array, col: Float32Array, index: number[]) {
-  const at = new Map<string, number>(), to = (v: number) => { const y = pos[v * 3 + 1], c = y > 1.45 ? 0.022 : 0.05, k = kind[v], q = (x: number) => Math.floor(x / c + 0.5); const key = `${k}|${q(pos[v * 3])},${q(y)},${q(pos[v * 3 + 2])}|${k === 1 ? Math.floor(uv[v * 2] * 8) + ',' + Math.floor(uv[v * 2 + 1] * 8) : Math.round(col[v * 3] * 20)}`; let r = at.get(key); if (r === undefined) { r = v; at.set(key, v); } return r; };
+export function coarse(pos: Float32Array, kind: Float32Array, uv: Float32Array, col: Float32Array, index: number[], cell = 0.05) {
+  const at = new Map<string, number>(), to = (v: number) => { const y = pos[v * 3 + 1], c = y > 1.45 ? cell * 0.44 : cell, k = kind[v], q = (x: number) => Math.floor(x / c + 0.5); const key = `${k}|${q(pos[v * 3])},${q(y)},${q(pos[v * 3 + 2])}|${k === 1 ? Math.floor(uv[v * 2] * 8) + ',' + Math.floor(uv[v * 2 + 1] * 8) : Math.round(col[v * 3] * 20)}`; let r = at.get(key); if (r === undefined) { r = v; at.set(key, v); } return r; };
   const out: number[] = []; for (let i = 0; i < index.length; i += 3) { const a = to(index[i]), b = to(index[i + 1]), c = to(index[i + 2]); if (a !== b && b !== c && a !== c) out.push(a, b, c); } return out;
 }

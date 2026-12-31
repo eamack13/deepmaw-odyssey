@@ -748,7 +748,7 @@ export class Plaza {
   /** where a conversation is filmed from (own/twoshot.ts), chosen once per talk; whoever's in the way of it leaves */
   protected talkSpot(them: THREE.Vector3, who: string, px: number, py: number, pz: number): Shot {
     const key = `${who}|${px.toFixed(1)}|${pz.toFixed(1)}`; if (this.talkFor === key) return this.talkAt; this.talkFor = key;
-    const skip = new Set<THREE.Object3D>(); for (const g of [...this.people.map((p) => p.model.group), this.wren.group, this.painter.group, this.cassius.group, this.brine.group, this.diver.group, this.diverModel?.group, this.crowd.mesh, this.crowd.far]) g?.traverse((c) => skip.add(c));
+    const skip = new Set<THREE.Object3D>(); for (const g of [...this.people.map((p) => p.model.group), this.wren.group, this.painter.group, this.cassius.group, this.brine.group, this.diver.group, this.diverModel?.group, this.crowd.mesh, this.crowd.far, this.crowd.dots]) g?.traverse((c) => skip.add(c));
     const solid: THREE.Object3D[] = []; this.scene.traverseVisible((c) => { const m = c as THREE.Mesh; if (m.isMesh && !skip.has(c) && !(m.material as THREE.Material).transparent && (m.material as THREE.Material).visible !== false) solid.push(c); });
     const rc = new THREE.Raycaster(), a = new THREE.Vector3(), d = new THREE.Vector3(), seen = (p: [number, number, number], q: [number, number, number]) => { a.set(...p); d.set(...q).sub(a); const l = d.length(); rc.set(a, d.normalize()); rc.near = 0; rc.far = l - 0.3; return rc.intersectObjects(solid, false).length === 0; };
     const tall = LOOKS[who === 'cassius' ? 'cass' : who]?.scale; this.talkAt = twoShot(this.world, [px, py, pz], [them.x, them.y, them.z], 1.66 * (tall ?? 1), seen);

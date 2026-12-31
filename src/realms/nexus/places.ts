@@ -37,7 +37,7 @@ const NEW: Places = {
   wren: { x: 2.7, z: 8, face: 0.1 }, painter: { x: 14.6, z: -2.6, face: -1.2 }, cass: { x: -3, z: 28.4, face: 0.4 },
   brine: { x: 26.5, z: 11.1, face: -2.36 }, counter: { x: 24.7, z: 9.3 }, mara: { x: 2.5, y: G - 1.05, z: 35.7 },
   wake: { x: 0.4, z: 32.2 }, cupboard: { x: 6.1, z: 4.4 }, wrenFresh: { x: 1.9, z: 27.2 },
-  ledger: { x: 4.68, z: 3.34, ry: 0.95 }, stair: { x: -6.0, z: 0.94, ry: -1.416 }, table: { x: 9.4, z: 20.5 }, fold: { x: 3.4, z: 29.2 },
+  ledger: { x: 4.68, z: 3.34, ry: 0.95 }, stair: { x: -6.0, z: 0.94, ry: -1.416 }, table: { x: -7.4, z: 25.4 }, fold: { x: 3.4, z: 29.2 },
   stall: { x: 12.2, z: 4.6, face: -0.9 }, heron: { x: 9.6, z: 29.6 }, paper: { x: 5.6, z: 6.7, face: 0.35 }, snow: { x: -11.4, z: 13.2 },
   mug: { x: -5.9, y: 1.1, z: 2.0 }, home: { x: 0.9, z: 9.4 },
   kelp: { x: -13.5, y: 0, z: -18.6, ry: 0.35 }, patience: { x: 12.5, y: -0.75, z: 35.6, ry: 0.06 }, bird: { x: 9.9, y: 0.42, z: 33.4, ry: 2.8 },

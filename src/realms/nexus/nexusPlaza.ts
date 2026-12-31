@@ -144,6 +144,8 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
   let jarCount = 0, litShown = 0, kindled = 1, showPortrait = 0; const archive = new ArchiveRoom(() => panel === 'archive');
   const sky = { next: 7, flash: 0 };
   const P3 = () => plaza ??= CITY === 'new' ? new VeyPlaza(D) : new Plaza(D);
+  /** the football makes the right noises; and somebody by the tree always sees it go in */
+  function kickabout() { const b = (P3() as unknown as Partial<VeyPlaza>).ball; if (!b || b.on.length) return; const A = D.audio; b.on = (what, k) => { if (what === 'kick') { A.tone(A.midi(38), 0.12, 'sine', 0.05 + k * 0.1, -60, 0); A.noise(0.05, 0.03 + k * 0.05, 700, 0.8, 'lowpass'); } else if (what === 'bounce') A.tone(A.midi(43), 0.08, 'sine', 0.02 + k * 0.05, -40, 0); else if (what === 'splash') A.noise(0.6, 0.12, 700, 0.6, 'bandpass'); else if (what === 'goal') { [0, 0.1, 0.2].forEach((d, i) => A.tone(A.midi(74 + i * 5), 0.3, 'triangle', 0.06, 0, d)); A.noise(1.1, 0.05, 900, 0.5, 'bandpass', 0, 0.15); } }; }
   portraitOf('wren'); // have the portraits ready before the first conversation
   const say = (text: string, col = '#fff4d6') => D.ui.showToast(text, col);
   // contextual hints instead of a permanent controls bar (docs/research/onboarding-ui.md); the full list is in the menu
@@ -404,6 +406,7 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
       const fast = P.target && !(f || r) ? P.far || runs() : runs() !== !!(K['ShiftLeft'] || K['ShiftRight']);
       const x0 = P.x, z0 = P.z;
       const ev = B().step(dt, mx, mz, !!D.Input.pressed['Space'], fast ? RUN : WALK);
+      (P3() as unknown as Partial<VeyPlaza>).play?.(dt, P.x, P.y, P.z);
       if (P.target && (mx || mz) && Math.hypot(P.x - x0, P.z - z0) < dt * 0.2 && (blockedT += dt) > 0.25) { P.target = null; blockedT = 0; } else if (P.target) blockedT = Math.max(0, blockedT - dt * 2); // walked into a wall
       // footsteps: heavy lead boots; a hollow knock on planks, a gritty scuff on stone (docs/research/game-feel.md rule 2)
       if (B().grounded && P.moving) { stepDist += Math.hypot(P.x - x0, P.z - z0); if (stepDist > 0.8) { stepDist = 0; const plank = P3().plankAt(P.x, P.y, P.z); D.audio.noise(0.07, plank ? 0.05 : 0.035, plank ? 380 : 900, 0.8, 'bandpass'); D.audio.tone(D.audio.midi(plank ? 40 : 33), 0.09, 'sine', plank ? 0.06 : 0.045, -30, 0); } }
@@ -422,7 +425,7 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
     render() {
       if (room) { drawRoom(); return; }
       if (sitting) { drawnAt = t; showGL(false); D.setView(); sitting.draw(FONT_G); return; }
-      const ctx = D.ctx, V = D.V, pz = P3();
+      const ctx = D.ctx, V = D.V, pz = P3(); kickabout();
       pz.quality = s.settings.quality;
       const f = s.odyssey.flags;
       // the camera: the arrival cranes down from high over the lagoon; the kindling looks up at the lamp room
