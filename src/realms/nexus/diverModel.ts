@@ -49,8 +49,9 @@ export function brassRough() {
 function featherTex() {
   return canvasTex(64, 256, (g, R) => {
     g.clearRect(0, 0, 64, 256);
+    g.fillStyle = 'rgb(150,146,142)'; g.beginPath(); g.moveTo(32, 8); g.bezierCurveTo(62, 60, 62, 190, 34, 246); g.lineTo(30, 246); g.bezierCurveTo(2, 190, 2, 60, 32, 8); g.fill(); // the vane is whole, so it reads as a feather and not as splinters
     g.strokeStyle = 'rgba(80,70,60,1)'; g.lineWidth = 2; g.beginPath(); g.moveTo(32, 256); g.lineTo(32, 10); g.stroke();
-    for (let y = 20; y < 246; y += 3) { const w = Math.sin(((y - 10) / 236) * Math.PI) * 28; g.strokeStyle = `rgba(${235 - R() * 30},${232 - R() * 30},${228 - R() * 30},0.95)`; g.lineWidth = 1.4; g.beginPath(); g.moveTo(32, y); g.lineTo(32 - w, y - 10 - R() * 4); g.moveTo(32, y); g.lineTo(32 + w, y - 10 - R() * 4); g.stroke(); }
+    for (let y = 20; y < 246; y += 3) { const w = Math.sin(((y - 10) / 236) * Math.PI) * 28; g.strokeStyle = `rgba(${196 - R() * 44},${190 - R() * 42},${182 - R() * 40},0.95)`; g.lineWidth = 1.4; g.beginPath(); g.moveTo(32, y); g.lineTo(32 - w, y - 10 - R() * 4); g.moveTo(32, y); g.lineTo(32 + w, y - 10 - R() * 4); g.stroke(); }
   }, 7);
 }
 function mossTex() {
@@ -266,7 +267,7 @@ export class DiverModel {
       const hand = bone(`hand_${s}`), cuff = new THREE.Mesh(new THREE.TorusGeometry(0.048, 0.011, 8, 20), this.brassMat); cuff.rotation.x = Math.PI / 2; hand.add(cuff);
     }
     // ---- the Portrait layers
-    const fMat = new THREE.MeshStandardMaterial({ map: featherTex(), alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.8 });
+    const fMat = new THREE.MeshStandardMaterial({ map: featherTex(), color: 0xb4ada2, alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.8 });
     const R = mulberry32(31);
     for (let i = 0; i < 48; i++) { // feathers: a mantle down the back from the corselet's rim, a short tail under the belt, a plume on the crown
       const big = i % 4 === 3, f = new THREE.Object3D(); // drawn all together (feathersMesh); each keeps its own place and sway
@@ -278,7 +279,7 @@ export class DiverModel {
       else attach(chest, f, W(out.x * 0.23, 1.34, out.z * 0.22, 0, face, 0).multiply(new THREE.Matrix4().makeRotationX(-0.06 - R() * 0.1))); // a second, lower row
       f.userData.k = R(); if (big) f.scale.set(1.23, 1.3, 1); this.layers.feathers.push(f);
     }
-    { const fg = new THREE.PlaneGeometry(0.065, 0.26); fg.translate(0, -0.11, 0); this.plumage = new THREE.InstancedMesh(fg, fMat, 48); this.plumage.frustumCulled = false; this.plumage.castShadow = true; this.group.add(this.plumage); }
+    { const fg = new THREE.PlaneGeometry(0.085, 0.23); fg.translate(0, -0.1, 0); this.plumage = new THREE.InstancedMesh(fg, fMat, 48); this.plumage.frustumCulled = false; this.plumage.castShadow = true; this.group.add(this.plumage); }
     const rust = new THREE.MeshStandardMaterial({ color: 0x5a3a2a, metalness: 0.6, roughness: 0.8 });
     for (const s of [-1, 1]) { // iron: riveted pauldrons on the shoulders and a plate over the shin
       const p = new THREE.Group();

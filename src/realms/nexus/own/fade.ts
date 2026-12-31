@@ -9,8 +9,8 @@ export function melts<T extends THREE.Material>(m: T): T {
   const was = m.onBeforeCompile.bind(m), key = m.onBeforeCompile.toString();
   m.onBeforeCompile = (sh, r) => { was(sh, r); sh.uniforms.uWho = WHO;
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec4 uWho;').replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
-      { vec3 v = -vViewPosition; float d = length(v), L = length(uWho.xyz), keep = smoothstep(0.45, 1.25, d); vec3 a = uWho.xyz / max(L, 0.01); float t = dot(v, a);
-        if (uWho.w > 0.0 && t > 0.0 && t < L - 0.75) keep = min(keep, mix(1.0, 0.16, uWho.w * (1.0 - smoothstep(0.42, 0.8, length(v - a * t) / (0.35 + 0.65 * t / L)))));
+      { vec3 v = -vViewPosition; float d = length(v), L = length(uWho.xyz), keep = smoothstep(0.75, 2.1, d); vec3 a = uWho.xyz / max(L, 0.01); float t = dot(v, a);
+        if (uWho.w > 0.0 && t > 0.0 && t < L - 0.75) keep = min(keep, mix(1.0, 0.05, uWho.w * (1.0 - smoothstep(0.55, 1.05, length(v - a * t) / (0.35 + 0.65 * t / L)))));
         if (keep < 0.99) { ivec2 q = ivec2(mod(gl_FragCoord.xy, 4.0)); int i = q.x + q.y * 4; float B[16] = float[16](0.03, 0.53, 0.16, 0.66, 0.78, 0.28, 0.91, 0.41, 0.22, 0.72, 0.09, 0.59, 0.97, 0.47, 0.84, 0.34); if (B[i] > keep) discard; } }`); };
   m.customProgramCacheKey = () => 'melts' + key; m.needsUpdate = true; return m;
 }
