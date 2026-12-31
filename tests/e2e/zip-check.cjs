@@ -28,17 +28,16 @@ const { chromium } = require('playwright');
   await page.goto(url, { timeout: 90000 }); // 12 MB and a 3D city: slow when the machine is busy
   await page.waitForFunction(() => window.__odyssey && window.__odyssey.current && window.__odyssey.current.id === 'nexus3d', null, { timeout: 60000 });
   // let the asynchronous model loads finish and the scene settle: once loaded, the Nexus merges its static meshes, so the
-  // castle kit is measured in triangles (merging keeps those) and the mesh count must hold still for 3 s
+  // whole city is measured in triangles (merging keeps those) and the mesh count must hold still for 3 s
   const report = await page.waitForFunction(() => {
     const pz = window.__odyssey.current.debug.plaza; if (!pz) return null;
     const maps = new Set(), meshes = [];
     pz.scene.traverse((o) => { if (o.isMesh) { meshes.push(o); const m = o.material; for (const k of ['map', 'normalMap', 'roughnessMap']) if (m && m[k] && m[k].image && m[k].image.src) maps.add(m[k]); } });
     const imgs = [...maps].map((t) => ({ src: t.image.src.slice(0, 22), ok: t.image.complete && t.image.naturalWidth > 0 }));
-    const kit = meshes.filter((o) => o.material && o.material.map && o.material.map.image && o.material.map.image.naturalWidth === 512 && o.material.map.magFilter === 1003);
-    const kitTriangles = Math.round(kit.reduce((n, o) => n + (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3 * (o.isInstancedMesh ? o.count : 1), 0));
+    const triangles = Math.round(meshes.reduce((n, o) => { const g = o.geometry, c = g.index ? g.index.count : g.attributes.position ? g.attributes.position.count : 0; return n + c / 3 * (o.isInstancedMesh ? o.count : 1); }, 0));
     const w = window.__zc || (window.__zc = { n: -1, since: 0, last: null }); if (w.n !== meshes.length) { w.n = meshes.length; w.since = performance.now(); }
-    w.last = { images: imgs.length, notLoaded: imgs.filter((i) => !i.ok).length, notData: imgs.filter((i) => !i.src.startsWith('data:')).length, meshes: meshes.length, kitTriangles };
-    if (w.last.notLoaded || kitTriangles < 15000 || performance.now() - w.since < 3000) return null;
+    w.last = { images: imgs.length, notLoaded: imgs.filter((i) => !i.ok).length, notData: imgs.filter((i) => !i.src.startsWith('data:')).length, meshes: meshes.length, triangles };
+    if (w.last.notLoaded || triangles < 200000 || performance.now() - w.since < 3000) return null;
     return w.last;
   }, null, { timeout: 90000, polling: 500 }).then((h) => h.jsonValue()).catch(() => null);
   const seen = await page.evaluate(() => window.__zc && window.__zc.last); // on a failure, what was there
