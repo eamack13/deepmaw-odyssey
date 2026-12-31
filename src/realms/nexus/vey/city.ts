@@ -5,17 +5,22 @@ import * as K from '../kit3d';
 import { Plaza, type Spot } from '../plaza';
 import { CityWorld } from '../own/walk';
 import { GROUND, HERE } from '../places';
-import { soul } from '../crowd';
+import { Folk, LOOK, person } from './folk';
 import { FlowerStall, FoldPlate, LongTable, WhatYouDid } from '../after';
 import { NoticeBoard } from '../tidings';
 import { Grey } from './grey';
 import { dinosaur } from './dinosaur';
 import { Glow, KIND } from './glow';
 import { house } from './houses';
+import { INN, innFront, innRoom } from './inn';
+import * as C from './corners';
+import { KIT } from './houses';
+import { market, STALLS } from './market';
+import { bureauHall, bureauOut } from './office';
 import { Mason, P } from './mason';
 import { HOR, Night, reflections, Water } from './night';
 import { rill, streets } from './streets';
-import { glass, lit, pictures, U } from './stuff';
+import { glass, halo, lit, pictures, U } from './stuff';
 import { lighthouse } from './tower';
 import { town } from './town';
 import { GROUNDS, HOUSES, POSTS, STAIRS, stairAt, steps, placeAt, street, veyGround, type P2 } from './map';
@@ -27,7 +32,7 @@ interface Way { glow: THREE.Sprite; pane?: THREE.Mesh; open: (lit: number) => bo
 
 export class VeyPlaza extends Plaza {
   override readonly world: CityWorld = new CityWorld((x, z) => { const h = veyGround(x, z); return h === null ? null : G + h; });
-  private grey!: Grey; private M = new Mason(); readonly glow = new Glow(); private ways = new Map<DoorId, Way>(); private beamMat: THREE.ShaderMaterial | null = null; private treads: THREE.Mesh | null = null;
+  private grey!: Grey; private M = new Mason(); readonly glow = new Glow(); private ways = new Map<DoorId, Way>(); private beamMat: THREE.ShaderMaterial | null = null; 
   override floorOf(x: number, z: number) { return G + (veyGround(x, z) ?? 0); }
   override plankAt(x: number, y: number, z: number) { const p = placeAt(x, z); return p === 'rushpier' || p === 'walk' || p === 'pier' || p === 'observatory' || (p === 'inn' && x < -15.4) || (p === 'harbour' && z > 33) || y > G + 9; }
   override roomAt(x: number, y: number, z: number) { const p = placeAt(x, z); if (p === 'inn' && x < -15.4) return 0.58; if (p === 'bureau') return z < -25 ? 0.85 : 0.95; return y > G + 7 ? 1 : ({ studio: 0.62, market: 0.82, lane: 0.8, quay: 0.88, passage: 0.6 } as Record<string, number>)[p] ?? 1.05; }
@@ -61,14 +66,15 @@ export class VeyPlaza extends Plaza {
       const e: P2[] = [[q.x0, q.z0], [q.x1, q.z0], [q.x1, q.z1], [q.x0, q.z1]]; this.edges(e, (x, z) => stairAt(q, x, z));
     }
     // the houses
-    for (const h of HOUSES) { if (h.id === 'inn') continue; g.draw = h.id === 'archive'; g.house(h.x0, h.x1, h.z0, h.z1, h.y, h.h, h.tint, h.id.startsWith('roof')); }
-    streets(this.M); rill(this.M, S); town(this.M, this.glow); g.draw = true;
-    this.inn(g); this.bureau(g); this.studioBlock(g); this.roofs(g); this.stalls(g); this.niche(g);
+    for (const h of HOUSES) { if (h.id === 'inn') continue; g.house(h.x0, h.x1, h.z0, h.z1, h.y, h.h, h.tint, h.id.startsWith('roof')); }
+    streets(this.M); rill(this.M, S); town(this.M, this.glow);
+    innFront(this.M, this.glow); innRoom(this.M, this.glow, S, this.world); this.bureau(g); this.studioBlock(g); this.roofs(g); this.niche(g); this.harbourThings();
+    market(this.M, this.glow, S, this.world); C.studio(this.M, this.glow); C.roofs(this.M); C.niche(this.M, this.glow); C.archive(this.M, this.glow); C.court(this.M, this.glow, this.world); C.lane(this.M, this.glow); C.bellArch(this.M, this.glow); C.rails(this.M, this.world); C.observatory(this.M, this.glow); bureauOut(this.M, this.glow, S); bureauHall(this.M, this.glow); C.posts(this.M, this.glow);
     this.tower(); this.dinosaur(g); this.gateOut(); this.posts();
     // the arch at the foot of Lantern Lane, with the bell in it
-    for (const z of [9.35, 13.45]) g.box(-15.7, z, 1.3, 1.1, 0, 3.4, 0x8a8478); g.box(-15.7, 11.4, 1.3, 5.2, 3.4, 0.8, 0x8a8478);
+    for (const z of [9.55, 13.25]) g.box(-15.7, z, 1.15, 0.75, 0, 3.4); g.box(-15.7, 11.4, 1.3, 5.2, 3.4, 0.8, 0x8a8478);
     { const b = new THREE.Group(), m = new THREE.Mesh(new THREE.LatheGeometry([[0.02, 0], [0.2, -0.05], [0.24, -0.4], [0.38, -0.6]].map(([r, y]) => new THREE.Vector2(r, y)), 18), new THREE.MeshStandardMaterial({ color: 0xc9a24a, metalness: 0.7, roughness: 0.4, side: THREE.DoubleSide })); b.add(m); b.name = 'bell'; b.position.copy(V(-15.7, 3.35, 11.4)); S.add(b); this.spot('bell', -15.7, 0, 11.4, 1.3, 'The Bell Without a Rope', b); }
-    this.spot('archive', -45, 5, -20, 1.8, 'The Archive'); g.box(-45.9, -20, 0.4, 2.2, 5, 3.4, 0x3a3228, { ghost: true }); g.shape(new THREE.CircleGeometry(2, 32).rotateY(Math.PI / 2).translate(-45.94, G + 5 + 12.4, -20), 0xffd9a0);
+    this.spot('archive', -45, 5, -20, 1.8, 'The Archive'); g.box(-45.9, -20, 0.4, 2.2, 5, 3.4, 0x3a3228, { ghost: true }); 
     this.spot('tidewatch', 61, 0, -11.4, 1.6, 'The Tidewatch');
     const made = g.done(S); this.glow.bake(0); for (const m of made.floors) { m.userData.kind = 'ground'; this.pickables.push(m); }
   }
@@ -78,14 +84,6 @@ export class VeyPlaza extends Plaza {
     const cx = (poly[0][0] + poly[2][0]) / 2, cz = (poly[0][1] + poly[2][1]) / 2;
     for (let i = 0; i < 4; i++) { const a = poly[i], b = poly[(i + 1) % 4], len = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.ceil(len / 0.6), nx = Math.sign((a[0] + b[0]) / 2 - cx) * (a[0] === b[0] ? 1 : 0), nz = Math.sign((a[1] + b[1]) / 2 - cz) * (a[1] === b[1] ? 1 : 0);
       for (let k = 0; k < n; k++) { const p: P2 = [a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n], q: P2 = [a[0] + ((b[0] - a[0]) * (k + 1)) / n, a[1] + ((b[1] - a[1]) * (k + 1)) / n], mx = (p[0] + q[0]) / 2, mz = (p[1] + q[1]) / 2, out = veyGround(mx + nx * 0.2, mz + nz * 0.2), lo = Math.min(h(p[0] - nx * 0.02, p[1] - nz * 0.02), h(q[0] - nx * 0.02, q[1] - nz * 0.02), h(mx - nx * 0.02, mz - nz * 0.02)); if (out === null || out < lo - 0.3) this.world.poly([p, q, [q[0] - nx * 0.3, q[1] - nz * 0.3], [p[0] - nx * 0.3, p[1] - nz * 0.3]], -4, G + lo - 0.02); } }
-  }
-  /** the Eighth Step: a low room you walk straight into */
-  private inn(g: Grey) {
-    const h = HOUSES.find((q) => q.id === 'inn')!, t = h.tint, T = 0.4, top = 3.2;
-    for (const [x, z, w, d] of [[(h.x0 + h.x1) / 2, h.z0 + T / 2, h.x1 - h.x0, T], [(h.x0 + h.x1) / 2, h.z1 - T / 2, h.x1 - h.x0, T], [h.x0 + T / 2, 20.5, T, 10.6], [h.x1 - T / 2, 17.1, T, 3.8], [h.x1 - T / 2, 23.4, T, 4.8]] as [number, number, number, number][]) g.box(x, z, w, d, 0, top, t);
-    g.box(h.x1 - T / 2, 20, T, 2, 2.5, top - 2.5, t); g.box((h.x0 + h.x1) / 2, 20.5, h.x1 - h.x0 + 0.6, 11.2, top, h.h - top, t); this.world.box((h.x0 + h.x1) / 2, 20.5, h.x1 - h.x0, 10.6, G + top, 80, 'barrier');
-    g.box(-25.6, 21.4, 1, 4.6, 0, 1.15, 0x7a5638); g.box(-21, 16.1, 3.4, 0.9, 0, 1.6, 0x5a4a44); g.box(-20.6, 24.6, 1.6, 0.9, 0, 1.2, 0x4a3a34); for (const [x, z] of [[-22.4, 19], [-18.6, 22.8], [-18.4, 17.6]]) g.round(x, z, 0.55, 0, 0.75, 0x8a6444);
-    for (const z of [16.6, 23.6]) g.round(-13.2, z, 0.55, 0, 0.75, 0x8a6444);
   }
   /** the Bureau of Arrivals: too wide, too tall a door, and a hall with seven windows */
   private bureau(g: Grey) {
@@ -97,7 +95,7 @@ export class VeyPlaza extends Plaza {
     for (const x of [22.75, 55.25]) g.box(x, -28, 0.3, 1.4, 0, 2.6, 0x7a5a48, { ghost: true });
     this.world.box(42, -32.8, 1.5, 9.6, G, G + 1.9); for (const s of [-1, 1]) g.box(42 + s * 0.7, -32.8, 0.05, 9.4, 0.85, 0.06, 0x7a2430, { ghost: true });
     this.spot('b_ticket', 34, 0, -28.2, 1.1, 'Take a number'); this.spot('b_queue', 42, 0, -27, 1.2, 'The end of the line'); this.spot('b_window', 40.2, 0, -37.2, 1.0, 'Window 11'); this.spot('b_shut', 33, 0, -37.2, 1.2, 'Window 1'); this.spot('b_appeals', 54.4, 0, -28, 1.0, 'Appeals'); this.spot('b_noentry', 23.6, 0, -28, 1.0, 'No Entry');
-    this.crowd.add({ ...soul(42, G, -39.6, 0, 11), size: 1.02 }); for (let k = 0; k < 9; k++) this.crowd.add(soul(42 + Math.sin(k * 9) * 0.08, G, -37.1 + k * 1.05, Math.PI, 40 + k));
+    this.crowd.add(person(42, G, -39.6, 0, 11, LOOK.clerk)); for (let k = 0; k < 9; k++) this.crowd.add(person(42 + Math.sin(k * 9) * 0.08, G, -37.1 + k * 1.05, Math.PI, 40 + k, k % 4 === 2 ? undefined : LOOK.clerk));
   }
   /** the Painter's house: its whole front stands open to the square, and a porch roof you can climb onto */
   private studioBlock(g: Grey) {
@@ -111,11 +109,11 @@ export class VeyPlaza extends Plaza {
     g.box(-37, -28, 3, 0.8, 9.84, 0.2, 0x7a5a3a, { walk: true }); g.round(-26.4, -28, 0.09, 9.6, 2.4, 0xc9a24a);
     g.box(-24.6, -26.6, 1.5, 1.7, 7.2, 0.2, 0xc87a3a, { walk: true }); g.box(-23.2, -26.4, 1.1, 1.1, 5, 1.15, 0x8a6a4a, { walk: true });
   }
-  private stalls(g: Grey) {
-    [27.6, 34.4, 45.6, 51.4].forEach((x, i) => g.box(x, street(x) - 3, 2, 0.9, 0, 2.5, [0xc85a4a, 0x5a8a6a, 0xd8a84a, 0x5a7aa8][i])); [31.4, 37, 43.4, 49.6].forEach((x, i) => g.box(x, street(x) + 3, 2, 0.9, 0, 2.5, [0x9a6aa8, 0xd8784a, 0x4a9a9a, 0xb8a05a][i]));
-    g.box(25.7, 10.3, 2.4, 0.8, 0, 1.05, 0xc85a4a, { ry: -2.36 + Math.PI / 2 + Math.PI / 2 }); for (const [x, z] of [[25.2, 9], [26.9, 10.7]]) g.box(x, z, 0.12, 0.12, 0, 2.4, 0x5a3a2a, { ghost: true });
-    for (let x = 25; x < 55; x += 2.5) g.box(x + 1.25, street(x + 1.25), 0.2, 7.4, 5.4, 0.18, 0x5a6a72, { ghost: true }); // the roof's ribs
-    g.round(41.4, street(41.4) + 2.2, 0.8, 0, 1.3, 0xb8b4a4, 1.05);
+  /** boats that ride at their ropes, each hung on its own */
+  private afloat: { g: THREE.Object3D; k: number; y: number }[] = []; private floats = new Mason();
+  private harbourThings() {
+    C.harbour(this.M, this.glow, this.world, this.scene); const F = this.floats, at: [number, number, number, number, number, boolean][] = [[-24, 40.6, 0.3, 4.6, 0x7a3a30, false], [-34.5, 41.4, -0.25, 6.4, 0x2f5a5f, true], [-52.6, 31, 1.4, 5, 0xa8843a, true], [-13, 38.8, 0.12, 3.8, 0x44546a, false], [28, -17.6, 0.06, 3.4, 0x6a3a4a, false], [50, -15.4, 3.2, 4, 0x3a5f4a, false]];
+    at.forEach(([x, z, ry, l, c, mast], i) => { F.at(0, 0, 'boat' + i); F.push(new THREE.Matrix4().makeRotationY(ry)); C.boat(F, l, c, undefined, { mast, tarp: i % 2 ? 0x9a5a40 : 0x5a6a70 }); F.pop(); this.afloat.push({ g: new THREE.Group(), k: i * 1.7, y: HERE.sea - 0.16 }); this.afloat[i].g.position.set(x, 0, z); this.scene.add(this.afloat[i].g); });
   }
   /** a gap in the lane houses, easy to miss */
   private niche(g: Grey) { g.box(-30.55, 0.5, 3.1, 3, -1, 2.2, 0x8f887a, { walk: true }); g.box(-30.55, 0.5, 3.1, 3, 3.6, 5, 0xa8786a); }
@@ -127,7 +125,7 @@ export class VeyPlaza extends Plaza {
   }
   /** a stand-in for the golden dinosaur: its basin, its bulk and its height */
   private dinosaur(g: Grey) {
-    const [x, z] = [-6, 17]; g.draw = false; g.round(x, z, 3, 0, 0.62); g.draw = true; dinosaur(this.M, this.glow, this.scene, this.quality); this.world.disc(x, z, 1.6, G, G + 5.5);
+    const [x, z] = [-6, 17]; g.round(x, z, 3, 0, 0.62); dinosaur(this.M, this.glow, this.scene, this.quality); this.world.disc(x, z, 1.6, G, G + 5.5);
     this.hitBox(x, G + 2.4, z, 5.6, 4.6, 5.6, 'fountain'); this.spot('fountain', x + 2.6, 0, z + 2.6, 1.7, 'The Golden Fountain');
   }
   /** the Tide Gate: burning in the water at the end of the Steps */
@@ -139,11 +137,9 @@ export class VeyPlaza extends Plaza {
   }
   /** one post for each lamp. The fourteenth has no glass, and nobody says why */
   private posts() {
-    const iron = new THREE.MeshStandardMaterial({ color: 0x2c3038, metalness: 0.5, roughness: 0.55 });
     POSTS.forEach(([x, z], i) => {
-      const y = this.floorOf(x, z), g = new THREE.Group(), pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.12, 4.2, 12), iron), foot = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.26, 0.4, 12), iron); pole.position.y = 2.1; foot.position.y = 0.2; pole.castShadow = true; g.add(pole, foot); const head = new THREE.Group(); head.position.y = 4.5; g.add(head);
-      const cage = new THREE.Mesh(new THREE.ConeGeometry(0.36, 0.3, 6), iron); cage.position.y = 0.45; head.add(cage); for (let k = 0; k < 6; k++) { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.6, 5), iron); b.position.set(Math.cos(k * 1.047) * 0.24, 0.02, Math.sin(k * 1.047) * 0.24); head.add(b); }
-      if (i < 13) { const glass = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.17, 0.54, 12), new THREE.MeshStandardMaterial({ color: 0x2a2030, emissive: 0, roughness: 0.2 })); head.add(glass); g.userData = { head, glass, glow: null }; this.lampPosts.push(g); }
+      const y = this.floorOf(x, z), g = new THREE.Group(), head = new THREE.Group(); head.position.y = 4.38; g.add(head);
+      if (i < 13) { const pane = new THREE.Mesh(new THREE.CylinderGeometry(0.235, 0.165, 0.56, 6, 1, true), new THREE.MeshStandardMaterial({ color: 0x2a2030, emissive: 0, roughness: 0.2, side: THREE.DoubleSide })); head.add(pane); g.userData = { head, glass: pane, glow: null }; this.lampPosts.push(g); }
       g.position.set(x, y, z); this.scene.add(g); this.world.disc(x, z, 0.18, y - 1, y + 5);
     });
   }
@@ -152,18 +148,21 @@ export class VeyPlaza extends Plaza {
 
   // ---------------------------------------------------------------- the ways out
   protected override buildPortals() {
-    const S = this.scene, st = new THREE.MeshStandardMaterial({ color: 0x8a8790, roughness: 0.85 }), arch = (id: DoorId, x: number, y: number, z: number, ry: number, w: number, h: number, col: number, label: string, open: (lit: number) => boolean, r = 1.7, step = 1) => {
-      const g = new THREE.Group(), s = Math.sin(ry), c = Math.cos(ry), fy = y; for (const e of [-1, 1]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.4, h, 0.5), st); p.position.set((e * (w + 0.4)) / 2, h / 2, 0); g.add(p); this.world.disc(x + (e * (w + 0.4) * c) / 2, z - (e * (w + 0.4) * s) / 2, 0.3, G + y - 1, G + y + h); } const l = new THREE.Mesh(new THREE.BoxGeometry(w + 1, 0.45, 0.6), st); l.position.y = h + 0.2; g.add(l);
-      const pane = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: col, side: THREE.DoubleSide })); pane.position.y = h / 2; g.add(pane); const glow = new THREE.Sprite(K.M.glow(col, 0.6)); glow.scale.set(w * 2, h * 1.6, 1); glow.position.set(0, h / 2, 0.4); g.add(glow); this.world.turned(x, z, w, 0.3, ry, G + y, G + y + h, 'way');
+    const S = this.scene, arch = (id: DoorId, x: number, y: number, z: number, ry: number, w: number, h: number, col: number, label: string, open: (lit: number) => boolean, r = 1.7, step = 1) => {
+      const g = new THREE.Group(), s = Math.sin(ry), c = Math.cos(ry), fy = y, M = this.M, small = id === 'lantern' || id === 'ledger', q = id === 'irongate' ? P('metal', 0x5a5450, { m: 0.5 }) : id === 'rush' ? P('paint', 0x9a3a34) : id === 'observatory' ? P('ashlar', 0x8c8a86) : id === 'pier' ? P('metal', 0x6a7480, { m: 0.5 }) : P('ashlar', 0xa09684); M.at(x, z);
+      const spring = h - w * 0.36; M.frame(x, y, z, ry, () => { if (!small) M.box(0, -0.1, 0.1, w + 1.7, 0.16, 1.5, KIT.STONE, { b: 0.04 }); C.archway(M, w, spring, small ? 0.5 : 0.75, q, { thick: small ? 0.24 : 0.46, flat: 0.72, key: id === 'irongate' ? KIT.IRON : id === 'rush' ? KIT.BRASS : undefined }); if (id === 'irongate') { for (const e of [-1, 1]) { M.push(new THREE.Matrix4().makeRotationY(e * 1.95).setPosition(e * (w / 2), 0.05, 0.35)); M.prop('large_iron_gate', e * -0.72, 0, 0, 0, [0.5, 1.05, 1]); M.pop(); M.turn(e * (w / 2 + 0.23), h + 0.1, 0, [[0.3, 0], [0.32, 0.1], [0.1, 0.3], [0.2, 0.5], [0, 0.72]], KIT.IRON, 8); } } });
+      for (const e of [-1, 1]) this.world.disc(x + (e * (w + 0.46) * c) / 2, z - (e * (w + 0.46) * s) / 2, 0.3, G + y - 1, G + y + h);
+      const sh = new THREE.Shape(); sh.moveTo(-w / 2, 0); sh.lineTo(w / 2, 0); sh.lineTo(w / 2, spring + 0.1); sh.absellipse(0, spring + 0.1, w / 2, (w / 2) * 0.74, 0, Math.PI, false, 0); sh.lineTo(-w / 2, 0); const pg = new THREE.ShapeGeometry(sh, 20), uv = pg.getAttribute('uv') as THREE.BufferAttribute, pp = pg.getAttribute('position'); for (let i = 0; i < uv.count; i++) uv.setXY(i, pp.getX(i) / w + 0.5, pp.getY(i) / h);
+      const pane = new THREE.Mesh(pg, C.veil(col)); g.add(pane); const glow = new THREE.Sprite(K.M.glow(col, 0.34)); glow.scale.set(w * 1.9, h * 1.4, 1); glow.position.set(0, h / 2, 0.4); g.add(glow); { let from = 0; while (from < 15 && !open(from)) from++; this.glow.add(x + s * 1.3, y + h * 0.5, z + c * 1.3, col, 1.7, 8, from); } this.world.turned(x, z, w, 0.3, ry, G + y, G + y + h, 'way');
       g.position.copy(V(x, fy, z)); g.rotation.y = ry; S.add(g); g.traverse((o) => { if ((o as THREE.Mesh).isMesh) { Object.assign(o.userData, { kind: 'lm', id }); this.pickables.push(o); } }); this.spot(id, x + s * step, y, z + c * step, r, label, g); const way: Way = { glow, pane, open, group: g }; this.ways.set(id, way); return way;
     };
     const A = HERE;
     arch('irongate', A.irongate.x, 0, A.irongate.z, A.irongate.ry, 2.6, 3.6, 0xff8a4a, 'The Iron Gate', (n) => n >= 3); arch('rush', A.rush.x, 0.3, A.rush.z, A.rush.ry, 3.2, 3.8, 0xffc050, 'The Rush', (n) => n >= 5, 2, 1.3);
     arch('pier', A.armada.x, -0.6, A.armada.z, A.armada.ry - Math.PI / 2 + Math.PI, 2.2, 3.2, 0xbcd0ff, 'The Armada Pier', (n) => n >= 8); arch('observatory', A.observatory.x, 0.3, A.observatory.z - 2.2, 0, 1.6, 2.6, 0x9ad0ff, 'The Observatory', (n) => n >= 10, 1.7, 1.2);
-    const obs = new THREE.Mesh(new THREE.SphereGeometry(2.7, 28, 14, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x5f8f80, roughness: 0.6 })), drum = new THREE.Mesh(new THREE.CylinderGeometry(2.7, 2.8, 3.2, 28), st); drum.position.copy(V(A.observatory.x, 1.9, A.observatory.z - 4.7)); obs.position.copy(V(A.observatory.x, 3.5, A.observatory.z - 4.7)); S.add(drum, obs); this.world.disc(A.observatory.x, A.observatory.z - 4.7, 2.8, 0, G + 6);
+    this.world.disc(A.observatory.x, A.observatory.z - 4.7, 2.8, 0, G + 6);
     const lan = arch('lantern', A.stair.x, 0, A.stair.z, A.stair.ry, 1.1, 2.3, 0xffe2b0, 'The Lantern Stair', () => true, 1.3); lan.hidden = () => !this.stairOpen; const led = arch('ledger', A.ledger.x, 0, A.ledger.z, A.ledger.ry, 0.9, 2, 0xffb870, 'A cupboard', () => true, 1.2); led.hidden = () => !this.ledgerOpen;
     // the Well, the Drain, and the foot of the Sky Stair
-    { const g = new THREE.Group(), ring = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.3, 0.95, 28, 1, true), new THREE.MeshStandardMaterial({ color: 0x8a8790, roughness: 0.9, side: THREE.DoubleSide })), wa = new THREE.Mesh(new THREE.CircleGeometry(1.18, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x2fbfa0 })), glow = new THREE.Sprite(K.M.glow(0x7fffe0, 0.6)); ring.position.y = 0.47; wa.position.y = 0.45; glow.scale.set(4, 4, 1); glow.position.y = 0.9; g.add(ring, wa, glow); g.position.copy(V(A.well.x, 0, A.well.z)); S.add(g); this.world.disc(A.well.x, A.well.z, 1.3, G - 1, G + 0.95); for (const m of [ring, wa]) { Object.assign(m.userData, { kind: 'lm', id: 'well' }); this.pickables.push(m); } this.spot('well', A.well.x, 0, A.well.z, 2.1, 'The Grotto Well', g); this.ways.set('well', { glow, pane: wa, open: (n) => n >= 3, group: g }); }
+    { const g = new THREE.Group(), ring = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.3, 0.95, 28, 1, true), new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false })), wa = new THREE.Mesh(new THREE.CircleGeometry(1.0, 28).rotateX(-Math.PI / 2), C.veil(0x2fd0a8)), glow = new THREE.Sprite(K.M.glow(0x7fffe0, 0.6)); ring.position.y = 0.47; wa.position.y = 0.45; glow.scale.set(3.2, 3.2, 1); glow.position.y = 0.9; g.add(ring, wa, glow); g.position.copy(V(A.well.x, 0, A.well.z)); S.add(g); this.world.disc(A.well.x, A.well.z, 1.3, G - 1, G + 0.95); for (const m of [ring, wa]) { Object.assign(m.userData, { kind: 'lm', id: 'well' }); this.pickables.push(m); } this.spot('well', A.well.x, 0, A.well.z, 2.1, 'The Grotto Well', g); this.ways.set('well', { glow, pane: wa, open: (n) => n >= 3, group: g }); }
     { const g = new THREE.Group(), lid = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.04, 24), new THREE.MeshStandardMaterial({ color: 0x3a3e46, metalness: 0.5, roughness: 0.5 })), glow = new THREE.Sprite(K.M.glow(0x49c9b4, 0.7)); lid.position.y = 0.02; glow.scale.set(1.6, 2, 1); glow.position.y = 0.6; g.add(lid, glow); g.position.copy(V(A.drain.x, 0, A.drain.z)); S.add(g); this.spot('drain', A.drain.x, 0, A.drain.z, 1.5, 'The Drain', g); this.ways.set('drain', { glow, open: () => this.drainOpen, group: g }); }
     this.spot('skystair', A.sky.x - 3.2, 0, A.sky.z + 2.2, 1.9, 'The Sky Stair');
     for (const [id, x, z, r, label] of [['fold', A.fold.x, A.fold.z, 1.3, 'The founders’ plate'], ['table', A.table.x, A.table.z, 2.6, 'The long table'], ['stall', A.stall.x + Math.sin(A.stall.face) * 2, A.stall.z + Math.cos(A.stall.face) * 2, 1.4, 'Mr. Gallow, flowers'], ['heron', A.heron.x, A.heron.z, 1.5, 'The old heron'], ['paper', A.paper.x + Math.sin(A.paper.face) * 1.1, A.paper.z + Math.cos(A.paper.face) * 1.1, 1.5, 'The Evening Tide']] as [string, number, number, number, string][]) this.spot(id, x, 0, z, r, label);
@@ -172,8 +171,7 @@ export class VeyPlaza extends Plaza {
   protected override placeSkyStair(open: boolean) {
     const { x, z } = HERE.sky, N = 36, turn = 0.4, tread = (i: number): [number, number, number, number] => { const a = 2.6 + i * turn; return [x + Math.cos(a) * 1.7, 0.3 * (i + 1), z + Math.sin(a) * 1.7, -a]; };
     if (!this.skyStair) {
-      const g = new THREE.Group(), pole = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.6, 30, 20), new THREE.MeshStandardMaterial({ color: 0xc8c4ba, roughness: 0.8 })); pole.position.set(x, G + 14, z); g.add(pole); this.treads = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshStandardMaterial({ color: 0xb8b4aa, roughness: 0.85 }));
-      const inst = new THREE.InstancedMesh(new THREE.BoxGeometry(2, 0.16, 0.86), this.treads.material as THREE.Material, 84), m = new THREE.Matrix4(); for (let i = 0; i < 84; i++) { const [a, y, b, ry] = tread(i); m.makeRotationY(ry).setPosition(a, G + y - 0.08, b); inst.setMatrixAt(i, m); } g.add(inst); const glow = new THREE.Sprite(K.M.glow(0xfff3c0, 0.7)); glow.scale.set(18, 11, 1); glow.position.set(x, G + 27, z); glow.name = 'sky'; g.add(glow); this.skyStair = g; this.scene.add(g);
+      const g = new THREE.Group(); C.skyStair(this.M, this.glow, tread); const glow = new THREE.Sprite(K.M.glow(0xfff3c0, 0.7)); glow.scale.set(18, 11, 1); glow.position.set(x, G + 27, z); glow.name = 'sky'; g.add(glow); this.skyStair = g; this.scene.add(g);
       this.world.disc(x, z, 0.6, -4, 30); for (let i = 0; i < N; i++) { const [a, y, b, ry] = tread(i); this.world.turned(a, b, 2, 0.86, ry, G + y - 0.16, G + y, 'stair'); } const k = this.pickups.find((p) => p.id === 'k7'); this.stairKey = tread(31); if (k) this.placeStairKey();
     }
     this.skyStair.getObjectByName('sky')!.visible = open;
@@ -182,7 +180,10 @@ export class VeyPlaza extends Plaza {
   protected override placeStairKey() { if (!this.skyStair) { this.placeSkyStair(false); return; } const k = this.pickups.find((p) => p.id === 'k7'); if (!k) return; const [x, y, z] = this.stairKey; k.pos.set(x, G + y, z); k.obj.position.set(x, G + y + 0.9, z); }
   protected override placeKit() { /* nothing from the old kits */ }
 
-  protected override buildDistricts() { this.ready = Promise.all([pictures(this.quality), this.M.raise(this.scene).then((l) => { for (const m of l) if (m.name.startsWith('stone:ground')) { m.userData.kind = 'ground'; this.pickables.push(m); } }), ...this.people.map((p) => p.model.loaded), this.diverModel?.loaded]).catch((e) => console.warn(String(e))).then(() => this.finish()); this.peopleOut(); }
+  protected override buildDistricts() { this.ready = Promise.all([pictures(this.quality), this.M.raise(this.scene).then((l) => { for (const m of l) if (m.name.startsWith('stone:ground')) { m.userData.kind = 'ground'; this.pickables.push(m); } this.byLamp(l); }), this.floats.raise(this.scene).then((l) => { for (const m of l) { const i = +(/boat(\d+)/.exec(m.name)?.[1] ?? -1); if (i >= 0) this.afloat[i].g.add(m); } }), ...this.people.map((p) => p.model.loaded), this.diverModel?.loaded]).catch((e) => console.warn(String(e))).then(() => this.finish()); this.peopleOut(); }
+  /** stalls and lanterns come in two states; which one shows depends on the lamps */
+  private states: { m: THREE.Mesh; from: number; open: boolean }[] = [];
+  private byLamp(l: THREE.Mesh[]) { for (const m of l) { const q = /(stall|wires):(\w+):(open|shut)/.exec(m.name) ?? (m.name === 'glass' ? null : null); if (q) this.states.push({ m, open: q[3] === 'open', from: q[1] === 'wires' ? +q[2] : STALLS.find((s) => s.id === q[2])!.from }); } }
   /** people and things that came with materials of their own take the city's light too */
   private takeLight() { this.scene.traverse((o) => { const m = (o as THREE.Mesh).material; if (m) for (const q of [m].flat()) lit(q); }); }
   protected override finish() {
@@ -190,22 +191,31 @@ export class VeyPlaza extends Plaza {
     this.mergeStatics(); this.keepDry(); this.lightSea();
     // things that belong to scenes, not to a city: the paper, the table, the flowers, what you left behind
     this.board = new NoticeBoard(S, G); this.foldPlate = new FoldPlate(S, G); hit(this.foldPlate.hit, 'fold'); this.stall = new FlowerStall(S, G); hit(this.stall.hit, 'stall'); this.did = new WhatYouDid(S, this.quality === 'low'); this.table = new LongTable(S, G); hit(this.table.hit, 'table');
+    this.ripples.visible = this.beamPool.visible = false; for (const m of this.mist) m.visible = false; // the stone itself does all this now
     this.stillShadows(); this.takeLight(); return this.crowd.load(S).then((v) => { this.takeLight(); return v; });
   }
+  override readonly crowd = new Folk(); private staff: { s: ReturnType<typeof person>; from: number }[] = [];
   protected override peopleOut() {
-    this.rounds.forEach(({ path, n }, r) => { for (let i = 0; i < n; i++) { const at = Math.floor((i / n) * path.length), a = path[(at + path.length - 1) % path.length], b = path[at], k = (i * 0.37) % 1; this.crowd.add({ ...soul(a[0] + (b[0] - a[0]) * k, G, a[1] + (b[1] - a[1]) * k, 0, 100 + r * 20 + i, path), at }); } });
-    for (const [x, z, h, n] of [[-13.6, 21.4, 1.4, 81], [-13.4, 18.4, 1.9, 82], [-24.2, 21, -1.6, 83], [-20.8, 17.4, 3, 84], [29, 9, 0.4, 85], [40.2, 6.6, 2.4, 86]]) this.crowd.add(soul(x, G, z, h, n));
+    this.crowd.dry = (x, y, z) => this.glow.dry(x, y - G, z);
+    this.rounds.forEach(({ path, n }, r) => { for (let i = 0; i < n; i++) { const at = Math.floor((i / n) * path.length), a = path[(at + path.length - 1) % path.length], b = path[at], k = (i * 0.37) % 1; this.crowd.add({ ...person(a[0] + (b[0] - a[0]) * k, G, a[1] + (b[1] - a[1]) * k, 0, 101 + r * 23 + i, undefined, path), at }); } });
+    for (const [x, z, h, n] of [[-13.6, 21.4, 1.4, 81], [-13.4, 18.4, 1.9, 82], [-23.45, 20.9, -1.6, 83], [-22.2, 18.9, 2.6, 84], [29, 8.4, 0.4, 85], [40.2, 6.6, 2.4, 86]]) this.crowd.add(person(x, G, z, h, n));
+    // the regulars: always there, always themselves
+    this.crowd.add(person(INN.keeper[0], G, INN.keeper[1], Math.PI / 2, 7, LOOK.shawl), person(6.9, G, 6.2, -0.6, 9, LOOK.lad), person(-24.2, G - 0.6, 28.4, 0.4, 5, LOOK.oilskin));
+    // and somebody behind every stall that's open
+    for (const q of STALLS) this.staff.push({ s: person(q.x, G, street(q.x) + q.side * 3.75, q.side > 0 ? Math.PI : 0, 31 + q.x * 3, q.id === 'fish' || q.id === 'eels' ? LOOK.oilskin : q.id === 'bread' ? LOOK.shawl : q.id === 'hats' ? LOOK.tall : undefined), from: q.from });
   }
   protected override setting() { super.setting(); this.world.respawn = [0, 27]; this.world.killY = HERE.sea - 1.1; }
   override render(o: Parameters<Plaza['render']>[0]) {
     if (this.glow.bake(o.lit)) this.nearAt = 9; this.light(o);
-    const lit = o.doors ?? o.lit; for (const w of this.ways.values()) { const hid = w.hidden?.() ?? false, on = w.open(lit); w.group.visible = !hid; w.glow.visible = on; if (w.pane) { const m = w.pane.material as THREE.MeshBasicMaterial; m.userData.col ??= m.color.clone(); m.color.copy(m.userData.col as THREE.Color).multiplyScalar(on ? 0.9 : 0.12); } }
+    const lit = o.doors ?? o.lit; for (const w of this.ways.values()) { const hid = w.hidden?.() ?? false, on = w.open(lit); w.group.visible = !hid; w.glow.visible = on; if (w.pane) (w.pane.material as THREE.ShaderMaterial).uniforms.on.value = on ? 1 : 0; }
+    if (this.staff.length) this.staff = this.staff.filter((q) => { if (lit >= q.from) this.crowd.add(q.s); return lit < q.from; });
+    for (const q of this.states) q.m.visible = (lit >= q.from) === q.open; for (const a of this.afloat) { a.g.rotation.z = Math.sin(o.t * 0.9 + a.k) * 0.035; a.g.rotation.x = Math.sin(o.t * 0.7 + a.k * 2) * 0.03; a.g.position.y = a.y + this.sea.mesh.position.y - HERE.sea + Math.sin(o.t * 0.8 + a.k) * 0.05; }
     super.render(o);
   }
   private nearAt = 9;
   /** once a frame: the beam, the clock, and which lamps lie across the wet stone nearest you */
   private light(o: Parameters<Plaza['render']>[0]) {
-    U.uT.value = o.t % 3600; U.uFlash.value = o.flash; U.uLit.value = o.lit; const a = o.t * (Math.PI / 6), on = (1 - this.dark.k) * (o.lit >= 1 ? 1 : Math.sin(o.t * 5.3) * Math.sin(o.t * 1.7 + 1) > -0.2 ? 0.55 : 0.1); U.uBeam.value.set(Math.cos(a), -Math.sin(a), on, Math.min(1, 0.35 + on)); if (this.beamMat) this.beamMat.uniforms.t.value = o.t % 100;
+    U.uT.value = o.t % 3600; halo().uniforms.uH.value = this.renderer.domElement.height * 0.5; U.uFlash.value = o.flash; U.uLit.value = o.lit; const a = o.t * (Math.PI / 6), on = (1 - this.dark.k) * (o.lit >= 1 ? 1 : Math.sin(o.t * 5.3) * Math.sin(o.t * 1.7 + 1) > -0.2 ? 0.55 : 0.1); U.uBeam.value.set(Math.cos(a), -Math.sin(a), on, Math.min(1, 0.35 + on)); if (this.beamMat) this.beamMat.uniforms.t.value = o.t % 100;
     if ((this.nearAt += o.dt) > 0.25) { this.nearAt = 0; const c = this.camPos, l = this.glow.near(o.px + (o.px - c.x) * 0.9, o.pz + (o.pz - c.z) * 0.9, o.lit, U.uLP.value.length); U.uLP.value.forEach((v, i) => { const q = l[i]; if (q) { v.set(q.x, G + q.y, q.z, 1); U.uLC.value[i].set(q.c.r, q.c.g, q.c.b).multiplyScalar(2.6); } else v.w = 0; }); }
   }
 }

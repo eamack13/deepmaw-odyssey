@@ -32,7 +32,7 @@ export const U = {
 let loading: Promise<unknown> | null = null;
 export function pictures(quality: string) { const s = quality === 'low' ? 512 : 1024, by = (o: Record<string, string>, k: string, e: string) => Object.entries(o).find(([p]) => p.endsWith('/' + k + e))![1], L = LAYERS.slice(0, -1); return loading ??= Promise.all([stack(U.tC, L.map((k) => by(C, k, '_c.webp')), s, true, [120, 116, 110, 255]), stack(U.tN, L.map((k) => by(N, k, '_n.jpg')), 512, false, [128, 128, 200, 255]), stack(U.tPC, Object.keys(PC).sort().map((k) => PC[k]), s * 2, true, [110, 90, 70, 255]), stack(U.tPN, Object.keys(PN).sort().map((k) => PN[k]), 1024, false, [128, 128, 200, 255])]); }
 
-const HEAD = /* glsl */ `
+export const HEAD = /* glsl */ `
 uniform sampler2D tL, tD; uniform vec4 uVol, uBeam; uniform float uT, uWet, uFlash; varying vec3 vWP;
 float h12(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float ns(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h12(i), h12(i + vec2(1, 0)), f.x), mix(h12(i + vec2(0, 1)), h12(i + vec2(1, 1)), f.x), f.y); }
@@ -45,31 +45,34 @@ float beamAt(vec3 p) { vec2 r = p.xz; float d = length(r); r /= max(d, .01); flo
 /** light the thing by the city's lamps. `body` is a person or a prop: no puddles on it */
 const LIGHT = (paving: boolean) => /* glsl */ `
 { vec3 E, Dv; float op; vec3 wn = inverseTransformDirection(normal, viewMatrix), wv = normalize(cameraPosition - vWP); lampAt(vWP + wn * .28, E, Dv, op); float wrap = .3 + .85 * max(dot(wn, Dv) * .85 + .12, 0.);
-  reflectedLight.indirectDiffuse += material.diffuseColor * E * wrap; vec3 H = normalize(normalize(Dv + vec3(0., .001, 0.)) + wv); float sh = 2. / max(material.roughness * material.roughness, .012), sp = pow(max(dot(wn, H), 0.), sh) * (sh + 8.) * .02; reflectedLight.indirectSpecular += material.specularColor * E * (min(sp, 14.) * length(Dv) + .22 * (.4 + .6 * max(dot(reflect(-wv, wn), Dv), 0.)));
+  { float nk = mix(.42, 1., op); reflectedLight.indirectDiffuse *= nk; reflectedLight.indirectSpecular *= mix(.5, 1., op); reflectedLight.directDiffuse *= op; reflectedLight.directSpecular *= op; } reflectedLight.indirectDiffuse += material.diffuseColor * E * wrap; vec3 H = normalize(normalize(Dv + vec3(0., .001, 0.)) + wv); float sh = 2. / max(material.roughness * material.roughness, .012), sp = pow(max(dot(wn, H), 0.), sh) * (sh + 8.) * .02; reflectedLight.indirectSpecular += material.specularColor * E * (min(sp, 14.) * length(Dv) + .22 * (.4 + .6 * max(dot(reflect(-wv, wn), Dv), 0.)));
   float bm = beamAt(vWP); if (bm > .003) { vec3 L = normalize(vec3(0., ${(GROUND + 44).toFixed(1)}, 0.) - vWP); reflectedLight.indirectDiffuse += material.diffuseColor * vec3(1., .86, .6) * bm * 1.5 * (.15 + max(dot(wn, L), 0.)) * (.3 + .7 * op); reflectedLight.indirectSpecular += material.specularColor * vec3(1., .86, .6) * bm * 5. * pow(max(dot(wn, normalize(L + wv)), 0.), 30.); }
   reflectedLight.indirectDiffuse += material.diffuseColor * vec3(.5, .55, .8) * uFlash * .35 * op;
 ${paving ? /* glsl */ `
+  reflectedLight.directSpecular *= mix(1., .12, pud); reflectedLight.indirectSpecular *= mix(1., .2, pud);
   if (wetK > .02) { // every lamp lies down across the wet stone, in a long smear that comes with you
-    vec3 rn = normalize(mix(vec3(0., 1., 0.), wn, mix(.34, .03, pud))), R = reflect(-wv, rn); R.y = max(R.y, .01); float F = .035 + .965 * pow(1. - max(dot(rn, wv), 0.), 5.); vec3 add = vec3(0.); vec2 rh = normalize(R.xz + 1e-4); float re = R.y / max(length(R.xz), .001);
+    vec3 rn = normalize(mix(vec3(0., 1., 0.), wn, mix(.34, .03, pud))), R = reflect(-wv, rn); R.y = max(R.y, .01); float F = min(.035 + .965 * pow(1. - max(dot(rn, wv), 0.), 5.), .42); vec3 add = vec3(0.); vec2 rh = normalize(R.xz + 1e-4); float re = R.y / max(length(R.xz), .001);
     float tight = mix(90., 700., pud), tall = mix(2.4, 26., pud);
     for (int i = 0; i < ${S}; i++) { vec3 L = uLP[i].xyz - vWP; float hd = length(L.xz); if (uLP[i].w <= 0. || hd > 34.) continue; vec2 lh = L.xz / max(hd, .01); float c = dot(rh, lh); if (c < 0.) continue; float s = rh.x * lh.y - rh.y * lh.x, e = re - L.y / max(hd, .3); add += uLC[i] * exp(-s * s * tight * (.35 + hd * .09) - e * e * tall) / (1. + hd * hd * .006); }
     // the tower stands in the puddles too
-    vec2 o = vWP.xz; float b = dot(o, rh), cc = dot(o, o) - 20., q = b * b - cc; float tw = 0.; if (q > 0. && b < 0.) { float tt = -b - sqrt(q), hh = tt * re; tw = smoothstep(47., 44., hh); add += (vec3(.055, .06, .075) * tw + vec3(2.2, 1.75, 1.05) * smoothstep(41., 42.5, hh) * tw * uBeam.w) * mix(.15, 1., pud); }
-    vec3 sk = mix(vec3(.05, .07, .115), vec3(.012, .02, .05), smoothstep(0., .5, R.y)) + vec3(.4, .45, .7) * uFlash; add += sk * mix(.3, 1.25, pud) * (1. - tw) * op; add += E * .1 * pud;
+    vec2 o = vWP.xz; float b = dot(o, rh), cc = dot(o, o) - 20., q = b * b - cc; float tw = 0.; if (q > 0. && b < 0.) { float tt = -b - sqrt(q), hh = tt * re; tw = smoothstep(47., 44., hh) * smoothstep(0., 7., q); add += (vec3(.055, .06, .075) * tw + vec3(2.2, 1.75, 1.05) * smoothstep(41., 42.5, hh) * tw * uBeam.w) * mix(.15, 1., pud); }
+    vec3 sk = mix(vec3(.012, .019, .030), vec3(.012, .02, .05), smoothstep(.03, .3, R.y)) + vec3(.4, .45, .7) * uFlash; add += sk * mix(.3, 1.25, pud) * (1. - tw) * op; add += E * .1 * pud; add /= 1. + .3 * max(add.r, add.g);
     reflectedLight.indirectSpecular += add * (F * 1.25 + .035) * wetK * mix(.55, 1.3, pud) * 1.6; }` : ''}
 }`;
 /** the city's mist takes the colour of the place it hangs in */
-const MIST = /* glsl */ `
+export const MIST = /* glsl */ `
 { float fd = length(vWP - cameraPosition), ff = 1. - exp(-fd * fd * fogDensity * fogDensity); vec3 fc = fogColor; vec2 m = mix(vWP.xz, cameraPosition.xz, .25);
   fc += vec3(.055, .030, .008) * exp(-dot(m - vec2(40., 6.), m - vec2(40., 6.)) / 380.) + vec3(.012, .030, .018) * exp(-dot(m - vec2(39., -32.), m - vec2(39., -32.)) / 500.) + vec3(.040, .018, .005) * exp(-dot(m - vec2(-34., -6.), m - vec2(-34., -6.)) / 420.) + vec3(.003, .026, .024) * exp(-dot(m - vec2(-34., 34.), m - vec2(-34., 34.)) / 420.) + vec3(.026, .015, .006) * exp(-dot(m - vec2(-12., 18.), m - vec2(-12., 18.)) / 160.);
   gl_FragColor.rgb = mix(gl_FragColor.rgb, fc, ff); gl_FragColor.rgb += vec3(1., .86, .6) * beamAt(vWP) * .012; }`;
 type Sh = THREE.WebGLProgramParametersWithUniforms;
 const worldPos = (sh: Sh) => { sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;').replace('#include <project_vertex>', '#include <project_vertex>\n{ vec4 wq = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\nwq = instanceMatrix * wq;\n#endif\nvWP = (modelMatrix * wq).xyz; }'); };
 
+/** people carry a little light of their own accord: an edge of sky, and more of the lamps than stone gets */
+const FILL = `{ vec3 E, Dv; float op; vec3 wn = inverseTransformDirection(normal, viewMatrix), wv = normalize(cameraPosition - vWP); lampAt(vWP + wn * .4, E, Dv, op); float rim = pow(1. - max(dot(wn, wv), 0.), 2.5); reflectedLight.indirectDiffuse += material.diffuseColor * (E * .55 + vec3(.10, .12, .17)) + (E * .10 + vec3(.022, .03, .052) * op) * rim * (.4 + .6 * max(wn.y + .4, 0.)); }`;
 /** a person's or an animal's own material, lit by the same lamps */
 export function lit(m: THREE.Material) {
   const q = m as THREE.MeshStandardMaterial; if (!q.isMeshStandardMaterial || q.userData.vey) return; q.userData.vey = true; const was = q.onBeforeCompile.bind(q), key = q.customProgramCacheKey.bind(q);
-  q.onBeforeCompile = (sh, r) => { was(sh, r); if (sh.fragmentShader.includes('vWP;')) return; Object.assign(sh.uniforms, { tL: U.tL, tD: U.tD, uVol: U.uVol, uBeam: U.uBeam, uT: U.uT, uWet: U.uWet, uFlash: U.uFlash }); worldPos(sh); sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + HEAD).replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + LIGHT(false)); };
+  q.onBeforeCompile = (sh, r) => { was(sh, r); if (sh.fragmentShader.includes('vWP;')) return; Object.assign(sh.uniforms, { tL: U.tL, tD: U.tD, uVol: U.uVol, uBeam: U.uBeam, uT: U.uT, uWet: U.uWet, uFlash: U.uFlash }); worldPos(sh); sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + HEAD).replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + LIGHT(false) + FILL); };
   q.customProgramCacheKey = () => 'vey|' + key(); q.needsUpdate = true;
 }
 
@@ -121,4 +124,11 @@ void main() { vec3 V = normalize(vWP - cameraPosition), n = normalize(vN), t = n
   gl_FragColor = vec4(c, 1.); ${MIST}
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
+}` });
+
+/** the blur of light round a lamp in the rain: one point each, hidden when the lamp is */
+let haloM: THREE.ShaderMaterial | null = null;
+export const halo = () => haloM ??= new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uT: U.uT, uH: { value: 800 } }, vertexShader: 'attribute vec4 aC; varying vec4 vC; uniform float uH, uT; void main() { vec4 m = viewMatrix * modelMatrix * vec4(position, 1.); float d = -m.z; vC = vec4(aC.rgb * (.9 + .1 * sin(uT * 7. + position.x * 9.) * sin(uT * 4.3 + position.z * 7.)), smoothstep(.4, 1.6, d) * exp(-d * .014)); m.xyz *= 1. - min(.12 / max(d, .2), .4); gl_Position = projectionMatrix * m; gl_PointSize = min(max(aC.a * uH * projectionMatrix[1][1] / max(d, .3), 5.), 420.); }', fragmentShader: `varying vec4 vC; void main() { vec2 q = gl_PointCoord - .5; float r = length(q) * 2.; if (r > 1.) discard; float f = pow(1. - r, 2.2) * .34 + pow(1. - r, 9.) * .5; gl_FragColor = vec4(vC.rgb * f * vC.a, 1.);
+#include <tonemapping_fragment>
+#include <colorspace_fragment>
 }` });

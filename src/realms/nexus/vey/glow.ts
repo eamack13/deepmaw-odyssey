@@ -6,7 +6,7 @@ import { GROUND } from '../places';
 export interface Lamp { x: number; /** above the square */ y: number; z: number; c: THREE.Color; /** how far it reaches */ r: number; /** how many lamps must burn before this one does */ from: number; until?: number }
 const X0 = -66, Z0 = -48, W = 136, D = 104, NX = 400, NZ = 306, SX = W / NX, SZ = D / NZ;
 /** the four floors */ const YS = [0.3, 3, 7.5, 14];
-export const KIND = { flame: 0xff9440, window: 0xffa552, gold: 0xffb04a, candle: 0xff8a36, office: 0xa9d6b0, sea: 0x5fd0bc, white: 0xffe9bd, cold: 0x8fb6ff, rose: 0xff6a78 };
+export const KIND = { flame: 0xffa962, window: 0xffb46a, gold: 0xffbd62, candle: 0xff9c4e, honey: 0xffc684, office: 0xa9d6b0, sea: 0x5fd0bc, white: 0xffe9bd, cold: 0x8fb6ff, rose: 0xff6a78 };
 
 export class Glow {
   readonly lamps: Lamp[] = []; private top = new Float32Array(NX * NZ).fill(-9);

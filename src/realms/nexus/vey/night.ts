@@ -59,7 +59,7 @@ export class Water {
       void main() { vec3 V = vP - cameraPosition; float dist = length(V); V /= dist; // the canal between the houses is still; the open sea is not
         float still = smoothstep(-13., -14., vP.z) * smoothstep(-22., -20.8, vP.z) * smoothstep(8., 14., vP.x) * smoothstep(70., 60., vP.x);
         vec2 s = wave(vP.xz, vec2(.32, .21), .42) * .16 + wave(vP.zx, vec2(-.4, .3), 1.3) * .10 + wave(vP.xz + 9., vec2(.7, -.5), 3.9) * .055; s *= mix(1., .10, still) / (1. + dist * .013);
-        vec2 g = floor(vP.xz * 1.7), f = fract(vP.xz * 1.7) - .5; float r = hh(g), t = fract(uT * (.7 + r * .5) + r * 9.), dd = length(f); if (dist < 40.) s += f / max(dd, .02) * exp(-pow((dd - t * .45) * 24., 2.)) * (1. - t) * .14;
+        vec2 g = floor(vP.xz * 3.4), f = fract(vP.xz * 3.4) - .5; float r = hh(g), t = fract(uT * (.7 + r * .5) + r * 9.), dd = length(f); if (dist < 40.) s += f / max(dd, .02) * exp(-pow((dd - t * .45) * 24., 2.)) * (1. - t) * .14;
         vec3 N = normalize(vec3(-s.x, 1., -s.y)), R = reflect(V, N); R.y = abs(R.y); float F = .025 + .975 * pow(1. - max(dot(-V, N), 0.), 5.); vec3 deep = vec3(.0022, .0058, .0105) + vec3(.001, .010, .010) * max(s.x * 3. + .3, 0.);
         vec3 c = mix(deep, base(R) * 1.15, F); c += vec3(.7, .8, 1.) * pow(max(dot(R, uMoon), 0.), 190.) * .7;
         vec2 rh = normalize(R.xz); float el = R.y / max(length(R.xz), .001); for (int i = 0; i < NL; i++) { if (i >= uN) break; vec3 L = uL[i].xyz - vP; float d = length(L.xz); vec2 lh = L.xz / d; if (dot(rh, lh) < 0.) continue; float side = rh.x * lh.y - rh.y * lh.x, e = el - L.y / d; c += uC[i] * exp(-side * side * mix(260., 1500., still) - e * e * mix(9., 40., still)) * (.10 + F) * uL[i].w / (1. + d * .05); }
