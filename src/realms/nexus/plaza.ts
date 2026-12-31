@@ -434,6 +434,7 @@ export class Plaza {
   /** how much space the camera takes here */ roomAt(_x: number, _y: number, _z: number) { return 1; }
   protected runWater(t: number) { animateFountain(this.fountain, t); }
   /** which posts are lit */ protected postOn(i: number, lit: number) { return i < 1 + Math.floor(lit) * 2; }
+  private upThere = '';
   protected stillShadows() { for (const g of [...this.people.map((p) => p.model.group), this.diverModel?.group, this.wren.group, this.painter.group, this.cassius.group, this.brine.group, this.diver.group, ...this.signs, ...this.pickups.map((p) => p.obj)]) g?.traverse((o) => { o.castShadow = false; }); this.shadeDue = 2; }
   /** the rain stops at every roof (the 'barrier' columns mark them) */
   protected keepDry() {
@@ -660,6 +661,7 @@ export class Plaza {
     if (this.street) { if (dk.sea > 0 && dk.k > 0.5) this.street.update(dk.sea, dk.since, dt, o.talkWho ?? '', this.lh.light, this.lh.group.position); else { this.street.group.visible = dk.sea > 0; this.lh.light.position.copy(this.lampAt); } }
     if (this.inRoom) this.waiting!.update(t, this.lh.light, this.lh.group.position, this.somebody);
     const halo = this.lh.group.getObjectByName('halo') as THREE.Sprite; (halo.material as THREE.SpriteMaterial).opacity = (0.55 + Math.min(0.4, o.lit * 0.1)) * steady * lamp;
+    if (o.camMode === 'lamp') { this.lh.light.intensity *= 0.05; const g = this.lh.lantern.material as THREE.MeshStandardMaterial; g.emissiveIntensity = Math.min(g.emissiveIntensity, 0.35); this.lh.beam.visible = false; (halo.material as THREE.SpriteMaterial).opacity *= 0.22; } // close to, it isn't a glare: it's a room with fourteen lamps in it
     const vane = this.lh.group.getObjectByName('vane'); if (vane) vane.rotation.y = Math.sin(t * 0.3) * 0.8;
     const ba = this.lh.beam.rotation.y, bd = 9 + Math.abs(Math.sin(t * 0.21)) * 6;
     this.beamPool.position.set(HERE.light.x + Math.cos(ba) * bd, GROUND_Y + 0.04, HERE.light.z + Math.abs(Math.sin(ba)) * bd); this.beamPool.scale.setScalar(4.5);
@@ -721,6 +723,7 @@ export class Plaza {
     // never inside the Tide Gate's light, when you stand on the Salt Steps with your back to it
     if (mine && this.gateLight && o.pz < this.gateLight - 0.4 && want.z > this.gateLight && Math.abs(want.x) < 5) want.lerp(new THREE.Vector3(o.px, o.py + 1.5, o.pz), Math.min(1, (want.z - this.gateLight) / (want.z - o.pz)));
     this.mineFor = mine ? this.mineFor + dt : 0;
+    const up = o.camMode === 'lamp' ? 'lamp' : ''; if (up !== this.upThere) { this.upThere = up; this.camPos.set(0, 0, 0); } // up the tower and down again: cut, don't fly through the stairs
     if (this.camPos.lengthSq() === 0 || (o.camHigh <= 0 && Math.hypot(o.px - this.camFor.x, o.pz - this.camFor.z) > 6)) { // the first frame, or the Diver was carried far away: cut, don't fly through the walls
       this.camPos.copy(want); this.camLook.copy(look); this.mineFor = mine ? 9 : 0; }
     this.camFor.set(o.px, o.py, o.pz);

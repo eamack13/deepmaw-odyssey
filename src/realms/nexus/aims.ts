@@ -10,7 +10,7 @@ import { CASS_LEFT, SITS, SIT_ANY } from '../../story/facets';
 import { VERBS } from '../../refraction/frames';
 import * as K from './kit3d';
 import { GROUND_Y, type Plaza } from './plaza';
-import { HERE, onCity } from './places';
+import { CITY, HERE, onCity } from './places';
 import type { Body } from '../../engine/thirdPerson';
 import { M4, dye, fuse } from './own/rush-fair';
 
@@ -123,14 +123,14 @@ export class Aims {
   /** any key that would move you gets you up again */
   sitStep(dt: number, stir: boolean): boolean {
     if (this.sat <= 0) return false; if (stir) { this.sat = 0; this.seat = null; return false; } this.sat += dt; this.h.turn(dt * 0.045); const B = this.h.body();
-    if (this.sat > 3.2 && !this.seat) { const near = SITS.find((q) => Math.hypot(q.x - B.x, q.z - B.z) < q.r && !this.rf.told.includes('sat:' + q.id)); this.seat = near ? near.t : SIT_ANY[(this.sits * 3 + Math.abs(Math.round(B.x + B.z))) % SIT_ANY.length]; if (near) this.rf.told.push('sat:' + near.id); this.counted = false; }
+    if (this.sat > 3.2 && !this.seat && this.verb === 'sit') { const near = SITS.find((q) => Math.hypot(q.x - B.x, q.z - B.z) < q.r && !this.rf.told.includes('sat:' + q.id)); this.seat = near ? near.t : SIT_ANY[(this.sits * 3 + Math.abs(Math.round(B.x + B.z))) % SIT_ANY.length]; if (near) this.rf.told.push('sat:' + near.id); this.counted = false; }
     if (this.sat > 7 && !this.counted) { this.counted = true; if (this.frame === 'quiet' && newSeat(this.seats(), B.x, B.z)) { this.rf.told.push(`sit:${B.x.toFixed(1)},${B.z.toFixed(1)}`); this.h.dirty(); this.h.D.audio.tone(587, 1.6, 'sine', 0.05, 1); if (this.sits >= SITS_NEED) { this.sat = 0; this.seat = null; this.h.scene('quiet_end'); } } }
     return this.sat > 0;
   }
 
   // ---------------------------------------------------------------- R
   use() {
-    const v = this.verb, B = this.h.body(), D = this.h.D, P = this.h.plaza(); if (!v || this.cd > 0 || !B.grounded) return; const near = v === 'whistle' ? this.best() : null;
+    const v = this.verb, B = this.h.body(), D = this.h.D, P = this.h.plaza(); if (this.cd > 0 || !B.grounded) return; if (!v) { if (CITY === 'new') { this.sat = 0.01; this.seat = null; this.counted = true; D.audio.noise(0.15, 0.05, 260, 0.8, 'lowpass'); } return; } const near = v === 'whistle' ? this.best() : null;
     if (v === 'sit') { this.sat = 0.01; this.seat = null; this.counted = false; D.audio.noise(0.15, 0.05, 260, 0.8, 'lowpass'); return; }
     if (v === 'swap') { if (this.swap()) this.cd = 3; return; }
     if (v === 'recall') { const q = this.track[0]; if (!q || this.track.length < 16) return; P.puff(B.x, B.y, B.z, 10); B.place(q[0], q[2], q[1]); B.heading = q[3]; this.track = []; P.puff(B.x, B.y, B.z, 10); this.h.carried(); this.h.say('As it was, eight seconds ago', '#ffd890'); D.audio.tone(880, 0.5, 'sine', 0.07, -440, 0); this.cd = 8; return; }

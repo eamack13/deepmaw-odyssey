@@ -133,3 +133,22 @@ export function veil(c: number) { return new THREE.ShaderMaterial({ side: THREE.
   #include <colorspace_fragment>
   }` }); }
 void door;
+/** the Tide Gate: two drowned piers and an arch, older than the city, with the way down burning inside it */
+export function tideGate(M: Mason, G: Glow, z: number) {
+  const R = rng(77), dry = [0x7c8580, 0x6e7876, 0x888e86, 0x66706e], wet = [0x33443c, 0x2c3a38, 0x3c4c3e], st = (c: number) => P('block', c), pale = P('ashlar', 0x9aa39c), w = 2.75;
+  M.at(0, z, 'tidegate'); M.frame(0, 0, z, Math.PI, () => {
+    for (const s of [-1, 1]) {
+      M.box(s * (w + 1.0), -3, 0, 2.9, 2.35, 3.0, st(0x2c3a38), { b: 0.12 }).box(s * (w + 0.95), -0.66, 0, 2.5, 0.42, 2.6, st(0x3c4c3e), { b: 0.1 });
+      for (let i = 0; i < 11; i++) { const y = -0.24 + i * 0.52, o = i % 2 ? 0.12 : 0, c = i < 2 ? wet[i % 3] : dry[Math.floor(R() * 4)]; M.box(s * (w + 0.82 + o / 2) + (R() - 0.5) * 0.04, y, 0, 1.55 + o, 0.5, 1.9 + (i % 2 ? 0 : 0.14), st(c), { b: 0.06 }); }
+      M.box(s * (w + 0.85), 5.46, 0, 2.05, 0.2, 2.35, pale, { b: 0.05 }).box(s * (w + 0.85), 5.66, 0, 2.25, 0.16, 2.5, pale, { b: 0.05 });
+      // what the sea's left on them: weed, and shells in the joints
+      for (let i = 0; i < 16; i++) { const x = s * (w + 0.15 + R() * 1.4), y = 0.05 + R() * 0.7, l = 0.5 + R() * 0.9, q = 1.0 + R() * 0.05; M.face([[x - 0.07, y - l, q + 0.04], [x + 0.05, y - l * 0.9, q + 0.05], [x + 0.08, y, q], [x - 0.08, y, q]], P('plain', R() < 0.5 ? 0x24402a : 0x35502c)); } for (let i = 0; i < 26; i++) M.ball(s * (w + 0.1 + R() * 1.5), 0.1 + R() * R() * 2.6, 0.98 + R() * 0.04, 0.03 + R() * 0.04, P('plaster', 0xb0b4a4), 5);
+      // a fire on each side that the rain doesn't seem to mind
+      M.turn(s * (w + 0.85), 5.82, 0, [[0.5, 0], [0.34, 0.12], [0.2, 0.3], [0.2, 0.7], [0.62, 1.02], [0.66, 1.12], [0.56, 1.12], [0.3, 0.95]], KIT.IRON, 14); for (let i = 0; i < 7; i++) { const a = i * 0.9, q = i ? 0.3 : 0; M.ball(s * (w + 0.85) + Math.sin(a) * q, 6.95 + (i ? R() * 0.16 : 0.24), Math.cos(a) * q, 0.13 + R() * 0.07, P('plain', i % 2 ? 0xff8a30 : 0xffc060, { glow: 150 }), 7); }
+      M.tube([[s * (w + 1.6), 1.2, 0.95], [s * (w + 2.6), 0.2, 1.6], [s * (w + 3.8), -0.9, 2.6]], 0.05, KIT.IRON, 6, 12);
+    }
+    const n = 15; for (let i = 0; i < n; i++) { const a = Math.PI * ((i + 0.5) / n), key = i === 7; M.push(new THREE.Matrix4().makeTranslation(0, 5.55, 0).multiply(new THREE.Matrix4().makeRotationZ(a - Math.PI / 2))); M.box(0, w, 0, ((w + 0.5) * Math.PI) / n - 0.03, key ? 1.4 : 0.98 + (i % 2) * 0.1, key ? 2.0 : 1.66 + (i % 2) * 0.1, key ? pale : st(dry[Math.floor(R() * 4)]), { b: 0.06 }); M.pop(); }
+    M.prop('bronze_whale_statue', 0, 9.7, 0, Math.PI / 2, 3.4);
+  });
+  G.add(0, 2.4, z - 3, 0x48c0f0, 3.2, 13); for (const s of [-1, 1]) G.add(s * (w + 0.85), 5, z - 2, KIND.white, 1.8, 12);
+}

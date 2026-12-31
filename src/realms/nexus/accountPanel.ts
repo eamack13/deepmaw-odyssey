@@ -18,14 +18,14 @@ export function accountPanel(D: DeepAPI, s: GameState, x: number, y: number, w: 
   if (A.titles.length) { const t = A.title || 'no title'; if (D.ui.button(tx, y + 88, Math.max(150, t.length * 8.5 + 40), 30, A.title ? `“${t}”` : 'Choose a title', { size: 13 })) A.title = A.titles[(A.titles.indexOf(A.title) + 1) % A.titles.length]; }
   else D.ui.txt('Your first title comes at level 5', tx, y + 100, 13, DIM);
   D.ui.txt(`${Math.floor(L.into).toLocaleString('en-GB')} / ${L.need.toLocaleString('en-GB')} XP${L.tide ? `  ·  Tide ${L.tide}` : ''}`, tx, y + 134, 12, DIM, 'left', FONT_M, 500);
-  const rx = x + w - 30; D.ui.txt(`Next: +${next.pearls} pearls${next.marks ? ` · ${next.marks} Tide Mark${next.marks > 1 ? 's' : ''}` : ''}`, rx, y + 66, 14, GOLD, 'right'); if (next.title) D.ui.txt(`and a title: “${next.title}”`, rx, y + 88, 13, DIM, 'right');
+  const rx = x + w - 30; D.ui.txt(`Next: +${next.pearls} pearls${next.marks ? ` · ${next.marks} Tide Mark${next.marks > 1 ? 's' : ''}` : ''}`, rx, y + 88, 14, GOLD, 'right'); if (next.title) D.ui.txt(`and a title: “${next.title}”`, rx, y + 111, 13, DIM, 'right');
   D.ui.txt(`${s.wallet.tideMarks} Tide Mark${s.wallet.tideMarks === 1 ? '' : 's'}  ·  ${A.finished} challenge${A.finished === 1 ? '' : 's'} done`, rx, y + 134, 12, DIM, 'right', FONT_M, 500);
   // skills on the left, challenges on the right
   const top = y + 178, cw = (w - 90) / 2, x2 = x + 60 + cw;
   D.ui.txt('Skills', x + 30, top, 20, PARCH, 'left', FONT_G, 700);
   SKILL_IDS.forEach((k, i) => {
     const yy = top + 34 + i * 42, q = skillOf(s, k); D.ui.txt(SKILLS[k].name, x + 30, yy, 15, PARCH, 'left', undefined, 700); D.ui.txt(String(q.n), x + 30 + cw, yy, 15, COL[k], 'right', FONT_M, 600);
-    { const l = q.n ? `+${q.n}% ${SKILLS[k].gives}` : `from ${SKILLS[k].from}`, U = '"Rubik", system-ui, sans-serif'; ctx.font = `700 15px ${U}`; const lx = Math.max(94, ctx.measureText(SKILLS[k].name).width + 14), room = cw - lx - 34; ctx.font = `500 11.5px ${U}`; const lw = ctx.measureText(l).width; D.ui.txt(l, x + 30 + lx, yy, 11.5 * Math.min(1, (room / lw) ** 1.4), q.n ? 'rgba(241,230,208,0.85)' : DIM); } bar(x + 30, yy + 13, cw, 6, q.into / q.need, COL[k]);
+    { let l = q.n ? `+${q.n}% ${SKILLS[k].gives}` : `from ${SKILLS[k].from}`; const U = '"Rubik", system-ui, sans-serif', wide = (f: string, v: string) => { ctx.font = f; return ctx.measureText(v).width; }; const lx = Math.max(94, wide(`700 16px ${U}`, SKILLS[k].name) + 14), room = cw - lx - wide(`600 16px ${U}`, String(q.n)) - 14; if (wide(`500 14px ${U}`, l) > room) { while (l.length > 1 && ctx.measureText(l + '…').width > room) l = l.slice(0, -1); l = l.trimEnd() + '…'; } D.ui.txt(l, x + 30 + lx, yy, 14, q.n ? 'rgba(241,230,208,0.85)' : DIM); } bar(x + 30, yy + 13, cw, 6, q.into / q.need, COL[k]);
   });
   let yy = top;
   for (const [T, head, week, pay] of [[A.day, 'Today', false, `${DAY_XP} XP, 60 pearls each`], [A.week, 'This week', true, `${WEEK_XP} XP, 3 Tide Marks each`]] as [typeof A.day, string, boolean, string][]) {

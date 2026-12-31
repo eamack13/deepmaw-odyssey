@@ -2,7 +2,7 @@
 const { assert } = require('../lib.cjs');
 const start = module.exports.start = async (g, o = {}) => {
   await g.eval((o) => { const G = window.__odyssey, s = G.state; s.settings.quality = o.q ?? 'low'; s.odyssey.revealed = true; s.odyssey.name = 'Ada'; s.odyssey.lampsLit = o.lit ?? 0; Object.assign(s.odyssey.flags, { arrived: true, metCass: true, metWren: true, newCity: true, ...o.flags }); G.travel('nexus3d'); }, o);
-  await g.eval(() => window.__odyssey.current.debug.plaza.ready); await g.advance(2);
+  await g.eval(() => window.__odyssey.current.debug.plaza.ready); await g.advance(5);
 };
 module.exports.run = async (g) => {
   await start(g);

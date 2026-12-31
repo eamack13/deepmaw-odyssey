@@ -1,0 +1,26 @@
+// Every screen in the new city, at three window sizes, three text sizes, on an empty save and a full one: no word is too small,
+// on top of another, or off the edge. Then: Esc goes back one step, Tab opens the map, and a click on the map puts you there.
+const { assert } = require('../lib.cjs');
+const { start } = require('./hub-city.cjs');
+const PANELS = [null, 'menu', 'map', 'lamp', 'wardrobe', 'studio', 'archive', 'mystery', 'account', 'collections', 'market', 'fold'], SIZES = [[1024, 640], [1280, 800], [1920, 1080]];
+const fill = () => { const s = window.__odyssey.state; s.odyssey.name = 'Bartholomew Longname'; s.odyssey.lampsLit = 9; s.deep.pearls = 1234567; s.wallet.tideMarks = 2140; s.odyssey.quests = { q_lamp8: 'active', q_late: 'active', q_roots: 'active', q_wren: 'done' }; for (const k in s.rel) s.rel[k].met = true; s.account.xp = 54321; Object.assign(s.odyssey.flags, { metPainter: true, metBrine: true, undertowKey: true, drainOpen: true, painterDone: '{}', readNoteD: true }); delete s.odyssey.flags.painterDone; for (const p of ['market', 'inn', 'quay', 'lane', 'well', 'terrace', 'bureau', 'harbour', 'observatory']) s.odyssey.flags['vey_' + p] = true; for (const l of ['LOG-0001', 'LOG-0002', 'LOG-0003', 'LOG-0004', 'HYMN-1:1', 'HYMN-2:1', 'HYMN-2:2', 'HYMN-4:1', 'HYMN-5:1', 'FOUNTAIN-1', 'KEY-ALL']) if (!s.lore.found.includes(l)) s.lore.found.push(l); };
+const watch = () => { const G = window.__odyssey, P = G.deep.ctx, F = P.fillText; window.__w = null; P.fillText = function (t, x, y, ...r) { if (window.__w && this.globalAlpha > 0.25 && String(t).trim()) { const w = this.measureText(t).width, q = this.getTransform(), z = +(/([\d.]+)px/.exec(this.font) || [])[1], a = this.textAlign, l = a === 'center' ? x - w / 2 : a === 'right' || a === 'end' ? x - w : x, b = this.textBaseline === 'middle' ? 0 : -z * 0.32; window.__w.push({ t: String(t), z, x0: l * q.a + q.e, x1: (l + w) * q.a + q.e, y0: (y + b - z * 0.34) * q.d + q.f, y1: (y + b + z * 0.34) * q.d + q.f }); } return F.call(this, t, x, y, ...r); }; };
+const read = () => { const G = window.__odyssey, c = G.deep.cv, o = []; G.renderEvery = 1; window.__w = []; G.frame(1 / 60); const L = window.__w; window.__w = null; for (const a of L) { if (a.z < 13.9) o.push(`too small (${a.z.toFixed(1)}): ${a.t.slice(0, 40)}`); if (a.x0 < 0 || a.x1 > c.width + 1 || a.y0 < 0 || a.y1 > c.height) o.push('off the edge: ' + a.t.slice(0, 40)); } for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const a = L[i], b = L[j]; if (a.t === b.t && Math.abs(a.x0 - b.x0) < 3) continue; const w = Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0), h = Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0); if (w > 3 && h > 3) o.push(`on top of each other: “${a.t.slice(0, 30)}” and “${b.t.slice(0, 30)}”`); } return { n: L.length, bad: [...new Set(o)] }; };
+module.exports.run = async (g, { browser, openGame }) => {
+  const all = [], only = process.env.VP ? [process.env.VP.split('x').map(Number)] : SIZES;
+  for (const [w, h] of only) {
+    const q = await openGame(browser, { viewport: { width: w, height: h } }); await start(q); await q.eval(watch); await q.eval(() => { const p = window.__odyssey.current.debug.pz, r = p.render.bind(p); let n = 0; p.render = (o) => { if (window.__see || n++ < 3) r(o); }; });
+    for (const full of [0, 1]) { if (full) await q.eval(fill); for (const ts of [0, 1, 2]) { await q.eval((k) => { window.__odyssey.state.settings.textSize = k; }, ts); await q.advance(1); for (const p of PANELS) {
+      await q.eval((k) => { window.__odyssey.current.debug.panel = k; window.__odyssey.deep.Input.mx = -9; }, p); await q.advance(0.05); const r = await q.eval(read); assert(r.n > 0 || !p, `${p} draws something`); for (const b of r.bad) all.push(`${w}×${h} text ${ts} ${full ? 'full' : 'empty'} ${p ?? 'walking'}: ${b}`); if (process.env.SHOTS) await q.shot(`m-${w}-${ts}-${full}-${p}`);
+    } } }
+    q.checkErrors(`${w}×${h}`); await q.close();
+  }
+  assert(!all.length, `${all.length} faults:\n` + all.slice(0, 60).join('\n'));
+  // the keys
+  await start(g, { flags: { vey_market: true } }); const pan = () => g.eval(() => window.__odyssey.current.debug.panel), key = async (k) => { await g.page.keyboard.press(k); await g.advance(0.05); };
+  await key('Escape'); assert(await pan() === 'menu', 'Esc opens the menu'); await key('ArrowDown'); await key('ArrowDown'); await key('Enter'); assert(await pan() === 'map', 'arrows and Enter work the menu: ' + await pan());
+  await key('Escape'); assert(await pan() === 'menu', 'Esc goes back one step'); await key('Escape'); assert(await pan() === null, 'and then out');
+  await key('Tab'); assert(await pan() === 'map', 'Tab opens the map'); await key('Tab'); assert(await pan() === null, 'and shuts it');
+  await g.eval(() => window.__odyssey.current.debug.goPlace([24.6, 6.4, Math.PI / 2])); await g.advance(2); const p = await g.eval(() => { const P = window.__odyssey.current.debug.P; return [P.x, P.z]; }); assert(Math.hypot(p[0] - 24.6, p[1] - 6.4) < 0.5, 'put down in the Market: ' + p);
+  assert(await g.eval(() => window.__odyssey.current.debug.doors().map((d) => +d.open).join('')) === '100000000', 'with no lamps, one door is open');
+};

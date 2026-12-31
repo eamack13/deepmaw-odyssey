@@ -13,7 +13,7 @@ let picked: string | null = null;
 /** returns true when what the Diver wears has changed */
 export function wardrobePanel(D: DeepAPI, s: GameState, x: number, y: number, w: number, h: number): boolean {
   const ctx = D.ctx, I = D.Input; let changed = false;
-  D.ui.txt('The Wardrobe', x + 28, y + 42, 30, PARCH, 'left', FONT_G, 700); D.ui.txt(marks(s.wallet.tideMarks), x + w - 28, y + 42, 13, SEA, 'right', FONT_M, 600);
+  D.ui.txt('Wardrobe', x + 28, y + 42, 30, PARCH, 'left', FONT_G, 700); D.ui.txt(marks(s.wallet.tideMarks), x + w - 146, y + 44, 14, SEA, 'right', FONT_M, 600);
   let yy = y + 82; const cols = 5, gap = 10, cw = (w - 56 - gap * (cols - 1)) / cols, sw = Math.min(46, h * 0.075);
   for (const slot of Object.keys(SLOTS) as Slot[]) {
     D.ui.txt(SLOTS[slot], x + 28, yy, 17, PARCH, 'left', FONT_G, 700); yy += 18;
@@ -39,7 +39,7 @@ export function wardrobePanel(D: DeepAPI, s: GameState, x: number, y: number, w:
 let group = 0;
 export function collectionsPanel(D: DeepAPI, s: GameState, x: number, y: number, w: number, h: number) {
   const ctx = D.ctx, n = earned(s);
-  D.ui.txt('Collections', x + 30, y + 42, 30, PARCH, 'left', FONT_G, 700); D.ui.txt(`${n} of ${RUNGS}`, x + w - 30, y + 42, 14, GOLD, 'right', FONT_M, 600);
+  D.ui.txt('Collections', x + 30, y + 42, 30, PARCH, 'left', FONT_G, 700); D.ui.txt(`${n} of ${RUNGS}`, x + w - 152, y + 42, 14, GOLD, 'right', FONT_M, 600);
   const tw = (w - 60 - 10 * (GROUPS.length - 1)) / GROUPS.length; GROUPS.forEach((g, i) => { if (D.ui.button(x + 30 + i * (tw + 10), y + 70, tw, 38, g, { size: 14, primary: i === group })) group = i; });
   const L = LADDERS.filter((l) => l.group === GROUPS[group]), cw = (w - 90) / 2;
   L.forEach((l, i) => {

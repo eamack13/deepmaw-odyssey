@@ -8,7 +8,7 @@ export const SIZES = [14, 16, 18, 22, 34] as const;
 export const size = (z: number) => (z < 15 ? 14 : z < 17 ? 16 : z < 20 ? 18 : z < 28 ? 22 : z < 45 ? 34 : z);
 
 export interface Rect { x: number; y: number; w: number; h: number }
-export interface Nav { /** draw the ring, and let the arrow keys and Enter work the buttons */ on: boolean; at: number; list: Rect[]; last: Rect[]; press: boolean }
+export interface Nav { /** draw the ring, and let the arrow keys and Enter work the buttons */ on: boolean; at: number; /** the button the keys start from */ first: number; list: Rect[]; last: Rect[]; press: boolean }
 /** which button is next in that direction */
 export function step(list: Rect[], at: number, dx: number, dy: number): number {
   if (!list.length) return -1; const a = list[at]; if (!a) return 0; const ax = a.x + a.w / 2, ay = a.y + a.h / 2; let best = at, bd = 1e9;
@@ -19,12 +19,12 @@ type Btn = (x: number, y: number, w: number, h: number, label: string, o?: { pri
 export type Skinned = Omit<DeepAPI, 'ui'> & { ui: Omit<DeepAPI['ui'], 'button'> & { button: Btn } } & { nav: Nav; /** at the start of every drawn frame */ begin(): void; /** text that is cut off with … rather than shrunk or spilt */ fit(t: string, x: number, y: number, w: number, z: number, col: string, font?: string, weight?: number, align?: CanvasTextAlign): void };
 
 export function skin(D: DeepAPI): Skinned {
-  const S = Object.create(D) as Skinned, U = Object.create(D.ui) as DeepAPI['ui'], ctx = D.ctx, F = D.util.FONT_U, nav: Nav = { on: false, at: -1, list: [], last: [], press: false };
+  const S = Object.create(D) as Skinned, U = Object.create(D.ui) as DeepAPI['ui'], ctx = D.ctx, F = D.util.FONT_U, nav: Nav = { on: false, at: -1, first: 0, list: [], last: [], press: false };
   Object.defineProperty(S, 'ui', { value: U }); S.nav = nav;
   U.txt = ((s: string, x: number, y: number, z: number, ...r: unknown[]) => (D.ui.txt as (...a: unknown[]) => void)(s, x, y, size(z), ...r)) as typeof U.txt;
   U.wrap = ((s: string, x: number, y: number, w: number, z: number, ...r: unknown[]) => (D.ui.wrap as (...a: unknown[]) => number)(s, x, y, w, size(z), ...r)) as typeof U.wrap;
   U.button = ((x: number, y: number, w: number, h: number, label: string, o: { primary?: boolean; disabled?: boolean; size?: number; key?: string | null; left?: boolean; note?: string } = {}) => {
-    const I = D.Input, i = nav.list.length, off = !!o.disabled; if (!off) nav.list.push({ x, y, w, h });
+    const I = D.Input, i = nav.list.length, off = !!o.disabled; if (!off) { if (o.primary) nav.first = i; nav.list.push({ x, y, w, h }); }
     const hot = !off && ((!I.touch && I.mx >= x && I.mx <= x + w && I.my >= y && I.my <= y + h) || (nav.on && nav.at === i)), p = !!o.primary && !off;
     U.rr(x, y, w, h, 5); ctx.fillStyle = p ? (hot ? '#f0cb78' : '#cfa552') : hot ? '#4a3a22' : off ? 'rgba(30,27,32,0.7)' : '#241f22'; ctx.fill();
     U.rr(x + 0.5, y + 0.5, w - 1, h - 1, 5); ctx.lineWidth = hot ? 2 : 1.2; ctx.strokeStyle = p ? '#fbe4a8' : off ? 'rgba(201,162,74,0.22)' : hot ? '#f0cb78' : 'rgba(201,162,74,0.62)'; ctx.stroke();
@@ -35,7 +35,7 @@ export function skin(D: DeepAPI): Skinned {
   S.fit = (t, x, y, w, z, col, font = F, weight = 500, align = 'left') => { z = size(z); ctx.font = `${weight} ${z}px ${font}`; if (ctx.measureText(t).width > w) { while (t.length > 1 && ctx.measureText(t + '…').width > w) t = t.slice(0, -1); t = t.trimEnd() + '…'; } U.txt(t, x, y, z, col, align, font, weight); };
   S.begin = () => {
     const P = D.Input.pressed; nav.last = nav.list; nav.list = []; nav.press = false; if (!nav.on) { nav.at = -1; return; }
-    const d = P['ArrowDown'] ? [0, 1] : P['ArrowUp'] ? [0, -1] : P['ArrowRight'] ? [1, 0] : P['ArrowLeft'] ? [-1, 0] : null; if (d) nav.at = step(nav.last, nav.at, d[0], d[1]); if (nav.at >= nav.last.length) nav.at = nav.last.length - 1; nav.press = nav.at >= 0 && !!(P['Enter'] || P['Space'] || P['KeyE']); if (nav.press) P['Enter'] = P['Space'] = P['KeyE'] = false; nav.on = false;
+    const d = P['ArrowDown'] ? [0, 1] : P['ArrowUp'] ? [0, -1] : P['ArrowRight'] ? [1, 0] : P['ArrowLeft'] ? [-1, 0] : null; if (d) nav.at = nav.at < 0 ? Math.min(nav.first, nav.last.length - 1) : step(nav.last, nav.at, d[0], d[1]); nav.first = 0; if (nav.at >= nav.last.length) nav.at = nav.last.length - 1; nav.press = nav.at >= 0 && !!(P['Enter'] || P['Space'] || P['KeyE']); if (nav.press) P['Enter'] = P['Space'] = P['KeyE'] = false; nav.on = false;
   };
   return S;
 }

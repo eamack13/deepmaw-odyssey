@@ -16,7 +16,8 @@ import { INN, innFront, innRoom } from './inn';
 import * as C from './corners';
 import { KIT } from './houses';
 import { Ball } from './ball';
-import { square, STANDING } from './square';
+import { REGULARS, type RegId } from './regulars';
+import { SCENES2, square, STANDING } from './square';
 import { market, STALLS } from './market';
 import { bureauHall, bureauOut } from './office';
 import { Mason, P } from './mason';
@@ -132,9 +133,9 @@ export class VeyPlaza extends Plaza {
   }
   /** the Tide Gate: burning in the water at the end of the Steps */
   private gateOut() {
-    const S = this.scene, g = new THREE.Group(), st = new THREE.MeshStandardMaterial({ color: 0x9a958a, roughness: 0.9 }), top = new THREE.TorusGeometry(3.1, 0.55, 10, 40, Math.PI); for (const x of [-3.1, 3.1]) { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.8, 9, 16), st); p.position.set(x, 2, 0); g.add(p); } const a = new THREE.Mesh(top, st); a.position.y = 6.4; g.add(a);
-    const pane = new THREE.Shape(); pane.moveTo(-2.6, -2.4); pane.lineTo(2.6, -2.4); pane.lineTo(2.6, 6.4); pane.absarc(0, 6.4, 2.6, 0, Math.PI, false); pane.lineTo(-2.6, -2.4); const pg = new THREE.ShapeGeometry(pane, 24), uv = pg.getAttribute('uv') as THREE.BufferAttribute, p = pg.getAttribute('position'); for (let i = 0; i < uv.count; i++) uv.setXY(i, p.getX(i) / 9 + 0.5, (p.getY(i) - 3) / 12 + 0.5);
-    const portal = new THREE.Mesh(pg, new THREE.MeshBasicMaterial({ map: K.portalTex(), transparent: true, opacity: 0.88, side: THREE.DoubleSide })); g.add(portal); const glow = new THREE.Sprite(K.M.glow(0x7fe3ff, 0.55)); glow.scale.set(11, 12, 1); glow.position.y = 4; g.add(glow);
+    const S = this.scene, g = new THREE.Group(), z = HERE.gate.z; C.tideGate(this.M, this.glow, z);
+    const pane = new THREE.Shape(); pane.moveTo(-2.7, -1.4); pane.lineTo(2.7, -1.4); pane.lineTo(2.7, 5.4); pane.absarc(0, 5.4, 2.7, 0, Math.PI, false); pane.lineTo(-2.7, -1.4); const pg = new THREE.ShapeGeometry(pane, 24), uv = pg.getAttribute('uv') as THREE.BufferAttribute, p = pg.getAttribute('position'); for (let i = 0; i < uv.count; i++) uv.setXY(i, p.getX(i) / 7.6 + 0.5, (p.getY(i) - 3.9) / 9 + 0.5);
+    const portal = new THREE.Mesh(pg, Object.assign(C.veil(0x1272a8), { map: new THREE.Texture() })); g.add(portal); const glow = new THREE.Sprite(K.M.glow(0x3fa8e0, 0.2)); glow.scale.set(12, 13, 1); glow.position.y = 4; g.add(glow);
     g.userData.portal = portal; g.position.set(0, 0.2, HERE.gate.z); S.add(g); this.gate = g; this.gateLight = HERE.gate.z - 4; this.spot('tidegate', 0, -0.75, 34.4, 2.2, 'The Tide Gate — down into the Deep'); g.traverse((o) => { Object.assign(o.userData, { kind: 'lm', id: 'tidegate' }); this.pickables.push(o); });
   }
   /** one post for each lamp. The fourteenth has no glass, and nobody says why */
@@ -199,19 +200,31 @@ export class VeyPlaza extends Plaza {
     this.ripples.visible = this.beamPool.visible = false; for (const m of this.mist) m.visible = false; // the stone itself does all this now
     this.stillShadows(); this.takeLight(); return this.crowd.load(S).then((v) => { this.takeLight(); return v; });
   }
+  private regs: { s: ReturnType<typeof person>; v: THREE.Vector3 }[] = [];
+  private regular(id: RegId, s: ReturnType<typeof person>, r: number) { this.spot('r_' + id, s.x, s.y - G, s.z, r, REGULARS[id].label); return this.spots[this.spots.length - 1].pos; }
+  /** things in the inn you can put a hand on */
+  private inThings() {
+    const U1 = INN.up, at = (id: string, x: number, y: number, z: number, r: number, label: string, w = 0.9, h = 1.1, d = 0.9) => { this.hitBox(x, G + y + h / 2, z, w, h, d, id); this.spot(id, x, y, z, r, label); };
+    at('dog', -20.9, 0, 17.6, 1.3, 'The dog', 1, 0.5, 0.9); at('piano', INN.piano[0], 0, INN.piano[1] - 0.3, 1.2, 'The piano: keys 1 to 8', 1.6, 1.3, 0.7); at('windowseat', INN.seat[0], 0, INN.seat[1], 1, 'The window seat', 0.7, 0.7, 3); at('mirror', INN.mirror[0], U1, INN.mirror[1] + 0.3, 1.1, 'The mirror', 1.2, 2, 0.5); at('deeds', INN.shelf[0], U1, INN.shelf[1], 1.0, 'Your shelf', 0.4, 2.2, 1.9); at('yourbed', INN.bed[0] - 0.3, U1, INN.bed[1] - 0.6, 1.1, 'Your bed', 1.4, 0.8, 2.1); at('upwindow', INN.window[0] - 0.3, U1, INN.window[1] + 0.4, 1, 'Your window', 0.4, 2, 1.5); at('spyglass', SCENES2.glass[0], 0, SCENES2.glass[1], 1.2, 'A telescope', 0.8, 1.6, 0.8);
+  }
   override readonly crowd = new Folk(); private staff: { s: ReturnType<typeof person>; from: number }[] = [];
   protected override peopleOut() {
+    this.inThings();
     this.crowd.dry = (x, y, z) => this.glow.dry(x, y - G, z);
     this.rounds.forEach(({ path, n }, r) => { for (let i = 0; i < n; i++) { const at = Math.floor((i / n) * path.length), a = path[(at + path.length - 1) % path.length], b = path[at], k = (i * 0.37) % 1; this.crowd.add({ ...person(a[0] + (b[0] - a[0]) * k, G, a[1] + (b[1] - a[1]) * k, 0, 101 + r * 23 + i, undefined, path), at }); } });
     for (const [x, z, h, n] of [[-13.6, 21.4, 1.4, 81], [-13.4, 18.4, 1.9, 82], [-23.45, 20.9, -1.6, 83], [-22.2, 18.9, 2.6, 84], [29, 8.4, 0.4, 85], [40.2, 6.6, 2.4, 86]]) this.crowd.add(person(x, G, z, h, n));
-    for (const [x, z, h, n] of STANDING) this.crowd.add(person(x, G, z, h, n)); this.crowd.add(person(7.5, G, 17.7, -0.7, 12, LOOK.shawl), person(9.2, G, 1.75, 0.35, 14, LOOK.lad));
+    for (const [x, z, h, n] of STANDING) this.crowd.add(person(x, G, z, h, n)); this.crowd.add(person(7.5, G, 17.7, -0.7, 12, LOOK.shawl), person(9.2, G, 1.75, 0.35, 14, LOOK.tall));
     // the regulars: always there, always themselves
-    this.crowd.add(person(INN.keeper[0], G, INN.keeper[1], Math.PI / 2, 7, LOOK.shawl), person(6.9, G, 6.2, -0.6, 9, LOOK.lad), person(-24.2, G - 0.6, 28.4, 0.4, 5, LOOK.oilskin));
+    const reg = (id: RegId, s: ReturnType<typeof person>, r = 1.7) => { this.crowd.add(s); this.regs.push({ s, v: this.regular(id, s, r) }); };
+    reg('bess', person(INN.keeper[0], G, INN.keeper[1], Math.PI / 2, 7, LOOK.shawl), 2.1); reg('fathom', person(-24.2, G - 0.6, 28.4, 0.4, 5, LOOK.oilskin));
+    reg('nib', { ...person(6.4, G, 6.4, 0, 9, LOOK.lad, [[6.2, 7], [5.2, 13.4], [6, 24.6], [-2, 27], [-10.6, 24.6], [-11, 10], [-6.2, 9.4], [-1, 11.6]]), size: 0.8 }); reg('tuppence', { ...person(7.6, G, 3.4, -0.4, 21, LOOK.lad, [[7.6, 4.4], [6.4, 10.4], [1.6, 15.6], [3, 22.6], [7, 16.4], [8.2, 9]]), size: 0.86, tint: 0x9a5a44 });
+    { const q = STALLS.find((k) => k.id === 'bread')!; reg('oat', person(q.x, G, street(q.x) + q.side * 3.75, Math.PI, 31 + q.x * 3, LOOK.shawl), 3); }
     // and somebody behind every stall that's open
-    for (const q of STALLS) this.staff.push({ s: person(q.x, G, street(q.x) + q.side * 3.75, q.side > 0 ? Math.PI : 0, 31 + q.x * 3, q.id === 'fish' || q.id === 'eels' ? LOOK.oilskin : q.id === 'bread' ? LOOK.shawl : q.id === 'hats' ? LOOK.tall : undefined), from: q.from });
+    for (const q of STALLS) if (q.id !== 'bread') this.staff.push({ s: person(q.x, G, street(q.x) + q.side * 3.75, q.side > 0 ? Math.PI : 0, 31 + q.x * 3, q.id === 'fish' || q.id === 'eels' ? LOOK.oilskin : q.id === 'bread' ? LOOK.shawl : q.id === 'hats' ? LOOK.tall : undefined), from: q.from });
   }
   protected override setting() { super.setting(); this.world.respawn = [0, 27]; this.world.killY = HERE.sea - 1.1; }
   override render(o: Parameters<Plaza['render']>[0]) {
+    for (const q of this.regs) q.v.set(q.s.x, q.s.y, q.s.z);
     if (this.glow.bake(o.lit)) this.nearAt = 9; this.light(o);
     const lit = o.doors ?? o.lit; for (const w of this.ways.values()) { const hid = w.hidden?.() ?? false, on = w.open(lit); w.group.visible = !hid; w.glow.visible = on; if (w.pane) (w.pane.material as THREE.ShaderMaterial).uniforms.on.value = on ? 1 : 0; }
     if (this.staff.length) this.staff = this.staff.filter((q) => { if (lit >= q.from) this.crowd.add(q.s); return lit < q.from; });
