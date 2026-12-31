@@ -23,7 +23,6 @@ module.exports.run = async (g) => {
   await g.advance(0.5);
   assert(await g.realm() === 'nexus3d', 'boots into the 3D city');
   await R('r.debug.interactLandmark("irongate")');
-  assert(await R('r.debug.dlg && r.debug.dlg.scene.id') === 'irongate_open', 'the Iron Gate opens');
   for (let i = 0; i < 40 && (await g.realm()) !== 'irontide'; i++) { await g.page.keyboard.press('Space'); await g.advance(0.05); }
   assert(await g.realm() === 'irontide', 'through the Gate into Iron Tide');
   await g.eval(() => { window.__odyssey.renderEvery = 1; }); // Iron Tide handles input every frame

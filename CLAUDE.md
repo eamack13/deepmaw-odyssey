@@ -47,7 +47,6 @@ Change only this game's own files:
 - `tests/e2e/scenarios/26-driving.cjs`
 - `tests/e2e/scenarios/27-armour.cjs`
 - `tests/e2e/scenarios/28-real-machines.cjs`
-- `tests/e2e/scenarios/29-fairness.cjs`
 - `tests/e2e/scenarios/30-edges.cjs`
 - `tests/e2e/scenarios/47-gun-and-wall.cjs`
 - `tests/e2e/scenarios/48-buttons.cjs`

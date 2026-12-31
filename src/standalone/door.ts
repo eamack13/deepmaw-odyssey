@@ -7,11 +7,11 @@ import FULL from './full-save.txt?raw';
 import { ALONE } from './where';
 
 export function newGame() { const s = freshState(); Object.assign(s.odyssey, { revealed: ALONE.id !== 'deep', name: 'Diver', lampsLit: ALONE.lamps }); return s; }
-export const doorRealm = (id: RealmId, play: RealmId) => (game: Game): Realm => {
+export const doorRealm = (id: RealmId, play: RealmId) => (game: Game): Realm & { debug: unknown } => {
   const D = game.deep, go = () => game.travel(play); let t = 0;
   const begin = (s: ReturnType<typeof newGame>) => { (game as unknown as { replaceState(s: unknown): void }).replaceState(s); game.save(true); go(); };
   return {
-    id, dim: '2d', world: 'nexus', enter() { t = 0; }, exit: () => ({}), update(dt) { t += dt; },
+    id, dim: '2d', world: 'nexus', enter() { t = 0; }, exit: () => ({}), debug: { interactLandmark: go }, update(dt) { t += dt; },
     render() {
       const V = D.V, x = V.w / 2, y = V.h * 0.34; D.ui.menuBackdrop(t, 0.6);
       D.ui.txt(ALONE.name, x, y, 44, '#f2fbff', 'center', D.util.FONT_T, 800); D.ui.txt('on its own, for working on', x, y + 42, 16, 'rgba(210,235,255,0.7)', 'center', D.util.FONT_T, 500);
