@@ -9,7 +9,7 @@ import { getGL, showGL, sizeGL } from '../../engine/gl';
 import { instanceKit } from '../../engine/kit';
 import { mulberry32 } from '../../engine/rng';
 import type { ZoneDef } from '../../systems/skyward';
-import { LOOKS, PersonModel } from '../nexus/personModel';
+import { LOOKS, PersonModel } from './own/nexus-personModel';
 import { Clouds, MAX_SHORES, makeSky, Sea, seaHeight, skyPuffs, type Puff } from './air';
 import { BOSS_SIZE, bossTexture } from './bossShapes';
 import { animateCraft, buildCraft, pageTexture, scarfT, type Craft, type Ups } from './craft';

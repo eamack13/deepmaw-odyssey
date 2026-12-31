@@ -1,5 +1,5 @@
 // Shared UI pieces for the Nexus: wrapped text with a typewriter, gothic panels, title cards.
-import type { DeepAPI } from '../deep/types';
+import type { DeepAPI } from '../../deep/types';
 
 export const FONT_G = '"Cormorant Garamond", "Fraunces", Georgia, serif';
 export const FONT_M = '"IBM Plex Mono", ui-monospace, monospace';

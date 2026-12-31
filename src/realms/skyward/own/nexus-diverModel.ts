@@ -8,9 +8,9 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import bodyUrl from '../../assets/models/char/body.glb?url';
-import animUrl from '../../assets/models/char/anims.glb?url';
-import { mulberry32 } from '../../engine/rng';
+import bodyUrl from '../../../assets/models/char/body.glb?url';
+import animUrl from '../../../assets/models/char/anims.glb?url';
+import { mulberry32 } from '../../../engine/rng';
 
 export interface DiverLook { suit: string; brass: string; fish: string; fishDark: string; belly: string; feathers: number; iron: number; moss: number; salt: number }
 export const DEFAULT_LOOK: DiverLook = { suit: '#5a6a5e', brass: '#c9a24a', fish: '#3fb1c2', fishDark: '#1f5d8a', belly: '#e6f7f1', feathers: 0, iron: 0, moss: 0, salt: 0.1 };
@@ -395,9 +395,9 @@ export class DiverModel {
   }
 }
 
-import type { GameState } from '../../state/gamestate';
-import { portraitSpec, worldWeights } from '../../portrait/spec';
-import { worn } from '../../systems/wardrobe';
+import type { GameState } from '../../../state/gamestate';
+import { portraitSpec, worldWeights } from '../../../portrait/spec';
+import { worn } from '../../../systems/wardrobe';
 /** the 3D suit's look, from the same numbers that paint the Portrait */
 export function diverLook(s: GameState): DiverLook {
   const p = portraitSpec(s), w = worldWeights(s);

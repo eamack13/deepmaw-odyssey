@@ -14,7 +14,7 @@ export const doorRealm = (id: RealmId, play: RealmId) => (game: Game): Realm & {
     id, dim: '2d', world: 'nexus', enter() { t = 0; }, exit: () => ({}), debug: { interactLandmark: go }, update(dt) { t += dt; },
     render() {
       const V = D.V, x = V.w / 2, y = V.h * 0.34; D.ui.menuBackdrop(t, 0.6);
-      D.ui.txt(ALONE.name, x, y, 44, '#f2fbff', 'center', D.util.FONT_T, 800); D.ui.txt('on its own, for working on', x, y + 42, 16, 'rgba(210,235,255,0.7)', 'center', D.util.FONT_T, 500);
+      D.ui.txt(ALONE.name, x, y, 44, '#f2fbff', 'center', D.util.FONT_T, 800); D.ui.txt('one game, all by itself', x, y + 42, 16, 'rgba(210,235,255,0.7)', 'center', D.util.FONT_T, 500);
       if (D.ui.button(x - 150, y + 90, 300, 58, 'Play', { primary: true, size: 22 }) || D.Input.pressed['Enter']) return go();
       if (D.ui.button(x - 150, y + 162, 300, 46, 'A new game', { size: 17 })) return begin(newGame());
       if (D.ui.button(x - 150, y + 220, 300, 46, 'Everything unlocked', { size: 17 })) begin(importCode(FULL.trim()));

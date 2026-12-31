@@ -5,18 +5,18 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
-import bodyFUrl from '../../assets/models/char/body_f.glb?url';
-import animUrl from '../../assets/models/char/anims.glb?url';
-import hairSimpleUrl from '../../assets/models/char/hair_simpleparted.glb?url';
-import hairLongUrl from '../../assets/models/char/hair_long.glb?url';
-import hairBunsUrl from '../../assets/models/char/hair_buns.glb?url';
-import skinUrl from '../../assets/textures/char/skin_f.jpg?url';
-import skinNUrl from '../../assets/textures/char/skin_f_normal.jpg?url';
-import hair1Url from '../../assets/textures/char/hair.jpg?url';
-import hair2Url from '../../assets/textures/char/hair2.jpg?url';
-import eyeUrl from '../../assets/textures/char/eye.jpg?url';
-import { softTex } from './kit3d';
-import { canvasTex, smoothSuit, brassRough, mergePerBone } from './diverModel';
+import bodyFUrl from '../../../assets/models/char/body_f.glb?url';
+import animUrl from '../../../assets/models/char/anims.glb?url';
+import hairSimpleUrl from '../../../assets/models/char/hair_simpleparted.glb?url';
+import hairLongUrl from '../../../assets/models/char/hair_long.glb?url';
+import hairBunsUrl from '../../../assets/models/char/hair_buns.glb?url';
+import skinUrl from '../../../assets/textures/char/skin_f.jpg?url';
+import skinNUrl from '../../../assets/textures/char/skin_f_normal.jpg?url';
+import hair1Url from '../../../assets/textures/char/hair.jpg?url';
+import hair2Url from '../../../assets/textures/char/hair2.jpg?url';
+import eyeUrl from '../../../assets/textures/char/eye.jpg?url';
+import { softTex } from './nexus-kit3d';
+import { canvasTex, smoothSuit, brassRough, mergePerBone } from './nexus-diverModel';
 
 export interface PersonSpec {
   hair: 'simpleparted' | 'long' | 'buns';

@@ -3,8 +3,8 @@
 // 1 unit = 1 metre. The Diver is ~1.8 m tall; the Lighthouse ~34 m.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { stoneMat, texBox } from '../../engine/kit';
-import { mulberry32 } from '../../engine/rng';
+import { stoneMat, texBox } from '../../../engine/kit';
+import { mulberry32 } from '../../../engine/rng';
 
 const TAU = Math.PI * 2;
 
