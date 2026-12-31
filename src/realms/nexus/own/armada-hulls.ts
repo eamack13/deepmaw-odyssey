@@ -2,11 +2,11 @@
 // with the guns kept apart so they can turn. No real ship is copied, and none flies a real flag. (+z is the bow, +x is port.)
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { mulberry32 } from '../../engine/rng';
-import { SHIPS, type ShipType } from '../../systems/armada/ships';
-import { DECK_Y, TURRET_AT } from '../../systems/armada/deck';
-import { steel, type Steel } from './steel';
-import { dye, M4 } from '../rush/fair';
+import { mulberry32 } from '../../../engine/rng';
+import { SHIPS, type ShipType } from '../../../systems/armada/ships';
+import { DECK_Y, TURRET_AT } from '../../../systems/armada/deck';
+import { steel, type Steel } from './armada-steel';
+import { dye, M4 } from './rush-fair';
 
 type Geo = THREE.BufferGeometry;
 export interface Turret { group: THREE.Group; barrels: THREE.Mesh; at: THREE.Vector3; /** which way it rests, radians */ rest: number; reach: number; kick: number }

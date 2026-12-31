@@ -3,9 +3,9 @@ import * as THREE from 'three';
 import type { DeepAPI } from '../deep/types';
 import type { GameState } from '../../state/gamestate';
 import { mulberry32 } from '../../engine/rng';
-import { M4, awning, bunting, dye, fuse, paint, sag, signBoard } from '../rush/fair';
-import { Folk as Bird } from '../skyward/nestFolk';
-import { buildNest, loadNest } from '../skyward/nestModels';
+import { M4, awning, bunting, dye, fuse, paint, sag, signBoard } from './own/rush-fair';
+import { Folk as Bird } from './own/skyward-nestFolk';
+import { buildNest, loadNest } from './own/skyward-nestModels';
 import { EraPlace, KEEPER } from './eras';
 
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);

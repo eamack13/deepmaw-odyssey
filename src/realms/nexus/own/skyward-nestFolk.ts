@@ -1,7 +1,7 @@
 // The people of the Nestward Coast, close enough to talk to: the sculpted penguins of tools/assets/nest_models.py,
 // moved by hand (breath, blinks, a glance about, a beak that opens as they speak). Same handles as a Rig.
 import * as THREE from 'three';
-import { buildNest, loadNest, type NestModel } from './nestModels';
+import { buildNest, loadNest, type NestModel } from './skyward-nestModels';
 
 export class Folk {
   readonly group = new THREE.Group(); readonly body = new THREE.Group();

@@ -1,8 +1,8 @@
 // The Armada Pier (docs/worlds/armada.md): the end of the west pier, where a grey launch waits under a signal lamp. Dark until
 // Lamp VIII. Then the lamp winks long, long, short, and far out past the harbour wall a small grey ship winks back.
 import * as THREE from 'three';
-import { buildShip, type ShipModel } from '../armada/hulls';
-import { dye, fuse, M4, signBoard } from '../rush/fair';
+import { buildShip, type ShipModel } from './own/armada-hulls';
+import { dye, fuse, M4, signBoard } from './own/rush-fair';
 
 export const ARMADA_PIER = { x: -21.2, z: 14.9 };
 const CODE = [[0, 0.7], [1.0, 1.7], [2.0, 2.25]]; // long, long, short

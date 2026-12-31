@@ -5,7 +5,7 @@ import { softTex } from '../nexus/kit3d';
 import type { GameState } from '../../state/gamestate';
 import { DiverModel, canvasTex, diverLook } from '../nexus/diverModel';
 import { LOOKS, PersonModel } from '../nexus/personModel';
-import { M4, dye, fuse } from '../rush/fair';
+import { M4, dye, fuse } from './own/rush-fair';
 import { EMPTY, PANES, glass } from './panes';
 import { mayEnd } from './credits';
 

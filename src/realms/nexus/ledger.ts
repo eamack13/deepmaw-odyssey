@@ -5,7 +5,7 @@ import type { GameState } from '../../state/gamestate';
 import { ledgerNames } from '../../story/chapter12';
 import { DiverModel, diverLook } from './diverModel';
 import { LOOKS, PersonModel } from './personModel';
-import { dye, fuse, M4 } from '../rush/fair';
+import { dye, fuse, M4 } from './own/rush-fair';
 
 const PEN = '"Fraunces", Georgia, serif';
 export class LedgerRoom {

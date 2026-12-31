@@ -2,7 +2,7 @@
 // copper dome. Locked until Lamp X. Then the shutter opens, the dome turns to look at something, and over the northern roofs
 // there's a planet about as big as a house, with a tree on it.
 import * as THREE from 'three';
-import { dye, fuse, M4, signBoard } from '../rush/fair';
+import { dye, fuse, M4, signBoard } from './own/rush-fair';
 
 export const OBSERVATORY = { x: -14, z: -31.4 };
 export class Observatory {

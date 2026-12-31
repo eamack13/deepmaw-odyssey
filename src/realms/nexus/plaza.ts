@@ -5,7 +5,7 @@
 // Axes: +x east, -z north (toward the Lighthouse), y up. Plaza surface at y = 0.6.
 import { common } from '../../engine/pace';
 import { RUSH_DOOR, RushDoor } from './rushDoor';
-import { awning } from '../rush/fair';
+import { awning } from './own/rush-fair';
 import { WaitingRoom } from './waitingRoom';
 import { DrownedStreet } from './drownedStreet';
 import { Drain } from './drain';

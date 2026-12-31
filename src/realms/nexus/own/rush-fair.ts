@@ -2,11 +2,11 @@
 // strings of lamps, a crowd that jumps, the sea fog underneath and the Lighthouse behind it all.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { drawHalfShade, getGL, showGL, sizeGL } from '../../engine/gl';
-import { mulberry32 } from '../../engine/rng';
-import { stoneMat, texBox } from '../../engine/kit';
-import { Sky, Sea } from '../nexus/sky';
-import { lighthouse } from '../nexus/kit3d';
+import { drawHalfShade, getGL, showGL, sizeGL } from '../../../engine/gl';
+import { mulberry32 } from '../../../engine/rng';
+import { stoneMat, texBox } from '../../../engine/kit';
+import { Sky, Sea } from '../sky';
+import { lighthouse } from '../kit3d';
 
 export const BUNT = ['#c8584a', '#e8b04a', '#5a9a8a', '#5a7ab8', '#b87aa8'];
 export const mat = (c: THREE.ColorRepresentation, o: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.8, ...o });
