@@ -105,6 +105,7 @@ export class Plaza {
   protected D: DeepAPI;
   lh!: K.LighthouseParts;
   protected camFor = new THREE.Vector3();
+  /** Wren has something to say, and turns to you wherever you are */ protected beckoning = false;
   wren!: K.Figure; painter!: K.Figure; cassius!: K.Figure; brine!: K.Figure;
   diver!: ReturnType<typeof K.diver>;
   /** the rigged, animated Diver (diverModel.ts); the simple one stands in until it has loaded */
@@ -688,7 +689,7 @@ export class Plaza {
     for (const d of this.dust) { d.t -= dt; d.s.position.addScaledVector(d.v, dt); d.v.multiplyScalar(1 - dt * 3); d.s.scale.setScalar(0.3 + (0.6 - d.t) * 1.2); (d.s.material as THREE.SpriteMaterial).opacity = Math.max(0, d.t) * 0.8; if (d.t <= 0) this.scene.remove(d.s); }
     this.dust = this.dust.filter((d) => d.t > 0);
     const me = new THREE.Vector3(o.px, o.py, o.pz);
-    const lookAt = (f: K.Figure, base: number) => { const p = f.group.position; if (this.supper) { const id = f === this.wren ? 'wren' : f === this.cassius ? 'cassius' : f === this.painter ? 'painter' : 'brine'; f.group.rotation.y = LongTable.SEATS[id][2]; return; } const d = Math.hypot(me.x - p.x, me.z - p.z); const id = f === this.wren ? 'wren' : f === this.cassius ? 'cassius' : f === this.painter ? 'painter' : 'brine', want = d < 2.8 || (o.camMode === 'talk' && o.talkWho === id) ? Math.atan2(me.x - p.x, me.z - p.z) : base; f.group.rotation.y += (((want - f.group.rotation.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI) * Math.min(1, dt * 3); };
+    const lookAt = (f: K.Figure, base: number) => { const p = f.group.position; if (this.supper) { const id = f === this.wren ? 'wren' : f === this.cassius ? 'cassius' : f === this.painter ? 'painter' : 'brine'; f.group.rotation.y = LongTable.SEATS[id][2]; return; } const d = Math.hypot(me.x - p.x, me.z - p.z); const id = f === this.wren ? 'wren' : f === this.cassius ? 'cassius' : f === this.painter ? 'painter' : 'brine', want = d < 2.8 || (f === this.wren && this.beckoning) || (o.camMode === 'talk' && o.talkWho === id) ? Math.atan2(me.x - p.x, me.z - p.z) : base; f.group.rotation.y += (((want - f.group.rotation.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI) * Math.min(1, dt * 3); };
     for (const [f, base, i] of [[this.wren, HERE.wren.face, 0], [this.painter, HERE.painter.face, 1], [this.cassius, HERE.cass.face, 2], [this.brine, HERE.brine.face, 3]] as [K.Figure, number, number][]) { f.parts.coat.scale.y = 1 + Math.sin(t * 1.4 + i) * 0.012; f.parts.head.rotation.z = Math.sin(t * 0.7 + i) * 0.05; f.parts.armL.rotation.x = Math.sin(t * 1.1 + i) * 0.05; lookAt(f, base); }
     this.wren.group.visible = o.npcs.wren; this.painter.group.visible = o.npcs.painter; this.cassius.group.visible = o.npcs.cassius;
     this.maraWaits(dt, o.talkWho === 'mara', o.px, o.pz);

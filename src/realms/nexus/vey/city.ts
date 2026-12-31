@@ -98,12 +98,12 @@ export class VeyPlaza extends Plaza {
   private bureau(g: Grey) {
     const t = 0x7d9488, x0 = 22, x1 = 56, z0 = -43, z1 = -25, T = 0.6, h = 9, W = (x: number, z: number, w: number, d: number, y: number, hh: number) => g.box(x, z, w, d, y, hh, t);
     W(39, z0 + T / 2, 34, T, 0, h); W(x0 + T / 2, -34, T, 18, 0, h); W(x1 - T / 2, -34, T, 18, 0, h); W(29.2, z1 - T / 2, 14.4, T, 0, h); W(47.8, z1 - T / 2, 16.4, T, 0, h); W(38, z1 - T / 2, 3.2, T, 6, h - 6); g.box(39, -34, 34, 18, h, 25, t); this.world.box(39, -34, 34, 18, G + h, 90, 'barrier');
-    g.box(39, -38.4, 32.6, 0.8, 0, 1.15, 0x6a4a38); g.box(39, -38.4, 32.6, 0.6, 3.3, h - 3.3, 0x6a4a38); this.world.box(39, -40.4, 33, 3.6, G, G + h);
+    g.box(39, -38.4, 32.6, 0.8, 0, 1.15, 0x6a4a38); g.box(39, -38.4, 32.6, 0.6, 3.3, h - 3.3, 0x6a4a38); this.world.box(39, -40.2, 33, 4.2, G, G + h);
     for (let i = 0; i < 8; i++) g.box(28.5 + i * 3, -38.4, 0.4, 0.7, 1.15, 2.15, 0x5a3c2c, { ghost: true });
     for (const x of [30, 48]) for (const z of [-29.5, -34]) g.round(x, z, 0.5, 0, h, 0x9aa89e); g.box(34, -27.2, 0.7, 0.6, 0, 1.5, 0x9a3a34);
     for (const x of [22.75, 55.25]) g.box(x, -28, 0.3, 1.4, 0, 2.6, 0x7a5a48, { ghost: true });
     this.world.box(42, -32.8, 1.5, 9.6, G, G + 1.9); for (const s of [-1, 1]) g.box(42 + s * 0.7, -32.8, 0.05, 9.4, 0.85, 0.06, 0x7a2430, { ghost: true });
-    this.spot('b_ticket', 34, 0, -28.2, 1.1, 'Take a number'); this.spot('b_queue', 42, 0, -27, 1.2, 'The end of the line'); this.spot('b_window', 40.2, 0, -37.2, 1.0, 'Window 11'); this.spot('b_shut', 33, 0, -37.2, 1.2, 'Window 1'); this.spot('b_appeals', 54.4, 0, -28, 1.0, 'Appeals'); this.spot('b_noentry', 23.6, 0, -28, 1.0, 'No Entry'); this.world.box(23.0, -34, 0.8, 5.2, G, G + 1.9); this.spot('b_file', 23.9, 0, -34, 1.1, 'A drawer, slightly open'); this.hitBox(23, G + 0.9, -34, 1, 1.9, 5, 'b_file');
+    this.spot('b_ticket', 34, 0, -28.2, 1.1, 'Take a number'); this.spot('b_queue', 42, 0, -27, 1.2, 'The end of the line'); this.spot('b_window', 40.2, 0, -37.2, 1.0, 'Window 11'); this.spot('b_shut', 33, 0, -37.2, 1.2, 'Window 1'); this.spot('b_appeals', 54.4, 0, -28, 1.0, 'Appeals'); this.spot('b_noentry', 23.6, 0, -28, 1.0, 'No Entry'); this.world.box(23.0, -34, 0.8, 5.2, G, G + 1.9); for (const z of [-31.6, -34, -36.4]) this.world.box(53.05, z, 0.62, 1.32, G, G + 0.95); this.spot('b_file', 23.9, 0, -34, 1.1, 'A drawer, slightly open'); this.hitBox(23, G + 0.9, -34, 1, 1.9, 5, 'b_file');
     { const M = this.M, c = P('metal', 0x5f6e68, { m: 0.3, r: 1.2 }), h = P('metal', 0xa89a70, { m: 0.8 }); M.at(23, -34, 'office:file'); for (let i = 0; i < 6; i++) { const z = -36.2 + i * 0.88; M.box(22.95, G, z, 0.62, 1.86, 0.84, c, { b: 0.02 }); for (let k = 0; k < 4; k++) { const out = i === 2 && k === 2 ? 0.13 : 0.012; M.box(23.26 + out / 2, G + 0.09 + k * 0.44, z, out + 0.02, 0.4, 0.76, P('metal', i === 2 && k === 2 ? 0x7c8c84 : 0x687870, { m: 0.3, r: 1.1 }), { b: 0.008 }).box(23.3 + out, G + 0.2 + k * 0.44, z, 0.03, 0.03, 0.24, h).box(23.275 + out, G + 0.33 + k * 0.44, z, 0.012, 0.08, 0.2, P('plaster', 0xe4dcc0, { k: 0.3 })); } } M.box(23.33, G + 1.42, -34.44, 0.1, 0.06, 0.6, P('plaster', 0xe8dfc4, { k: 0.3 })); }
     this.crowd.add(person(42, G, -39.6, 0, 11, LOOK.clerk)); for (let k = 0; k < 9; k++) this.crowd.add(person(42 + Math.sin(k * 9) * 0.08, G, -37.1 + k * 1.05, Math.PI, 40 + k, k % 4 === 2 ? undefined : LOOK.clerk));
   }
@@ -182,7 +182,7 @@ export class VeyPlaza extends Plaza {
     const { x, z } = HERE.sky, N = 36, turn = 0.4, tread = (i: number): [number, number, number, number] => { const a = 2.6 + i * turn; return [x + Math.cos(a) * 1.7, 0.3 * (i + 1), z + Math.sin(a) * 1.7, -a]; };
     if (!this.skyStair) {
       const g = new THREE.Group(); C.skyStair(this.M, this.glow, tread); const glow = new THREE.Sprite(K.M.glow(0xfff3c0, 0.7)); glow.scale.set(18, 11, 1); glow.position.set(x, G + 27, z); glow.name = 'sky'; g.add(glow); this.skyStair = g; this.scene.add(g);
-      this.world.disc(x, z, 0.6, -4, 30); for (let i = 0; i < N; i++) { const [a, y, b, ry] = tread(i); this.world.turned(a, b, 2, 0.86, ry, G + y - 0.16, G + y, 'stair'); } const k = this.pickups.find((p) => p.id === 'k7'); this.stairKey = tread(31); if (k) this.placeStairKey();
+      this.world.disc(x, z, 0.6, -4, 30); for (let i = 0; i < N; i++) { const [a, y, b, ry] = tread(i); this.world.turned(a, b, 2, 0.86, ry, G + y - 0.16, G + y, 'stair'); } { const [a, y, b, ry] = tread(N); this.world.turned(a, b, 2, 0.86, ry, G + y - 0.16, G + y + 1, 'thin'); } const k = this.pickups.find((p) => p.id === 'k7'); this.stairKey = tread(31); if (k) this.placeStairKey();
     }
     this.skyStair.getObjectByName('sky')!.visible = open;
   }
@@ -255,10 +255,12 @@ export class VeyPlaza extends Plaza {
   }
   /** a lamp's ready to be lit: she turns to you, and the lantern's suddenly a good deal brighter */ ready2 = false; private beck = 0; private flare: THREE.Sprite | null = null;
   private beckon(o: Parameters<Plaza['render']>[0]) {
-    const w = this.wren.group, k = (this.beck += ((this.ready2 ? 1 : 0) - this.beck) * Math.min(1, o.dt * 2));
-    if (!this.flare) { this.flare = new THREE.Sprite(K.M.glow(0xffc060, 0.9)); this.flare.renderOrder = 7; this.scene.add(this.flare); }
-    let at: THREE.Vector3 | null = null; w.traverse((q) => { if (!at && (q as THREE.Sprite).isSprite) at = q.getWorldPosition(new THREE.Vector3()); }); if (at) this.flare.position.copy(at); else this.flare.position.set(w.position.x + 0.35, G + 1.1, w.position.z + 0.2);
-    const s = (2.6 + 0.35 * Math.sin(o.t * 2.1)) * k; this.flare.scale.set(s, s, 1); this.flare.visible = k > 0.02 && w.visible && !this.eve; if (this.ready2 && !this.eve) { const a = Math.atan2(o.px - w.position.x, o.pz - w.position.z), d = Math.atan2(Math.sin(a - w.rotation.y), Math.cos(a - w.rotation.y)); w.rotation.y += d * Math.min(1, o.dt * 2.5); }
+    const w = this.wren.group, k = (this.beck += ((this.ready2 ? 1 : 0) - this.beck) * Math.min(1, o.dt * 2)); this.beckoning = this.ready2 && !this.eve;
+    if (!this.flare) { const m = K.M.glow(0xffc060, 1); m.color.multiplyScalar(1.6); this.flare = new THREE.Sprite(m); this.flare.renderOrder = 7; this.scene.add(this.flare); }
+    const real = this.people.find((q) => q.id === 'wren')?.model.group, f = this.flare.position; let at: THREE.Object3D | null = null; (real ?? w).traverse((q) => { if (!at && (q as THREE.Sprite).isSprite) at = q; });
+    if (at) (at as THREE.Object3D).getWorldPosition(f); else f.set(w.position.x + 0.35, G + 1.1, w.position.z + 0.2);
+    f.addScaledVector(new THREE.Vector3().subVectors(this.camera.position, f).setY(0).normalize(), 0.45); // in front of her coat and not in it
+    const s = (1.9 + (o.pace === 0 ? 0 : 0.25 * Math.sin(o.t * 2.1))) * k; this.flare.scale.set(s, s, 1); this.flare.visible = k > 0.02 && w.visible && !this.eve;
   }
   protected override setting() { super.setting(); this.world.respawn = [0, 27]; this.world.killY = HERE.sea - 1.1; }
   override render(o: Parameters<Plaza['render']>[0]) {

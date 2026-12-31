@@ -105,7 +105,7 @@ export const stone = () => city ??= cityMat(false); export const propMat = () =>
 
 /** lit rooms behind glass: a painted box for each window, seen from where you stand */
 let panes: THREE.ShaderMaterial | null = null;
-export const glass = () => panes ??= new THREE.ShaderMaterial({ uniforms: { ...U, fogColor: { value: new THREE.Color() }, fogDensity: { value: 0 } }, vertexShader: /* glsl */ `attribute vec4 aR; attribute vec4 aK; attribute vec3 aC; varying vec2 vU; varying vec4 vR, vK; varying vec3 vWP, vN, vC; void main() { vU = uv; vR = aR; vK = aK; vC = aC; vN = normal; vWP = (modelMatrix * vec4(position, 1.)).xyz; gl_Position = projectionMatrix * viewMatrix * vec4(vWP, 1.); }`,
+export const glass = () => panes ??= new THREE.ShaderMaterial({ polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2, uniforms: { ...U, fogColor: { value: new THREE.Color() }, fogDensity: { value: 0 } }, vertexShader: /* glsl */ `attribute vec4 aR; attribute vec4 aK; attribute vec3 aC; varying vec2 vU; varying vec4 vR, vK; varying vec3 vWP, vN, vC; void main() { vU = uv; vR = aR; vK = aK; vC = aC; vN = normal; vWP = (modelMatrix * vec4(position, 1.)).xyz; gl_Position = projectionMatrix * viewMatrix * vec4(vWP, 1.); }`,
   fragmentShader: /* glsl */ `varying vec2 vU; varying vec4 vR, vK; varying vec3 vN, vC; uniform vec3 fogColor; uniform float fogDensity, uLit; ${HEAD}
 void main() { vec3 V = normalize(vWP - cameraPosition), n = normalize(vN), t = normalize(cross(vec3(0., 1., 0.), n)); vec3 r = vec3(dot(V, t), V.y, max(-dot(V, n), .03)); vec2 sz = vR.xy; float seed = vR.z, dep = vK.x; vec3 p = vec3(vU * sz, 0.);
   // drops running down the glass, and the bars
