@@ -208,6 +208,14 @@ export class VeyPlaza extends Plaza {
   private states: { m: THREE.Mesh; from: number; open: boolean }[] = [];
   private byLamp(l: THREE.Mesh[]) { for (const m of l) { const q = /(stall|wires):(\w+):(open|shut)/.exec(m.name) ?? (m.name === 'glass' ? null : null); if (q) this.states.push({ m, open: q[3] === 'open', from: q[1] === 'wires' ? +q[2] : STALLS.find((s) => s.id === q[2])!.from }); } }
   /** small things are only drawn from near enough to see them, and a room only from near its door */
+  /** the small things nobody could make out from there: notes, keys, somebody's buttons. They go by layer, because whoever owns them decides if they're visible */
+  private specks: { l: THREE.Object3D[]; at: THREE.Vector3; far: number; on: boolean }[] = []; private counted = new Set<string>();
+  private far(k: number) {
+    if (!this.counted.has('k')) { this.counted.add('k'); for (const q of this.pickups) { const l: THREE.Object3D[] = []; q.obj.traverse((o) => l.push(o)); this.specks.push({ l, at: q.pos, far: 26, on: true }); } for (const n of this.scene.children.filter((q) => /^note\b/.test(q.name))) { const l: THREE.Object3D[] = []; n.traverse((o) => l.push(o)); this.specks.push({ l, at: n.position, far: 26, on: true }); } }
+    for (const p of this.people) if (p.model.ready && !this.counted.has(p.id)) { this.counted.add(p.id); const s: THREE.Object3D[] = [], m: THREE.Object3D[] = [], v = new THREE.Vector3(); p.model.group.updateMatrixWorld(true); p.model.group.traverse((o) => { const q = o as THREE.Mesh; if (!q.isMesh || (q as THREE.SkinnedMesh).isSkinnedMesh || q.userData.kind) return; q.geometry.computeBoundingSphere(); const r = q.geometry.boundingSphere!.radius * q.getWorldScale(v).x; if (r < 0.08) s.push(q); else if (r < 0.17) m.push(q); }); this.specks.push({ l: s, at: p.model.group.position, far: 11, on: true }, { l: m, at: p.model.group.position, far: 20, on: true }); }
+    const c = this.camPos; for (const q of this.specks) { const on = Math.hypot(q.at.x - c.x, q.at.y - c.y, q.at.z - c.z) < q.far * k; if (on !== q.on) { q.on = on; for (const o of q.l) if (on) o.layers.enable(0); else o.layers.disable(0); } }
+  }
+  protected override inView(p: THREE.Vector3, r: number) { return p.distanceTo(this.camera.position) < (this.quality === 'high' ? 60 : 44) && super.inView(p, r); }
   private close: { m: THREE.Mesh; x: number; z: number; far: number }[] = [];
   private nearby(l: THREE.Mesh[]) { for (const m of l) { const room = /:(innroom|innup)$/.test(m.name); if (!room && !/^props:/.test(m.name)) continue; m.geometry.computeBoundingSphere(); const b = m.geometry.boundingSphere!; this.close.push({ m, x: b.center.x, z: b.center.z, far: room ? 19 : b.radius + 30 }); } }
   /** people and things that came with materials of their own take the city's light too */
@@ -268,7 +276,7 @@ export class VeyPlaza extends Plaza {
     if (this.glow.bake(o.lit)) this.nearAt = 9; this.light(o);
     const lit = o.doors ?? o.lit; for (const w of this.ways.values()) { const hid = w.hidden?.() ?? false, on = w.open(lit); w.group.visible = !hid; w.glow.visible = on; if (w.pane) (w.pane.material as THREE.ShaderMaterial).uniforms.on.value = on ? 1 : 0; }
     if (this.staff.length) this.staff = this.staff.filter((q) => { if (lit >= q.from) this.crowd.add(q.s); return lit < q.from; });
-    { const c = this.camPos, k = this.shadeDue > 0 ? 9 : this.quality === 'low' ? 0.7 : this.quality === 'high' ? 1.6 : 1; for (const q of this.close) q.m.visible = Math.hypot(q.x - c.x, q.z - c.z) < q.far * k; }
+    { const c = this.camPos, k = this.shadeDue > 0 ? 9 : this.quality === 'low' ? 0.7 : this.quality === 'high' ? 1.6 : 1; for (const q of this.close) q.m.visible = Math.hypot(q.x - c.x, q.z - c.z) < q.far * k; this.far(k); }
     this.turnings(lit, o.t); this.beckon(o); for (const q of this.states) q.m.visible = (lit >= q.from) === q.open; for (const a of this.afloat) { a.g.rotation.z = Math.sin(o.t * 0.9 + a.k) * 0.035; a.g.rotation.x = Math.sin(o.t * 0.7 + a.k * 2) * 0.03; a.g.position.y = a.y + this.sea.mesh.position.y - HERE.sea + Math.sin(o.t * 0.8 + a.k) * 0.05; }
     if (this.ball) this.wetBall(this.ball.draw(this.scene)); super.render(o);
   }
