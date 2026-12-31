@@ -1,0 +1,12 @@
+[
+ "src/realms/deep/",
+ "tests/unit/kept.test.ts",
+ "tests/e2e/scenarios/03-crab-regression.cjs",
+ "tests/e2e/scenarios/04-deep-regression.cjs",
+ "tests/e2e/scenarios/35-dark-dives.cjs",
+ "tests/e2e/scenarios/38-turned-deep.cjs",
+ "tests/e2e/scenarios/40-kept-promises.cjs",
+ "src/main.ts",
+ "src/standalone/",
+ "src/assets/deep/"
+]
