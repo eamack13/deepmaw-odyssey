@@ -1,7 +1,7 @@
 // The way up to the Rush (docs/worlds/rush.md): a striped arch on the Market's east quay, a plank stair out over the
 // water to a tent door, and behind it, over the roofs, the big wheel. Dark until Lamp V; then every bulb in it is lit.
 import * as THREE from 'three';
-import { awning, type BulbAt, Bulbs, bunting, dye, fairArch, fuse, M4, sag, signBoard, Wheel } from '../rush/fair';
+import { awning, type BulbAt, Bulbs, bunting, dye, fairArch, fuse, M4, sag, signBoard, Wheel } from './own/rush-fair';
 
 export const RUSH_DOOR = { x: 53.9, z: 13.5 };
 export class RushDoor {

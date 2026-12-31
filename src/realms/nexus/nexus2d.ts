@@ -25,7 +25,7 @@ import { CHAPTER8 } from '../../story/chapter8';
 import { CHAPTER5 } from '../../story/chapter5';
 import { BUREAU } from '../../story/bureau';
 import { MYSTERY } from '../../story/mystery';
-import { drawPenguin } from '../skyward/art';
+import { drawPenguin } from './own/skyward-art';
 import { MARKET, JAR_LINES } from '../../story/market';
 import { DialogueRunner, applyEffects, questName, resolve, type Scene } from '../../story/dialogue';
 import { FACETS } from '../../story/facets';

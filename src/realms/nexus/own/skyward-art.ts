@@ -1,6 +1,6 @@
 // Skyward's art: puffy, felt-stitched, cartoon-bright. Penguins are an original design: round, slate-blue
 // backs (never pure black), cream bellies, coral beaks, a single curl of a crest.
-import type { DeepAPI } from '../deep/types';
+import type { DeepAPI } from '../../deep/types';
 
 const TAU = Math.PI * 2;
 

@@ -7,7 +7,7 @@ import { BEND } from '../../refraction/bends';
 import { slipsFor } from '../../refraction/gossip';
 import { UNIT, echoAt, echoFor, keepEcho, Recorder, type Pt } from '../../refraction/echo';
 import { MISSING } from '../../refraction/frames';
-import { M4, dye, fuse } from '../rush/fair';
+import { M4, dye, fuse } from './own/rush-fair';
 import { DiverModel, canvasTex, diverLook } from './diverModel';
 import { softTex } from './kit3d';
 import type { Plaza } from './plaza';

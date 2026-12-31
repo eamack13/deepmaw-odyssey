@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import atlasUrl from '../../../assets/textures/iron/foliage.webp?url';
-import { mulberry } from './terrain';
+import { mulberry } from './irontide-war-terrain';
 
 type V3 = THREE.Vector3; const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0);
 const COLS = 4, ROWS = 2, CUT = 0.5;

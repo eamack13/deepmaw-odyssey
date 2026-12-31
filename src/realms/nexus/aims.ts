@@ -11,7 +11,7 @@ import { VERBS } from '../../refraction/frames';
 import * as K from './kit3d';
 import { GROUND_Y, type Plaza } from './plaza';
 import type { Body } from '../../engine/thirdPerson';
-import { M4, dye, fuse } from '../rush/fair';
+import { M4, dye, fuse } from './own/rush-fair';
 
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 export const FIRSTS = 3, SITS_NEED = 5, APART = 9, HANDS = 34, GUST = { every: 11, warn: 2.4, blow: 1.6 };

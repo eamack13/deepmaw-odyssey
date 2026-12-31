@@ -2,7 +2,7 @@
 // and diving back down; guns, homing missiles and bombs that keep the plane's speed and fall in an arc, with a
 // bomb-impact predictor; AI pilots who dogfight. Pure maths on THREE vectors, so it runs in Node tests.
 import * as THREE from 'three';
-import { G, PROJ, intercept } from './ballistics';
+import { G, PROJ, intercept } from './irontide-war-ballistics';
 
 const X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1);
 /** g: how many g to pull (1 holds level); roll -1..1; yaw -1..1 (rudder); throttle 0..1 */

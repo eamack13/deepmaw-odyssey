@@ -3,10 +3,10 @@
 import * as THREE from 'three';
 import type { GameState } from '../../state/gamestate';
 import { asked, guests } from '../../story/facets';
-import { M4, awning, dye, fuse, paint, signBoard } from '../rush/fair';
+import { M4, awning, dye, fuse, paint, signBoard } from './own/rush-fair';
 import { heronBody } from '../refraction/eras';
-import { Folk } from '../skyward/nestFolk';
-import { buildNest, loadNest } from '../skyward/nestModels';
+import { Folk } from './own/skyward-nestFolk';
+import { buildNest, loadNest } from './own/skyward-nestModels';
 import { canvasTex } from './diverModel';
 
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);

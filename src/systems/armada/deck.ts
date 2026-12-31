@@ -1,7 +1,7 @@
 // The paper plane at sea: off the catapult, sixty seconds of ink, bombs, flak you can see coming, and home onto a moving deck.
 // It is Iron Tide's aircraft, flown the same way. It can't be lost: out of ink, it folds itself and comes back.
 import * as THREE from 'three';
-import { Aircraft, flyTo } from '../../realms/irontide/war/plane';
+import { Aircraft, flyTo } from '../../realms/armada/own/irontide-war-plane';
 import type { Battle, Cmd, Ship } from './sim';
 import { rad, wrap } from './ships';
 
