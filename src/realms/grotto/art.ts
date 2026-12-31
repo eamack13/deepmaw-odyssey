@@ -1,4 +1,4 @@
-// The Still Grotto's art: soft, round, bioluminescent. Turtles are drawn here (the Gardener, and you).
+// The Still Grotto's art: soft, round, bioluminescent. Turtles are drawn here: the Gardener, you, and the small ones.
 import type { DeepAPI } from '../deep/types';
 
 const TAU = Math.PI * 2;
