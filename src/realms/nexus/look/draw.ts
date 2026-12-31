@@ -92,7 +92,7 @@ void main() { int k = int(vS.z * 10. + .5); bool lined = vS.y > .5; vec3 n = nor
   if (y < 2.2 && still > .5) { vec2 ca = vWP.xz * 3.1 + vWP.y * vec2(2.1, -2.7); float c1 = ns(ca + uT * vec2(.5, .33)), c2 = ns(ca * 1.3 - uT * vec2(.4, -.5)); float c = pow(1. - abs(c1 - c2), 9.); float sh = 1. - smoothstep(-.5, 1.1, y); if (pave < .5 && k != 7) col += base * ${v3(C.shallow, 1.0)} * c * sh * .5 * (n.y > .5 ? 0. : 1.); }
   if (vOwn > .5) { float rim = pow(1. - max(dot(n, v), 0.), 3.); col += base * vec3(.30, .38, .55) * rim * .7; }
   if (pave > .5) { // wet slabs: the lamps lie down across them, softly
-    vec3 rn = normalize(mix(vec3(0., 1., 0.), n, .7)), R = reflect(-v, rn); float F = min(.04 + .96 * pow(1. - max(dot(rn, v), 0.), 5.), .5); vec3 add = skyAt(vec3(R.x, max(R.y, .02), R.z)) * .7; vec2 rh = normalize(R.xz + 1e-4); float re = R.y / max(length(R.xz), .001);
+    vec3 rn = normalize(mix(vec3(0., 1., 0.), n, .7)), R = reflect(-v, rn); float F = min(.04 + .96 * pow(1. - max(dot(rn, v), 0.), 5.), .5); vec3 add = min(skyAt(vec3(R.x, max(R.y, .02), R.z)), vec3(.42)) * .7; vec2 rh = normalize(R.xz + 1e-4); float re = R.y / max(length(R.xz), .001);
     for (int i = 0; i < 12; i++) { if (uLP[i].w <= 0.) continue; vec3 L = uLP[i].xyz - vWP; float hd = length(L.xz); if (hd > 30.) continue; vec2 lh = L.xz / max(hd, .01); float cc = dot(rh, lh); if (cc < 0.) continue; float s = rh.x * lh.y - rh.y * lh.x, e = re - L.y / max(hd, .3); add += uLC[i] * exp(-s * s * (70. + hd * 14.) - e * e * 5.) / (1. + hd * hd * .014); }
     col += add * (F + .02) * wet * (.75 + .5 * fine); }
   float g = vS.w > .97 ? 0. : vS.w; col += vC * g * 1.7;
