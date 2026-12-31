@@ -21,3 +21,16 @@ The plan is `hub-build.md`. Newest at the bottom of each part.
 
 ## For Emmet
 Nothing yet.
+
+## Vey on the water, step 1: one corner (docs/hub-canals.md)
+
+`hub-canals.md` now wins over `hub-build.md` and `hub-design-2.md`. Step 1 is behind the menu button **New look: one corner**. Work stops there until Emmet answers.
+
+- **Where it lives:** `src/realms/nexus/look/`, a scene of its own beside the city, so nothing that works now is touched. `palette.ts` is the one file with colours (tested by `hub-palette.test.ts`); `draw.ts` the one material, the windows, the water and the sky; `build.ts` the one house, bridge, bank, boat and stall; `figure.ts` and `strangers.ts` the people; `gore.ts` what J throws about; `corner.ts` puts them together. It is all drawn by the game: no photographs, no new files to download.
+- **The strangers are new models**, not the old crowd in new coats. The plan says to reuse the walk; but the old bodies were half of "smooth plastic people in front of grimy photographs", and shape is what tells people apart from behind. They are turned shapes in the same paint as the walls. No recorded animation: each walk is a handful of numbers.
+- **J and the house rules.** `CLAUDE.md` rule 4 says no gore. Emmet's plan asks for this, in cartoon form, with a setting that turns it to rainbow dust. The plan wins. Still no flashing, no children, nobody with a name.
+- **Bridges rise 1.12 m**, a little more than a low hump, so that a boat with the Diver sitting in it goes under.
+- **The Diver's suit** has lost its blotches here, because nobody else has any.
+- **Dust** is counted already (`odyssey.flags.dust`, absent in old saves). The Portrait, Wren, the Painter and the Bureau's file don't react to it yet: step 2.
+- **Not in the corner yet:** named people who duck, the gull, the other eleven strangers, doors that open, the notes. The settings page belongs to the shared engine, so the blood or rainbow choice is in this game's own menu.
+- **Where it stopped:** step 1 built, tested (`hub-corner`), pictures taken. Next is step 2, in the plan's order: shared materials everywhere, ground and canals, move the buildings, then the people.

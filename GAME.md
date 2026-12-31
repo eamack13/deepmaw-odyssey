@@ -40,6 +40,8 @@ The city is being rebuilt from the ground up. The plan is `docs/hub-build.md`; t
 
 ---
 ## What changed
+**New look: one corner (Vey on the water, step 1).** In the menu inside the game: “New look: one corner”. The edge of Lamp Square, the Grand Canal, two bridges, the first houses of the Row and the mouth of the floating market, all in one style. Run over the bridges, get in the boat (E, or jump), fall in and climb out, and press J. The plan is `docs/hub-canals.md`; how it differs is in `docs/hub-decisions.md`. The rest of the city hasn't changed.
+
 **The new city (being built, switched off by default).** Turn it on with the button on the first screen, or from the menu in the game: “New city (being built)”. The whole of Vey built again from the plan in `docs/hub-build.md`: Lamp Square, the Eighth Step inn, the Market, Studio Row, the Bureau, the Hill and the Archive, the Harbour, the Rush pier and the Observatory. New menus and a drawn map (Tab). An inn with a dog, a piano (keys 1 to 8) and a room of your own whose shelf fills up with what you’ve done. Five regulars who notice where you’ve been. A football. A wheel, a lift with no doors, and a slide from the Archive to the harbour. The Bureau keeps a file on you, and it’s all true. Every lamp from the first to the thirteenth wakes something you can see from the top of the Steps.
 
 ## Decisions

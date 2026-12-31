@@ -44,7 +44,7 @@ void lampAt(vec3 p, out vec3 e, out vec3 d, out float sky) { float y = p.y - ${G
 float beamAt(vec3 p) { vec2 r = p.xz; float d = length(r); r /= max(d, .01); float a = abs(dot(r, uBeam.xy)), s = 1. - a * a; return exp(-s * 900. / (1. + d * .02)) * uBeam.z * smoothstep(5., 12., d) * (.35 + .65 * smoothstep(1., 9., p.y)); }
 `;
 /** light the thing by the city's lamps. `body` is a person or a prop: no puddles on it */
-const LIGHT = (paving: boolean) => /* glsl */ `
+export const LIGHT = (paving: boolean) => /* glsl */ `
 { vec3 E, Dv; float op; vec3 wn = inverseTransformDirection(normal, viewMatrix), wv = normalize(cameraPosition - vWP); lampAt(vWP + wn * .28, E, Dv, op); float wrap = .3 + .85 * max(dot(wn, Dv) * .85 + .12, 0.);
   { float nk = mix(.42, 1., op); reflectedLight.indirectDiffuse *= nk; reflectedLight.indirectSpecular *= mix(.5, 1., op); reflectedLight.directDiffuse *= op; reflectedLight.directSpecular *= op; } reflectedLight.indirectDiffuse += material.diffuseColor * E * wrap; vec3 H = normalize(normalize(Dv + vec3(0., .001, 0.)) + wv); float sh = 2. / max(material.roughness * material.roughness, .012), sp = pow(max(dot(wn, H), 0.), sh) * (sh + 8.) * .02; reflectedLight.indirectSpecular += material.specularColor * E * (min(sp, 14.) * length(Dv) + .22 * (.4 + .6 * max(dot(reflect(-wv, wn), Dv), 0.)));
   float bm = beamAt(vWP); if (bm > .003) { vec3 L = normalize(vec3(0., ${(GROUND + 44).toFixed(1)}, 0.) - vWP); reflectedLight.indirectDiffuse += material.diffuseColor * vec3(1., .86, .6) * bm * 1.5 * (.15 + max(dot(wn, L), 0.)) * (.3 + .7 * op); reflectedLight.indirectSpecular += material.specularColor * vec3(1., .86, .6) * bm * 5. * pow(max(dot(wn, normalize(L + wv)), 0.), 30.); }
@@ -66,8 +66,8 @@ export const MIST = /* glsl */ `
 { float fd = length(vWP - cameraPosition), ff = 1. - exp(-fd * fd * fogDensity * fogDensity); vec3 fc = fogColor; vec2 m = mix(vWP.xz, cameraPosition.xz, .25);
   fc += vec3(.055, .030, .008) * exp(-dot(m - vec2(40., 6.), m - vec2(40., 6.)) / 380.) + vec3(.012, .030, .018) * exp(-dot(m - vec2(39., -32.), m - vec2(39., -32.)) / 500.) + vec3(.040, .018, .005) * exp(-dot(m - vec2(-34., -6.), m - vec2(-34., -6.)) / 420.) + vec3(.003, .026, .024) * exp(-dot(m - vec2(-34., 34.), m - vec2(-34., 34.)) / 420.) + vec3(.026, .015, .006) * exp(-dot(m - vec2(-12., 18.), m - vec2(-12., 18.)) / 160.);
   gl_FragColor.rgb = mix(gl_FragColor.rgb, fc, ff); gl_FragColor.rgb += vec3(1., .86, .6) * beamAt(vWP) * .012; }`;
-type Sh = THREE.WebGLProgramParametersWithUniforms;
-const worldPos = (sh: Sh) => { sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;').replace('#include <project_vertex>', '#include <project_vertex>\n{ vec4 wq = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\nwq = instanceMatrix * wq;\n#endif\nvWP = (modelMatrix * wq).xyz; }'); };
+export type Sh = THREE.WebGLProgramParametersWithUniforms;
+export const worldPos = (sh: Sh) => { sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;').replace('#include <project_vertex>', '#include <project_vertex>\n{ vec4 wq = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\nwq = instanceMatrix * wq;\n#endif\nvWP = (modelMatrix * wq).xyz; }'); };
 
 /** people carry a little light of their own accord: an edge of sky, and more of the lamps than stone gets */
 const FILL = `{ vec3 E, Dv; float op; vec3 wn = inverseTransformDirection(normal, viewMatrix), wv = normalize(cameraPosition - vWP); lampAt(vWP + wn * .4, E, Dv, op); float rim = pow(1. - max(dot(wn, wv), 0.), 2.5); reflectedLight.indirectDiffuse += material.diffuseColor * (E * .55 + vec3(.10, .12, .17)) + (E * .10 + vec3(.022, .03, .052) * op) * rim * (.4 + .6 * max(wn.y + .4, 0.)); }`;

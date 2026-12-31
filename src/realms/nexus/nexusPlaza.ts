@@ -1,3 +1,4 @@
+import { Corner } from './look/corner';
 import { WAIT_SCENES } from '../../story/waiting';
 import { DARK_SCENES, LIGHT_OUT, SEA_AWAY, mayDark } from '../../story/darkHour';
 import { ROOM_STAGE } from './waitingRoom';
@@ -15,7 +16,7 @@ import { on } from '../../refraction/mutators';
 import * as THREE from 'three';
 import type { Game } from '../../engine/game';
 import type { Realm, RealmResult } from '../../engine/realm';
-import { flashOf } from '../../engine/settings';
+import { flashOf, shakeOf } from '../../engine/settings';
 import { Hints } from '../../engine/hints';
 import type { CharId, GameState } from '../../state/gamestate';
 import { TRAIT_KEYS } from '../../state/gamestate';
@@ -235,6 +236,19 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
     if (sign >= 1) { if (roomT > 2.6) { sign = -1; startScene('ledger_signed'); } return; }
     leaving += dt * 1.8; if (leaving >= 1) { R.dispose(); room = null; leaving = 0; D.audio.noise(0.25, 0.1, 300, 0.8, 'lowpass'); D.audio.musicSet(ODYSSEY_MOODS.nexusLit); B().place(HERE.cupboard.x, HERE.cupboard.z); P.heading = HERE.ledger.ry; cam.yaw = HERE.ledger.ry - Math.PI; P3().snapCamera(); D.Input.pressed = {}; D.Input.clicks.length = 0; }
   }
+  // "New look: one corner" (look/corner.ts): the city on the water, step 1 of docs/hub-canals.md, in a scene of its own
+  let corner: Corner | null = null, cornerMenu = false;
+  function enterCorner() { panel = null; corner = new Corner(D, s, getGL().renderer, cam, () => { game.markDirty(); }); cornerMenu = false; D.audio.musicSet(ODYSSEY_MOODS.nexusLit); }
+  function leaveCorner() { corner?.dispose(); corner = null; cornerMenu = false; cam.behind(B().heading); P3().snapCamera(); D.Input.pressed = {}; D.Input.clicks.length = 0; game.save(); }
+  function cornerStep(dt: number) { corner!.step(dt, cornerMenu, runs()); D.Input.pressed['KeyJ'] = false; }
+  function drawCorner() {
+    const C = corner!, ctx = D.ctx, V = D.V; showGL(true); const since = Math.max(0, Math.min(0.1, t - drawnAt)); drawnAt = t; const aspect = sizeGL(s.settings.quality); C.render(since, t, aspect, s.settings.quality, shakeOf(game), !!s.settings.reducedMotion); clear2D(ctx); D.setView();
+    if (!C.ready) { ctx.fillStyle = 'rgb(6,8,16)'; ctx.fillRect(0, 0, V.w, V.h); D.ui.txt('Vey, on the water', V.w / 2, V.h / 2, 24, '#f1e6d0', 'center', FONT_G, 600); return; }
+    if (!cornerMenu) { C.words(FONT_G); if (D.ui.button(V.w - 64, 14, 46, 40, '☰', { size: 18 }) || D.hit('pause')) cornerMenu = true; return; }
+    ctx.fillStyle = 'rgba(8,10,20,0.74)'; ctx.fillRect(0, 0, V.w, V.h);
+    if (head(D, fr, 'New look: one corner', false) || D.hit('pause')) { cornerMenu = false; return; } const f = s.odyssey.flags;
+    menu(D, fr, { left: [{ label: 'Resume', go: () => { cornerMenu = false; } }, { label: 'When you punch', note: f.rainbowDust ? 'rainbow dust' : 'blood', go: () => { f.rainbowDust = !f.rainbowDust; game.markDirty(); } }, { label: 'Back to the city', go: leaveCorner }], mid: [{ label: 'Settings', go: () => game.openSettings() }, { label: 'Always run', note: runs() ? 'on' : 'off', go: () => { f.alwaysRun = !runs(); game.markDirty(); } }], errand: 'A first look at Vey on the water.', sub: 'The corner between Lamp Square and the Market is finished. What you can see beyond it is only sketched in.', people: [], help: ['W A S D: walk.  Shift: run.  Space: jump.  J: punch.  E: get in the boat.', 'Arrows or drag: look round.  + and − or scroll: closer, further.'] });
+  }
   function drawRoom() {
     const R = room!, ctx = D.ctx, V = D.V; showGL(true); const g = getGL().renderer; R.cam.aspect = sizeGL(s.settings.quality); R.cam.updateProjectionMatrix(); if (sign >= 0) R.write(sign); const since = Math.max(0, Math.min(0.1, t - drawnAt)); drawnAt = t; R.update(since, t, { talking: !!dlg && dlg.line?.s === 'wren', close: sign >= 0 || roomKind === 'alone' ? 1 : 0, calm: !!s.settings.reducedMotion }); if (R.ready) { g.shadowMap.needsUpdate = true; g.render(R.scene, R.cam); } clear2D(ctx); D.setView(); const dark = Math.max(1 - roomT * 1.4, leaving); if (dark > 0) { ctx.fillStyle = `rgba(6,5,10,${Math.min(1, dark)})`; ctx.fillRect(0, 0, V.w, V.h); }
     if (dlg) { if (drawDialogue(D, s, dlg, t) === 'done') endDialogue(); else flush(); } else if (sign >= 0 && sign < 1) D.ui.txt('Hold Space to sign your name', V.w / 2, V.h - 40, 17, '#f4e8c8', 'center', FONT_G, 600);
@@ -394,6 +408,7 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
         const I = D.Input;
         if (!dlg.choosing && (I.clicks.length || I.pressed['Space'] || I.pressed['Enter'] || I.pressed['KeyE'])) { I.clicks.length = 0; I.pressed['Space'] = I.pressed['Enter'] = I.pressed['KeyE'] = false; dlg.advance(); flush(); if (dlg.done) endDialogue(); }
       }
+      if (corner) { cornerStep(dt); return; }
       if (room) { roomStep(dt); return; }
       if (cine) {
         cine.t += dt; const k = cine.t;
@@ -454,6 +469,7 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
       if (s.odyssey.flags.arrived && !s.odyssey.flags.metCass && Math.hypot(P.x - HERE.cass.x, P.z - HERE.cass.z) < 3.4) startScene('cassius_meet');
     },
     render() {
+      if (corner) { drawCorner(); return; }
       if (room) { drawRoom(); return; }
       if (sitting) { drawnAt = t; showGL(false); D.setView(); sitting.draw(FONT_G); return; }
       D.begin(); if (dlg || cine) tab = false; const ctx = D.ctx, V = D.V, pz = P3(); kickabout();
@@ -491,7 +507,7 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
       worldInput();
     },
     exit(): RealmResult {
-      room?.dispose(); room = null;
+      room?.dispose(); room = null; corner?.dispose(); corner = null;
       dlg = null; panel = null; cine = null; sitting = null; archive.dispose(); P3().darkEnd(); P3().waitEnd(); if (eve.on) { eve.on = null; P3().evening(null); } aims.exit(); odd.exit(); P3().show(false);
       D.cv.removeEventListener('pointerdown', onDown); removeEventListener('pointermove', onMove); removeEventListener('pointerup', onUp); removeEventListener('keydown', onKey); D.cv.removeEventListener('wheel', onWheel);
       return {};
@@ -714,13 +730,13 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
     if (head(D, fr, late() ? 'Vey' : 'The Nexus', false) || D.hit('pause')) { panel = null; return; }
     const f = s.odyssey.flags, e = errand(), n = cluesFound(s).length;
     const L: Row[] = [{ label: 'Resume', go: () => { panel = null; } }, { label: late() ? 'The map' : 'Everywhere', note: late() ? 'Tab' : '', go: () => go(late() ? 'map' : 'fold') }, { label: 'The Lamp Room', note: `${s.odyssey.lampsLit} of 14`, off: !f.metWren, go: () => go('lamp') }, { label: 'The Wardrobe', go: () => { go('wardrobe'); const c = cam.position(P.x, P.y, P.z); P.heading = P3().clearHeading(P.x, P.y, P.z, Math.atan2(c[0] - P.x, c[2] - P.z)); } }, { label: 'Your portrait', off: !f.metPainter, go: () => go('studio') }, { label: 'The Archive', go: () => go('archive') }, { label: 'The Mystery', note: `${n} of ${CLUES.length}`, off: !f.arrived, go: () => go('mystery') }];
-    const M: Row[] = [{ label: 'Account', note: `level ${levelOf(s.account.xp).shown}`, go: () => go('account') }, { label: 'Collections', go: () => go('collections') }, ...(s.odyssey.lampsLit >= 7 ? [{ label: 'The Post Office', go: () => openPostOffice(game) }] : []), { label: 'Settings', go: () => game.openSettings() }, { label: 'Save codes', go: () => game.openSaveCodes() }, { label: 'Always run', note: runs() ? 'on' : 'off', go: () => { f.alwaysRun = !runs(); game.markDirty(); } }, { label: 'New city (being built)', note: late() ? 'on' : 'off', go: () => { f.newCity = CITY !== 'new'; game.markDirty(); panel = null; game.travel('nexus3d'); } }];
+    const M: Row[] = [{ label: 'Account', note: `level ${levelOf(s.account.xp).shown}`, go: () => go('account') }, { label: 'Collections', go: () => go('collections') }, ...(s.odyssey.lampsLit >= 7 ? [{ label: 'The Post Office', go: () => openPostOffice(game) }] : []), { label: 'Settings', go: () => game.openSettings() }, { label: 'Save codes', go: () => game.openSaveCodes() }, { label: 'Always run', note: runs() ? 'on' : 'off', go: () => { f.alwaysRun = !runs(); game.markDirty(); } }, { label: 'New look: one corner', go: enterCorner }, { label: 'New city (being built)', note: late() ? 'on' : 'off', go: () => { f.newCity = CITY !== 'new'; game.markDirty(); panel = null; game.travel('nexus3d'); } }];
     const people = (Object.keys(CHARS) as CharId[]).filter((id) => s.rel[id]?.met).map((id) => ({ name: CHARS[id].name, how: relName(s, id), col: CHARS[id].color }));
     menu(D, fr, { left: L, mid: M, errand: e.text, sub: [e.sub, `Returned Keys: ${keyCount()} of ${KEYS.length}. Notes: ${readNotes().size} of ${NOTES.length}.`].filter(Boolean).join(' '), people, help: ['W A S D or click: walk.  Shift: run.  Space: jump.  E: talk or open.  R: sit down.', 'Arrows or drag: look round.  + and − or scroll: closer, further.  Tab: the map.  M: quiet.'] });
   }
 
   realm.debug = {
-    aims, odd, eve, startWait, get archiveBox() { return archive.box; }, get archiveAsking() { return archive.asking; }, get sitting() { return sitting; }, get pz() { return P3(); }, get sign() { return sign; }, set sign(v: number) { sign = v; dlg = null; }, get room() { return room; }, enterRoom,
+    aims, odd, eve, startWait, get archiveBox() { return archive.box; }, get archiveAsking() { return archive.asking; }, get sitting() { return sitting; }, get pz() { return P3(); }, get sign() { return sign; }, set sign(v: number) { sign = v; dlg = null; }, get room() { return room; }, enterRoom, get corner() { return corner; }, enterCorner, leaveCorner,
     /** is the floor you see the floor you stand on, everywhere? (floorAudit.ts) */
     audit() { const z = P3(), o = z.diver?.group ? [z.diver.group] : [], d = (z.diverModel as { group?: THREE.Object3D } | undefined)?.group; return auditFloors(z.renderer, z.scene, z.world, walkable(z.world, HERE.wake.x, HERE.wake.z), [...o, ...(d ? [d] : []), ...z.people.map((q) => q.model.group), ...z.people.map((q) => q.fig().group)]); },
     /** everywhere he can walk to from the Steps */ walkable() { return walkable(P3().world, HERE.wake.x, HERE.wake.z); },
