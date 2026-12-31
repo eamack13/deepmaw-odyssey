@@ -25,14 +25,16 @@ const claude = (g, borrowed, held) => `# ${g.name}
 
 This project is **one game and nothing else**. It belongs to a larger game, Deepmaw: Odyssey, that is looked after somewhere else. Do not think about the rest of it, do not look for it, do not spend anything on it.
 
-Read \`GAME.md\` first: what this game is, what would make it better, what must never change. Then the papers in \`docs/\`.
+Read \`GAME.md\` first: what this game is, what would make it better, what must never change. Then the papers in \`docs/\`, and \`docs/larger-story.md\` once: the story and characters every game shares, and how the games join.
 
 ## Working on it
 - \`npm install\`, then \`npm run dev\`. The first screen offers Play, A new game, and Everything unlocked.
 - \`npm run build\` makes \`play/DeepmawOdyssey.html\`, one file that opens with a double-click. The browser tests use it.
-- Before every push: \`npx tsc --noEmit\`, \`npx vitest run\`, \`npm run build\`, \`node tests/e2e/run.cjs\`, and \`node tools/check.cjs\`.
+- Before a push: \`npx tsc --noEmit\`. Before you call a piece of work done: also \`npx vitest run\`, \`npm run build\`, the browser tests for what you touched (\`node tests/e2e/run.cjs <name>\`), and \`node tools/check.cjs\`. Before you say the game is ready to go home: every test.
+- The game's browser tests may never have been run on this project alone. Run them all once near the start, in the background, and fix any that expect something that isn't here.
 - Every bug you fix gets a test. Look at screenshots (\`tests/e2e/out/\`) and judge them honestly.
-- Commit and push often. Keep going without stopping to ask; note decisions in \`GAME.md\`.
+- **Commit and push to this branch at least every five minutes while you work**, even when something is half done, as long as it type-checks. Never push to \`main\`, and never force a push.
+- Keep going without stopping to ask; note decisions in \`GAME.md\`.
 
 ## Yours, and not yours
 Change only this game's own files:
@@ -76,6 +78,7 @@ ${list(g.never)}
 - **Entered** from a city called the Nexus and left the same way. Here a plain screen stands in for it.
 - **Light**, which lights the lamps of a lighthouse there: ${g.light}. How much this game earns must not change without an entry under Asks.
 - **Pearls** are one purse shared by every game.
+- **Choices** move traits and friendships that the Painter's Portrait and later scenes read. The whole story, its people and how the games join: \`docs/larger-story.md\`.
 
 ---
 ## What changed
@@ -154,6 +157,7 @@ exports.run = async (g) => {
   write('.gitignore', 'node_modules/\ndist/\nplay/\ntests/e2e/out/\n*.log\n.DS_Store\n'); write('tools/check.cjs', CHECK); write('tools/own.json', JSON.stringify([...mine(g), 'src/main.ts', 'src/standalone/', `src/assets/${g.id}/`], null, 1) + '\n'); write('tools/from.json', JSON.stringify({ game: g.id, base }) + '\n');
   write('CLAUDE.md', claude(g, null, new Set([...held, ...scen]))); write('GAME.md', brief(g, scen)); write('README.md', `# ${g.name}\n\n${g.what}\n\nStart with \`GAME.md\`.\n`);
   for (const d of [...g.docs, 'art-direction.md']) copy('docs/' + d, 'docs/' + path.basename(d));
+  write('docs/larger-story.md', read('tools/handoff/alone/larger-story.md') + read('docs/story.md').replace('# Story bible', '# The story notes'));
   fs.readdirSync(at('docs/shots')).filter((f) => g.shots.some((s) => f.startsWith(s + '-'))).slice(0, 8).forEach((f) => copy('docs/shots/' + f, 'docs/pictures/' + f));
   const size = execFileSync('du', ['-sm', dir], { encoding: 'utf8' }).split('\t')[0], foreign = [...held].filter((f) => f.startsWith('src/realms/') && !owns(g, f) && !f.startsWith('src/realms/deep/'));
   console.log(`${g.id}: ${held.size} files, ${size} MB, unit ${ok.length}/${tests.length}, browser ${scen.length}/${mine(g).filter((m) => m.startsWith('tests/e2e/')).length}, borrowed scene files ${foreign.length}`);
