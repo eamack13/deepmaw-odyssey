@@ -21,7 +21,6 @@ Change only this game's own files:
 - `src/assets/models/sky/`
 - `src/assets/models/nest/`
 - `tests/unit/skyward.test.ts`
-- `tests/e2e/scenarios/07-skyward.cjs`
 - `tests/e2e/scenarios/14-flight.cjs`
 - `tests/e2e/scenarios/15-nest-defense.cjs`
 - `tests/e2e/scenarios/16-zones.cjs`
