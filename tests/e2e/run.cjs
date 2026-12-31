@@ -1,5 +1,5 @@
 // Automated playthroughs. Usage: node tests/e2e/run.cjs [scenario-name-filter]
-// Every scenario runs against play/DeepmawOdyssey.html. Any console error fails the run.
+// Every scenario runs against play/TheStillGrotto.html. Any console error fails the run.
 const fs = require('fs');
 const path = require('path');
 const { launch, openGame } = require('./lib.cjs');
