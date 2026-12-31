@@ -6,6 +6,7 @@ import { worldLight } from '../../../systems/light';
 import type { Scene } from '../../../story/dialogue';
 import { GROUND } from '../places';
 import type { Skinned } from './skin';
+import { fileScene } from './file';
 import { INN } from './inn';
 import { lit } from './stuff';
 import { BACK, DRINKS, HEARD, HYMN, LAMP, LINES, NODS, REGULARS, heardKey, type RegId } from './regulars';
@@ -60,6 +61,7 @@ export class Home {
     if (id === 'deeds') { const l = DEEDS.filter((q) => q.done(s)); S.deeds = { id: 'deeds', lines: l.length ? l.map((q) => ({ s: 'narr' as const, t: q.say })) : [{ s: 'narr', t: 'A shelf. There’s nothing on it. There’s a card that says RESERVED.' }] }; this.h.scene('deeds'); return true; }
     const rd = ({ wheel: ['wheel', 5, 'It’s dark, and it isn’t going round. There’s a card: AFTER THE FIFTH.'], lift_up: ['up', 3, 'It isn’t running. There’s a card: BACK WHEN THERE’S LIGHT.'], lift_down: ['down', 3, 'It isn’t running. There’s a card: BACK WHEN THERE’S LIGHT.'], flume: ['flume', 6, 'It’s dry. Something large is stuck in it, further down. You can hear it being polite.'] } as const)[id as 'wheel'];
     if (rd) { if (this.h.lit() < rd[1]) this.h.float(id, rd[2]); else this.h.ride(rd[0]); return true; }
+    if (id === 'b_file') { S.bureau_file = fileScene(s); this.h.scene('bureau_file'); return true; }
     if (id === 'spyglass') { this.h.float('spyglass', ['It’s trained on the Bureau’s clock. The clock’s slow. So’s the Bureau.', 'You look through it with the helmet on. It’s very good at showing you the helmet.', 'A long way out there’s a buoy, doing its job. Nobody’s ever told it well done.'][this.nod++ % 3]); return true; }
     return false;
   }

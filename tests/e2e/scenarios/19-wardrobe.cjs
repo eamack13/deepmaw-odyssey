@@ -5,9 +5,10 @@ module.exports.run = async (g) => {
   await g.eval(() => window.__odyssey.current.debug.plaza.ready); await g.advance(3);
   const panel = (p) => g.eval((q) => { window.__odyssey.current.debug.panel = q; }, p), st = () => g.eval(() => { const s = window.__odyssey.state; return { w: s.wardrobe, m: s.wallet.tideMarks, c: s.collections }; });
   const click = async (x, y) => { await g.eval(([a, b]) => { const I = window.__odyssey.deep.Input; I.mx = a; I.my = b; I.clicks.push({ x: a, y: b }); }, [x, y]); await g.advance(0.05); };
-  const row = async (n, right) => { await panel('menu'); await g.advance(0.05); const V = await g.eval(() => ({ w: window.__odyssey.deep.V.w, h: window.__odyssey.deep.V.h })); await click(V.w / 2 - Math.min(1000, V.w - 60) / 2 + (right ? 250 : 100), V.h / 2 - Math.min(620, V.h - 60) / 2 + 102 + n * 54); };
+  // press the button with those words on it, wherever this menu has put it
+  const press = async (label) => { await panel('menu'); await g.advance(0.05); await g.eval(() => { const c = window.__odyssey.deep.ctx, f = c.fillText; window.__said = []; window.__unsay = () => { c.fillText = f; }; c.fillText = function (t, x, y, ...r) { const m = c.getTransform(), V = window.__odyssey.deep.V, k = c.canvas.width / V.w; window.__said.push([String(t), (m.a * x + m.e) / k, (m.d * y + m.f) / k]); return f.call(c, t, x, y, ...r); }; }); await g.advance(0.05); const at = await g.eval((l) => { window.__unsay(); return window.__said.find((q) => q[0].includes(l)); }, label); assert(at, 'the menu has a ' + label); await click(at[1], at[2]); };
   await panel('menu'); await g.advance(0.1); await g.shot('wardrobe-menu');
-  await row(1, true); assert(await g.eval(() => window.__odyssey.current.debug.panel) === 'wardrobe', 'the menu opens the Wardrobe'); await g.advance(5); await g.shot('wardrobe-open');
+  await press('Wardrobe'); assert(await g.eval(() => window.__odyssey.current.debug.panel) === 'wardrobe', 'the menu opens the Wardrobe'); await g.advance(5); await g.shot('wardrobe-open');
   // the whole Diver is in the shot, left of the card
   const box = await g.eval(() => { const d = window.__odyssey.current.debug, P = d.P, c = d.plaza.camera; return [0.1, 1.75].map((y) => { const v = c.position.clone().set(P.x, P.y + y, P.z).project(c); return [v.x, v.y]; }); });
   assert(box.every(([x, y]) => x > -0.9 && x < 0 && Math.abs(y) < 0.95), 'the Diver is framed: ' + JSON.stringify(box));
@@ -24,7 +25,7 @@ module.exports.run = async (g) => {
   for (let i = 0; i < 6 && await g.eval(() => window.__odyssey.current.debug.panel) !== 'market'; i++) { await g.page.keyboard.press('Space'); await g.advance(0.3); }
   assert(await g.eval(() => window.__odyssey.current.debug.panel) === 'market', 'Brine opens the Market'); await g.shot('brine-market');
   // a letter, by the real form
-  await row(8); if (!(await g.page.locator('#po-seal').count())) throw new Error('the Post Office did not open from the menu');
+  await press('Post'); if (!(await g.page.locator('#po-seal').count())) throw new Error('the Post Office did not open from the menu');
   await g.page.selectOption('#po-item', 'f_koi'); await g.page.fill('#po-marks', '2'); await g.page.fill('#po-note', 'For the next one <3'); const m1 = (await st()).m; await g.page.click('#po-seal');
   const code = await g.page.inputValue('#po-code'); assert(code.startsWith('DML1.'), 'a sealed letter'); v = await st(); assert(!v.w.own.includes('f_koi') && v.m === m1 - 2, 'what was sealed has left'); await g.shot('post-office');
   await g.page.fill('#po-code', code.slice(0, 40)); await g.page.click('#po-open'); assert(/Trade Letter/.test(await g.page.textContent('#po-msg')), 'half a letter is refused politely');

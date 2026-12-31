@@ -468,7 +468,7 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
       const npcs: { wren: boolean; cassius: boolean; painter: boolean } = { wren: true, cassius: aims.cassHere, painter: !!f.metPainter }; if (eve.on) for (const k of ['wren', 'cassius', 'painter'] as const) npcs[k] = k === eve.on.who;
       // waking: the Diver lies on the Salt Steps, then stands
       const since = Math.max(0, Math.min(0.1, t - drawnAt)); drawnAt = t;
-      aims.render(since, t); pz.nightK = aims.night ? 0.5 : 1; pz.sitting = aims.sitting || !!carried?.sit || !!E?.sit;
+      aims.render(since, t); { const v = pz as unknown as Partial<VeyPlaza>; if (late() && 'ready2' in v) { const r = lampReady() && !cine; if (r && !v.ready2 && !dlg && s.odyssey.flags.arrived) [0, 0.004].forEach((d) => D.audio.tone(D.audio.midi(74) + d * 900, 3.4, 'sine', 0.09, 0, d)); v.ready2 = r; } } pz.nightK = aims.night ? 0.5 : 1; pz.sitting = aims.sitting || !!carried?.sit || !!E?.sit;
       const sid = dlg?.scene.id ?? ''; if (eve.on?.def === ROOM_STAGE && dlg) { pz.somebody = sid !== 'wait_after'; pz.waiting?.number(sid === 'wait_after' ? 15 : 13); } pz.dark.out = eve.on ? LIGHT_OUT.has(sid) || (pz.dark.out && !dlg) : false; pz.dark.away = eve.on ? SEA_AWAY.has(sid) || (pz.dark.away && !dlg) : false;
       pz.render({ pace: E ? undefined : B().pace, camMode, talkWho: pz.dark.sea > 0 && dlg?.line ? dlg.line.s : dlg ? (dlg.scene.who ?? (dlg.line && dlg.line.s)) ?? undefined : undefined, t, dt: since, lit: litShown, grey: on(s, 'z-onecolour'), doors: doorsLit(s), px: E ? E.me[0] : P.x, py: E ? E.me[1] : B().shown, pz: E ? E.me[2] : P.z, heading: E ? E.me[3] : P.heading, walk: P.walk, moving: P.moving && !E, air: !P.grounded && !E, look, camHigh, cam: cam.stand(pz.world, since, P.x, B().shown, P.z), camLook: cam.lookAt(P.x, B().shown, P.z), flash: sky.flash * flashOf(game), noteRead: !!f.readNoteD, readNotes: readNotes(), npcs });
       if (cine?.kind === 'wake') { const k = Math.max(0, Math.min(1, (cine.t - 6.2) / 1.4)); pz.diver.group.rotation.x = -(1 - D.util.easeOut(k)) * 1.45; pz.diver.group.position.y = P.y + (1 - k) * 0.25; } else pz.diver.group.rotation.x = 0;
@@ -549,7 +549,7 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
     if (topLine(D, s.odyssey.lampsLit, 'Esc')) { back = null; panel = 'menu'; } const e = errand().text; if (e !== said) { said = e; saidT = 0; } if (dt < 0.2) saidT += dt;
     const a = Math.min(1, saidT * 3, (7 - saidT) * 1.5); if (a > 0) plate(D, e, 60, a);
     if (onward) { onward.t += dt; const k = Math.min(1, onward.t * 3, (14 - onward.t) * 1.2); if (k <= 0) onward = null; else { D.ctx.save(); D.ctx.globalAlpha = k; const w = 340; if (D.ui.button(D.V.w / 2 - w / 2, D.V.h - 72, w, 48, `G  ·  Go straight to ${onward.name}`, { primary: true, size: 18 }) || D.Input.pressed['KeyG']) { const id = onward.spot; onward = null; D.ctx.restore(); goDoor(id); return; } D.ctx.restore(); } }
-    else { const h = hints.current(); if (h && !dlg) plate(D, h.text, D.V.h - 64, h.alpha, '#f1e6d0'); }
+    else { const h = hints.current(); if (h && !dlg && !carried) plate(D, h.text, D.V.h - 64, h.alpha, '#f1e6d0'); }
   }
   function hud(dt: number) {
     const ctx = D.ctx, V = D.V; if (late()) { newHud(dt); return; }

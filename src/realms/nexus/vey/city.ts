@@ -18,6 +18,7 @@ import { KIT } from './houses';
 import { Ball } from './ball';
 import { cabins, FLUME_AT, flume, LIFT, paternoster, Rides, rushPier, WHEEL, wheelParts } from './rides';
 import { wakes } from './wakes';
+import { dress, dressing } from './dressing';
 import { REGULARS, type RegId } from './regulars';
 import { SCENES2, square, STANDING } from './square';
 import { market, STALLS } from './market';
@@ -76,7 +77,7 @@ export class VeyPlaza extends Plaza {
     innFront(this.M, this.glow); innRoom(this.M, this.glow, S, this.world); { const c = HERE.irongate; for (const e of [-1, 1]) { const a = c.ry + e * 1.95, hx = c.x + Math.cos(c.ry) * e * 1.3, hz = c.z - Math.sin(c.ry) * e * 1.3; this.world.turned(hx - Math.cos(a) * e * 0.72 + Math.sin(c.ry) * 0.35, hz + Math.sin(a) * e * 0.72 + Math.cos(c.ry) * 0.35, 1.5, 0.14, a, G, G + 3.1); } } this.bureau(g); this.studioBlock(g); this.roofs(g); this.niche(g); this.harbourThings();
     market(this.M, this.glow, S, this.world); C.studio(this.M, this.glow); C.roofs(this.M); C.niche(this.M, this.glow); C.archive(this.M, this.glow); C.court(this.M, this.glow, this.world); C.lane(this.M, this.glow); C.bellArch(this.M, this.glow); C.rails(this.M, this.world); C.observatory(this.M, this.glow); bureauOut(this.M, this.glow, S); bureauHall(this.M, this.glow); C.posts(this.M, this.glow); square(this.M, this.glow, this.world, S);
     const bx = (x: number, z: number, w: number, d: number, y: number, h: number, walk = true) => { g.box(x, z, w, d, y, h, 0x9a8a78, { walk }); };
-    rushPier(this.M, this.glow, this.world, bx); paternoster(this.M, this.glow, this.world, bx); this.slide = flume(this.M, this.glow, S, this.world); this.woken = wakes(this.M, this.glow, this.world, S); wheelParts(this.moving); cabins(this.moving);
+    rushPier(this.M, this.glow, this.world, bx); paternoster(this.M, this.glow, this.world, bx); this.slide = flume(this.M, this.glow, S, this.world); this.woken = wakes(this.M, this.glow, this.world, S); wheelParts(this.moving); cabins(this.moving); dressing(this.moving);
     this.spot('wheel', WHEEL.foot[0], 0.3, WHEEL.foot[1], 1.5, 'The Wheel'); this.spot('lift_up', LIFT.foot[0], 0, LIFT.foot[1], 1.3, 'The Paternoster: up'); this.spot('lift_down', LIFT.head[0], 5, LIFT.head[1], 1.2, 'The Paternoster: down'); this.spot('flume', FLUME_AT.top[0], 5, FLUME_AT.top[1], 1.4, 'The Flume'); this.hitBox(LIFT.foot[0], G + 1.2, LIFT.z + 0.4, 2.9, 2.4, 1.4, 'lift_up'); this.hitBox(WHEEL.x, G + 1.5, WHEEL.z, 2.4, 2.4, 2.4, 'wheel');
     this.tower(); this.dinosaur(g); this.gateOut(); this.posts();
     // the arch at the foot of Lantern Lane, with the bell in it
@@ -102,7 +103,8 @@ export class VeyPlaza extends Plaza {
     for (const x of [30, 48]) for (const z of [-29.5, -34]) g.round(x, z, 0.5, 0, h, 0x9aa89e); g.box(34, -27.2, 0.7, 0.6, 0, 1.5, 0x9a3a34);
     for (const x of [22.75, 55.25]) g.box(x, -28, 0.3, 1.4, 0, 2.6, 0x7a5a48, { ghost: true });
     this.world.box(42, -32.8, 1.5, 9.6, G, G + 1.9); for (const s of [-1, 1]) g.box(42 + s * 0.7, -32.8, 0.05, 9.4, 0.85, 0.06, 0x7a2430, { ghost: true });
-    this.spot('b_ticket', 34, 0, -28.2, 1.1, 'Take a number'); this.spot('b_queue', 42, 0, -27, 1.2, 'The end of the line'); this.spot('b_window', 40.2, 0, -37.2, 1.0, 'Window 11'); this.spot('b_shut', 33, 0, -37.2, 1.2, 'Window 1'); this.spot('b_appeals', 54.4, 0, -28, 1.0, 'Appeals'); this.spot('b_noentry', 23.6, 0, -28, 1.0, 'No Entry');
+    this.spot('b_ticket', 34, 0, -28.2, 1.1, 'Take a number'); this.spot('b_queue', 42, 0, -27, 1.2, 'The end of the line'); this.spot('b_window', 40.2, 0, -37.2, 1.0, 'Window 11'); this.spot('b_shut', 33, 0, -37.2, 1.2, 'Window 1'); this.spot('b_appeals', 54.4, 0, -28, 1.0, 'Appeals'); this.spot('b_noentry', 23.6, 0, -28, 1.0, 'No Entry'); this.world.box(23.0, -34, 0.8, 5.2, G, G + 1.9); this.spot('b_file', 23.9, 0, -34, 1.1, 'A drawer, slightly open'); this.hitBox(23, G + 0.9, -34, 1, 1.9, 5, 'b_file');
+    { const M = this.M, c = P('metal', 0x5f6e68, { m: 0.3, r: 1.2 }), h = P('metal', 0xa89a70, { m: 0.8 }); M.at(23, -34, 'office:file'); for (let i = 0; i < 6; i++) { const z = -36.2 + i * 0.88; M.box(22.95, G, z, 0.62, 1.86, 0.84, c, { b: 0.02 }); for (let k = 0; k < 4; k++) { const out = i === 2 && k === 2 ? 0.13 : 0.012; M.box(23.26 + out / 2, G + 0.09 + k * 0.44, z, out + 0.02, 0.4, 0.76, P('metal', i === 2 && k === 2 ? 0x7c8c84 : 0x687870, { m: 0.3, r: 1.1 }), { b: 0.008 }).box(23.3 + out, G + 0.2 + k * 0.44, z, 0.03, 0.03, 0.24, h).box(23.275 + out, G + 0.33 + k * 0.44, z, 0.012, 0.08, 0.2, P('plaster', 0xe4dcc0, { k: 0.3 })); } } M.box(23.33, G + 1.42, -34.44, 0.1, 0.06, 0.6, P('plaster', 0xe8dfc4, { k: 0.3 })); }
     this.crowd.add(person(42, G, -39.6, 0, 11, LOOK.clerk)); for (let k = 0; k < 9; k++) this.crowd.add(person(42 + Math.sin(k * 9) * 0.08, G, -37.1 + k * 1.05, Math.PI, 40 + k, k % 4 === 2 ? undefined : LOOK.clerk));
   }
   /** the Painter's house: its whole front stands open to the square, and a porch roof you can climb onto */
@@ -194,13 +196,14 @@ export class VeyPlaza extends Plaza {
     const w = this.wheelG; w.position.set(WHEEL.x, G + WHEEL.y, WHEEL.z); this.scene.add(w);
     for (const m of l) { if (/wheel:/.test(m.name)) { w.add(m); m.castShadow = false; } else if (/:car$/.test(m.name)) { m.removeFromParent(); const c = (this.cars = new THREE.InstancedMesh(m.geometry, m.material, WHEEL.cars)); c.frustumCulled = false; this.scene.add(c); } else if (/cabins/.test(m.name)) { for (const x of [LIFT.up, LIFT.down]) { const c = x === LIFT.up ? m : m.clone(); c.position.set(x, G, LIFT.z); c.castShadow = false; this.scene.add(c); this.lifts.push(c); } } }
   }
+  private bodies: THREE.Mesh[] = [];
   private turnings(lit: number, t: number) {
     const r = this.rides, a = lit >= 5 ? r.wheel : 0.2; this.wheelG.rotation.x = a; for (const m of this.wheelG.children) m.visible = !/:(open|shut)$/.test(m.name) || /open$/.test(m.name) === lit >= 5;
     if (this.cars) { const m = new THREE.Matrix4(); for (let i = 0; i < WHEEL.cars; i++) { const b = a + (i / WHEEL.cars) * Math.PI * 2; m.makeRotationX(Math.sin(t * 0.9 + i * 1.7) * 0.05).setPosition(WHEEL.x, G + WHEEL.y + Math.cos(b) * WHEEL.r, WHEEL.z + Math.sin(b) * WHEEL.r); this.cars.setMatrixAt(i, m); } this.cars.instanceMatrix.needsUpdate = true; }
     const c = lit >= 3 ? r.climbed : 0; const seen = Math.hypot(this.camPos.x + 13, this.camPos.z + 13) < 48; this.lifts.forEach((m) => { m.visible = seen; const up = m.position.x < (LIFT.up + LIFT.down) / 2; m.position.y = G - LIFT.gap + (up ? c : (LIFT.top + LIFT.gap - c) % LIFT.gap); });
     if (this.slide) this.slide.visible = lit >= 6; for (const q of this.woken?.list ?? []) q.o.visible = lit >= q.from && (q.until === undefined || lit < q.until); this.woken?.tick(t); const dry = Math.max(0, Math.min(1, lit - 12)); (this.sky as unknown as Night).clear(dry); this.rainMat.visible = dry < 0.5;
   }
-  protected override buildDistricts() { this.ready = Promise.all([pictures(this.quality), this.M.raise(this.scene).then((l) => { for (const m of l) if (m.name.startsWith('stone:ground')) { m.userData.kind = 'ground'; this.pickables.push(m); } this.byLamp(l); this.nearby(l); }), this.moving.raise(this.scene).then((l) => this.hang(l)), this.floats.raise(this.scene).then((l) => { for (const m of l) { const i = +(/boat(\d+)/.exec(m.name)?.[1] ?? -1); if (i >= 0) this.afloat[i].g.add(m); } }), ...this.people.map((p) => p.model.loaded), this.diverModel?.loaded]).catch((e) => console.warn(String(e))).then(() => this.finish()); this.peopleOut(); }
+  protected override buildDistricts() { this.ready = Promise.all([pictures(this.quality), this.M.raise(this.scene).then((l) => { for (const m of l) if (m.name.startsWith('stone:ground')) { m.userData.kind = 'ground'; this.pickables.push(m); } this.byLamp(l); this.nearby(l); }), this.moving.raise(this.scene).then((l) => { this.hang(l); this.bodies = l.filter((m) => /dress:|^signs?/.test(m.name)); for (const m of this.bodies) m.removeFromParent(); }), this.floats.raise(this.scene).then((l) => { for (const m of l) { const i = +(/boat(\d+)/.exec(m.name)?.[1] ?? -1); if (i >= 0) this.afloat[i].g.add(m); } }), ...this.people.map((p) => p.model.loaded), this.diverModel?.loaded]).catch((e) => console.warn(String(e))).then(() => this.finish()); this.peopleOut(); }
   /** stalls and lanterns come in two states; which one shows depends on the lamps */
   private states: { m: THREE.Mesh; from: number; open: boolean }[] = [];
   private byLamp(l: THREE.Mesh[]) { for (const m of l) { const q = /(stall|wires):(\w+):(open|shut)/.exec(m.name) ?? (m.name === 'glass' ? null : null); if (q) this.states.push({ m, open: q[3] === 'open', from: q[1] === 'wires' ? +q[2] : STALLS.find((s) => s.id === q[2])!.from }); } }
@@ -214,6 +217,7 @@ export class VeyPlaza extends Plaza {
     this.mergeStatics(); this.keepDry(); this.lightSea();
     // things that belong to scenes, not to a city: the paper, the table, the flowers, what you left behind
     this.board = new NoticeBoard(S, G); this.foldPlate = new FoldPlate(S, G); hit(this.foldPlate.hit, 'fold'); this.stall = new FlowerStall(S, G); hit(this.stall.hit, 'stall'); this.did = new WhatYouDid(S, this.quality === 'low'); this.table = new LongTable(S, G); hit(this.table.hit, 'table');
+    { const b = this.bodies, face = (o: THREE.Object3D) => (o as THREE.Mesh).geometry?.type === 'PlaneGeometry'; const B = this.board.group.children; dress(b, 'board', this.board.group, (o) => o !== B[0]); dress(b, 'plate', this.foldPlate.group, face); dress(b, 'flowers', this.stall.group, () => false); dress(b, 'table', this.table.group, (o) => o !== this.table!.hit); const s = b.find((m) => !m.name.includes('dress:')); if (s) this.stall.group.add(s); }
     this.ripples.visible = this.beamPool.visible = false; for (const m of this.mist) m.visible = false; // the stone itself does all this now
     this.stillShadows(); this.takeLight(); return this.crowd.load(S).then((v) => { this.takeLight(); return v; });
   }
@@ -249,6 +253,13 @@ export class VeyPlaza extends Plaza {
     const R = this.rounds; [2, 3, 4, 5, 5, 6, 7, 7, 7, 8, 9, 10, 11, 12].forEach((from, i) => { const { path } = R[[0, 2, 0, 2, 1, 3, 0, 2, 0, 1, 0, 2, 3, 0][i]], at = (i * 5 + 2) % path.length, a = path[(at + path.length - 1) % path.length], b = path[at], k = 0.15 + ((i * 0.31) % 0.7); this.staff.push({ s: { ...person(a[0] + (b[0] - a[0]) * k, G, a[1] + (b[1] - a[1]) * k, 0, 301 + i * 7, undefined, path), at }, from }); });
     for (const [x, z, h, n, from] of [[20.0, 14.3, -2.4, 401, 4], [60.2, 17.4, 0.4, 402, 5], [61.4, 20.6, -1.5, 403, 5], [59.6, 18.6, 2.2, 404, 5], [-28, 28.6, 2.6, 405, 8], [-18.4, 33.4, 0.2, 406, 8], [2.6, 21.6, 2.4, 407, 9], [-2.2, 9.2, 2.9, 408, 10], [-1.4, 9.6, -2.6, 409, 10], [5.4, 25.4, 2.6, 410, 13], [-4, 26.6, 3, 411, 13]] as [number, number, number, number, number][]) this.staff.push({ s: person(x, this.floorOf(x, z), z, h, n, n === 401 ? LOOK.tall : undefined), from });
   }
+  /** a lamp's ready to be lit: she turns to you, and the lantern's suddenly a good deal brighter */ ready2 = false; private beck = 0; private flare: THREE.Sprite | null = null;
+  private beckon(o: Parameters<Plaza['render']>[0]) {
+    const w = this.wren.group, k = (this.beck += ((this.ready2 ? 1 : 0) - this.beck) * Math.min(1, o.dt * 2));
+    if (!this.flare) { this.flare = new THREE.Sprite(K.M.glow(0xffc060, 0.9)); this.flare.renderOrder = 7; this.scene.add(this.flare); }
+    let at: THREE.Vector3 | null = null; w.traverse((q) => { if (!at && (q as THREE.Sprite).isSprite) at = q.getWorldPosition(new THREE.Vector3()); }); if (at) this.flare.position.copy(at); else this.flare.position.set(w.position.x + 0.35, G + 1.1, w.position.z + 0.2);
+    const s = (2.6 + 0.35 * Math.sin(o.t * 2.1)) * k; this.flare.scale.set(s, s, 1); this.flare.visible = k > 0.02 && w.visible && !this.eve; if (this.ready2 && !this.eve) { const a = Math.atan2(o.px - w.position.x, o.pz - w.position.z), d = Math.atan2(Math.sin(a - w.rotation.y), Math.cos(a - w.rotation.y)); w.rotation.y += d * Math.min(1, o.dt * 2.5); }
+  }
   protected override setting() { super.setting(); this.world.respawn = [0, 27]; this.world.killY = HERE.sea - 1.1; }
   override render(o: Parameters<Plaza['render']>[0]) {
     for (const q of this.regs) q.v.set(q.s.x, q.s.y, q.s.z);
@@ -256,7 +267,7 @@ export class VeyPlaza extends Plaza {
     const lit = o.doors ?? o.lit; for (const w of this.ways.values()) { const hid = w.hidden?.() ?? false, on = w.open(lit); w.group.visible = !hid; w.glow.visible = on; if (w.pane) (w.pane.material as THREE.ShaderMaterial).uniforms.on.value = on ? 1 : 0; }
     if (this.staff.length) this.staff = this.staff.filter((q) => { if (lit >= q.from) this.crowd.add(q.s); return lit < q.from; });
     { const c = this.camPos, k = this.shadeDue > 0 ? 9 : this.quality === 'low' ? 0.7 : this.quality === 'high' ? 1.6 : 1; for (const q of this.close) q.m.visible = Math.hypot(q.x - c.x, q.z - c.z) < q.far * k; }
-    this.turnings(lit, o.t); for (const q of this.states) q.m.visible = (lit >= q.from) === q.open; for (const a of this.afloat) { a.g.rotation.z = Math.sin(o.t * 0.9 + a.k) * 0.035; a.g.rotation.x = Math.sin(o.t * 0.7 + a.k * 2) * 0.03; a.g.position.y = a.y + this.sea.mesh.position.y - HERE.sea + Math.sin(o.t * 0.8 + a.k) * 0.05; }
+    this.turnings(lit, o.t); this.beckon(o); for (const q of this.states) q.m.visible = (lit >= q.from) === q.open; for (const a of this.afloat) { a.g.rotation.z = Math.sin(o.t * 0.9 + a.k) * 0.035; a.g.rotation.x = Math.sin(o.t * 0.7 + a.k * 2) * 0.03; a.g.position.y = a.y + this.sea.mesh.position.y - HERE.sea + Math.sin(o.t * 0.8 + a.k) * 0.05; }
     if (this.ball) this.wetBall(this.ball.draw(this.scene)); super.render(o);
   }
   private nearAt = 9;
