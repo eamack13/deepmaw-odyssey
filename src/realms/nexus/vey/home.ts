@@ -10,7 +10,7 @@ import { INN } from './inn';
 import { lit } from './stuff';
 import { BACK, DRINKS, HEARD, HYMN, LAMP, LINES, NODS, REGULARS, heardKey, type RegId } from './regulars';
 
-export interface HomeHost { D: Skinned; save(): GameState; at(): { x: number; y: number; z: number }; free(): boolean; float(id: string, text: string, at?: THREE.Vector3): boolean; busy(): boolean; spot(id: string): THREE.Vector3 | null; scenes: Record<string, Scene>; scene(id: string): void; wardrobe(): void; sit(face: number): void; dirty(): void; root(): THREE.Object3D; mains(): { id: string; lines: string[] }[] }
+export interface HomeHost { /** get on something: false if it isn't running */ ride(id: 'wheel' | 'up' | 'down' | 'flume'): void; lit(): number; D: Skinned; save(): GameState; at(): { x: number; y: number; z: number }; free(): boolean; float(id: string, text: string, at?: THREE.Vector3): boolean; busy(): boolean; spot(id: string): THREE.Vector3 | null; scenes: Record<string, Scene>; scene(id: string): void; wardrobe(): void; /** sit down: where, facing which way, and where he gets up to */ sit(at: [number, number], face: number, up: [number, number]): void; dirty(): void; root(): THREE.Object3D; mains(): { id: string; lines: string[] }[] }
 
 /** one thing for each big thing you've done */
 export const DEEDS: { id: string; done(s: GameState): boolean; say: string; make(): THREE.Object3D }[] = [
@@ -33,6 +33,7 @@ export class Home {
   /** where he's just come from, this once */ private from = ''; private gap = 8; private nod = 0; private keys = ''; private ledge: THREE.Group | null = null; private shown = ''; private told = new Set<string>();
   constructor(private h: HomeHost) {}
   enter(from: string | null) { this.from = from && BACK[from] ? from : ''; this.told.clear(); this.gap = 6; this.keys = ''; }
+  /** let whatever's just happened have the room to itself */ quiet() { this.gap = Math.max(this.gap, 14); }
   private known(t: string) { return String(this.h.save().odyssey.flags.heard ?? '').split(',').includes(heardKey(t)); }
   private hear(t: string) { const f = this.h.save().odyssey.flags; f.heard = [f.heard, heardKey(t)].filter(Boolean).join(','); this.h.dirty(); }
   /** the next thing that person has for you, if there is one */
@@ -55,8 +56,10 @@ export class Home {
     if (id === 'dog') { const n = Number(f.dogPats ?? 0) + 1; f.dogPats = n; this.h.dirty(); A.tone(A.midi(38), 0.28, 'triangle', 0.05, -30, 0); A.noise(0.5, 0.02, 240, 0.8, 'lowpass', 0, 0.2); this.h.float('dog', ['The tail goes once.', 'It sighs, the way people do in the bath.', 'It opens one eye. You’ve passed.', 'It moves over about an inch. That’s a lot.', 'It was asleep. It’s decided it doesn’t mind.'][n % 5]); return true; }
     if (id === 'piano') { this.note(Math.floor(Math.random() * 8)); return true; }
     if (id === 'mirror') { this.h.wardrobe(); return true; }
-    if (id === 'windowseat') { this.h.sit(Math.PI / 2); return true; } if (id === 'upwindow') { this.h.sit(Math.PI / 2); return true; } if (id === 'yourbed') { this.h.float('yourbed', ['You lie down in the helmet. It clonks. You get up.', 'It’s been made. You didn’t make it.', 'You’re not tired. The bed says that’s what they all say.'][this.nod++ % 3]); return true; }
+    if (id === 'windowseat') { this.h.sit([-16.22, 23.4], -Math.PI / 2, [-17, 23.4]); return true; } if (id === 'upwindow') { this.h.sit([-17.05, 22], Math.PI / 2, [-17.05, 22]); return true; } if (id === 'yourbed') { this.h.float('yourbed', ['You lie down in the helmet. It clonks. You get up.', 'It’s been made. You didn’t make it.', 'You’re not tired. The bed says that’s what they all say.'][this.nod++ % 3]); return true; }
     if (id === 'deeds') { const l = DEEDS.filter((q) => q.done(s)); S.deeds = { id: 'deeds', lines: l.length ? l.map((q) => ({ s: 'narr' as const, t: q.say })) : [{ s: 'narr', t: 'A shelf. There’s nothing on it. There’s a card that says RESERVED.' }] }; this.h.scene('deeds'); return true; }
+    const rd = ({ wheel: ['wheel', 5, 'It’s dark, and it isn’t going round. There’s a card: AFTER THE FIFTH.'], lift_up: ['up', 3, 'It isn’t running. There’s a card: BACK WHEN THERE’S LIGHT.'], lift_down: ['down', 3, 'It isn’t running. There’s a card: BACK WHEN THERE’S LIGHT.'], flume: ['flume', 6, 'It’s dry. Something large is stuck in it, further down. You can hear it being polite.'] } as const)[id as 'wheel'];
+    if (rd) { if (this.h.lit() < rd[1]) this.h.float(id, rd[2]); else this.h.ride(rd[0]); return true; }
     if (id === 'spyglass') { this.h.float('spyglass', ['It’s trained on the Bureau’s clock. The clock’s slow. So’s the Bureau.', 'You look through it with the helmet on. It’s very good at showing you the helmet.', 'A long way out there’s a buoy, doing its job. Nobody’s ever told it well done.'][this.nod++ % 3]); return true; }
     return false;
   }

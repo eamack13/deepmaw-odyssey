@@ -47,6 +47,7 @@ export class Night {
       const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.anisotropy = 4; const s = new THREE.Mesh(new THREE.CylinderGeometry(r, r, H, 72, 1, true), new THREE.MeshBasicMaterial({ map: t, transparent: true, side: THREE.BackSide, fog: false, depthWrite: false })); s.position.y = H / 2 - 1; s.rotation.y = ring * 1.7 + 0.4; s.renderOrder = -7 - ring; s.name = 'farCity'; this.group.add(s);
     });
   }
+  /** how much of the cloud has gone: 0 to 1 */ clear(k: number) { this.mat.uniforms.uClear.value = k; }
   update(_t: number, _flash: number, cam: THREE.Vector3) { this.group.position.set(cam.x * 0.8, 0, cam.z * 0.8); }
 }
 
