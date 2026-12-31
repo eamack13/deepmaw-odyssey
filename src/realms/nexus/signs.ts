@@ -8,3 +8,9 @@ export function placeSign(x: number, y: number, w: number, up: number, down: num
   const under = toast.w > 0 && R > V.w / 2 - toast.w / 2 && L < V.w / 2 + toast.w / 2 && Y - up < toast.bottom && Y + down > 100; // a message is showing: the sign steps below it
   return { x: X, y: under ? toast.bottom + up + 4 : Y };
 }
+export interface Rect { x: number; y: number; w: number; h: number }
+/** where a name tag (its middle at `y`, `half` high each way) goes so that it doesn't print over something being said: under it, or over it when there's no room */
+export function clearOf(x: number, y: number, w: number, half: number, said: Rect | null, bottom: number): number {
+  if (!said || x + w / 2 <= said.x || x - w / 2 >= said.x + said.w || y + half <= said.y || y - half >= said.y + said.h) return y;
+  const under = said.y + said.h + half + 6; return under + half <= bottom ? under : said.y - half - 6;
+}

@@ -37,7 +37,7 @@ import { DialogueRunner, applyEffects, questName } from '../../story/dialogue';
 import { portraitOf } from './personPortrait';
 import { drawDialogue } from '../../story/dialogueView';
 import { MARKET, JAR_LINES } from '../../story/market';
-import { placeSign } from './signs';
+import { clearOf, placeSign, type Rect as SignBox } from './signs';
 import { CHARS, relName } from '../../story/characters';
 import { levelOf } from '../../systems/account';
 import { Aims } from './aims';
@@ -132,7 +132,9 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
       D.audio.tone(D.audio.midi(id === 'cassius' ? 57 : id === 'wren' ? 62 : 66), 0.12, 'triangle', 0.025, 0, 0); return;
     }
   }
+  let saidBox: SignBox | null = null;
   function drawBark() {
+    saidBox = null;
     if (!bark || dlg || panel) return;
     const sp = bark.at ? { pos: bark.at } : P3().spots.find((x) => x.id === bark!.id); if (!sp) return; const up = /^(dog|piano|yourbed|spyglass)$/.test(bark.id) ? 1.9 : bark.at || bark.id.startsWith('r_') ? 2.35 : 2.85;
     const p = P3().project(new THREE.Vector3(sp.pos.x, sp.pos.y + up, sp.pos.z)); if (!p.vis) return; if (late()) { drawSaid(p.x, p.y, bark.text, Math.min(1, bark.t * 5, ((bark.long ?? 4.2) - bark.t) * 2)); return; }
@@ -146,7 +148,7 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
   /** something said out loud, near whoever said it: a solid plate, two lines at most, all of it at once */
   function drawSaid(x: number, y: number, text: string, a: number) {
     const c = D.ctx, V = D.V; c.font = `500 18px ${FONT_G}`; const max = Math.min(430, V.w * 0.42), L: string[] = ['']; for (const w of text.replace(/\*/g, '').split(' ')) { const q = L[L.length - 1], n = q ? q + ' ' + w : w; if (c.measureText(n).width > max && q) L.push(w); else L[L.length - 1] = n; }
-    const w = Math.max(...L.map((q) => c.measureText(q).width)) + 36, h = L.length * 25 + 16; x = Math.max(w / 2 + 12, Math.min(V.w - w / 2 - 12, x)); y = Math.max(h + 112, Math.min(V.h - 90, y)); c.save(); c.globalAlpha = Math.max(0, a); gothicPanel(D, x - w / 2, y - h, w, h, 0.94); L.forEach((q, i) => D.ui.txt(q, x - w / 2 + 18, y - h + 21 + i * 25, 18, PARCH, 'left', FONT_G, 500, Math.max(0, a))); c.restore();
+    const w = Math.max(...L.map((q) => c.measureText(q).width)) + 36, h = L.length * 25 + 16; x = Math.max(w / 2 + 12, Math.min(V.w - w / 2 - 12, x)); y = Math.max(h + 112, Math.min(V.h - 90, y)); c.save(); c.globalAlpha = Math.max(0, a); saidBox = { x: x - w / 2, y: y - h, w, h }; gothicPanel(D, x - w / 2, y - h, w, h, 0.94); L.forEach((q, i) => D.ui.txt(q, x - w / 2 + 18, y - h + 21 + i * 25, 18, PARCH, 'left', FONT_G, 500, Math.max(0, a))); c.restore();
   }
   let pageSide = 0; const odd = new Oddities({ D, save: () => s, plaza: () => P3(), at: () => P, bark: (id, text) => { bark = { id, text, t: 0 }; barkGap = 9; }, toll: (n) => { for (let i = 0; i < n; i++) { D.audio.tone(D.audio.midi(45), 2.4, 'sine', 0.1, 0, i * 1.5); D.audio.tone(D.audio.midi(57) + 3, 1.6, 'triangle', 0.04, 0, i * 1.5); } P3().ringBell(); }, dirty: () => game.markDirty(), low: () => s.settings.quality === 'low' });
   const aims = new Aims({ D, save: () => s, body: B, plaza: () => P3(), scene: startScene, say: (a, c) => say(a, c ?? '#ffd890'), turn: (d) => { if (!cam.free) return; cam.yaw += d; cam.pitch += (0.16 - cam.pitch) * Math.min(1, d * 14); }, carried: () => { P.target = null; P.pending = null; P3().snapCamera(); }, dirty: () => game.markDirty() });
@@ -529,7 +531,7 @@ export function nexusPlazaRealm(game: Game): Realm & { debug: unknown } {
 
   // ---------------- 2D overlay: labels, HUD, panels (the gothic UI kit) ----------------
   function plaque(x: number, y: number, text: string, sub?: string) {
-    if (late()) { const c = D.ctx; c.font = `700 18px ${FONT_G}`; const w = c.measureText(text).width + 76; ({ x, y } = placeSign(x, y, w, 20, 20, D.V, D.ui.toastBox())); if (saidT < 7.2 || y < 78) y = Math.max(y, 128); gothicPanel(D, x - w / 2, y - 20, w, 40, 0.94); D.ui.txt(text, x - w / 2 + 18, y + 1, 18, PARCH, 'left', FONT_G, 700); D.ui.rr(x + w / 2 - 40, y - 12, 26, 24, 4); c.fillStyle = '#cfa552'; c.fill(); D.ui.txt('E', x + w / 2 - 27, y + 1, 14, '#17130d', 'center', undefined, 600); return; }
+    if (late()) { const c = D.ctx; c.font = `700 18px ${FONT_G}`; const w = c.measureText(text).width + 76; ({ x, y } = placeSign(x, y, w, 20, 20, D.V, D.ui.toastBox())); if (saidT < 7.2 || y < 78) y = Math.max(y, 128); y = clearOf(x, y, w, 20, saidBox, D.V.h - 90); gothicPanel(D, x - w / 2, y - 20, w, 40, 0.94); D.ui.txt(text, x - w / 2 + 18, y + 1, 18, PARCH, 'left', FONT_G, 700); D.ui.rr(x + w / 2 - 40, y - 12, 26, 24, 4); c.fillStyle = '#cfa552'; c.fill(); D.ui.txt('E', x + w / 2 - 27, y + 1, 14, '#17130d', 'center', undefined, 600); return; }
     const ctx = D.ctx; ctx.font = `600 16px ${FONT_G}`; const w = Math.max(ctx.measureText(text).width + 56, 120); ({ x, y } = placeSign(x, y, w, 18, sub ? 32 : 18, D.V, D.ui.toastBox()));
     gothicPanel(D, x - w / 2, y - 18, w, sub ? 50 : 36, 0.88);
     D.ui.txt(text, x - 8, y, 16, PARCH, 'center', FONT_G, 700);
